@@ -21,6 +21,8 @@ model User {
   /// Renseigné uniquement pour les comptes e-mail + mot de passe.
   passwordHash  String?
   role          Role      @default(USER)
+  /// Identifiant client Stripe, cree au premier paiement.
+  stripeCustomerId String? @unique
   /// Compte suspendu : connexion refusée, données conservées.
   blocked       Boolean   @default(false)
   planId        String?
@@ -33,6 +35,8 @@ model User {
   conversations Conversation[]
   memories      UserMemory[]
   usage         TokenUsage[]
+  tokens        AuthToken[]
+  subscription  Subscription?
 
   @@index([planId])
   @@map("users")
@@ -52,6 +56,11 @@ model Plan {
   currency          String  @default("EUR")
   perLabel          String  @default("/ mois")
   perLabelYearly    String?
+
+  /// Identifiants de prix Stripe. Sans eux, le forfait n'est pas achetable et
+  /// ne peut qu'être attribué à la main depuis la console.
+  stripePriceMonthly String?
+  stripePriceYearly  String?
 
   /// Tokens inclus par mois, entrée et sortie confondues. 0 = illimité.
   /// Jamais montré tel quel à l'utilisateur : l'app n'affiche qu'un
@@ -158,6 +167,53 @@ model Message {
 
   @@index([conversationId, createdAt])
   @@map("messages")
+}
+
+// ─── Jetons à usage unique ──────────────────────────────────────────────────
+
+enum TokenPurpose {
+  PASSWORD_RESET
+  EMAIL_VERIFICATION
+}
+
+/// Jetons envoyés par e-mail. Seule l'empreinte est stockée : un accès à la
+/// base ne permet pas de rejouer un lien.
+model AuthToken {
+  id        String       @id @default(cuid())
+  userId    String
+  purpose   TokenPurpose
+  tokenHash String       @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime     @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, purpose])
+  @@map("auth_tokens")
+}
+
+// ─── Abonnement ─────────────────────────────────────────────────────────────
+
+/// Reflet local de l'abonnement Stripe. La source de vérité reste Stripe :
+/// cette table est alimentée par les webhooks.
+model Subscription {
+  id                   String    @id @default(cuid())
+  userId               String    @unique
+  stripeSubscriptionId String    @unique
+  stripeCustomerId     String
+  stripePriceId        String
+  /// active, trialing, past_due, canceled, incomplete…
+  status               String
+  currentPeriodEnd     DateTime?
+  cancelAtPeriodEnd    Boolean   @default(false)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("subscriptions")
 }
 
 // ─── Consommation ───────────────────────────────────────────────────────────
@@ -332,6 +388,8 @@ model UserSettings {
   userId          String  @id
   /// Interrupteur « Mémoire active » de l'écran de chat.
   memoryEnabled   Boolean @default(true)
+  /// Adresse vérifiée par un lien envoyé à l'inscription.
+  emailVerified   Boolean @default(false)
   /// Conserver l'historique des conversations.
   historyEnabled  Boolean @default(true)
   locale          String  @default("fr")

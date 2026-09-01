@@ -1,6 +1,9 @@
 import bcrypt from "bcryptjs";
 import { z } from "zod";
+import { sendEmailVerification } from "@/lib/mail";
 import { prisma } from "@/lib/prisma";
+import { clientIp, rateLimit, tooManyRequests } from "@/lib/ratelimit";
+import { issueToken } from "@/lib/tokens";
 
 const schema = z.object({
   name: z.string().trim().min(1).max(80).optional(),
@@ -13,6 +16,16 @@ const schema = z.object({
 
 /** Création d'un compte e-mail + mot de passe. */
 export async function POST(request: Request) {
+  // Cinq comptes par heure et par adresse IP : de quoi créer un compte pour
+  // soi et sa famille, pas de quoi en fabriquer mille.
+  const verdict = rateLimit(`register:${clientIp(request)}`, 5, 60 * 60 * 1000);
+  if (!verdict.ok) {
+    return tooManyRequests(
+      verdict,
+      "Trop de comptes créés depuis cette connexion. Réessayez plus tard."
+    );
+  }
+
   const parsed = schema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) {
     return Response.json(
@@ -40,6 +53,15 @@ export async function POST(request: Request) {
   });
 
   await prisma.userSettings.create({ data: { userId: user.id } });
+
+  // Lien de confirmation. Un échec d'envoi ne doit pas empêcher l'inscription :
+  // l'adresse reste non vérifiée et un nouveau lien peut être demandé.
+  try {
+    const token = await issueToken(user.id, "EMAIL_VERIFICATION");
+    await sendEmailVerification(user.email, token);
+  } catch (error) {
+    console.error("Envoi du lien de confirmation impossible :", error);
+  }
 
   return Response.json({ ok: true, id: user.id }, { status: 201 });
 }

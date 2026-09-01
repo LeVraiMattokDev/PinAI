@@ -1,0 +1,129 @@
+import "server-only";
+
+import nodemailer from "nodemailer";
+
+/**
+ * Envoi d'e-mails transactionnels via SMTP2GO.
+ *
+ * Rien n'est envoyé si le SMTP n'est pas configuré : les fonctions se
+ * contentent alors de journaliser. L'application reste utilisable sans
+ * e-mail, seules la vérification d'adresse et la réinitialisation de mot de
+ * passe deviennent indisponibles.
+ */
+
+const HOST = process.env.SMTP_HOST ?? "mail.smtp2go.com";
+const PORT = Number(process.env.SMTP_PORT ?? 2525);
+const USER = process.env.SMTP_USER;
+const PASS = process.env.SMTP_PASSWORD;
+const FROM = process.env.SMTP_FROM ?? "PinAI <no-reply@ai.pinstudio.ch>";
+
+export const mailEnabled = Boolean(USER && PASS);
+
+let transporter: nodemailer.Transporter | null = null;
+
+function getTransporter() {
+  if (!mailEnabled) return null;
+  if (!transporter) {
+    transporter = nodemailer.createTransport({
+      host: HOST,
+      port: PORT,
+      // 465 impose TLS d'emblée ; 2525 et 587 passent par STARTTLS.
+      secure: PORT === 465,
+      auth: { user: USER, pass: PASS },
+    });
+  }
+  return transporter;
+}
+
+/** URL publique de l'application, utilisée dans les liens des e-mails. */
+export function appUrl() {
+  return (
+    process.env.NEXT_PUBLIC_APP_URL ??
+    process.env.AUTH_URL ??
+    "http://localhost:3000"
+  ).replace(/\/$/, "");
+}
+
+type Mail = { to: string; subject: string; heading: string; body: string[]; cta?: { label: string; href: string } };
+
+/** Gabarit sobre, assorti à l'identité PinAI, lisible même sans styles. */
+function render({ heading, body, cta }: Omit<Mail, "to" | "subject">) {
+  const paragraphs = body
+    .map(
+      (p) =>
+        `<p style="margin:0 0 14px;font-size:15px;line-height:1.6;color:#3A281E">${p}</p>`
+    )
+    .join("");
+
+  const button = cta
+    ? `<p style="margin:24px 0 0"><a href="${cta.href}" style="display:inline-block;padding:12px 20px;background:#D96845;color:#FDFBF4;border:2px solid #3A281E;border-radius:10px;font-weight:600;text-decoration:none">${cta.label}</a></p>
+       <p style="margin:18px 0 0;font-size:12.5px;color:#8A7A6D">Si le bouton ne fonctionne pas, copiez ce lien&nbsp;:<br>${cta.href}</p>`
+    : "";
+
+  return `<!doctype html><html lang="fr"><body style="margin:0;padding:24px;background:#F5F4ED;font-family:system-ui,-apple-system,'Segoe UI',sans-serif">
+  <table role="presentation" style="max-width:520px;margin:0 auto;background:#FDFBF4;border:2px solid #3A281E;border-radius:16px">
+    <tr><td style="padding:28px 30px">
+      <p style="margin:0 0 18px;font-size:20px;color:#3A281E">PinAI</p>
+      <h1 style="margin:0 0 16px;font-size:22px;font-weight:500;color:#3A281E">${heading}</h1>
+      ${paragraphs}${button}
+    </td></tr>
+  </table>
+  <p style="max-width:520px;margin:16px auto 0;font-size:12px;color:#8A7A6D;text-align:center">PinStudio · ai.pinstudio.ch</p>
+</body></html>`;
+}
+
+async function send(mail: Mail) {
+  const t = getTransporter();
+  if (!t) {
+    // Sans SMTP, on journalise le lien pour que le développement reste
+    // possible en local. En production, configurez le SMTP : sans lui,
+    // personne ne peut confirmer son adresse ni retrouver son mot de passe.
+    console.warn(
+      `SMTP non configuré : e-mail « ${mail.subject} » non envoyé à ${mail.to}.` +
+        (mail.cta ? `
+  Lien qui aurait été envoyé : ${mail.cta.href}` : "")
+    );
+    return false;
+  }
+  try {
+    await t.sendMail({
+      from: FROM,
+      to: mail.to,
+      subject: mail.subject,
+      html: render(mail),
+      text: [mail.heading, "", ...mail.body, mail.cta?.href ?? ""].join("\n"),
+    });
+    return true;
+  } catch (error) {
+    console.error("Envoi d'e-mail impossible :", error);
+    return false;
+  }
+}
+
+export function sendPasswordReset(to: string, token: string) {
+  const href = `${appUrl()}/reinitialiser?token=${token}`;
+  return send({
+    to,
+    subject: "Réinitialiser votre mot de passe PinAI",
+    heading: "Réinitialiser votre mot de passe",
+    body: [
+      "Vous avez demandé un nouveau mot de passe. Ce lien est valable une heure et ne fonctionne qu'une fois.",
+      "Si vous n'êtes pas à l'origine de cette demande, ignorez cet e-mail : votre mot de passe reste inchangé.",
+    ],
+    cta: { label: "Choisir un nouveau mot de passe", href },
+  });
+}
+
+export function sendEmailVerification(to: string, token: string) {
+  const href = `${appUrl()}/verifier?token=${token}`;
+  return send({
+    to,
+    subject: "Confirmez votre adresse e-mail",
+    heading: "Bienvenue sur PinAI",
+    body: [
+      "Confirmez votre adresse pour sécuriser votre compte et pouvoir récupérer votre mot de passe en cas d'oubli.",
+      "Ce lien est valable sept jours.",
+    ],
+    cta: { label: "Confirmer mon adresse", href },
+  });
+}

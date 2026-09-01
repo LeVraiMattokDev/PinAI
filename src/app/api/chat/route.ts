@@ -10,6 +10,7 @@ import {
 import { prisma } from "@/lib/prisma";
 import { TITLE_PROMPT, buildSystemPrompt } from "@/lib/prompt";
 import { quotaFor, recordUsage } from "@/lib/usage";
+import { rateLimit, tooManyRequests } from "@/lib/ratelimit";
 import { modelSettings } from "@/lib/cms/model";
 
 /** Nombre de messages d'historique renvoyés au modèle. */
@@ -55,6 +56,16 @@ function toChatMessage(m: {
 export async function POST(request: Request) {
   const userId = await currentUserId();
   if (!userId) return Response.json({ error: "Non connecté." }, { status: 401 });
+
+  // Garde-fou court : le quota mensuel protège le budget, celui-ci protège
+  // le serveur d'une boucle emballée.
+  const verdict = rateLimit(`chat:${userId}`, 20, 60 * 1000);
+  if (!verdict.ok) {
+    return tooManyRequests(
+      verdict,
+      "Vous envoyez des messages trop vite. Patientez quelques secondes."
+    );
+  }
 
   const parsed = schema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) {

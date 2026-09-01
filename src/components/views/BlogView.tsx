@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { HButton, HLink } from "@/components/ui/interactive";
+import { HLink } from "@/components/ui/interactive";
 import { c, f, hatch } from "@/lib/theme";
 
 
@@ -255,7 +255,7 @@ export function BlogView({ posts: all }: { posts: BlogEntry[] }) {
               display: "flex",
               flexDirection: "column",
               gap: 6,
-              maxWidth: "38ch",
+              maxWidth: "44ch",
             }}
           >
             <h2
@@ -269,43 +269,28 @@ export function BlogView({ posts: all }: { posts: BlogEntry[] }) {
               Une note par mois, pas plus
             </h2>
             <p style={{ margin: 0, fontSize: 15, color: c.muted }}>
-              Les nouveautés produit et un article de fond. Désinscription en un
-              clic.
+              Les nouveautés produit et un article de fond. Écrivez-nous pour
+              être ajouté à la liste, et pour en sortir.
             </p>
           </div>
-          <div style={{ display: "flex", gap: 10 }}>
-            <input
-              type="email"
-              placeholder="vous@exemple.ch"
-              style={{
-                padding: "11px 14px",
-                minWidth: 230,
-                background: c.card,
-                border: `2px solid ${c.ink}`,
-                borderRadius: 11,
-                fontSize: 15,
-                color: c.ink,
-                outline: "none",
-              }}
-            />
-            <HButton
-              style={{
-                padding: "11px 20px",
-                background: c.accent,
-                color: c.card,
-                border: `2px solid ${c.ink}`,
-                borderRadius: 11,
-                boxShadow: `3px 3px 0 ${c.ink}`,
-                fontWeight: 600,
-                cursor: "pointer",
-              }}
-              hover={{ background: c.accentHover }}
-            >
-              S&apos;abonner
-            </HButton>
-          </div>
+          <HLink
+            href="/contact"
+            style={{
+              padding: "11px 20px",
+              background: c.accent,
+              color: c.card,
+              border: `2px solid ${c.ink}`,
+              borderRadius: 11,
+              boxShadow: `3px 3px 0 ${c.ink}`,
+              fontWeight: 600,
+            }}
+            hover={{ background: c.accentHover, color: c.card }}
+          >
+            Nous écrire
+          </HLink>
         </div>
       </section>
+
     </>
   );
 }

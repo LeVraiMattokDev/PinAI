@@ -254,7 +254,14 @@ export function ConnexionView({
                   <span style={{ fontSize: 13, color: c.faint }}>
                     8 caractères minimum
                   </span>
-                ) : null}
+                ) : (
+                  <Link
+                    href="/mot-de-passe-oublie"
+                    style={{ fontSize: 13, color: c.faint }}
+                  >
+                    Oublié ?
+                  </Link>
+                )}
               </div>
               <input
                 id="auth-password"
