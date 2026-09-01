@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { HButton } from "@/components/ui/interactive";
+import { ChampLignes } from "@/components/admin/champs";
 import { c, f, line } from "@/lib/theme";
 import { DOCUMENTS } from "@/lib/cms/documents";
 import { emptyItem, type FieldSpec } from "@/lib/cms/types";
@@ -88,16 +89,9 @@ function FieldEditor({
     return (
       <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
         {labelBlock}
-        <textarea
-          value={lines.join("\n")}
-          onChange={(e) =>
-            onChange(
-              e.target.value
-                .split("\n")
-                .map((l) => l.trimEnd())
-                .filter((l, i, all) => l !== "" || i < all.length - 1)
-            )
-          }
+        <ChampLignes
+          value={lines}
+          onChange={onChange}
           rows={Math.max(3, Math.min(12, lines.length + 1))}
           style={{ ...field, lineHeight: 1.6, resize: "vertical" }}
         />

@@ -12,6 +12,7 @@ export async function SiteShell({
 }) {
   return (
     <div
+      className="site-page"
       style={{
         background: c.paper,
         color: c.ink,

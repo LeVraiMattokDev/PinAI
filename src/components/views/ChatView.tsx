@@ -151,6 +151,10 @@ export function ChatView(props: Props) {
   const [convId, setConvId] = useState<string | null>(props.activeId);
   const [messages, setMessages] = useState<ChatMessage[]>(props.messages);
   const [draft, setDraft] = useState("");
+  // Sous 860 px la barre latérale se retire hors de l'écran : à 360 px elle
+  // ne laissait qu'une centaine de pixels à la conversation, soit un ou deux
+  // mots par ligne.
+  const [tiroirOuvert, setTiroirOuvert] = useState(false);
   const [deep, setDeep] = useState(false);
   // Le choix n'est possible qu'au premier message : ensuite le fil garde son
   // assistant, pour ne pas changer d'interlocuteur en cours de route.
@@ -438,6 +442,7 @@ export function ChatView(props: Props) {
       }}
     >
       <aside
+        className={`chat-tiroir${tiroirOuvert ? " ouvert" : ""}`}
         style={{
           width: 290,
           flex: "none",
@@ -724,6 +729,23 @@ export function ChatView(props: Props) {
         </Link>
       </aside>
 
+      {tiroirOuvert ? (
+        <button
+          type="button"
+          className="chat-voile"
+          aria-label="Fermer les conversations"
+          onClick={() => setTiroirOuvert(false)}
+          style={{
+            position: "fixed",
+            inset: 0,
+            zIndex: 39,
+            background: "rgba(58,40,30,0.45)",
+            border: "none",
+            cursor: "pointer",
+          }}
+        />
+      ) : null}
+
       <main
         style={{
           flex: 1,
@@ -733,6 +755,7 @@ export function ChatView(props: Props) {
         }}
       >
         <header
+          className="chat-entete"
           style={{
             display: "flex",
             alignItems: "center",
@@ -743,6 +766,31 @@ export function ChatView(props: Props) {
             background: c.paper,
           }}
         >
+          <button
+            type="button"
+            className="chat-bouton-tiroir"
+            aria-label="Ouvrir les conversations"
+            onClick={() => setTiroirOuvert(true)}
+            style={{
+              display: "none",
+              width: 38,
+              height: 38,
+              flex: "none",
+              flexDirection: "column",
+              alignItems: "center",
+              justifyContent: "center",
+              gap: 4,
+              background: c.card,
+              border: `2px solid ${c.ink}`,
+              borderRadius: 10,
+              cursor: "pointer",
+            }}
+          >
+            <span style={{ width: 16, height: 2, background: c.ink, display: "block" }} />
+            <span style={{ width: 16, height: 2, background: c.ink, display: "block" }} />
+            <span style={{ width: 16, height: 2, background: c.ink, display: "block" }} />
+          </button>
+
           <div
             style={{
               display: "flex",

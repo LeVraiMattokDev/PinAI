@@ -168,6 +168,24 @@ monter en charge, augmentez `instances` dans `ecosystem.config.cjs` et divisez
 processus : en cluster, il faudra la déplacer dans Redis
 (`src/lib/ratelimit.ts`, un seul fichier à changer).
 
+### Petits écrans
+
+Les vues sont un portage des maquettes : la mise en forme vit dans des styles
+en ligne, et un style en ligne ne peut pas porter de media query. Les règles
+d'adaptation sont donc dans `globals.css`, appliquées par classe et marquées
+`!important` — c'est ici la règle et non l'exception.
+
+- `.site-page`, posée une fois par `SiteShell`, couvre toutes les pages
+  publiques : marges réduites, grilles ramenées à une colonne, titres
+  redescendus.
+- `.chat-tiroir` sort la barre latérale de l'écran sous 860 px et la ramène en
+  tiroir, par-dessus la conversation, avec un voile pour refermer. Sans cela
+  elle mangeait 290 px sur 360.
+- `.admin-shell` empile la console et fait défiler sa navigation.
+
+Le débordement se mesure plutôt qu'il ne se devine : `scripts/mesure-mobile.mjs`
+liste, page par page, les éléments qui dépassent une largeur donnée.
+
 ### Reverse proxy
 
 Il faut du HTTPS devant : PM2 sert du HTTP en clair. Le proxy doit transmettre
@@ -535,8 +553,9 @@ fichiers).
   déplacer vers du stockage objet.
 - Mesure réelle de la disponibilité des services : le champ est aujourd'hui un
   texte libre saisi à la main.
-- Une passe responsive sur les pages : seule la barre de navigation s'adapte
-  aujourd'hui aux petits écrans, le reste est en largeur fixe.
+- La console d'administration sur petit écran : les règles existent
+  (`.admin-shell`, `.admin-nav`), mais elle n'a pas été regardée sur un vrai
+  téléphone. Elle reste pensée pour un ordinateur.
 - Aucun test automatisé.
 - Les onglets *Notifications* des paramètres restent des interrupteurs sans
   effet.

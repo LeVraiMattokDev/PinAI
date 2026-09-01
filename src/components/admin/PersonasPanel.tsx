@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { HButton } from "@/components/ui/interactive";
+import { ChampNombre } from "@/components/admin/champs";
 import { c, f, line } from "@/lib/theme";
 import type { AdminPlan } from "@/components/admin/types";
 
@@ -147,10 +148,9 @@ function PersonaForm({
           />
         </Field>
         <Field title="Position">
-          <input
-            type="number"
+          <ChampNombre
             value={draft.position}
-            onChange={(e) => set("position", Number(e.target.value))}
+            onChange={(n) => set("position", n)}
             style={field}
           />
         </Field>

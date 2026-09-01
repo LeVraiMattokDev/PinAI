@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { HButton } from "@/components/ui/interactive";
+import { ChampLignes } from "@/components/admin/champs";
 import { c, f, line } from "@/lib/theme";
 
 export type AdminPost = {
@@ -329,14 +330,9 @@ function PostForm({
 
       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 14 }}>
         <Field title="Sommaire — une entrée par ligne">
-          <textarea
-            value={draft.toc.join("\n")}
-            onChange={(e) =>
-              set(
-                "toc",
-                e.target.value.split("\n").map((l) => l.trim()).filter(Boolean)
-              )
-            }
+          <ChampLignes
+            value={draft.toc}
+            onChange={(lignes) => set("toc", lignes)}
             rows={4}
             style={{ ...field, lineHeight: 1.6, resize: "vertical" }}
           />

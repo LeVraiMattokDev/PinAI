@@ -171,6 +171,7 @@ export function AdminView(props: Props) {
 
   return (
     <div
+      className="admin-shell"
       style={{
         display: "flex",
         height: "100vh",
@@ -184,6 +185,7 @@ export function AdminView(props: Props) {
       }}
     >
       <aside
+        className="admin-nav"
         style={{
           width: 236,
           flex: "none",
@@ -362,6 +364,7 @@ export function AdminView(props: Props) {
       </aside>
 
       <main
+        className="admin-contenu"
         style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column" }}
       >
         <header

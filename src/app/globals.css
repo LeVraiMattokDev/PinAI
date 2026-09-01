@@ -147,3 +147,136 @@ select:focus {
     display: flex !important;
   }
 }
+
+/* ─── Petits écrans ────────────────────────────────────────────────────────
+   Les pages sont un portage des maquettes : la mise en forme vit dans des
+   styles en ligne, et un style en ligne ne peut pas porter de media query.
+   Ces règles le surchargent, d'où des `!important` partout — ils sont ici la
+   règle et non l'exception. La classe `.site-page` est posée une fois par
+   SiteShell, ce qui couvre toutes les pages publiques d'un coup. */
+
+@media (max-width: 860px) {
+  /* Les sections sont taillées pour 1120 px de large : elles étouffent le
+     texte sur un téléphone. */
+  .site-page section,
+  .site-page article,
+  .site-page footer > div {
+    padding-left: 20px !important;
+    padding-right: 20px !important;
+  }
+
+  /* Toute grille passe sur une colonne. À cette largeur, deux colonnes ne se
+     lisent plus, et trois donnent des mots coupés à chaque ligne. */
+  .site-page [style*="grid-template-columns"] {
+    grid-template-columns: 1fr !important;
+  }
+
+  /* Les titres des maquettes montent à 44 px. */
+  .site-page h1 {
+    font-size: 34px !important;
+    line-height: 1.15 !important;
+  }
+  .site-page h2 {
+    font-size: 27px !important;
+  }
+  .site-page h3 {
+    font-size: 19px !important;
+  }
+  .site-page blockquote {
+    font-size: 21px !important;
+  }
+
+  /* Un tableau ne se replie pas : il défile dans son propre cadre plutôt que
+     de pousser toute la page vers la droite. */
+  .r-defile {
+    overflow-x: auto !important;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  /* Colonne d'illustration ou de citation : elle passe après le contenu, ou
+     disparaît quand elle ne fait qu'accompagner. */
+  .r-secondaire {
+    display: none !important;
+  }
+}
+
+@media (max-width: 560px) {
+  .site-page h1 {
+    font-size: 29px !important;
+  }
+  .site-page h2 {
+    font-size: 24px !important;
+  }
+}
+
+/* ─── Écran de conversation sur petit écran ────────────────────────────────
+   La barre latérale fait 290 px : sur un téléphone elle ne laissait qu'une
+   centaine de pixels à la conversation. Elle sort donc de l'écran et revient
+   en tiroir, par-dessus, avec un voile pour la refermer. */
+
+@media (max-width: 860px) {
+  .chat-tiroir {
+    position: fixed !important;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 40;
+    width: 84vw !important;
+    max-width: 320px;
+    transform: translateX(-102%);
+    transition: transform 200ms ease;
+    box-shadow: 0 0 0 100vmax transparent;
+  }
+
+  .chat-tiroir.ouvert {
+    transform: none;
+  }
+
+  .chat-bouton-tiroir {
+    display: flex !important;
+  }
+
+  .chat-entete {
+    padding-left: 16px !important;
+    padding-right: 16px !important;
+  }
+
+  /* Le fil et la zone de saisie récupèrent toute la largeur. */
+  .chat-scope main > div {
+    padding-left: 16px !important;
+    padding-right: 16px !important;
+  }
+}
+
+/* ─── Console d'administration sur petit écran ─────────────────────────────
+   La navigation latérale passe au-dessus du contenu, en une rangée qui
+   défile : à cette largeur, une colonne de 220 px ne laisse plus rien. */
+
+@media (max-width: 860px) {
+  .admin-shell {
+    flex-direction: column !important;
+    height: auto !important;
+  }
+
+  .admin-nav {
+    width: auto !important;
+    flex-direction: row !important;
+    overflow-x: auto !important;
+    gap: 8px !important;
+    border-right: none !important;
+    padding: 12px 16px !important;
+  }
+
+  .admin-nav a,
+  .admin-nav button {
+    white-space: nowrap;
+  }
+
+  .admin-contenu {
+    padding: 20px 16px !important;
+  }
+
+  .admin-shell [style*="grid-template-columns"] {
+    grid-template-columns: 1fr !important;
+  }
+}

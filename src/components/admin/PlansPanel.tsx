@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { HButton } from "@/components/ui/interactive";
+import { ChampLignes, ChampNombre } from "@/components/admin/champs";
 import { c, f, line } from "@/lib/theme";
 import { emptyPlan, type AdminPlan, type PlanDraft } from "@/components/admin/types";
 
@@ -97,7 +98,6 @@ function PlanForm({
   const [prixAnnuel, setPrixAnnuel] = useState(() =>
     toUnits(draft.priceYearlyCents)
   );
-  const [contenu, setContenu] = useState(() => draft.features.join("\n"));
 
   return (
     <div
@@ -137,10 +137,9 @@ function PlanForm({
           />
         </Field>
         <Field title="Position">
-          <input
-            type="number"
+          <ChampNombre
             value={draft.position}
-            onChange={(e) => set("position", Number(e.target.value))}
+            onChange={(n) => set("position", n)}
             style={field}
           />
         </Field>
@@ -198,11 +197,9 @@ function PlanForm({
           />
         </Field>
         <Field title="Tokens / mois (0 = illimité)">
-          <input
-            type="number"
-            step={100000}
+          <ChampNombre
             value={draft.tokenQuota}
-            onChange={(e) => set("tokenQuota", Number(e.target.value))}
+            onChange={(n) => set("tokenQuota", n)}
             style={field}
           />
         </Field>
@@ -265,12 +262,9 @@ function PlanForm({
       </div>
 
       <Field title="Contenu du forfait — une ligne par élément">
-        <textarea
-          value={contenu}
-          onChange={(e) => {
-            setContenu(e.target.value);
-            set("features", e.target.value.split("\n"));
-          }}
+        <ChampLignes
+          value={draft.features}
+          onChange={(lignes) => set("features", lignes)}
           rows={5}
           placeholder={
             "Usage quotidien confortable\nRéflexion approfondie incluse"
