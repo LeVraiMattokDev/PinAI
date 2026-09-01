@@ -160,6 +160,20 @@ en_root systemctl enable --now postgresql >/dev/null
 
 existe() { sous postgres psql -tAc "$1" | grep -q 1; }
 
+# Le port n'est pas toujours 5432. Debian numerote les clusters : sur une
+# machine qui en heberge deja un, le suivant part sur 5433, et `psql` s'y rend
+# sans rien dire pendant que l'application, elle, frappe a 5432 et se fait
+# refuser pour « mot de passe invalide ».
+PG_PORT="$(sous postgres psql -tAc "SHOW port" 2>/dev/null | tr -d '[:space:]')"
+PG_PORT="${PG_PORT:-5432}"
+if [[ "$PG_PORT" != "5432" ]]; then
+  souci "le cluster Postgres ecoute sur $PG_PORT, pas sur 5432 : DATABASE_URL le suivra."
+fi
+if command -v pg_lsclusters >/dev/null && [[ "$(pg_lsclusters --no-header 2>/dev/null | wc -l)" -gt 1 ]]; then
+  souci "plusieurs clusters Postgres sur cette machine. Celui utilise ici est celui du port $PG_PORT :"
+  pg_lsclusters 2>/dev/null | sed 's/^/     /'
+fi
+
 if existe "SELECT 1 FROM pg_roles WHERE rolname='$ROLE'"; then
   info "le rôle « $ROLE » existe déjà, mot de passe inchangé"
   MDP=""
@@ -242,13 +256,6 @@ if [[ -f "$ENV" ]]; then
     fatal "DATABASE_URL est vide, ou porte encore la valeur d'exemple de .env.example. Corrigez-la dans $ENV puis relancez."
   fi
 
-  # Un mot de passe recopié de travers ne se voit qu'ici. Sans ce test, l'échec
-  # arrive trente lignes plus loin, sur un message de Prisma qui n'en parle pas.
-  if ! sous "$COMPTE" psql "$URL_BASE" -tAc "select 1" >/dev/null 2>&1; then
-    fatal "connexion refusée avec le DATABASE_URL de $ENV. Vérifiez le mot de passe, puis relancez."
-  fi
-  info "connexion à la base : ok"
-
   if [[ -z "$(valeur_env AUTH_SECRET)" ]]; then
     NOUVEAU_SECRET="$(openssl rand -base64 32)"
     if grep -qE "^[[:space:]]*AUTH_SECRET=" "$ENV"; then
@@ -284,7 +291,7 @@ else
 # Écrit par scripts/install-debian.sh le $(date +%F).
 # Ce fichier contient des secrets : il n'est lisible que par $(id -un).
 
-DATABASE_URL="postgresql://$ROLE:$MDP@127.0.0.1:5432/$BASE?sslmode=disable"
+DATABASE_URL="postgresql://$ROLE:$MDP@127.0.0.1:$PG_PORT/$BASE?sslmode=disable"
 
 AUTH_SECRET="$(openssl rand -base64 32)"
 AUTH_URL="https://$DOMAINE"
@@ -319,6 +326,28 @@ EOF
   chmod 600 "$ENV"
   chown "$COMPTE" "$ENV" 2>/dev/null || en_root chown "$COMPTE" "$ENV"
   info "$ENV écrit (600, propriété de $COMPTE)"
+fi
+
+# ─── La connexion marche-t-elle vraiment ? ─────────────────────────────────
+
+# Creer le role et ecrire la chaine ne prouve rien : encore faut-il que le
+# serveur accepte cette identite sur ce port. Le verifier ici coute une
+# seconde ; le decouvrir apres `npm ci` coute plusieurs minutes et un message
+# de Prisma qui ne dit ni le port ni la methode d'authentification.
+titre "Connexion a la base"
+URL_BASE="$(valeur_env DATABASE_URL)"
+if sous "$COMPTE" psql "$URL_BASE" -tAc "select 1" >/dev/null 2>&1; then
+  info "ok (port $PG_PORT)"
+else
+  souci "identifiants refuses par le serveur. Trois causes possibles :"
+  souci "  1. plusieurs clusters : verifiez avec « pg_lsclusters » que le port"
+  souci "     de DATABASE_URL est celui ou le role a ete cree."
+  souci "  2. pg_hba.conf exige une methode que le mot de passe ne satisfait"
+  souci "     pas (md5 contre scram-sha-256) : voyez « SHOW password_encryption »."
+  souci "  3. le mot de passe de $ENV ne correspond plus au role."
+  souci "Pour voir l'erreur exacte du serveur :"
+  souci "  psql \"$URL_BASE\" -c \"select 1\""
+  fatal "impossible de se connecter a la base."
 fi
 
 # ─── Application ────────────────────────────────────────────────────────────
