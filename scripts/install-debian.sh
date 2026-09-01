@@ -51,6 +51,15 @@ fatal() {
   exit 1
 }
 
+# `set -e` sort sans un mot : on ne sait alors ni ou ni pourquoi, et on croit
+# que les etapes suivantes ont tourne.
+echec() {
+  local code=$1 ligne=$2 commande=$3
+  printf '\033[31m\nEchec a la ligne %s (code %s) : %s\033[0m\n' "$ligne" "$code" "$commande" >&2
+}
+trap 'echec "$?" "$LINENO" "$BASH_COMMAND"' ERR
+
+
 # ─── Qui fait quoi ──────────────────────────────────────────────────────────
 
 # Deux façons d'obtenir un privilège selon d'où l'on part. Tout le script passe
@@ -205,11 +214,59 @@ demander() { # nom, description, secret ?
   printf '%s' "$valeur"
 }
 
+# Un .env recopié depuis .env.example garde ses valeurs d'exemple. Les repérer
+# ici évite d'attendre npm ci et le build pour découvrir que rien ne se
+# connecte. Les guillemets et un commentaire de fin de ligne sont retirés.
+valeur_env() {
+  local ligne
+  ligne="$(grep -E "^[[:space:]]*$1=" "$ENV" 2>/dev/null | tail -1)" || true
+  [[ -n "$ligne" ]] || return 0
+  ligne="${ligne#*=}"
+  if [[ "$ligne" =~ ^[[:space:]]*\"([^\"]*)\" ]]; then
+    printf '%s' "${BASH_REMATCH[1]}"
+  else
+    ligne="${ligne%%[[:space:]]#*}"
+    printf '%s' "$(printf '%s' "$ligne" | sed -E 's/^[[:space:]]+//; s/[[:space:]]+$//')"
+  fi
+}
+
 if [[ -f "$ENV" ]]; then
   info "$ENV existe déjà : il est laissé tel quel."
-  souci "vérifiez que DATABASE_URL, AUTH_SECRET et AUTH_URL y sont corrects."
   if [[ -n "$MDP" ]]; then
     souci "le mot de passe Postgres qui vient d'être créé est : $MDP"
+    souci "reportez-le dans DATABASE_URL si ce n'est pas déjà fait."
+  fi
+
+  URL_BASE="$(valeur_env DATABASE_URL)"
+  if [[ -z "$URL_BASE" || "$URL_BASE" == *":motdepasse@"* ]]; then
+    fatal "DATABASE_URL est vide, ou porte encore la valeur d'exemple de .env.example. Corrigez-la dans $ENV puis relancez."
+  fi
+
+  # Un mot de passe recopié de travers ne se voit qu'ici. Sans ce test, l'échec
+  # arrive trente lignes plus loin, sur un message de Prisma qui n'en parle pas.
+  if ! sous "$COMPTE" psql "$URL_BASE" -tAc "select 1" >/dev/null 2>&1; then
+    fatal "connexion refusée avec le DATABASE_URL de $ENV. Vérifiez le mot de passe, puis relancez."
+  fi
+  info "connexion à la base : ok"
+
+  if [[ -z "$(valeur_env AUTH_SECRET)" ]]; then
+    NOUVEAU_SECRET="$(openssl rand -base64 32)"
+    if grep -qE "^[[:space:]]*AUTH_SECRET=" "$ENV"; then
+      sed -i "s|^[[:space:]]*AUTH_SECRET=.*|AUTH_SECRET=\"$NOUVEAU_SECRET\"|" "$ENV"
+    else
+      printf '
+AUTH_SECRET="%s"
+' "$NOUVEAU_SECRET" >>"$ENV"
+    fi
+    info "AUTH_SECRET etait vide : un secret a ete genere"
+  fi
+
+  if [[ "$(valeur_env AUTH_TRUST_HOST)" != "true" ]]; then
+    printf '
+# Derriere un proxy, Auth.js refuse la requete sans cette variable.
+AUTH_TRUST_HOST="true"
+' >>"$ENV"
+    info "AUTH_TRUST_HOST ajoute"
   fi
 else
   [[ -n "$MDP" ]] || fatal "le rôle Postgres existait déjà mais il n'y a pas de .env : son mot de passe est inconnu. Redéfinissez-le sous l'identité postgres avec « psql -c \"ALTER ROLE $ROLE PASSWORD '…'\" » puis écrivez le .env à la main."
