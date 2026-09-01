@@ -10,6 +10,12 @@ import "dotenv/config";
 import { Pool } from "pg";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "../src/generated/prisma/client";
+import {
+  ARTICLE_BODY,
+  ARTICLE_LEAD,
+  ARTICLE_TOC,
+  POSTS,
+} from "../src/lib/content";
 
 const pool = new Pool({ connectionString: process.env.DATABASE_URL });
 const prisma = new PrismaClient({ adapter: new PrismaPg(pool) });
@@ -81,7 +87,46 @@ const SERVICES = [
   { slug: "memoire", name: "Mémoire", position: 4 },
 ];
 
+const MONTHS: Record<string, number> = {
+  janvier: 0, février: 1, mars: 2, avril: 3, mai: 4, juin: 5,
+  juillet: 6, août: 7, septembre: 8, octobre: 9, novembre: 10, décembre: 11,
+};
+
+/** « 28 août 2026 » → Date. */
+function parseFrenchDate(text: string) {
+  const [day, month, year] = text.trim().split(/\s+/);
+  const m = MONTHS[month?.toLowerCase() ?? ""];
+  if (m === undefined) return new Date();
+  return new Date(Date.UTC(Number(year), m, Number(day), 9));
+}
+
 async function main() {
+  for (const post of POSTS) {
+    const existing = await prisma.blogPost.findUnique({
+      where: { slug: post.slug },
+    });
+    if (existing) {
+      console.log(`= article ${post.slug} existe déjà`);
+      continue;
+    }
+    await prisma.blogPost.create({
+      data: {
+        slug: post.slug,
+        tag: post.tag,
+        title: post.title,
+        excerpt: post.excerpt,
+        author: post.author,
+        lead: ARTICLE_LEAD,
+        body: ARTICLE_BODY.map(([kind, text]) => ({ kind, text })),
+        toc: ARTICLE_TOC,
+        readingTime: post.readingTime,
+        featured: post.featured ?? false,
+        publishedAt: parseFrenchDate(post.date),
+      },
+    });
+    console.log(`+ article ${post.slug} créé`);
+  }
+
   for (const service of SERVICES) {
     const existing = await prisma.service.findUnique({
       where: { slug: service.slug },

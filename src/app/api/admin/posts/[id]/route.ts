@@ -1,0 +1,62 @@
+import { requireAdmin } from "@/lib/admin";
+import { postSchema } from "@/app/api/admin/posts/route";
+import { prisma } from "@/lib/prisma";
+
+type Params = { params: Promise<{ id: string }> };
+
+export async function PATCH(request: Request, { params }: Params) {
+  const guard = await requireAdmin();
+  if (guard.error) return guard.error;
+
+  const parsed = postSchema
+    .partial()
+    .safeParse(await request.json().catch(() => null));
+  if (!parsed.success) {
+    return Response.json(
+      { error: parsed.error.issues[0]?.message ?? "Article invalide." },
+      { status: 400 }
+    );
+  }
+
+  const { id } = await params;
+  if (parsed.data.slug) {
+    const clash = await prisma.blogPost.findFirst({
+      where: { slug: parsed.data.slug, NOT: { id } },
+      select: { id: true },
+    });
+    if (clash) {
+      return Response.json(
+        { error: `Le slug « ${parsed.data.slug} » est déjà pris.` },
+        { status: 409 }
+      );
+    }
+  }
+
+  const { publishedAt, ...rest } = parsed.data;
+  const updated = await prisma.blogPost.updateMany({
+    where: { id },
+    data: {
+      ...rest,
+      ...(publishedAt === undefined
+        ? {}
+        : { publishedAt: publishedAt ? new Date(publishedAt) : null }),
+    },
+  });
+
+  if (updated.count === 0) {
+    return Response.json({ error: "Article introuvable." }, { status: 404 });
+  }
+  return Response.json({ ok: true });
+}
+
+export async function DELETE(_request: Request, { params }: Params) {
+  const guard = await requireAdmin();
+  if (guard.error) return guard.error;
+
+  const { id } = await params;
+  const deleted = await prisma.blogPost.deleteMany({ where: { id } });
+  if (deleted.count === 0) {
+    return Response.json({ error: "Article introuvable." }, { status: 404 });
+  }
+  return Response.json({ ok: true });
+}

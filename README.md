@@ -120,6 +120,36 @@ limites, ainsi que les consignes d'usage de la mémoire. Il est injecté à chaq
 requête et n'est jamais visible par l'utilisateur. Il interdit explicitement de
 nommer le modèle sous-jacent ou son fournisseur.
 
+### Les tokens et le quota
+
+Les forfaits comptent des tokens, entrée et sortie confondues, tâches internes
+comprises : c'est ce qu'OpenRouter facture. Le décompte vient du fournisseur
+quand il le renvoie ; sinon une estimation prend le relais, pour qu'un quota
+reste appliqué même avec un modèle qui ne compte pas. Chaque appel laisse une
+ligne dans `token_usage`.
+
+**Le nombre de tokens n'est jamais montré à l'utilisateur** : la barre latérale
+n'affiche qu'un pourcentage, et le message de dépassement ne cite aucun chiffre.
+La console, elle, les affiche — c'est là qu'on règle les forfaits.
+
+Quota atteint : l'envoi est refusé en 402, la zone de saisie est désactivée et
+une bannière renvoie vers la page Tarifs.
+
+### Le contenu éditable
+
+`src/lib/cms/`. Chaque page est décrite par une liste de champs dans
+`documents.ts`, et la console en déduit son formulaire — il n'y a pas d'écran
+à écrire. Le texte livré avec l'application sert de valeur par défaut ; ce qui
+est enregistré en base le recouvre champ par champ, si bien qu'une page n'est
+jamais vide et qu'un bouton rend le texte d'origine.
+
+Le document « Modèle et prompts » pilote le modèle OpenRouter, la température,
+le prompt système, les consignes de mémoire et le prompt d'extraction. Une
+modification prend effet au message suivant, sans redéploiement.
+
+Le blog, lui, a sa propre table : titre, slug, rubrique, chapô, corps en blocs
+(titre, paragraphe, citation), sommaire, à la une, brouillon ou publié.
+
 ### La mémoire
 
 `src/lib/memory.ts`.
@@ -140,15 +170,22 @@ nommer le modèle sous-jacent ou son fournisseur.
 
 ## Administration
 
-`/admin`, réservé au rôle `ADMIN`, en trois volets :
+`/admin`, réservé au rôle `ADMIN`. Un raccourci apparaît dans la barre latérale
+du chat et dans les paramètres pour les comptes administrateurs.
 
-- **Vue d'ensemble** — comptes, messages par jour sur trente jours (réflexion
-  approfondie séparée des réponses rapides), notes en mémoire, répartition des
-  forfaits. Tout vient de la base.
-- **Comptes** — recherche, changement de forfait et de rôle, définition d'un
-  mot de passe, suspension, suppression.
-- **Forfaits** — création, modification, masquage et suppression. Ce que
-  contient ce volet est exactement ce qu'affiche la page Tarifs.
+- **Vue d'ensemble** — comptes, tokens par jour sur trente jours (conversation
+  d'un côté, tâches internes de l'autre), notes en mémoire, répartition des
+  forfaits.
+- **Comptes** — recherche, forfait, rôle, consommation de tokens, définition
+  d'un mot de passe, suspension, suppression.
+- **Forfaits** — création, modification, masquage et suppression. Ce volet est
+  exactement ce qu'affiche la page Tarifs.
+- **Statut** — état de chaque service, déclaration d'incidents et
+  communications horodatées. La page publique et la pastille du pied de page
+  suivent.
+- **Contenu** — les textes de toutes les pages publiques, et les prompts du
+  modèle.
+- **Blog** — rédaction, brouillons, publication.
 
 Quelques règles appliquées côté serveur :
 
@@ -181,6 +218,13 @@ Quelques règles appliquées côté serveur :
 | `/api/admin/users`               | GET                 | Comptes : liste, recherche, pagination  |
 | `/api/admin/users/[id]`          | PATCH, DELETE       | Rôle, forfait, suspension, suppression  |
 | `/api/admin/users/[id]/password` | POST                | Définit un nouveau mot de passe         |
+| `/api/admin/services`            | GET, POST           | Services de la page de statut           |
+| `/api/admin/services/[id]`       | PATCH, DELETE       | État, disponibilité, suppression        |
+| `/api/admin/incidents`           | GET, POST           | Incidents : liste, déclaration          |
+| `/api/admin/incidents/[id]`      | PATCH, POST, DELETE | Statut, communication, suppression      |
+| `/api/admin/content/[key]`       | PUT, DELETE         | Contenu d'une page, retour à l'origine  |
+| `/api/admin/posts`               | GET, POST           | Articles : liste, création              |
+| `/api/admin/posts/[id]`          | PATCH, DELETE       | Article : modification, suppression     |
 
 Toutes les routes exigent une session, sauf `/api/register` et `/api/auth/*` ;
 celles sous `/api/admin` exigent en plus le rôle `ADMIN`. Les accès utilisateur
@@ -252,12 +296,10 @@ fichiers).
   *Notifications* restent des interrupteurs de maquette, sans effet.
 - **Abonnement** : les forfaits existent en base et sont administrables, mais il
   n'y a **aucun paiement** — attribuer un forfait est un geste d'administrateur.
-  L'onglet « Abonnement » des paramètres et le tableau comparatif de la page
-  Tarifs restent du contenu de maquette ; les cartes de prix, elles, viennent de
-  la base. La jauge de la barre latérale compte les vrais messages du mois,
-  contre le quota du forfait du compte.
-- **Quota** : affiché, jamais appliqué. Dépasser son forfait ne bloque rien pour
-  l'instant.
+  L'onglet « Abonnement » des paramètres reste du contenu de maquette.
+- **Disponibilité affichée** : le champ « disponibilité » d'un service est un
+  texte libre saisi à la main, pas une mesure. Les barres des 90 jours de la
+  maquette ne sont pas reprises, faute de données historiques.
 - **Blog** : les six billets secondaires réutilisent le corps de l'article à la
   une, seule vraie rédaction fournie par les maquettes.
 - **Captures d'écran** : remplacées par des aplats rayés
@@ -272,3 +314,5 @@ fichiers).
 - Honorer `historyEnabled` (aujourd'hui enregistré mais sans effet).
 - Pagination de la liste des comptes dans la console (l'API la gère, l'écran
   affiche les cinquante plus récents).
+- Mesure réelle de la disponibilité des services.
+- Images d'illustration des articles, aujourd'hui remplacées par des aplats.

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { signOut } from "next-auth/react";
 import { ContentPanel } from "@/components/admin/ContentPanel";
 import { PlansPanel } from "@/components/admin/PlansPanel";
+import { PostsPanel, type AdminPost } from "@/components/admin/PostsPanel";
 import { StatusPanel } from "@/components/admin/StatusPanel";
 import { UsersPanel } from "@/components/admin/UsersPanel";
 import type {
@@ -44,6 +45,7 @@ type Props = {
   services: AdminService[];
   incidents: AdminIncident[];
   content: Record<string, Record<string, unknown> | undefined>;
+  posts: AdminPost[];
   currentAdminId: string;
 };
 
@@ -77,6 +79,12 @@ const NAV = [
     label: "Contenu",
     title: "Contenu du site",
     sub: "Les textes des pages publiques, et les prompts du modèle",
+  },
+  {
+    key: "posts",
+    label: "Blog",
+    title: "Blog",
+    sub: "Rédaction, brouillons et publication",
   },
 ] as const;
 
@@ -673,6 +681,10 @@ export function AdminView(props: Props) {
 
           {page === "content" ? (
             <ContentPanel stored={props.content} onError={setError} />
+          ) : null}
+
+          {page === "posts" ? (
+            <PostsPanel posts={props.posts} onError={setError} />
           ) : null}
         </div>
       </main>

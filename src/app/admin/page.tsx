@@ -4,6 +4,7 @@ import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { startOfMonth } from "@/lib/usage";
 import { getAllDocs } from "@/lib/cms/content";
+import { formatDate, readBody } from "@/lib/blog";
 import { AdminView } from "@/components/views/AdminView";
 
 export const metadata: Metadata = { title: "Admin" };
@@ -85,6 +86,7 @@ export default async function AdminPage() {
     incidents,
     usageByUser,
     docs,
+    posts,
   ] = await Promise.all([
     prisma.user.count(),
     prisma.user.count({ where: { createdAt: { gte: since30 } } }),
@@ -138,6 +140,9 @@ export default async function AdminPage() {
       _sum: { totalTokens: true },
     }),
     getAllDocs(),
+    prisma.blogPost.findMany({
+      orderBy: [{ publishedAt: "desc" }, { createdAt: "desc" }],
+    }),
   ]);
 
   const usedByUser = new Map(
@@ -228,6 +233,22 @@ export default async function AdminPage() {
           (v ?? undefined) as Record<string, unknown> | undefined,
         ])
       )}
+      posts={posts.map((p) => ({
+        id: p.id,
+        slug: p.slug,
+        tag: p.tag,
+        title: p.title,
+        excerpt: p.excerpt,
+        author: p.author,
+        lead: p.lead,
+        body: readBody(p.body),
+        toc: p.toc,
+        readingTime: p.readingTime,
+        featured: p.featured,
+        isPublic: p.isPublic,
+        publishedAt: p.publishedAt ? p.publishedAt.toISOString() : null,
+        publishedLabel: formatDate(p.publishedAt),
+      }))}
       currentAdminId={session.user.id}
     />
   );

@@ -3,13 +3,23 @@
 import { useState } from "react";
 import { HButton, HLink } from "@/components/ui/interactive";
 import { c, f, hatch } from "@/lib/theme";
-import { POSTS, TAGS } from "@/lib/content";
 
-export function BlogView() {
+
+export type BlogEntry = {
+  slug: string;
+  tag: string;
+  title: string;
+  excerpt: string;
+  meta: string;
+  featured: boolean;
+};
+
+export function BlogView({ posts: all }: { posts: BlogEntry[] }) {
   const [tag, setTag] = useState("Tous");
 
-  const featured = POSTS.find((p) => p.featured) ?? POSTS[0];
-  const rest = POSTS.filter((p) => !p.featured);
+  const tags = ["Tous", ...Array.from(new Set(all.map((p) => p.tag)))];
+  const featured = all.find((p) => p.featured) ?? all[0];
+  const rest = all.filter((p) => p !== featured);
   const posts = tag === "Tous" ? rest : rest.filter((p) => p.tag === tag);
 
   return (
@@ -55,7 +65,7 @@ export function BlogView() {
         <div
           style={{ display: "flex", gap: 9, flexWrap: "wrap", marginTop: 8 }}
         >
-          {TAGS.map((t) => (
+          {tags.map((t) => (
             <button
               key={t}
               type="button"
@@ -77,6 +87,7 @@ export function BlogView() {
         </div>
       </section>
 
+      {featured ? (
       <section
         style={{ maxWidth: 1120, margin: "0 auto", padding: "0 40px 48px" }}
       >
@@ -151,6 +162,7 @@ export function BlogView() {
           </div>
         </HLink>
       </section>
+      ) : null}
 
       <section
         style={{

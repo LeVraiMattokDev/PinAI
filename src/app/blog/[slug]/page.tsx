@@ -4,33 +4,27 @@ import { notFound } from "next/navigation";
 import { SiteShell } from "@/components/site/SiteShell";
 import { HLink } from "@/components/ui/interactive";
 import { Hatch } from "@/components/ui/Placeholder";
+import { formatDate, postBySlug, publishedPosts, readBody } from "@/lib/blog";
 import { c, f, line } from "@/lib/theme";
-import {
-  ARTICLE_BODY,
-  ARTICLE_LEAD,
-  ARTICLE_TOC,
-  POSTS,
-  getPost,
-  otherPosts,
-} from "@/lib/content";
+
+export const dynamic = "force-dynamic";
 
 type Params = { params: Promise<{ slug: string }> };
 
-export function generateStaticParams() {
-  return POSTS.map((p) => ({ slug: p.slug }));
-}
-
 export async function generateMetadata({ params }: Params): Promise<Metadata> {
-  const post = getPost((await params).slug);
+  const post = await postBySlug((await params).slug);
   if (!post) return { title: "Article introuvable" };
   return { title: post.title, description: post.excerpt };
 }
 
 export default async function ArticlePage({ params }: Params) {
-  const post = getPost((await params).slug);
+  const post = await postBySlug((await params).slug);
   if (!post) notFound();
 
-  const next = otherPosts(post.slug);
+  const body = readBody(post.body);
+  const next = (await publishedPosts())
+    .filter((p) => p.slug !== post.slug)
+    .slice(0, 3);
 
   return (
     <SiteShell active="blog">
@@ -99,7 +93,7 @@ export default async function ArticlePage({ params }: Params) {
                 fontWeight: 600,
               }}
             >
-              CM
+              {post.author.slice(0, 2).toUpperCase()}
             </div>
             <div
               style={{
@@ -112,7 +106,8 @@ export default async function ArticlePage({ params }: Params) {
                 {post.author}
               </span>
               <span style={{ fontSize: 13, color: c.faint }}>
-                {post.date} · {post.readingTime}
+                {formatDate(post.publishedAt)}
+                {post.readingTime ? ` · ${post.readingTime}` : ""}
               </span>
             </div>
           </div>
@@ -123,21 +118,23 @@ export default async function ArticlePage({ params }: Params) {
             step={11}
           />
 
-          <p
-            style={{
-              margin: 0,
-              fontFamily: f.serif,
-              fontSize: 22,
-              lineHeight: 1.5,
-              color: "#4A362A",
-              textWrap: "pretty",
-            }}
-          >
-            {ARTICLE_LEAD}
-          </p>
+          {post.lead ? (
+            <p
+              style={{
+                margin: 0,
+                fontFamily: f.serif,
+                fontSize: 22,
+                lineHeight: 1.5,
+                color: "#4A362A",
+                textWrap: "pretty",
+              }}
+            >
+              {post.lead}
+            </p>
+          ) : null}
 
-          {ARTICLE_BODY.map(([kind, text], i) => {
-            if (kind === "h") {
+          {body.map((block, i) => {
+            if (block.kind === "h") {
               return (
                 <h2
                   key={i}
@@ -149,11 +146,11 @@ export default async function ArticlePage({ params }: Params) {
                     letterSpacing: "-0.01em",
                   }}
                 >
-                  {text}
+                  {block.text}
                 </h2>
               );
             }
-            if (kind === "quote") {
+            if (block.kind === "quote") {
               return (
                 <blockquote
                   key={i}
@@ -169,7 +166,7 @@ export default async function ArticlePage({ params }: Params) {
                     fontStyle: "italic",
                   }}
                 >
-                  {text}
+                  {block.text}
                 </blockquote>
               );
             }
@@ -183,7 +180,7 @@ export default async function ArticlePage({ params }: Params) {
                   textWrap: "pretty",
                 }}
               >
-                {text}
+                {block.text}
               </p>
             );
           })}
@@ -236,114 +233,122 @@ export default async function ArticlePage({ params }: Params) {
             gap: 10,
           }}
         >
-          <span
-            style={{
-              fontSize: 11,
-              fontWeight: 600,
-              letterSpacing: "0.12em",
-              textTransform: "uppercase",
-              color: c.faint,
-            }}
-          >
-            Sommaire
-          </span>
-          {ARTICLE_TOC.map((t) => (
-            <a
-              key={t}
-              href="#"
-              style={{
-                fontSize: 14,
-                color: c.muted,
-                padding: "5px 0",
-                borderTop: `1.5px solid ${line(0.18)}`,
-              }}
-            >
-              {t}
-            </a>
-          ))}
+          {post.toc.length > 0 ? (
+            <>
+              <span
+                style={{
+                  fontSize: 11,
+                  fontWeight: 600,
+                  letterSpacing: "0.12em",
+                  textTransform: "uppercase",
+                  color: c.faint,
+                }}
+              >
+                Sommaire
+              </span>
+              {post.toc.map((t) => (
+                <a
+                  key={t}
+                  href="#"
+                  style={{
+                    fontSize: 14,
+                    color: c.muted,
+                    padding: "5px 0",
+                    borderTop: `1.5px solid ${line(0.18)}`,
+                  }}
+                >
+                  {t}
+                </a>
+              ))}
+            </>
+          ) : null}
         </aside>
       </article>
 
-      <section
-        style={{
-          borderTop: `2px solid ${c.ink}`,
-          background: c.sand,
-          marginTop: 56,
-        }}
-      >
-        <div
+      {next.length > 0 ? (
+        <section
           style={{
-            maxWidth: 1120,
-            margin: "0 auto",
-            padding: "56px 40px",
-            display: "flex",
-            flexDirection: "column",
-            gap: 22,
+            borderTop: `2px solid ${c.ink}`,
+            background: c.sand,
+            marginTop: 56,
           }}
         >
-          <h2
-            style={{
-              margin: 0,
-              fontFamily: f.serif,
-              fontWeight: 500,
-              fontSize: 30,
-            }}
-          >
-            À lire ensuite
-          </h2>
           <div
             style={{
-              display: "grid",
-              gridTemplateColumns: "repeat(3,1fr)",
+              maxWidth: 1120,
+              margin: "0 auto",
+              padding: "56px 40px",
+              display: "flex",
+              flexDirection: "column",
               gap: 22,
             }}
           >
-            {next.map((n) => (
-              <HLink
-                key={n.slug}
-                href={`/blog/${n.slug}`}
-                style={{
-                  display: "flex",
-                  flexDirection: "column",
-                  gap: 8,
-                  padding: 20,
-                  background: c.card,
-                  border: `2px solid ${c.ink}`,
-                  borderRadius: 14,
-                  color: c.ink,
-                }}
-                hover={{
-                  boxShadow: `4px 4px 0 ${c.ink}`,
-                  transform: "translate(-1px,-1px)",
-                  color: c.ink,
-                }}
-              >
-                <span
+            <h2
+              style={{
+                margin: 0,
+                fontFamily: f.serif,
+                fontWeight: 500,
+                fontSize: 30,
+              }}
+            >
+              À lire ensuite
+            </h2>
+            <div
+              style={{
+                display: "grid",
+                gridTemplateColumns: `repeat(${Math.min(next.length, 3)},1fr)`,
+                gap: 22,
+              }}
+            >
+              {next.map((n) => (
+                <HLink
+                  key={n.slug}
+                  href={`/blog/${n.slug}`}
                   style={{
-                    fontFamily: f.mono,
-                    fontSize: 11.5,
-                    color: c.accent,
+                    display: "flex",
+                    flexDirection: "column",
+                    gap: 8,
+                    padding: 20,
+                    background: c.card,
+                    border: `2px solid ${c.ink}`,
+                    borderRadius: 14,
+                    color: c.ink,
+                  }}
+                  hover={{
+                    boxShadow: `4px 4px 0 ${c.ink}`,
+                    transform: "translate(-1px,-1px)",
+                    color: c.ink,
                   }}
                 >
-                  {n.tag}
-                </span>
-                <h3
-                  style={{
-                    margin: 0,
-                    fontFamily: f.serif,
-                    fontWeight: 500,
-                    fontSize: 20,
-                    lineHeight: 1.3,
-                  }}
-                >
-                  {n.title}
-                </h3>
-                <span style={{ fontSize: 13, color: c.faint }}>{n.date}</span>
-              </HLink>
-            ))}
+                  <span
+                    style={{
+                      fontFamily: f.mono,
+                      fontSize: 11.5,
+                      color: c.accent,
+                    }}
+                  >
+                    {n.tag}
+                  </span>
+                  <h3
+                    style={{
+                      margin: 0,
+                      fontFamily: f.serif,
+                      fontWeight: 500,
+                      fontSize: 20,
+                      lineHeight: 1.3,
+                    }}
+                  >
+                    {n.title}
+                  </h3>
+                  <span style={{ fontSize: 13, color: c.faint }}>
+                    {formatDate(n.publishedAt)}
+                  </span>
+                </HLink>
+              ))}
+            </div>
           </div>
-        </div>
-      </section>
+        </section>
+      ) : null}
     </SiteShell>
   );
 }
