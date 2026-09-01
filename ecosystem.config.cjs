@@ -10,12 +10,16 @@
  * connexions. Pour monter en charge, augmentez `instances` et divisez
  * DATABASE_POOL_MAX d'autant.
  */
+// Le port suit PORT quand il est posé : nginx et l'application ne peuvent
+// pas diverger si le script d'installation en choisit un autre.
+const port = process.env.PORT ?? "3000";
+
 module.exports = {
   apps: [
     {
       name: "pinai",
       script: "node_modules/next/dist/bin/next",
-      args: "start -p 3000",
+      args: `start -p ${port}`,
       cwd: __dirname,
       instances: 1,
       exec_mode: "fork",
@@ -23,6 +27,7 @@ module.exports = {
       max_memory_restart: "512M",
       env: {
         NODE_ENV: "production",
+        PORT: port,
       },
       // Les secrets restent dans .env, lu par Next au démarrage.
       out_file: "logs/pinai.out.log",

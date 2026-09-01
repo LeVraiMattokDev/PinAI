@@ -78,6 +78,35 @@ Cible : une machine Debian dans les locaux de l'association, l'application
 derrière un reverse proxy, sur `ai.pinstudio.ch`. Rien n'est délégué à un
 hébergeur — c'est ce que disent les mentions légales, et ce doit rester vrai.
 
+### Tout d'un coup
+
+```bash
+git clone … /opt/pinai && cd /opt/pinai
+./scripts/install-debian.sh
+```
+
+Le script fait tout ce que décrivent les sections suivantes : paquets, Node,
+Postgres, `.env`, build, PM2, nginx, certificat et sauvegarde quotidienne. Il
+demande au passage les clés qu'il ne peut pas deviner — on peut toutes les
+laisser vides et les ajouter plus tard.
+
+À lancer **avec votre compte, pas en root** : l'application tournera sous ce
+compte, et le script appelle `sudo` uniquement pour ce qui l'exige. Il est
+réentrant — relancé, il ne recrée pas ce qui existe et ne touche pas au `.env`.
+
+| Réglage | Effet |
+| ------- | ----- |
+| `DOMAINE=…` | Nom servi, `ai.pinstudio.ch` par défaut |
+| `ADMIN=…` | Adresse donnée à Let's Encrypt |
+| `PORT=…` | Port de l'application, répercuté dans nginx et PM2 |
+| `SANS_TLS=1` | N'appelle pas certbot — utile tant que le DNS ne pointe pas |
+| `SANS_NGINX=1` | Ne configure aucun reverse proxy |
+
+Les clés peuvent aussi être passées en variables, pour une installation sans
+question : `OPENROUTER_API_KEY=… ./scripts/install-debian.sh`.
+
+Le reste de cette section décrit les mêmes étapes à la main.
+
 ### La machine
 
 ```bash
@@ -196,6 +225,7 @@ achetable.
 | `npm run db:seed`   | Crée les trois forfaits d'origine        |
 | `npm run db:studio` | Explorateur de base Prisma              |
 | `npm run apercu`    | Refait la capture de la page d'accueil  |
+| `./scripts/install-debian.sh` | Installe tout sur une Debian  |
 | `npm run admin:grant -- <e-mail>` | Donne le rôle administrateur |
 
 ## Comment ça marche
