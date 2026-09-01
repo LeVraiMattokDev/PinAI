@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { signIn } from "next-auth/react";
 import { HButton, HLink } from "@/components/ui/interactive";
-import { Hatch } from "@/components/ui/Placeholder";
+import { ChatIllustration } from "@/components/ui/illustrations";
 import { c, f, line } from "@/lib/theme";
 
 const fieldStyle = {
@@ -424,7 +424,16 @@ export function ConnexionView({
             </span>
           </div>
         </div>
-        <Hatch label="capture — une conversation avec PinAI" height={280} />
+        <div
+          style={{
+            border: `2px solid ${c.ink}`,
+            borderRadius: 16,
+            background: c.card,
+            padding: 16,
+          }}
+        >
+          <ChatIllustration />
+        </div>
         <HLink
           href="/produit"
           style={{

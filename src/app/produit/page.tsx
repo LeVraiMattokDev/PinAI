@@ -1,7 +1,18 @@
 import type { Metadata } from "next";
 import { SiteShell } from "@/components/site/SiteShell";
 import { HLink } from "@/components/ui/interactive";
-import { Hatch } from "@/components/ui/Placeholder";
+import {
+  MemoryIllustration,
+  ReasoningIllustration,
+  VisionIllustration,
+} from "@/components/ui/illustrations";
+
+/** Une illustration par bloc, dans l'ordre de la page. */
+const BLOCK_ART = [
+  MemoryIllustration,
+  ReasoningIllustration,
+  VisionIllustration,
+];
 import { getDoc } from "@/lib/cms/content";
 import { c, f, line } from "@/lib/theme";
 
@@ -131,12 +142,23 @@ export default async function ProduitPage() {
                 ))}
               </div>
             </div>
-            <Hatch
-              label={b.media}
-              height={300}
-              shadow={`5px 5px 0 ${c.ink}`}
-              style={{ order: bi % 2 === 0 ? 2 : 1 }}
-            />
+            {(() => {
+              const Art = BLOCK_ART[bi % BLOCK_ART.length];
+              return (
+                <div
+                  style={{
+                    order: bi % 2 === 0 ? 2 : 1,
+                    border: `2px solid ${c.ink}`,
+                    borderRadius: 16,
+                    boxShadow: `5px 5px 0 ${c.ink}`,
+                    background: c.sand,
+                    padding: 16,
+                  }}
+                >
+                  <Art ariaLabel={b.media} />
+                </div>
+              );
+            })()}
           </div>
         ))}
       </section>

@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { SiteShell } from "@/components/site/SiteShell";
 import { HLink } from "@/components/ui/interactive";
-import { Hatch } from "@/components/ui/Placeholder";
+import { ArticleCover } from "@/components/ui/illustrations";
 import { CopyLink } from "@/components/chat/CopyLink";
 import { formatDate, postBySlug, publishedPosts, readBody } from "@/lib/blog";
 import { c, f, line } from "@/lib/theme";
@@ -125,11 +125,15 @@ export default async function ArticlePage({ params }: Params) {
             </div>
           </div>
 
-          <Hatch
-            label="image d'ouverture — 1600 × 900"
-            height={340}
-            step={11}
-          />
+          <div
+            style={{
+              border: `2px solid ${c.ink}`,
+              borderRadius: 16,
+              overflow: "hidden",
+            }}
+          >
+            <ArticleCover seed={post.slug} ariaLabel={post.title} />
+          </div>
 
           {post.lead ? (
             <p

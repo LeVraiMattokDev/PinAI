@@ -109,3 +109,41 @@ select:focus {
 .pinai-typing-dot {
   animation: pinai-typing 1.1s infinite;
 }
+
+/* ─── Barre de navigation ──────────────────────────────────────────────── */
+/* Les styles en ligne ne connaissent pas les media queries : le passage en
+   version étroite se joue donc ici. */
+
+.nav-burger {
+  display: none;
+}
+
+.nav-panel {
+  display: none;
+}
+
+@media (max-width: 980px) {
+  .nav-username {
+    display: none;
+  }
+}
+
+@media (max-width: 860px) {
+  .nav-bar {
+    padding-left: 20px !important;
+    padding-right: 20px !important;
+  }
+
+  .nav-links,
+  .nav-actions {
+    display: none !important;
+  }
+
+  .nav-burger {
+    display: flex !important;
+  }
+
+  .nav-panel {
+    display: flex !important;
+  }
+}

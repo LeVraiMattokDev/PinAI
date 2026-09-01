@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { SiteShell } from "@/components/site/SiteShell";
 import { HLink } from "@/components/ui/interactive";
-import { Hatch } from "@/components/ui/Placeholder";
+import { ChatIllustration } from "@/components/ui/illustrations";
 import { getDoc } from "@/lib/cms/content";
 import { c, f } from "@/lib/theme";
 
@@ -116,14 +116,17 @@ export default async function LandingPage() {
         id="produit"
         style={{ maxWidth: 1120, margin: "0 auto", padding: "0 40px 84px" }}
       >
-        <Hatch
-          label={d.captionLabel}
-          height={440}
-          step={11}
-          radius={18}
-          shadow={`6px 6px 0 ${c.ink}`}
-          style={{ padding: 16 }}
-        />
+        <div
+          style={{
+            border: `2px solid ${c.ink}`,
+            borderRadius: 18,
+            boxShadow: `6px 6px 0 ${c.ink}`,
+            background: c.sand,
+            padding: 20,
+          }}
+        >
+          <ChatIllustration ariaLabel={d.captionLabel} />
+        </div>
       </section>
 
       <section

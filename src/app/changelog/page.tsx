@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { SiteShell } from "@/components/site/SiteShell";
-import { Hatch } from "@/components/ui/Placeholder";
+import { ArticleCover } from "@/components/ui/illustrations";
 import { getDoc } from "@/lib/cms/content";
 import { c, f, line } from "@/lib/theme";
 
@@ -203,7 +203,15 @@ export default async function ChangelogPage() {
                 {r.intro}
               </p>
               {r.media ? (
-                <Hatch label={r.media} height={220} border={1.5} radius={12} />
+                <div
+                  style={{
+                    border: `1.5px solid ${c.ink}`,
+                    borderRadius: 12,
+                    overflow: "hidden",
+                  }}
+                >
+                  <ArticleCover seed={r.version} ariaLabel={r.media} />
+                </div>
               ) : null}
               <div
                 style={{

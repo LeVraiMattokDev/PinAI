@@ -55,6 +55,3 @@ export const f = {
   mono: "var(--font-mono), 'JetBrains Mono', monospace",
 } as const;
 
-/** Aplat rayé qui tient lieu de capture d'écran dans les maquettes */
-export const hatch = (step = 10) =>
-  `repeating-linear-gradient(135deg,#EFE7DA 0 ${step}px,#E4D8C6 ${step}px ${step * 2}px)`;

@@ -208,6 +208,20 @@ modification prend effet au message suivant, sans redéploiement.
 Le blog, lui, a sa propre table : titre, slug, rubrique, chapô, corps en blocs
 (titre, paragraphe, citation), sommaire, à la une, brouillon ou publié.
 
+### Les assistants
+
+`src/lib/personas.ts`. Chaque entrée de la table `personas` associe un **nom
+public** à un modèle OpenRouter et, si on le souhaite, à ses propres consignes,
+sa température et sa bascule de réflexion approfondie. Le nom du modèle ne
+quitte jamais le serveur : c'est toute la raison d'être de cette indirection.
+On peut donc changer de modèle sans que personne ne le voie, ou proposer deux
+assistants sur le même modèle avec des prompts différents.
+
+Un champ vide retombe sur le document « Modèle et prompts », qui retombe
+lui-même sur les valeurs livrées. Un assistant peut être réservé à certains
+forfaits. Une conversation garde l'assistant avec lequel elle a commencé, et un
+assistant supprimé ne casse rien : le fil retombe sur le défaut.
+
 ### La mémoire
 
 `src/lib/memory.ts`.
@@ -241,6 +255,8 @@ du chat et dans les paramètres pour les comptes administrateurs.
 - **Statut** — état de chaque service, déclaration d'incidents et
   communications horodatées. La page publique et la pastille du pied de page
   suivent.
+- **Assistants** — les noms proposés dans le chat, leur modèle, leurs prompts
+  et les forfaits qui y donnent droit.
 - **Contenu** — les textes de toutes les pages publiques, et les prompts du
   modèle.
 - **Blog** — rédaction, brouillons, publication.
@@ -276,6 +292,8 @@ Quelques règles appliquées côté serveur :
 | `/api/admin/users`               | GET                 | Comptes : liste, recherche, pagination  |
 | `/api/admin/users/[id]`          | PATCH, DELETE       | Rôle, forfait, suspension, suppression  |
 | `/api/admin/users/[id]/password` | POST                | Définit un nouveau mot de passe         |
+| `/api/admin/personas`            | GET, POST           | Assistants : liste, création            |
+| `/api/admin/personas/[id]`       | PATCH, DELETE       | Assistant : modification, suppression   |
 | `/api/auth/forgot`               | POST                | Demande de réinitialisation             |
 | `/api/auth/reset`                | POST                | Nouveau mot de passe depuis un lien     |
 | `/api/auth/verify`               | POST, PUT           | Confirme une adresse, renvoie le lien   |
@@ -368,8 +386,9 @@ fichiers).
   maquette ne sont pas reprises, faute de données historiques.
 - **Blog** : les six billets secondaires réutilisent le corps de l'article à la
   une, seule vraie rédaction fournie par les maquettes.
-- **Captures d'écran** : remplacées par des aplats rayés
-  (`components/ui/Placeholder.tsx`).
+- **Illustrations** : dessinées en SVG dans `components/ui/illustrations.tsx`,
+  au lieu des captures des maquettes. Aucun fichier à charger, et les
+  couvertures d'articles varient d'elles-mêmes selon le slug.
 
 ## Ce qui reste à faire
 
@@ -378,8 +397,8 @@ fichiers).
   déplacer vers du stockage objet.
 - Mesure réelle de la disponibilité des services : le champ est aujourd'hui un
   texte libre saisi à la main.
-- Images d'illustration des articles et des pages, aujourd'hui remplacées par
-  des aplats rayés.
+- Une passe responsive sur les pages : seule la barre de navigation s'adapte
+  aujourd'hui aux petits écrans, le reste est en largeur fixe.
 - Aucun test automatisé.
 - Les onglets *Notifications* des paramètres restent des interrupteurs sans
   effet.

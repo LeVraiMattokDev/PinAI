@@ -2,7 +2,8 @@
 
 import { useState } from "react";
 import { HLink } from "@/components/ui/interactive";
-import { c, f, hatch } from "@/lib/theme";
+import { ArticleCover } from "@/components/ui/illustrations";
+import { c, f } from "@/lib/theme";
 
 
 export type BlogEntry = {
@@ -140,25 +141,13 @@ export function BlogView({ posts: all }: { posts: BlogEntry[] }) {
           <div
             style={{
               minHeight: 280,
-              background: hatch(10),
               borderLeft: `2px solid ${c.ink}`,
               display: "flex",
-              alignItems: "flex-end",
-              padding: 14,
+              alignItems: "center",
+              overflow: "hidden",
             }}
           >
-            <span
-              style={{
-                fontFamily: f.mono,
-                fontSize: 11,
-                padding: "4px 9px",
-                background: c.card,
-                border: `1.5px solid ${c.ink}`,
-                borderRadius: 6,
-              }}
-            >
-              illustration — article à la une
-            </span>
+            <ArticleCover seed={featured.slug} />
           </div>
         </HLink>
       </section>
@@ -196,12 +185,13 @@ export function BlogView({ posts: all }: { posts: BlogEntry[] }) {
           >
             <div
               style={{
-                height: 130,
                 border: `1.5px solid ${c.ink}`,
                 borderRadius: 10,
-                background: hatch(9),
+                overflow: "hidden",
               }}
-            />
+            >
+              <ArticleCover seed={p.slug} />
+            </div>
             <span
               style={{ fontFamily: f.mono, fontSize: 11.5, color: c.accent }}
             >
