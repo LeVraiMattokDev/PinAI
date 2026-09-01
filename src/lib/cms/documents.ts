@@ -373,7 +373,7 @@ const contact: DocSpec = {
     address: [
       "PinAI by PinStudio",
       "Route de la Crête Blanche 28A",
-      "[À COMPLÉTER : NPA et localité]",
+      "3977 Granges",
       "Suisse",
     ],
   },

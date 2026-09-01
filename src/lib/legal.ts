@@ -159,7 +159,7 @@ export const DOCS: Record<string, LegalDoc> = {
         h: "Éditeur",
         paras: [
           `PinStudio, association de droit suisse au sens des articles 60 et suivants du Code civil.`,
-          `Adresse : Route de la Crête Blanche 28A, [À COMPLÉTER : NPA et localité], Suisse`,
+          `Adresse : Route de la Crête Blanche 28A, 3977 Granges, Suisse`,
           `Numéro IDE : ${TODO("CHE-… si l'association en possède un, sinon supprimer cette ligne")}`,
         ],
         list: null,
