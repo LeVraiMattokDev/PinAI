@@ -366,7 +366,7 @@ export default async function StatutPage() {
         <p style={{ margin: "6px 0 0", fontSize: 14, color: c.faint }}>
           Pour être prévenu des incidents en cours, écrivez-nous à{" "}
           <Link href="/contact" style={{ color: c.accent }}>
-            statut@pinstudio.ch
+            contact@pinstudio.ch
           </Link>
           .
         </p>

@@ -334,7 +334,7 @@ const contact: DocSpec = {
     title: "Écrivez-nous",
     intro:
       "Deux personnes lisent cette boîte. Réponse sous un jour ouvré en moyenne, deux au plus fort de la semaine.",
-    email: "bonjour@pinstudio.ch",
+    email: "contact@pinstudio.ch",
     subjects: [
       {
         label: "Aide à l'utilisation",
@@ -372,7 +372,8 @@ const contact: DocSpec = {
     ],
     address: [
       "PinAI by PinStudio",
-      "[À COMPLÉTER : adresse de l'association]",
+      "Route de la Crête Blanche 28A",
+      "[À COMPLÉTER : NPA et localité]",
       "Suisse",
     ],
   },

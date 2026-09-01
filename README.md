@@ -149,6 +149,7 @@ achetable.
 | `npm run db:push`   | Applique le schéma Prisma à la base      |
 | `npm run db:seed`   | Crée les trois forfaits d'origine        |
 | `npm run db:studio` | Explorateur de base Prisma              |
+| `npm run apercu`    | Refait la capture de la page d'accueil  |
 | `npm run admin:grant -- <e-mail>` | Donne le rôle administrateur |
 
 ## Comment ça marche
@@ -255,6 +256,9 @@ du chat et dans les paramètres pour les comptes administrateurs.
 - **Statut** — état de chaque service, déclaration d'incidents et
   communications horodatées. La page publique et la pastille du pied de page
   suivent.
+- **Statistiques** — inscriptions, comptes actifs, retours un autre jour,
+  conversations, messages, usage de la réflexion approfondie, des images et de
+  la mémoire, plus trente jours d'activité et la répartition par assistant.
 - **Assistants** — les noms proposés dans le chat, leur modèle, leurs prompts
   et les forfaits qui y donnent droit.
 - **Contenu** — les textes de toutes les pages publiques, et les prompts du
@@ -386,6 +390,11 @@ fichiers).
   maquette ne sont pas reprises, faute de données historiques.
 - **Blog** : les six billets secondaires réutilisent le corps de l'article à la
   une, seule vraie rédaction fournie par les maquettes.
+- **Capture de l'accueil** : `public/apercu-chat.png` sort de la page
+  `/apercu`, qui remplit le véritable écran de conversation d'un échange
+  fictif. `npm run build && npm run apercu` la refait — sur le serveur de
+  production, sinon le badge de `next dev` se pose sur l'avatar. L'accueil
+  montre donc l'interface réelle, et suit ses évolutions.
 - **Illustrations** : dessinées en SVG dans `components/ui/illustrations.tsx`,
   au lieu des captures des maquettes. Aucun fichier à charger, et les
   couvertures d'articles varient d'elles-mêmes selon le slug.

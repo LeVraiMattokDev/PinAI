@@ -177,7 +177,7 @@ export function LegalView({
                 href="/contact"
                 style={{ color: c.ink, fontWeight: 600 }}
               >
-                legal@pinstudio.ch
+                contact@pinstudio.ch
               </Link>
               . Nous répondons sous cinq jours ouvrés.
             </p>

@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { SiteShell } from "@/components/site/SiteShell";
 import { HLink } from "@/components/ui/interactive";
-import { ChatIllustration } from "@/components/ui/illustrations";
+import Image from "next/image";
 import { getDoc } from "@/lib/cms/content";
 import { c, f } from "@/lib/theme";
 
@@ -125,7 +125,23 @@ export default async function LandingPage() {
             padding: 20,
           }}
         >
-          <ChatIllustration ariaLabel={d.captionLabel} />
+          {/* Capture de l'écran de conversation, refaite par `npm run apercu`
+              depuis /apercu : c'est la vraie interface, pas une maquette. */}
+          <Image
+            src="/apercu-chat.png"
+            alt={d.captionLabel}
+            width={2800}
+            height={1760}
+            priority
+            sizes="(max-width: 1160px) 100vw, 1040px"
+            style={{
+              display: "block",
+              width: "100%",
+              height: "auto",
+              border: `1.5px solid ${c.ink}`,
+              borderRadius: 10,
+            }}
+          />
         </div>
       </section>
 

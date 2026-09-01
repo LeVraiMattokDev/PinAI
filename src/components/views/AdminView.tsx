@@ -10,6 +10,7 @@ import {
 } from "@/components/admin/PersonasPanel";
 import { PlansPanel } from "@/components/admin/PlansPanel";
 import { PostsPanel, type AdminPost } from "@/components/admin/PostsPanel";
+import { StatsPanel } from "@/components/admin/StatsPanel";
 import { StatusPanel } from "@/components/admin/StatusPanel";
 import { UsersPanel } from "@/components/admin/UsersPanel";
 import type {
@@ -20,6 +21,7 @@ import type {
 } from "@/components/admin/types";
 import { HButton } from "@/components/ui/interactive";
 import { LogoMark } from "@/components/ui/Logo";
+import type { SiteStats } from "@/lib/admin/stats";
 import { c, f, line } from "@/lib/theme";
 
 /**
@@ -43,6 +45,7 @@ type Props = {
   admin: { name: string | null; email: string };
   kpis: Kpis;
   chart: { label: string; chat: number; internal: number }[];
+  stats: SiteStats;
   plans: AdminPlan[];
   withoutPlan: number;
   users: AdminUser[];
@@ -60,6 +63,12 @@ const NAV = [
     label: "Vue d'ensemble",
     title: "Vue d'ensemble",
     sub: "Activité du service et répartition des forfaits",
+  },
+  {
+    key: "stats",
+    label: "Statistiques",
+    title: "Statistiques",
+    sub: "Inscriptions, conversations, messages et usage des fonctions",
   },
   {
     key: "users",
@@ -664,6 +673,8 @@ export function AdminView(props: Props) {
               </div>
             </>
           ) : null}
+
+          {page === "stats" ? <StatsPanel stats={props.stats} /> : null}
 
           {page === "users" ? (
             <UsersPanel

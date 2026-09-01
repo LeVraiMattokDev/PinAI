@@ -32,7 +32,7 @@ export const DOCS: Record<string, LegalDoc> = {
       {
         h: "Qui traite vos données",
         paras: [
-          `PinAI est un service de l'association PinStudio (pinstudio.ch), accessible à l'adresse ai.pinstudio.ch. Pour toute question relative à vos données : ${TODO("adresse e-mail de contact")}.`,
+          `PinAI est un service de l'association PinStudio (pinstudio.ch), accessible à l'adresse ai.pinstudio.ch. Pour toute question relative à vos données : contact@pinstudio.ch.`,
         ],
         list: null,
       },
@@ -159,7 +159,7 @@ export const DOCS: Record<string, LegalDoc> = {
         h: "Éditeur",
         paras: [
           `PinStudio, association de droit suisse au sens des articles 60 et suivants du Code civil.`,
-          `Adresse : ${TODO("adresse postale de l'association")}`,
+          `Adresse : Route de la Crête Blanche 28A, [À COMPLÉTER : NPA et localité], Suisse`,
           `Numéro IDE : ${TODO("CHE-… si l'association en possède un, sinon supprimer cette ligne")}`,
         ],
         list: null,
@@ -169,7 +169,7 @@ export const DOCS: Record<string, LegalDoc> = {
         paras: [
           `Site de l'association : pinstudio.ch — Service : ai.pinstudio.ch`,
           `Responsable de la publication : ${TODO("nom")}`,
-          `Contact général : ${TODO("adresse e-mail")} — Questions juridiques : ${TODO("adresse e-mail")}`,
+          `Contact : contact@pinstudio.ch — Les messages automatiques du service sont envoyés depuis noreply@pinstudio.ch, adresse qui ne reçoit pas de réponse.`,
         ],
         list: null,
       },

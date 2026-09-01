@@ -15,7 +15,7 @@ const HOST = process.env.SMTP_HOST ?? "mail.smtp2go.com";
 const PORT = Number(process.env.SMTP_PORT ?? 2525);
 const USER = process.env.SMTP_USER;
 const PASS = process.env.SMTP_PASSWORD;
-const FROM = process.env.SMTP_FROM ?? "PinAI <no-reply@ai.pinstudio.ch>";
+const FROM = process.env.SMTP_FROM ?? "PinAI <noreply@pinstudio.ch>";
 
 export const mailEnabled = Boolean(USER && PASS);
 
