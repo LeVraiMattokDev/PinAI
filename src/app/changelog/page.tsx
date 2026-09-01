@@ -48,26 +48,26 @@ const RELEASES: Release[] = [
     date: "12 août 2026",
     title: "Réflexion approfondie",
     intro:
-      "Un second mode de réponse qui relit l'ensemble du tableau avant de répondre. Plus lent de quelques secondes, nettement plus précis sur les tableaux de plus de 200 pins.",
+      "Un second mode de réponse qui reprend la question dans son ensemble avant d'écrire. Plus lent de quelques secondes, nettement plus utile sur les demandes ambiguës.",
     media: "aperçu — bascule dans la zone de saisie",
     items: [
       ["NOUVEAU", "Bascule « réflexion approfondie » dans la zone de saisie."],
       ["NOUVEAU", "Le raisonnement est affiché au-dessus de la réponse, repliable."],
       [
         "AMÉLIORÉ",
-        "Les sources citées renvoient maintenant directement au pin concerné.",
+        "Le raisonnement s'affiche au fil de l'écriture, sans attendre la fin.",
       ],
     ],
   },
   {
     version: "v2.3.2",
     date: "29 juillet 2026",
-    title: "Blocs de code et exports",
+    title: "Blocs de code",
     intro:
-      "Les réponses techniques sont désormais formatées avec coloration syntaxique, et les tableaux peuvent sortir en CSV comme en Markdown.",
+      "Les réponses techniques sont désormais formatées avec coloration syntaxique, et chaque bloc se copie en un clic.",
     media: null,
     items: [
-      ["NOUVEAU", "Export CSV et Markdown depuis le menu d'un tableau."],
+      ["NOUVEAU", "Bouton « Copier » sur chaque bloc de code."],
       [
         "AMÉLIORÉ",
         "Coloration syntaxique pour JavaScript, Python, JSON et SQL.",
@@ -80,7 +80,7 @@ const RELEASES: Release[] = [
     date: "8 juillet 2026",
     title: "Images dans le fil",
     intro:
-      "Vous pouvez joindre une capture ou une image à un message, et PinAI la lit au même titre qu'un pin.",
+      "Vous pouvez joindre jusqu'à quatre images à un message, et PinAI les lit pour en parler avec vous.",
     media: null,
     items: [
       [

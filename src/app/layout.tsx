@@ -26,11 +26,11 @@ const jetbrainsMono = JetBrains_Mono({
 
 export const metadata: Metadata = {
   title: {
-    default: "PinAI — Assistant IA pour vos tableaux et vos pins",
+    default: "PinAI — L'assistant qui se souvient de vous",
     template: "%s · PinAI",
   },
   description:
-    "PinAI lit vos tableaux, regroupe vos pins par thème et répond à vos questions dans une conversation.",
+    "PinAI retient ce que vous lui dites d'une conversation à l'autre : vos préférences, votre métier, vos contraintes. Vous ne réexpliquez pas votre contexte à chaque fois.",
 };
 
 export default function RootLayout({

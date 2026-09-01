@@ -22,25 +22,25 @@ export const DOCS: Record<string, LegalDoc> = {
       {
         h: "Ce que nous collectons",
         paras: [
-          "PinAI collecte trois catégories de données : les informations de compte que vous nous donnez, le contenu des tableaux que vous connectez, et des données d'usage techniques nécessaires au fonctionnement du service.",
+          "PinAI collecte trois catégories de données : les informations de compte que vous nous donnez, le contenu de vos conversations, et des données d'usage techniques nécessaires au fonctionnement du service.",
         ],
         list: [
           "Compte : adresse e-mail, nom affiché, langue, moyen de paiement (traité par notre prestataire, jamais stocké chez nous).",
-          "Contenu : pins, légendes, images et conversations liées aux tableaux que vous connectez.",
+          "Contenu : vos messages, les images que vous y joignez, les réponses de l'assistant, et les notes de mémoire qu'il en tire.",
           "Usage : horodatage des requêtes, volume consommé, journaux d'erreur conservés 30 jours.",
         ],
       },
       {
         h: "Ce que nous n'en faisons pas",
         paras: [
-          "Vos tableaux ne servent pas à entraîner de modèle, ni le nôtre ni celui d'un tiers. Nous ne vendons ni ne louons aucune donnée personnelle, et nous n'affichons pas de publicité.",
+          "Vos conversations ne servent pas à entraîner de modèle, ni le nôtre ni celui d'un tiers. Nous ne vendons ni ne louons aucune donnée personnelle, et nous n'affichons pas de publicité.",
         ],
         list: null,
       },
       {
         h: "Durée de conservation",
         paras: [
-          "Un tableau déconnecté est retiré de l'index sous 24 heures et supprimé définitivement sous 30 jours. La suppression d'un compte entraîne l'effacement de l'ensemble des contenus associés sous 30 jours, hors obligations comptables légales portant sur les factures.",
+          "Une conversation supprimée l'est immédiatement et définitivement, ses messages avec. Il en va de même des notes de mémoire, effaçables une par une ou d'un bloc. La suppression d'un compte entraîne l'effacement de l'ensemble des contenus associés, hors obligations comptables légales portant sur les factures.",
         ],
         list: null,
       },
@@ -83,7 +83,7 @@ export const DOCS: Record<string, LegalDoc> = {
           "Le compte est personnel. Le partage d'identifiants entre plusieurs personnes est réservé au forfait Studio, dans la limite du nombre de sièges souscrits.",
         ],
         list: [
-          "Vous êtes responsable du contenu des tableaux que vous connectez et devez disposer des droits nécessaires.",
+          "Vous êtes responsable de ce que vous transmettez à l'assistant, textes comme images, et devez disposer des droits nécessaires.",
           "Le contournement des limites de quota par des moyens automatisés entraîne la suspension du compte.",
           "Le service ne doit pas être utilisé pour produire des contenus illicites ou portant atteinte aux droits de tiers.",
         ],
@@ -179,7 +179,7 @@ export const DOCS: Record<string, LegalDoc> = {
       {
         h: "Support et facturation",
         paras: [
-          "Ces prestataires accèdent uniquement aux données de compte, jamais au contenu des tableaux.",
+          "Ces prestataires accèdent uniquement aux données de compte, jamais au contenu des conversations.",
         ],
         list: [
           "Stripe Payments Europe (Irlande) — paiements et factures.",

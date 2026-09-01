@@ -230,7 +230,9 @@ function PlanForm({
             )
           }
           rows={5}
-          placeholder={"10 tableaux connectés\nRéflexion approfondie incluse"}
+          placeholder={
+            "Environ 1 500 messages par mois\nRéflexion approfondie incluse"
+          }
           style={{ ...field, lineHeight: 1.6, resize: "vertical" }}
         />
       </Field>

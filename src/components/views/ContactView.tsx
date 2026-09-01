@@ -10,7 +10,7 @@ const SUBJECTS = [
   {
     key: "support",
     label: "Aide à l'utilisation",
-    ph: "Décrivez ce que vous tentez de faire et ce qui bloque. Le nom du tableau concerné nous aide beaucoup.",
+    ph: "Décrivez ce que vous tentez de faire et ce qui bloque. La date et l'heure de la conversation concernée nous aident beaucoup.",
   },
   {
     key: "billing",
@@ -20,7 +20,7 @@ const SUBJECTS = [
   {
     key: "studio",
     label: "Forfait Studio",
-    ph: "Combien de personnes dans l'équipe, et combien de tableaux partagés ?",
+    ph: "Combien de personnes dans l'équipe, et pour quel usage ?",
   },
   { key: "press", label: "Presse", ph: "Votre média, votre sujet et votre échéance." },
 ];

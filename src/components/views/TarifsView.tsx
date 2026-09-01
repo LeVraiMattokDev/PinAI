@@ -8,30 +8,30 @@ import { c, f, line } from "@/lib/theme";
 const HEAD = ["", "Découverte", "Atelier", "Studio"];
 
 const ROWS = [
-  ["Messages rapides / mois", "50", "≈ 1 500", "Illimités"],
+  ["Messages / mois", "50", "≈ 1 500", "Illimités"],
   ["Réflexion approfondie", "—", "Incluse", "Incluse"],
-  ["Tableaux connectés", "1", "10", "Illimités"],
-  ["Historique", "7 jours", "Illimité", "Illimité"],
-  ["Exports CSV / Markdown", "—", "Oui", "Oui"],
+  ["Mémoire persistante", "Oui", "Oui", "Oui"],
+  ["Lecture d'images", "—", "Oui", "Oui"],
+  ["Historique des conversations", "7 jours", "Illimité", "Illimité"],
   ["Accès API", "—", "—", "Oui"],
 ];
 
 const FAQ = [
   {
     q: "Que se passe-t-il quand j'atteins 100 % ?",
-    a: "Les réponses rapides continuent en file d'attente ralentie jusqu'au renouvellement. Rien n'est facturé en plus sans que vous l'ayez demandé.",
+    a: "Le compteur est affiché mais rien n'est bloqué pour l'instant, et rien n'est facturé en plus sans que vous l'ayez demandé.",
   },
   {
-    q: "Mes pins servent-ils à entraîner un modèle ?",
-    a: "Non. Vos tableaux sont utilisés uniquement pour répondre à vos questions et sont supprimés de l'index dès que vous les déconnectez.",
+    q: "Mes conversations servent-elles à entraîner un modèle ?",
+    a: "Non. Elles servent uniquement à vous répondre, et disparaissent avec votre compte si vous le supprimez.",
+  },
+  {
+    q: "Que retient exactement PinAI de moi ?",
+    a: "Des notes courtes sur ce qui reste vrai : votre langue, votre métier, vos préférences de réponse. La liste est consultable dans le panneau « Mémoire », chaque note se corrige ou se supprime, et l'ensemble se coupe d'un interrupteur.",
   },
   {
     q: "Puis-je changer de forfait en cours de mois ?",
     a: "Oui, dans les deux sens. La différence est calculée au prorata sur la période restante.",
-  },
-  {
-    q: "Y a-t-il un tarif pour les associations et les écoles ?",
-    a: "Le forfait Studio est à moitié prix sur demande, sur présentation d'un justificatif.",
   },
 ];
 
@@ -102,8 +102,8 @@ export function TarifsView({ plans }: { plans: PublicPlan[] }) {
           }}
         >
           Le quota s&apos;exprime en pourcentage d&apos;usage mensuel, visible en
-          permanence dans l&apos;app. Changement de forfait ou résiliation à tout
-          moment.
+          permanence dans l&apos;app. La mémoire est incluse partout, y compris
+          sur l&apos;offre gratuite.
         </p>
         {hasYearly ? (
           <div

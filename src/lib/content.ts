@@ -1,9 +1,9 @@
 /**
- * Contenu éditorial du blog, repris des maquettes.
+ * Contenu éditorial du blog.
  *
- * Les maquettes ne fournissent qu'un seul corps d'article (celui de l'article
- * à la une). Les six autres billets réutilisent ce corps de démonstration en
- * attendant du vrai contenu : seuls le titre, le tag et la date changent.
+ * Un seul corps d'article est rédigé pour l'instant : les six billets
+ * secondaires le réutilisent en attendant du vrai contenu, seuls le titre, le
+ * tag et la date changent.
  */
 
 export type BlockKind = "h" | "p" | "quote";
@@ -22,12 +22,12 @@ export type Post = {
 
 export const POSTS: Post[] = [
   {
-    slug: "ranger-nest-pas-trier",
+    slug: "ce-quun-assistant-devrait-retenir",
     tag: "Méthode",
     title:
-      "Ranger n'est pas trier : ce que l'IA change vraiment à un tableau de 400 pins",
+      "Ce qu'un assistant devrait retenir de vous — et tout ce qu'il ne devrait pas",
     excerpt:
-      "On a suivi douze utilisateurs pendant six semaines. Le gain de temps n'est pas là où on l'attendait — il vient du moment où l'on cherche, pas de celui où l'on range.",
+      "On a laissé douze personnes utiliser un assistant à mémoire pendant six semaines. Le problème n'est jamais qu'il oublie : c'est qu'il retient les mauvaises choses.",
     meta: "28 août 2026 · Camille Moreau · 12 min",
     author: "Camille Moreau",
     date: "28 août 2026",
@@ -35,22 +35,22 @@ export const POSTS: Post[] = [
     featured: true,
   },
   {
-    slug: "cinq-groupes-maximum",
+    slug: "trois-notes-suffisent",
     tag: "Méthode",
-    title: "Cinq groupes maximum, et pourquoi",
+    title: "Trois notes suffisent le plus souvent",
     excerpt:
-      "Au-delà de cinq thèmes, un tableau devient plus long à parcourir qu'avant le regroupement. Petite démonstration chiffrée.",
+      "Au-delà d'une poignée de faits durables, la mémoire d'un assistant devient du bruit qui dilue la question posée. Petite démonstration chiffrée.",
     meta: "24 août 2026 · 6 min",
     author: "Camille Moreau",
     date: "24 août 2026",
     readingTime: "6 min de lecture",
   },
   {
-    slug: "lire-une-image-de-pin",
+    slug: "pourquoi-il-ne-dit-jamais-je-me-souviens",
     tag: "Coulisses",
-    title: "Comment PinAI lit une image de pin",
+    title: "Pourquoi PinAI ne dit jamais « je me souviens que »",
     excerpt:
-      "Légende, texte incrusté, couleurs dominantes : l'ordre dans lequel on regarde compte plus que le modèle utilisé.",
+      "Un assistant qui annonce ce qu'il a retenu passe son temps à se justifier au lieu de répondre. Le naturel s'obtient par une consigne, pas par un réglage.",
     meta: "12 août 2026 · 9 min",
     author: "Camille Moreau",
     date: "12 août 2026",
@@ -61,7 +61,7 @@ export const POSTS: Post[] = [
     tag: "Produit",
     title: "La réflexion approfondie, mode d'emploi",
     excerpt:
-      "Quand elle vaut les huit secondes d'attente, et quand la réponse rapide suffit largement.",
+      "Quand elle vaut les quelques secondes d'attente, et quand la réponse immédiate suffit largement.",
     meta: "30 juillet 2026 · 4 min",
     author: "Camille Moreau",
     date: "30 juillet 2026",
@@ -70,9 +70,9 @@ export const POSTS: Post[] = [
   {
     slug: "ce-que-nous-ne-faisons-pas",
     tag: "Confidentialité",
-    title: "Ce que nous ne faisons pas de vos pins",
+    title: "Ce que nous ne faisons pas de vos conversations",
     excerpt:
-      "Pas d'entraînement, pas de revente, suppression à la déconnexion. Le détail des flux de données.",
+      "Pas d'entraînement, pas de revente, suppression avec le compte. Le détail des flux de données, prestataire par prestataire.",
     meta: "18 juillet 2026 · 7 min",
     author: "Camille Moreau",
     date: "18 juillet 2026",
@@ -113,47 +113,47 @@ export const TAGS = [
 
 /** Chapô affiché en gros sous l'image d'ouverture. */
 export const ARTICLE_LEAD =
-  "On a suivi douze utilisateurs pendant six semaines, avec des tableaux de 80 à 900 pins. Le gain de temps n'est pas là où on l'attendait.";
+  "On a suivi douze personnes pendant six semaines, avec un assistant qui retenait ce qu'elles lui disaient. Le problème n'a jamais été l'oubli.";
 
 /** Corps de démonstration, commun à tous les billets pour l'instant. */
 export const ARTICLE_BODY: [BlockKind, string][] = [
-  ["h", "Le tri prend du temps, la recherche en prend plus"],
+  ["h", "Retenir trop est pire que ne rien retenir"],
   [
     "p",
-    "Les douze participants passaient en moyenne onze minutes par semaine à réorganiser leurs tableaux, et trente-quatre minutes à y chercher un pin précis. La deuxième activité est celle qui les agaçait, mais c'est la première qu'ils citaient spontanément quand on leur demandait ce qui leur coûtait du temps.",
+    "Nos douze participants ont produit en moyenne quarante et une notes de mémoire en six semaines. Passé la trentième, la moitié d'entre eux ont trouvé les réponses « moins pertinentes qu'au début » — alors que le modèle, lui, n'avait pas changé.",
   ],
   [
     "p",
-    "En regroupant automatiquement les pins par thème, on a réduit le temps de rangement de moitié. Le temps de recherche, lui, a baissé de 70 %. Ce n'est pas le rangement qui compte, c'est ce qu'il permet ensuite.",
+    "L'explication tient en une phrase : chaque note consomme de l'attention. Un assistant à qui l'on rappelle quarante faits avant chaque question répond à la moyenne de ces quarante faits, pas à la question posée.",
   ],
-  ["h", "Un découpage utile tient en cinq groupes"],
+  ["h", "Un fait durable n'est pas un fait récent"],
   [
     "p",
-    "Nous avons testé des découpages en trois, cinq, huit et douze groupes sur les mêmes tableaux. Au-delà de cinq, les participants relisaient les titres de groupes comme ils relisaient les pins : le regroupement cessait d'être un raccourci pour devenir une deuxième liste à parcourir.",
+    "La tentation est de retenir ce qui vient d'être dit. C'est l'inverse qu'il faut faire : « je suis pressé aujourd'hui » ne vaut rien la semaine suivante, tandis que « je travaille en français et je préfère les réponses courtes » vaut des mois.",
   ],
   [
     "quote",
-    "« Douze catégories, c'est comme si on m'avait rendu mon tableau en plus petit. »",
+    "« Il avait retenu que je préparais une présentation. Trois semaines plus tard, il me parlait encore de slides. »",
   ],
   [
     "p",
-    "PinAI propose donc trois à cinq groupes par défaut, quelle que soit la taille du tableau, et laisse subdiviser à la demande. Sur un tableau de 900 pins, la subdivision est demandée dans un cas sur trois seulement.",
+    "PinAI n'enregistre donc qu'une chose : ce qui a des chances d'être encore vrai dans un mois. Préférences de forme, contexte professionnel, contraintes explicites. Le reste appartient à la conversation en cours, et y reste.",
   ],
-  ["h", "La validation manuelle n'est pas une friction"],
+  ["h", "La liste doit être lisible, et corrigeable"],
   [
     "p",
-    "Nous craignions que l'écran de prévisualisation soit perçu comme une étape de trop. C'est l'inverse : les participants l'ont décrit comme le moment où ils comprennent la logique proposée, et neuf sur douze ont modifié au moins un titre de groupe avant d'appliquer.",
+    "Nous craignions que le panneau « Mémoire » soit une curiosité qu'on ouvre une fois. Neuf participants sur douze y sont revenus, et sept ont corrigé au moins une note eux-mêmes — le plus souvent pour préciser, rarement pour supprimer.",
   ],
   [
     "p",
-    "Nous avons donc renoncé à l'application automatique, y compris comme option. Une proposition qu'on relit vaut mieux qu'un rangement qu'on subit.",
+    "C'est l'argument qui a emporté la décision de tout afficher en clair, en toutes lettres, plutôt que de résumer. Une mémoire qu'on peut relire est une mémoire qu'on accepte.",
   ],
 ];
 
 export const ARTICLE_TOC = [
-  "Le tri prend du temps",
-  "Cinq groupes maximum",
-  "La validation manuelle",
+  "Retenir trop est pire",
+  "Durable, pas récent",
+  "Une liste corrigeable",
   "Méthodologie",
 ];
 

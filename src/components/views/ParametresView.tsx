@@ -11,9 +11,8 @@ import { c, f, line } from "@/lib/theme";
 /**
  * Paramètres du compte, portés depuis PinAI Parametres.dc.html.
  *
- * La maquette contenait une branche « Tableaux » sans onglet correspondant :
- * elle n'est pas reprise. L'onglet « Mémoire » est un ajout : il donne accès
- * à ce que PinAI retient de l'utilisateur, comme l'exige la fiche produit.
+ * L'onglet « Mémoire » est un ajout aux maquettes : il donne accès à ce que
+ * PinAI retient de l'utilisateur, et permet de l'effacer.
  */
 
 export type SettingsMemory = {
@@ -116,7 +115,7 @@ const BLOCKS: Record<TabKey, Block[]> = {
           kind: "toggle",
           toggle: "improve",
           label: "Autoriser l'analyse anonyme des usages",
-          hint: "Statistiques agrégées, jamais le contenu des pins",
+          hint: "Statistiques agrégées, jamais le contenu des conversations",
         },
         {
           kind: "action",
@@ -1061,8 +1060,8 @@ export function ParametresView(props: Props) {
                       textWrap: "pretty",
                     }}
                   >
-                    Vos tableaux sont désindexés sous 24 h et tout est effacé
-                    sous 30 jours. Action irréversible.
+                    Conversations, messages et mémoire sont effacés
+                    immédiatement. Action irréversible.
                   </span>
                 </div>
                 <HButton

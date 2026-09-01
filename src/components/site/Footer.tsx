@@ -73,7 +73,8 @@ export function Footer() {
               maxWidth: "30ch",
             }}
           >
-            Assistant IA pour vos tableaux et vos pins. Fait à Lausanne.
+            L&apos;assistant de conversation qui se souvient de vous. Fait à
+            Lausanne.
           </p>
           <Link
             href="/statut"

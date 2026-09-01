@@ -29,7 +29,7 @@ const SERVICES = [
     bars: bars({ 22: WARN }),
   },
   {
-    name: "Indexation des tableaux",
+    name: "Génération des réponses",
     label: "Opérationnel",
     color: c.greenText,
     uptime: "99,81 %",
@@ -43,7 +43,7 @@ const SERVICES = [
     bars: bars({ 47: WARN }),
   },
   {
-    name: "Exports et téléchargements",
+    name: "Mémoire",
     label: "Opérationnel",
     color: c.greenText,
     uptime: "100 %",
@@ -66,17 +66,17 @@ const INCIDENTS = [
     severity: "Dégradé",
     bg: c.amberBg,
     fg: c.ink,
-    title: "Indexation ralentie sur les grands tableaux",
+    title: "Réponses ralenties en réflexion approfondie",
     date: "14 août 2026",
     updates: [
-      { t: "16:42", text: "Rétabli. Les tableaux en attente ont tous été indexés." },
+      { t: "16:42", text: "Rétabli. Les réponses en attente sont toutes parties." },
       {
         t: "15:10",
         text: "Cause identifiée : une file de traitement saturée après la mise à jour v2.4.0. Reprise progressive.",
       },
       {
         t: "14:35",
-        text: "Nous constatons des délais d'indexation supérieurs à dix minutes sur les tableaux de plus de 500 pins.",
+        text: "Nous constatons des délais supérieurs à une minute sur les messages envoyés en réflexion approfondie.",
       },
     ],
   },

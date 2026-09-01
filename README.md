@@ -1,6 +1,6 @@
 # PinAI
 
-Assistant IA pour vos tableaux et vos pins — application Next.js (App Router).
+Assistant de conversation avec mémoire persistante — application Next.js (App Router).
 
 Le design vient du projet Claude Design
 [`72b6c003-c337-4139-8cf3-4ae68a2ba5a0`](https://claude.ai/design/p/72b6c003-c337-4139-8cf3-4ae68a2ba5a0)

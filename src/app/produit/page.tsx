@@ -9,60 +9,60 @@ export const metadata: Metadata = { title: "Produit" };
 const BLOCKS = [
   {
     n: "01",
-    title: "Regroupement par thème",
+    title: "Une mémoire que vous contrôlez",
     textOrder: 1,
     mediaOrder: 2,
-    body: "PinAI parcourt un tableau et propose un découpage en trois à cinq groupes, avec un titre pour chacun. Rien n'est appliqué avant votre validation.",
+    body: "Au fil des échanges, PinAI note ce qui reste vrai : votre langue, votre métier, vos outils, la longueur de réponse que vous préférez. Il s'en sert sans jamais vous le rappeler.",
     items: [
-      "Prévisualisation avant application",
-      "Renommage et fusion des groupes",
-      "Historique des découpages précédents",
+      "Panneau « Mémoire » : ce qu'il retient, en toutes lettres",
+      "Chaque note se corrige ou se supprime",
+      "Un interrupteur pour tout couper",
     ],
-    media: "aperçu — regroupement d'un tableau de 40 pins",
+    media: "aperçu — le panneau Mémoire",
   },
   {
     n: "02",
-    title: "Réponses ancrées dans vos pins",
+    title: "Deux vitesses de réponse",
     textOrder: 2,
     mediaOrder: 1,
-    body: "Chaque réponse cite les pins sur lesquels elle s'appuie. Le mode réflexion approfondie prend quelques secondes de plus pour relire l'ensemble du tableau avant de répondre.",
+    body: "Par défaut, la réponse arrive au fil de l'écriture. La réflexion approfondie prend quelques secondes de plus pour reprendre la question dans son ensemble, et montre son raisonnement.",
     items: [
-      "Sources citées sous chaque réponse",
-      "Deux vitesses : rapide ou approfondie",
-      "Images uploadées lues dans le fil",
+      "Réponse streamée, lisible dès le premier mot",
+      "Raisonnement affiché au-dessus de la réponse",
+      "Bascule dans la zone de saisie, message par message",
     ],
-    media: "aperçu — réponse avec sources citées",
+    media: "aperçu — réflexion approfondie",
   },
   {
     n: "03",
-    title: "Code, exports, API",
+    title: "Images et code",
     textOrder: 1,
     mediaOrder: 2,
-    body: "Pour les usages plus techniques, PinAI répond avec des blocs de code prêts à copier et laisse sortir vos données quand vous le souhaitez.",
+    body: "Joignez une capture d'écran, une photo, un schéma : PinAI les lit et en parle. Pour les questions techniques, il répond en blocs de code colorés.",
     items: [
+      "Jusqu'à quatre images par message",
       "Coloration syntaxique et copie en un clic",
-      "Exports CSV et Markdown",
-      "API REST sur le forfait Studio",
+      "Historique conservé, conversation par conversation",
     ],
-    media: "aperçu — bloc de code et export",
+    media: "aperçu — une image commentée dans le fil",
   },
 ];
 
 const STEPS = [
   {
     n: "01",
-    title: "Connectez un tableau",
-    body: "Un lien suffit. PinAI n'indexe que les tableaux que vous ajoutez, et vous pouvez les retirer à tout moment.",
+    title: "Créez un compte",
+    body: "Une adresse et un mot de passe. Pas de carte bancaire, et les cinquante premiers messages sont offerts.",
   },
   {
     n: "02",
     title: "Posez votre question",
-    body: "En langage courant. Le mode réflexion approfondie prend quelques secondes de plus quand la demande le mérite.",
+    body: "En langage courant. Activez la réflexion approfondie quand la demande le mérite, joignez une image si elle aide.",
   },
   {
     n: "03",
-    title: "Appliquez ou exportez",
-    body: "Chaque proposition est prévisualisée avant d'être appliquée au tableau, ou exportée si vous préférez travailler ailleurs.",
+    title: "Revenez plus tard",
+    body: "C'est là que ça se joue : PinAI a retenu ce qui comptait, vous reprenez la conversation sans réexpliquer votre contexte.",
   },
 ];
 
@@ -94,7 +94,7 @@ export default function ProduitPage() {
             textWrap: "balance",
           }}
         >
-          Une conversation qui connaît vos tableaux
+          Une conversation qui vous connaît
         </h1>
         <p
           style={{
@@ -105,9 +105,9 @@ export default function ProduitPage() {
             textWrap: "pretty",
           }}
         >
-          PinAI travaille sur les pins que vous lui confiez : il les lit, les
-          regroupe, les résume et vous rend la main à chaque étape. Voici ce que
-          ça donne concrètement.
+          Un assistant de conversation ordinaire oublie tout entre deux
+          sessions. PinAI retient ce qui reste vrai de vous, et vous laisse
+          décider de ce qu&apos;il garde. Voici ce que ça donne concrètement.
         </p>
       </section>
 
@@ -218,7 +218,7 @@ export default function ProduitPage() {
               Comment ça marche
             </h2>
             <p style={{ margin: 0, color: c.muted, textWrap: "pretty" }}>
-              Trois étapes, une dizaine de minutes pour le premier tableau.
+              Trois étapes, dont une qui se joue la semaine suivante.
             </p>
           </div>
           <div style={{ display: "flex", flexDirection: "column" }}>
@@ -296,7 +296,7 @@ export default function ProduitPage() {
             textWrap: "balance",
           }}
         >
-          Essayez sur un tableau, ça prend dix minutes
+          Posez-lui une question, ça prend deux minutes
         </h2>
         <div style={{ display: "flex", gap: 12, marginTop: 6 }}>
           <HLink

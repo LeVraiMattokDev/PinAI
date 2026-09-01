@@ -7,18 +7,18 @@ import { c, f } from "@/lib/theme";
 const FEATURES = [
   {
     n: "01",
-    title: "Regroupement par thème",
-    body: "PinAI parcourt un tableau et propose un découpage en trois à cinq groupes. Vous validez, renommez ou refusez.",
+    title: "Une mémoire qui tient",
+    body: "PinAI retient vos préférences, votre métier, vos contraintes. Vous ne réexpliquez pas votre contexte à chaque nouvelle conversation.",
   },
   {
     n: "02",
-    title: "Réponses dans le contexte",
-    body: "Posez une question sur un tableau : PinAI répond à partir de vos pins, pas d'un modèle généraliste sans mémoire.",
+    title: "Deux vitesses",
+    body: "Une réponse immédiate par défaut. La réflexion approfondie prend quelques secondes de plus quand la question le mérite.",
   },
   {
     n: "03",
-    title: "Code et exports",
-    body: "Blocs de code prêts à copier pour l'API, exports CSV et Markdown pour sortir vos tableaux de l'outil.",
+    title: "Images et code",
+    body: "Joignez une capture, il la lit et en parle. Les réponses techniques arrivent en blocs de code prêts à copier.",
   },
 ];
 
@@ -47,7 +47,7 @@ export default function LandingPage() {
             borderRadius: 99,
           }}
         >
-          Assistant IA pour vos tableaux et vos pins
+          Assistant de conversation, avec mémoire
         </span>
         <h1
           style={{
@@ -61,7 +61,7 @@ export default function LandingPage() {
             textWrap: "balance",
           }}
         >
-          Vos idées enregistrées, enfin exploitables
+          L&apos;assistant qui se souvient de vous
         </h1>
         <p
           style={{
@@ -72,9 +72,10 @@ export default function LandingPage() {
             textWrap: "pretty",
           }}
         >
-          PinAI lit vos tableaux, regroupe vos pins par thème et répond à vos
-          questions dans une conversation. Vous gardez la main : rien n&apos;est
-          déplacé sans votre accord.
+          PinAI retient ce que vous lui dites d&apos;une conversation à
+          l&apos;autre, et s&apos;en sert pour mieux vous répondre. Vous gardez
+          la main : la liste de ce qu&apos;il retient est consultable, et
+          modifiable, à tout moment.
         </p>
         <div style={{ display: "flex", gap: 12, marginTop: 6 }}>
           <HLink
@@ -116,7 +117,7 @@ export default function LandingPage() {
         style={{ maxWidth: 1120, margin: "0 auto", padding: "0 40px 84px" }}
       >
         <Hatch
-          label="capture — interface de chat PinAI"
+          label="capture — une conversation avec PinAI"
           height={440}
           step={11}
           radius={18}
@@ -252,11 +253,11 @@ export default function LandingPage() {
               textWrap: "balance",
             }}
           >
-            Reprenez la main sur vos tableaux
+            Arrêtez de vous répéter
           </h2>
           <p style={{ margin: 0, color: c.muted, maxWidth: "50ch" }}>
-            Connectez un tableau, posez une question. Vous verrez en une minute
-            si PinAI vous fait gagner du temps.
+            Posez une question, dites-lui deux mots sur vous. À la conversation
+            suivante, il s&apos;en souviendra.
           </p>
           <HLink
             href="/connexion?mode=signup"

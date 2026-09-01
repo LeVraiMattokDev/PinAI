@@ -12,7 +12,7 @@ import { c, f, line } from "@/lib/theme";
 
 /**
  * Console d'administration. La mise en page reprend PinAI Admin.dc.html ;
- * les chiffres et les tableaux viennent désormais de la base.
+ * les chiffres et les listes viennent désormais de la base.
  */
 
 type Kpis = {

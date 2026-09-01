@@ -149,7 +149,7 @@ export function ConnexionView({
             <p style={{ margin: 0, fontSize: 15.5, color: c.muted }}>
               {signup
                 ? "50 messages offerts, sans carte bancaire."
-                : "Connectez-vous pour retrouver vos tableaux."}
+                : "Connectez-vous pour retrouver vos conversations."}
             </p>
           </div>
 
@@ -417,7 +417,7 @@ export function ConnexionView({
             </span>
           </div>
         </div>
-        <Hatch label="capture — tableau regroupé par thème" height={280} />
+        <Hatch label="capture — une conversation avec PinAI" height={280} />
         <HLink
           href="/produit"
           style={{
