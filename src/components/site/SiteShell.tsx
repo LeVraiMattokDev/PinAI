@@ -3,7 +3,7 @@ import { Nav, type NavKey } from "@/components/site/Nav";
 import { c, f } from "@/lib/theme";
 
 /** Enveloppe commune aux pages du site vitrine : nav collante + contenu + pied de page. */
-export function SiteShell({
+export async function SiteShell({
   active = "",
   children,
 }: {

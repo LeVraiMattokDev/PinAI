@@ -2,7 +2,6 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { SiteShell } from "@/components/site/SiteShell";
 import { c, f, line } from "@/lib/theme";
 import { DOCS, DOC_KEYS } from "@/lib/legal";
 
@@ -13,7 +12,7 @@ export function LegalView({ initialDoc = "privacy" }: { initialDoc?: string }) {
   const d = DOCS[doc];
 
   return (
-    <SiteShell>
+    <>
       <section
         style={{
           maxWidth: 1060,
@@ -211,6 +210,6 @@ export function LegalView({ initialDoc = "privacy" }: { initialDoc?: string }) {
           </a>
         </aside>
       </section>
-    </SiteShell>
+    </>
   );
 }

@@ -1,5 +1,6 @@
 /**
- * Crée les trois forfaits de la maquette s'ils n'existent pas encore.
+ * Crée les trois forfaits et les services de la page de statut s'ils
+ * n'existent pas encore.
  * Idempotent : relancer le script ne duplique rien et n'écrase pas les
  * forfaits déjà modifiés depuis la console d'administration.
  *
@@ -72,7 +73,27 @@ const PLANS = [
   },
 ];
 
+const SERVICES = [
+  { slug: "application-web", name: "Application web", position: 0 },
+  { slug: "api", name: "API", position: 1 },
+  { slug: "generation", name: "Génération des réponses", position: 2 },
+  { slug: "reflexion-approfondie", name: "Réflexion approfondie", position: 3 },
+  { slug: "memoire", name: "Mémoire", position: 4 },
+];
+
 async function main() {
+  for (const service of SERVICES) {
+    const existing = await prisma.service.findUnique({
+      where: { slug: service.slug },
+    });
+    if (existing) {
+      console.log(`= service ${service.slug} existe déjà`);
+      continue;
+    }
+    await prisma.service.create({ data: service });
+    console.log(`+ service ${service.slug} créé`);
+  }
+
   for (const plan of PLANS) {
     const existing = await prisma.plan.findUnique({ where: { slug: plan.slug } });
     if (existing) {

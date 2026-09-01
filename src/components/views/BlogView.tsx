@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { SiteShell } from "@/components/site/SiteShell";
 import { HButton, HLink } from "@/components/ui/interactive";
 import { c, f, hatch } from "@/lib/theme";
 import { POSTS, TAGS } from "@/lib/content";
@@ -14,7 +13,7 @@ export function BlogView() {
   const posts = tag === "Tous" ? rest : rest.filter((p) => p.tag === tag);
 
   return (
-    <SiteShell active="blog">
+    <>
       <section
         style={{
           maxWidth: 1120,
@@ -295,6 +294,6 @@ export function BlogView() {
           </div>
         </div>
       </section>
-    </SiteShell>
+    </>
   );
 }

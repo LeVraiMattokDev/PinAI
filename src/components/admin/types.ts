@@ -1,3 +1,9 @@
+import type {
+  IncidentSeverity,
+  IncidentStatus,
+  ServiceState,
+} from "@/lib/status";
+
 export type AdminPlan = {
   id: string;
   slug: string;
@@ -53,4 +59,30 @@ export const emptyPlan: PlanDraft = {
   highlighted: false,
   isPublic: true,
   position: 0,
+};
+
+export type AdminService = {
+  id: string;
+  slug: string;
+  name: string;
+  state: ServiceState;
+  uptime: string | null;
+  position: number;
+};
+
+export type AdminIncidentUpdate = {
+  id: string;
+  body: string;
+  postedAt: string;
+};
+
+export type AdminIncident = {
+  id: string;
+  title: string;
+  severity: IncidentSeverity;
+  status: IncidentStatus;
+  isPublic: boolean;
+  startedAt: string;
+  resolvedAt: string | null;
+  updates: AdminIncidentUpdate[];
 };

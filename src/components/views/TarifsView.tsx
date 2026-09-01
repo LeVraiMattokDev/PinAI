@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { SiteShell } from "@/components/site/SiteShell";
 import { HLink } from "@/components/ui/interactive";
 import { c, f, line } from "@/lib/theme";
 
@@ -19,7 +18,7 @@ const ROWS = [
 const FAQ = [
   {
     q: "Que se passe-t-il quand j'atteins 100 % ?",
-    a: "Le compteur est affiché mais rien n'est bloqué pour l'instant, et rien n'est facturé en plus sans que vous l'ayez demandé.",
+    a: "L'envoi de nouveaux messages est suspendu jusqu'au renouvellement, le 1er du mois. Rien n'est facturé en plus sans que vous l'ayez demandé, et vos conversations restent accessibles.",
   },
   {
     q: "Mes conversations servent-elles à entraîner un modèle ?",
@@ -67,7 +66,7 @@ export function TarifsView({ plans }: { plans: PublicPlan[] }) {
   );
 
   return (
-    <SiteShell active="tarifs">
+    <>
       <section
         style={{
           maxWidth: 1120,
@@ -407,6 +406,6 @@ export function TarifsView({ plans }: { plans: PublicPlan[] }) {
           ))}
         </div>
       </section>
-    </SiteShell>
+    </>
   );
 }

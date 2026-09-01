@@ -13,6 +13,12 @@ const dayFormat = new Intl.DateTimeFormat("fr-CH", {
   day: "numeric",
   month: "short",
 });
+const stampFormat = new Intl.DateTimeFormat("fr-CH", {
+  day: "numeric",
+  month: "short",
+  hour: "2-digit",
+  minute: "2-digit",
+});
 
 /**
  * Tokens consommés par jour sur trente jours, la conversation d'un côté et les
@@ -74,6 +80,8 @@ export default async function AdminPage() {
     users,
     chart,
     withoutPlan,
+    services,
+    incidents,
     usageByUser,
   ] = await Promise.all([
     prisma.user.count(),
@@ -115,6 +123,13 @@ export default async function AdminPage() {
     }),
     tokensPerDay(),
     prisma.user.count({ where: { planId: null } }),
+    prisma.service.findMany({
+      orderBy: [{ position: "asc" }, { createdAt: "asc" }],
+    }),
+    prisma.incident.findMany({
+      orderBy: { startedAt: "desc" },
+      include: { updates: { orderBy: { postedAt: "desc" } } },
+    }),
     prisma.tokenUsage.groupBy({
       by: ["userId"],
       where: { createdAt: { gte: monthStart } },
@@ -182,6 +197,28 @@ export default async function AdminPage() {
             limit === 0 ? 0 : Math.min(100, Math.round((used / limit) * 100)),
         };
       })}
+      services={services.map((s) => ({
+        id: s.id,
+        slug: s.slug,
+        name: s.name,
+        state: s.state,
+        uptime: s.uptime,
+        position: s.position,
+      }))}
+      incidents={incidents.map((i) => ({
+        id: i.id,
+        title: i.title,
+        severity: i.severity,
+        status: i.status,
+        isPublic: i.isPublic,
+        startedAt: stampFormat.format(i.startedAt),
+        resolvedAt: i.resolvedAt ? stampFormat.format(i.resolvedAt) : null,
+        updates: i.updates.map((u) => ({
+          id: u.id,
+          body: u.body,
+          postedAt: stampFormat.format(u.postedAt),
+        })),
+      }))}
       currentAdminId={session.user.id}
     />
   );

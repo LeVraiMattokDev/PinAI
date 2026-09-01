@@ -1,102 +1,71 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { SiteShell } from "@/components/site/SiteShell";
+import { prisma } from "@/lib/prisma";
+import {
+  INCIDENT_SEVERITIES,
+  INCIDENT_STATUSES,
+  SERVICE_STATES,
+  overallBackground,
+  overallLabel,
+  overallState,
+} from "@/lib/status";
 import { c, f, line } from "@/lib/theme";
 
 export const metadata: Metadata = { title: "Statut des services" };
 
-const OK = "#7E9A5E";
-const WARN = "#D9A445";
-const DOWN = "#C0553F";
+// L'état est administrable : la page ne peut pas être figée au build.
+export const dynamic = "force-dynamic";
 
-/** 60 barres = 90 jours agrégés, avec quelques creux repris des maquettes. */
-const bars = (dips: Record<number, string>) =>
-  Array.from({ length: 60 }, (_, i) => dips[i] ?? OK);
+const stampFormat = new Intl.DateTimeFormat("fr-CH", {
+  day: "numeric",
+  month: "long",
+  hour: "2-digit",
+  minute: "2-digit",
+});
+const dayFormat = new Intl.DateTimeFormat("fr-CH", {
+  day: "numeric",
+  month: "long",
+  year: "numeric",
+});
 
-const SERVICES = [
-  {
-    name: "Application web",
-    label: "Opérationnel",
-    color: c.greenText,
-    uptime: "99,98 %",
-    bars: bars({}),
-  },
-  {
-    name: "API",
-    label: "Opérationnel",
-    color: c.greenText,
-    uptime: "99,95 %",
-    bars: bars({ 22: WARN }),
-  },
-  {
-    name: "Génération des réponses",
-    label: "Opérationnel",
-    color: c.greenText,
-    uptime: "99,81 %",
-    bars: bars({ 34: DOWN, 35: WARN }),
-  },
-  {
-    name: "Réflexion approfondie",
-    label: "Opérationnel",
-    color: c.greenText,
-    uptime: "99,90 %",
-    bars: bars({ 47: WARN }),
-  },
-  {
-    name: "Mémoire",
-    label: "Opérationnel",
-    color: c.greenText,
-    uptime: "100 %",
-    bars: bars({}),
-  },
-];
+export default async function StatutPage() {
+  const [services, incidents] = await Promise.all([
+    prisma.service.findMany({
+      orderBy: [{ position: "asc" }, { createdAt: "asc" }],
+    }),
+    prisma.incident.findMany({
+      where: { isPublic: true },
+      orderBy: { startedAt: "desc" },
+      take: 20,
+      include: { updates: { orderBy: { postedAt: "desc" } } },
+    }),
+  ]);
 
-const METRICS = [
-  {
-    label: "Disponibilité, 90 jours",
-    value: "99,93 %",
-    note: "objectif : 99,9 %",
-  },
-  { label: "Latence médiane", value: "410 ms", note: "réponse rapide, p50" },
-  { label: "Incidents ouverts", value: "0", note: "dernier clos le 14 août" },
-];
+  const overall = overallState(services.map((s) => s.state));
+  const open = incidents.filter((i) => i.status !== "RESOLVED");
+  const lastResolved = incidents.find((i) => i.resolvedAt !== null);
 
-const INCIDENTS = [
-  {
-    severity: "Dégradé",
-    bg: c.amberBg,
-    fg: c.ink,
-    title: "Réponses ralenties en réflexion approfondie",
-    date: "14 août 2026",
-    updates: [
-      { t: "16:42", text: "Rétabli. Les réponses en attente sont toutes parties." },
-      {
-        t: "15:10",
-        text: "Cause identifiée : une file de traitement saturée après la mise à jour v2.4.0. Reprise progressive.",
-      },
-      {
-        t: "14:35",
-        text: "Nous constatons des délais supérieurs à une minute sur les messages envoyés en réflexion approfondie.",
-      },
-    ],
-  },
-  {
-    severity: "Panne",
-    bg: c.redBg,
-    fg: c.ink,
-    title: "API indisponible pendant 22 minutes",
-    date: "3 juillet 2026",
-    updates: [
-      { t: "09:28", text: "Service rétabli, aucune donnée perdue." },
-      {
-        t: "09:06",
-        text: "Panne d'un certificat expiré côté passerelle. Renouvellement en cours.",
-      },
-    ],
-  },
-];
+  const metrics = [
+    {
+      label: "Services opérationnels",
+      value: `${services.filter((s) => s.state === "OPERATIONAL").length} / ${services.length}`,
+      note: services.length === 0 ? "aucun service déclaré" : "en ce moment",
+    },
+    {
+      label: "Incidents ouverts",
+      value: String(open.length),
+      note: open.length === 0 ? "rien en cours" : "communication en cours",
+    },
+    {
+      label: "Dernier incident clos",
+      value: lastResolved?.resolvedAt
+        ? dayFormat.format(lastResolved.resolvedAt)
+        : "—",
+      note: lastResolved ? lastResolved.title.slice(0, 40) : "aucun à ce jour",
+    },
+  ];
 
-export default function StatutPage() {
   return (
     <SiteShell>
       <section
@@ -118,7 +87,7 @@ export default function StatutPage() {
             alignItems: "center",
             gap: 16,
             padding: "22px 26px",
-            background: c.greenBg,
+            background: overallBackground(overall),
             border: `2px solid ${c.ink}`,
             borderRadius: 16,
             boxShadow: `4px 4px 0 ${c.ink}`,
@@ -130,19 +99,17 @@ export default function StatutPage() {
               height: 14,
               flex: "none",
               borderRadius: "50%",
-              background: "#5F7A47",
+              background: SERVICE_STATES[overall].dot,
               border: `1.5px solid ${c.ink}`,
               display: "block",
             }}
           />
           <div style={{ display: "flex", flexDirection: "column" }}>
             <span style={{ fontFamily: f.serif, fontSize: 28, lineHeight: 1.2 }}>
-              Tous les services sont opérationnels
+              {overallLabel(overall)}
             </span>
-            <span
-              style={{ fontSize: 13.5, color: c.muted, fontFamily: f.mono }}
-            >
-              Dernière vérification : 1 sept. 2026, 09:14 CEST
+            <span style={{ fontSize: 13.5, color: c.muted, fontFamily: f.mono }}>
+              Dernière vérification : {stampFormat.format(new Date())}
             </span>
           </div>
         </div>
@@ -158,27 +125,16 @@ export default function StatutPage() {
           gap: 14,
         }}
       >
-        <div
+        <h2
           style={{
-            display: "flex",
-            alignItems: "baseline",
-            justifyContent: "space-between",
+            margin: 0,
+            fontFamily: f.serif,
+            fontWeight: 500,
+            fontSize: 26,
           }}
         >
-          <h2
-            style={{
-              margin: 0,
-              fontFamily: f.serif,
-              fontWeight: 500,
-              fontSize: 26,
-            }}
-          >
-            Composants
-          </h2>
-          <span style={{ fontSize: 13, color: c.faint, fontFamily: f.mono }}>
-            90 derniers jours
-          </span>
-        </div>
+          Composants
+        </h2>
         <div
           style={{
             display: "flex",
@@ -189,9 +145,22 @@ export default function StatutPage() {
             background: c.card,
           }}
         >
-          {SERVICES.map((s, i) => (
+          {services.length === 0 ? (
+            <p
+              style={{
+                margin: 0,
+                padding: "18px 20px",
+                fontSize: 14,
+                color: c.faint,
+              }}
+            >
+              Aucun service déclaré pour l&apos;instant.
+            </p>
+          ) : null}
+
+          {services.map((s, i) => (
             <div
-              key={s.name}
+              key={s.id}
               style={{
                 display: "flex",
                 alignItems: "center",
@@ -200,64 +169,45 @@ export default function StatutPage() {
                 borderTop: i === 0 ? "none" : `1.5px solid ${line(0.2)}`,
               }}
             >
-              <div
-                style={{
-                  display: "flex",
-                  flexDirection: "column",
-                  minWidth: 190,
-                }}
-              >
-                <span style={{ fontWeight: 500, fontSize: 15 }}>{s.name}</span>
-                <span style={{ fontSize: 12.5, color: s.color }}>
-                  {s.label}
-                </span>
-              </div>
-              <div
-                style={{
-                  flex: 1,
-                  display: "flex",
-                  gap: 2,
-                  alignItems: "center",
-                  height: 26,
-                }}
-              >
-                {s.bars.map((b, bi) => (
-                  <span
-                    key={bi}
-                    style={{
-                      flex: 1,
-                      height: 26,
-                      borderRadius: 2,
-                      background: b,
-                      display: "block",
-                    }}
-                  />
-                ))}
-              </div>
               <span
                 style={{
-                  fontFamily: f.mono,
-                  fontSize: 13,
-                  minWidth: 64,
-                  textAlign: "right",
+                  width: 11,
+                  height: 11,
+                  flex: "none",
+                  borderRadius: "50%",
+                  background: SERVICE_STATES[s.state].dot,
+                  border: `1.5px solid ${c.ink}`,
+                  display: "block",
                 }}
+              />
+              <div
+                style={{ display: "flex", flexDirection: "column", flex: 1 }}
               >
-                {s.uptime}
-              </span>
+                <span style={{ fontWeight: 500, fontSize: 15 }}>{s.name}</span>
+                <span
+                  style={{
+                    fontSize: 12.5,
+                    color: SERVICE_STATES[s.state].text,
+                  }}
+                >
+                  {SERVICE_STATES[s.state].label}
+                </span>
+              </div>
+              {s.uptime ? (
+                <span
+                  style={{
+                    fontFamily: f.mono,
+                    fontSize: 13,
+                    minWidth: 64,
+                    textAlign: "right",
+                    color: c.muted,
+                  }}
+                >
+                  {s.uptime}
+                </span>
+              ) : null}
             </div>
           ))}
-        </div>
-        <div
-          style={{
-            display: "flex",
-            justifyContent: "space-between",
-            fontSize: 12.5,
-            color: c.faint,
-            fontFamily: f.mono,
-          }}
-        >
-          <span>3 juin</span>
-          <span>1 sept.</span>
         </div>
       </section>
 
@@ -271,7 +221,7 @@ export default function StatutPage() {
           gap: 16,
         }}
       >
-        {METRICS.map((m) => (
+        {metrics.map((m) => (
           <div
             key={m.label}
             style={{
@@ -313,9 +263,16 @@ export default function StatutPage() {
         >
           Historique des incidents
         </h2>
-        {INCIDENTS.map((i) => (
+
+        {incidents.length === 0 ? (
+          <p style={{ margin: 0, fontSize: 14.5, color: c.faint }}>
+            Aucun incident publié à ce jour.
+          </p>
+        ) : null}
+
+        {incidents.map((i) => (
           <div
-            key={i.title}
+            key={i.id}
             style={{
               display: "flex",
               flexDirection: "column",
@@ -343,14 +300,25 @@ export default function StatutPage() {
                   padding: "3px 10px",
                   border: `1.5px solid ${c.ink}`,
                   borderRadius: 99,
-                  background: i.bg,
-                  color: i.fg,
+                  background: INCIDENT_SEVERITIES[i.severity].bg,
+                  color: c.ink,
                 }}
               >
-                {i.severity}
+                {INCIDENT_SEVERITIES[i.severity].label}
               </span>
               <span style={{ fontFamily: f.serif, fontSize: 21 }}>
                 {i.title}
+              </span>
+              <span
+                style={{
+                  padding: "2px 9px",
+                  fontSize: 11.5,
+                  border: `1.5px solid ${line(0.35)}`,
+                  borderRadius: 99,
+                  color: c.muted,
+                }}
+              >
+                {INCIDENT_STATUSES[i.status]}
               </span>
               <span
                 style={{
@@ -360,12 +328,13 @@ export default function StatutPage() {
                   fontFamily: f.mono,
                 }}
               >
-                {i.date}
+                {dayFormat.format(i.startedAt)}
               </span>
             </div>
+
             {i.updates.map((u) => (
               <div
-                key={u.t}
+                key={u.id}
                 style={{
                   display: "flex",
                   gap: 14,
@@ -383,13 +352,17 @@ export default function StatutPage() {
                     minWidth: 56,
                   }}
                 >
-                  {u.t}
+                  {new Intl.DateTimeFormat("fr-CH", {
+                    hour: "2-digit",
+                    minute: "2-digit",
+                  }).format(u.postedAt)}
                 </span>
-                <span style={{ textWrap: "pretty" }}>{u.text}</span>
+                <span style={{ textWrap: "pretty" }}>{u.body}</span>
               </div>
             ))}
           </div>
         ))}
+
         <p style={{ margin: "6px 0 0", fontSize: 14, color: c.faint }}>
           Pour être prévenu des incidents en cours, écrivez-nous à{" "}
           <Link href="/contact" style={{ color: c.accent }}>

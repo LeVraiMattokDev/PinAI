@@ -4,8 +4,14 @@ import { useState } from "react";
 import Link from "next/link";
 import { signOut } from "next-auth/react";
 import { PlansPanel } from "@/components/admin/PlansPanel";
+import { StatusPanel } from "@/components/admin/StatusPanel";
 import { UsersPanel } from "@/components/admin/UsersPanel";
-import type { AdminPlan, AdminUser } from "@/components/admin/types";
+import type {
+  AdminIncident,
+  AdminPlan,
+  AdminService,
+  AdminUser,
+} from "@/components/admin/types";
 import { HButton } from "@/components/ui/interactive";
 import { LogoMark } from "@/components/ui/Logo";
 import { c, f, line } from "@/lib/theme";
@@ -34,6 +40,8 @@ type Props = {
   plans: AdminPlan[];
   withoutPlan: number;
   users: AdminUser[];
+  services: AdminService[];
+  incidents: AdminIncident[];
   currentAdminId: string;
 };
 
@@ -55,6 +63,12 @@ const NAV = [
     label: "Forfaits",
     title: "Forfaits",
     sub: "Ce que voit la page Tarifs",
+  },
+  {
+    key: "status",
+    label: "Statut",
+    title: "État des services",
+    sub: "Ce que voit la page de statut, incidents compris",
   },
 ] as const;
 
@@ -637,6 +651,14 @@ export function AdminView(props: Props) {
             <PlansPanel
               plans={props.plans}
               withoutPlan={props.withoutPlan}
+              onError={setError}
+            />
+          ) : null}
+
+          {page === "status" ? (
+            <StatusPanel
+              services={props.services}
+              incidents={props.incidents}
               onError={setError}
             />
           ) : null}

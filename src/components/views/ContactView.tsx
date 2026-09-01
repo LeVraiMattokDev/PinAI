@@ -2,7 +2,6 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { SiteShell } from "@/components/site/SiteShell";
 import { HButton } from "@/components/ui/interactive";
 import { c, f, line } from "@/lib/theme";
 
@@ -76,7 +75,7 @@ export function ContactView() {
   };
 
   return (
-    <SiteShell>
+    <>
       <section
         style={{
           maxWidth: 1060,
@@ -303,6 +302,6 @@ export function ContactView() {
           </div>
         </aside>
       </section>
-    </SiteShell>
+    </>
   );
 }

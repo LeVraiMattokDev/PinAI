@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { SiteShell } from "@/components/site/SiteShell";
 import { formatPrice } from "@/lib/format";
 import { prisma } from "@/lib/prisma";
 import { TarifsView } from "@/components/views/TarifsView";
@@ -15,23 +16,25 @@ export default async function TarifsPage() {
   });
 
   return (
-    <TarifsView
-      plans={plans.map((p) => ({
-        id: p.id,
-        slug: p.slug,
-        name: p.name,
-        tagline: p.tagline,
-        priceMonthly: formatPrice(p.priceMonthlyCents, p.currency),
-        priceYearly:
-          p.priceYearlyCents === null
-            ? null
-            : formatPrice(p.priceYearlyCents, p.currency),
-        perLabel: p.perLabel,
-        perLabelYearly: p.perLabelYearly,
-        features: p.features,
-        badge: p.badge,
-        highlighted: p.highlighted,
-      }))}
-    />
+    <SiteShell active="tarifs">
+      <TarifsView
+        plans={plans.map((p) => ({
+          id: p.id,
+          slug: p.slug,
+          name: p.name,
+          tagline: p.tagline,
+          priceMonthly: formatPrice(p.priceMonthlyCents, p.currency),
+          priceYearly:
+            p.priceYearlyCents === null
+              ? null
+              : formatPrice(p.priceYearlyCents, p.currency),
+          perLabel: p.perLabel,
+          perLabelYearly: p.perLabelYearly,
+          features: p.features,
+          badge: p.badge,
+          highlighted: p.highlighted,
+        }))}
+      />
+    </SiteShell>
   );
 }

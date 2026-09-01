@@ -1,5 +1,7 @@
 import Link from "next/link";
 import { LogoMark } from "@/components/ui/Logo";
+import { prisma } from "@/lib/prisma";
+import { SERVICE_STATES, overallLabel, overallState } from "@/lib/status";
 import { c, f, line } from "@/lib/theme";
 
 const COLUMNS = [
@@ -32,7 +34,11 @@ const COLUMNS = [
   },
 ];
 
-export function Footer() {
+export async function Footer() {
+  // La pastille suit l'état réel des services, réglé depuis la console.
+  const services = await prisma.service.findMany({ select: { state: true } });
+  const overall = overallState(services.map((s) => s.state));
+
   return (
     <footer
       style={{
@@ -96,11 +102,11 @@ export function Footer() {
                 width: 8,
                 height: 8,
                 borderRadius: "50%",
-                background: "#5F7A47",
+                background: SERVICE_STATES[overall].dot,
                 display: "block",
               }}
             />
-            Tous les services opérationnels
+            {overallLabel(overall)}
           </Link>
         </div>
 
