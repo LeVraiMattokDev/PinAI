@@ -21,15 +21,55 @@ model User {
   /// Renseigné uniquement pour les comptes e-mail + mot de passe.
   passwordHash  String?
   role          Role      @default(USER)
+  /// Compte suspendu : connexion refusée, données conservées.
+  blocked       Boolean   @default(false)
+  planId        String?
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
 
+  plan          Plan?     @relation(fields: [planId], references: [id], onDelete: SetNull)
   accounts      Account[]
   sessions      Session[]
   conversations Conversation[]
   memories      UserMemory[]
 
+  @@index([planId])
   @@map("users")
+}
+
+/// Forfaits commerciaux, administrables depuis la console et affichés sur la
+/// page Tarifs. Les montants sont en centimes pour éviter les flottants.
+model Plan {
+  id       String  @id @default(cuid())
+  slug     String  @unique
+  name     String
+  tagline  String?
+
+  priceMonthlyCents Int     @default(0)
+  /// Prix mensuel lorsqu'on paie à l'année. Nul si pas d'offre annuelle.
+  priceYearlyCents  Int?
+  currency          String  @default("EUR")
+  perLabel          String  @default("/ mois")
+  perLabelYearly    String?
+
+  /// Messages inclus par mois. 0 = illimité.
+  messageQuota Int      @default(0)
+  features     String[] @default([])
+  /// Étiquette affichée sur la carte, par exemple « Populaire ».
+  badge        String?
+  /// Carte mise en avant sur la page Tarifs.
+  highlighted  Boolean  @default(false)
+  /// Masquer sans supprimer.
+  isPublic     Boolean  @default(true)
+  position     Int      @default(0)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  users User[]
+
+  @@index([isPublic, position])
+  @@map("plans")
 }
 
 enum Role {

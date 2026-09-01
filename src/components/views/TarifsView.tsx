@@ -35,69 +35,24 @@ const FAQ = [
   },
 ];
 
-function plans(yearly: boolean) {
-  return [
-    {
-      name: "Découverte",
-      price: "0 €",
-      per: "/ mois",
-      body: "Pour tester sur un tableau.",
-      items: [
-        "1 tableau connecté",
-        "50 messages rapides par mois",
-        "Historique sur 7 jours",
-      ],
-      cta: "Créer un compte",
-      href: "/connexion?mode=signup",
-      bg: c.card,
-      shadow: "none",
-      ctaBg: c.card,
-      ctaFg: c.ink,
-      tag: null as string | null,
-    },
-    {
-      name: "Atelier",
-      price: yearly ? "9,60 €" : "12 €",
-      per: yearly ? "/ mois, à l'année" : "/ mois",
-      body: "Pour un usage régulier et personnel.",
-      items: [
-        "10 tableaux connectés",
-        "Réflexion approfondie incluse",
-        "Quota affiché en %",
-        "Exports CSV et Markdown",
-      ],
-      cta: "Choisir Atelier",
-      href: "/connexion?mode=signup",
-      bg: c.blush,
-      shadow: `5px 5px 0 ${c.ink}`,
-      ctaBg: c.accent,
-      ctaFg: c.card,
-      tag: "Populaire" as string | null,
-    },
-    {
-      name: "Studio",
-      price: yearly ? "27,20 €" : "34 €",
-      per: yearly ? "/ mois / siège, à l'année" : "/ mois / siège",
-      body: "Pour les équipes qui partagent des tableaux.",
-      items: [
-        "Tableaux illimités",
-        "Espaces partagés",
-        "Accès API",
-        "Support sous 24 h",
-      ],
-      cta: "Parler à l'équipe",
-      href: "/contact",
-      bg: c.card,
-      shadow: "none",
-      ctaBg: c.card,
-      ctaFg: c.ink,
-      tag: null as string | null,
-    },
-  ];
-}
+/** Forfait tel que rendu par la page, dérivé de la base. */
+export type PublicPlan = {
+  id: string;
+  slug: string;
+  name: string;
+  tagline: string | null;
+  priceMonthly: string;
+  priceYearly: string | null;
+  perLabel: string;
+  perLabelYearly: string | null;
+  features: string[];
+  badge: string | null;
+  highlighted: boolean;
+};
 
-export function TarifsView() {
+export function TarifsView({ plans }: { plans: PublicPlan[] }) {
   const [yearly, setYearly] = useState(false);
+  const hasYearly = plans.some((p) => p.priceYearly !== null);
 
   const cells = [HEAD, ...ROWS].flatMap((row, ri) =>
     row.map((v, ci) => ({
@@ -150,164 +105,191 @@ export function TarifsView() {
           permanence dans l&apos;app. Changement de forfait ou résiliation à tout
           moment.
         </p>
-        <div
-          style={{
-            display: "flex",
-            alignItems: "center",
-            gap: 10,
-            marginTop: 8,
-            padding: 5,
-            background: c.sand,
-            border: `1.5px solid ${c.ink}`,
-            borderRadius: 99,
-          }}
-        >
-          <button
-            type="button"
-            onClick={() => setYearly(false)}
+        {hasYearly ? (
+          <div
             style={{
-              padding: "7px 16px",
+              display: "flex",
+              alignItems: "center",
+              gap: 10,
+              marginTop: 8,
+              padding: 5,
+              background: c.sand,
+              border: `1.5px solid ${c.ink}`,
               borderRadius: 99,
-              border: "none",
-              cursor: "pointer",
-              fontSize: 14,
-              fontWeight: 600,
-              background: yearly ? "transparent" : c.card,
-              color: c.ink,
             }}
           >
-            Mensuel
-          </button>
-          <button
-            type="button"
-            onClick={() => setYearly(true)}
-            style={{
-              padding: "7px 16px",
-              borderRadius: 99,
-              border: "none",
-              cursor: "pointer",
-              fontSize: 14,
-              fontWeight: 600,
-              background: yearly ? c.card : "transparent",
-              color: c.ink,
-            }}
-          >
-            Annuel · −20 %
-          </button>
-        </div>
+            <button
+              type="button"
+              onClick={() => setYearly(false)}
+              style={{
+                padding: "7px 16px",
+                borderRadius: 99,
+                border: "none",
+                cursor: "pointer",
+                fontSize: 14,
+                fontWeight: 600,
+                background: yearly ? "transparent" : c.card,
+                color: c.ink,
+              }}
+            >
+              Mensuel
+            </button>
+            <button
+              type="button"
+              onClick={() => setYearly(true)}
+              style={{
+                padding: "7px 16px",
+                borderRadius: 99,
+                border: "none",
+                cursor: "pointer",
+                fontSize: 14,
+                fontWeight: 600,
+                background: yearly ? c.card : "transparent",
+                color: c.ink,
+              }}
+            >
+              Annuel
+            </button>
+          </div>
+        ) : null}
       </section>
 
       <section
         style={{ maxWidth: 1120, margin: "0 auto", padding: "0 40px 76px" }}
       >
-        <div
-          style={{
-            display: "grid",
-            gridTemplateColumns: "repeat(3,1fr)",
-            gap: 22,
-            alignItems: "start",
-          }}
-        >
-          {plans(yearly).map((p) => (
-            <div
-              key={p.name}
-              style={{
-                display: "flex",
-                flexDirection: "column",
-                gap: 16,
-                padding: "28px 26px",
-                background: p.bg,
-                border: `2px solid ${c.ink}`,
-                borderRadius: 16,
-                boxShadow: p.shadow,
-              }}
-            >
-              <div
-                style={{
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "space-between",
-                  gap: 10,
-                }}
-              >
-                <span style={{ fontFamily: f.serif, fontSize: 24 }}>
-                  {p.name}
-                </span>
-                {p.tag ? (
-                  <span
-                    style={{
-                      padding: "4px 10px",
-                      fontSize: 11.5,
-                      fontWeight: 600,
-                      background: c.accent,
-                      color: c.card,
-                      border: `1.5px solid ${c.ink}`,
-                      borderRadius: 99,
-                    }}
-                  >
-                    {p.tag}
-                  </span>
-                ) : null}
-              </div>
-              <div
-                style={{
-                  display: "flex",
-                  alignItems: "baseline",
-                  gap: 6,
-                  flexWrap: "wrap",
-                }}
-              >
-                <span
+        {plans.length === 0 ? (
+          <p
+            style={{
+              margin: 0,
+              textAlign: "center",
+              color: c.faint,
+              fontSize: 15,
+            }}
+          >
+            Aucun forfait publié pour l&apos;instant.
+          </p>
+        ) : (
+          <div
+            style={{
+              display: "grid",
+              gridTemplateColumns: `repeat(${Math.min(plans.length, 3)},1fr)`,
+              gap: 22,
+              alignItems: "start",
+            }}
+          >
+            {plans.map((p) => {
+              const showYearly = yearly && p.priceYearly !== null;
+              return (
+                <div
+                  key={p.id}
                   style={{
-                    fontFamily: f.serif,
-                    fontSize: 44,
-                    lineHeight: 1,
-                    whiteSpace: "nowrap",
-                    flex: "none",
+                    display: "flex",
+                    flexDirection: "column",
+                    gap: 16,
+                    padding: "28px 26px",
+                    background: p.highlighted ? c.blush : c.card,
+                    border: `2px solid ${c.ink}`,
+                    borderRadius: 16,
+                    boxShadow: p.highlighted ? `5px 5px 0 ${c.ink}` : "none",
                   }}
                 >
-                  {p.price}
-                </span>
-                <span style={{ fontSize: 14, color: c.muted }}>{p.per}</span>
-              </div>
-              <p style={{ margin: 0, color: c.muted, fontSize: 15 }}>
-                {p.body}
-              </p>
-              <div
-                style={{
-                  display: "flex",
-                  flexDirection: "column",
-                  gap: 8,
-                  paddingTop: 4,
-                  borderTop: `1.5px solid ${line(0.2)}`,
-                }}
-              >
-                {p.items.map((it) => (
-                  <div key={it} style={{ display: "flex", gap: 9, fontSize: 14.5 }}>
-                    <span style={{ color: c.accent }}>—</span>
-                    <span>{it}</span>
+                  <div
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "space-between",
+                      gap: 10,
+                    }}
+                  >
+                    <span style={{ fontFamily: f.serif, fontSize: 24 }}>
+                      {p.name}
+                    </span>
+                    {p.badge ? (
+                      <span
+                        style={{
+                          padding: "4px 10px",
+                          fontSize: 11.5,
+                          fontWeight: 600,
+                          background: c.accent,
+                          color: c.card,
+                          border: `1.5px solid ${c.ink}`,
+                          borderRadius: 99,
+                        }}
+                      >
+                        {p.badge}
+                      </span>
+                    ) : null}
                   </div>
-                ))}
-              </div>
-              <HLink
-                href={p.href}
-                style={{
-                  marginTop: 6,
-                  textAlign: "center",
-                  padding: "11px 18px",
-                  background: p.ctaBg,
-                  color: p.ctaFg,
-                  border: `2px solid ${c.ink}`,
-                  borderRadius: 11,
-                  fontWeight: 600,
-                }}
-                hover={{ background: c.accentHover, color: c.card }}
-              >
-                {p.cta}
-              </HLink>
-            </div>
-          ))}
-        </div>
+                  <div
+                    style={{
+                      display: "flex",
+                      alignItems: "baseline",
+                      gap: 6,
+                      flexWrap: "wrap",
+                    }}
+                  >
+                    <span
+                      style={{
+                        fontFamily: f.serif,
+                        fontSize: 44,
+                        lineHeight: 1,
+                        whiteSpace: "nowrap",
+                        flex: "none",
+                      }}
+                    >
+                      {showYearly ? p.priceYearly : p.priceMonthly}
+                    </span>
+                    <span style={{ fontSize: 14, color: c.muted }}>
+                      {showYearly ? p.perLabelYearly ?? p.perLabel : p.perLabel}
+                    </span>
+                  </div>
+                  {p.tagline ? (
+                    <p style={{ margin: 0, color: c.muted, fontSize: 15 }}>
+                      {p.tagline}
+                    </p>
+                  ) : null}
+                  {p.features.length > 0 ? (
+                    <div
+                      style={{
+                        display: "flex",
+                        flexDirection: "column",
+                        gap: 8,
+                        paddingTop: 4,
+                        borderTop: `1.5px solid ${line(0.2)}`,
+                      }}
+                    >
+                      {p.features.map((it) => (
+                        <div
+                          key={it}
+                          style={{ display: "flex", gap: 9, fontSize: 14.5 }}
+                        >
+                          <span style={{ color: c.accent }}>—</span>
+                          <span>{it}</span>
+                        </div>
+                      ))}
+                    </div>
+                  ) : null}
+                  <HLink
+                    href="/connexion?mode=signup"
+                    style={{
+                      marginTop: "auto",
+                      textAlign: "center",
+                      padding: "11px 18px",
+                      background: p.highlighted ? c.accent : c.card,
+                      color: p.highlighted ? c.card : c.ink,
+                      border: `2px solid ${c.ink}`,
+                      borderRadius: 11,
+                      fontWeight: 600,
+                    }}
+                    hover={{ background: c.accentHover, color: c.card }}
+                  >
+                    Choisir {p.name}
+                  </HLink>
+                </div>
+              );
+            })}
+          </div>
+        )}
       </section>
 
       <section style={{ borderTop: `2px solid ${c.ink}`, background: c.sand }}>

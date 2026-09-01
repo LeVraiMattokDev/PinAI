@@ -1,0 +1,62 @@
+import "server-only";
+
+import { z } from "zod";
+import { auth } from "@/lib/auth";
+import { prisma } from "@/lib/prisma";
+
+/**
+ * Garde des routes d'administration. Renvoie soit l'identifiant de
+ * l'administrateur, soit la réponse d'erreur à retourner telle quelle.
+ */
+export async function requireAdmin(): Promise<
+  { adminId: string; error?: never } | { adminId?: never; error: Response }
+> {
+  const session = await auth();
+  if (!session?.user?.id) {
+    return { error: Response.json({ error: "Non connecté." }, { status: 401 }) };
+  }
+  if (session.user.role !== "ADMIN") {
+    return {
+      error: Response.json(
+        { error: "Réservé aux administrateurs." },
+        { status: 403 }
+      ),
+    };
+  }
+  return { adminId: session.user.id };
+}
+
+/** Empêche de retirer le dernier administrateur du système. */
+export async function isLastAdmin(userId: string) {
+  const admins = await prisma.user.count({ where: { role: "ADMIN" } });
+  if (admins > 1) return false;
+  const user = await prisma.user.findUnique({
+    where: { id: userId },
+    select: { role: true },
+  });
+  return user?.role === "ADMIN";
+}
+
+export const planInputSchema = z.object({
+  slug: z
+    .string()
+    .trim()
+    .min(2)
+    .max(40)
+    .regex(/^[a-z0-9-]+$/, "Le slug n'accepte que minuscules, chiffres et tirets."),
+  name: z.string().trim().min(1).max(60),
+  tagline: z.string().trim().max(200).nullable().optional(),
+  priceMonthlyCents: z.number().int().min(0).max(10_000_000),
+  priceYearlyCents: z.number().int().min(0).max(10_000_000).nullable().optional(),
+  currency: z.string().trim().length(3).default("EUR"),
+  perLabel: z.string().trim().min(1).max(40).default("/ mois"),
+  perLabelYearly: z.string().trim().max(40).nullable().optional(),
+  messageQuota: z.number().int().min(0).max(10_000_000).default(0),
+  features: z.array(z.string().trim().min(1).max(120)).max(20).default([]),
+  badge: z.string().trim().max(30).nullable().optional(),
+  highlighted: z.boolean().default(false),
+  isPublic: z.boolean().default(true),
+  position: z.number().int().min(0).max(999).default(0),
+});
+
+export type PlanInput = z.infer<typeof planInputSchema>;

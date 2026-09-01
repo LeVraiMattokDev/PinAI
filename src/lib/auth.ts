@@ -51,7 +51,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         const user = await prisma.user.findUnique({
           where: { email: parsed.data.email.toLowerCase() },
         });
-        if (!user?.passwordHash) return null;
+        if (!user?.passwordHash || user.blocked) return null;
 
         const ok = await bcrypt.compare(
           parsed.data.password,
@@ -74,13 +74,14 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       if (token.sub) {
         const record = await prisma.user.findUnique({
           where: { id: token.sub },
-          select: { role: true, name: true, image: true },
+          select: { role: true, name: true, image: true, blocked: true },
         });
-        if (record) {
-          token.role = record.role;
-          token.name = record.name;
-          token.picture = record.image;
-        }
+        // Compte supprimé ou suspendu : le jeton est invalidé, la session
+        // tombe au prochain appel sans attendre son expiration.
+        if (!record || record.blocked) return null;
+        token.role = record.role;
+        token.name = record.name;
+        token.picture = record.image;
       }
       return token;
     },

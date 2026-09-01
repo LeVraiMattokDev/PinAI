@@ -1,0 +1,306 @@
+"use client";
+
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { HButton } from "@/components/ui/interactive";
+import { c, f, line } from "@/lib/theme";
+import type { AdminPlan, AdminUser } from "@/components/admin/types";
+
+const inputStyle = {
+  padding: "8px 12px",
+  background: c.card,
+  border: `1.5px solid ${c.ink}`,
+  borderRadius: 9,
+  fontSize: 14,
+  color: c.ink,
+  outline: "none",
+} as const;
+
+const selectStyle = {
+  ...inputStyle,
+  padding: "5px 8px",
+  fontSize: 13,
+  cursor: "pointer",
+} as const;
+
+export function UsersPanel({
+  users,
+  plans,
+  currentAdminId,
+  onError,
+}: {
+  users: AdminUser[];
+  plans: AdminPlan[];
+  currentAdminId: string;
+  onError: (message: string | null) => void;
+}) {
+  const router = useRouter();
+  const [query, setQuery] = useState("");
+  const [busy, setBusy] = useState<string | null>(null);
+
+  const visible = users.filter((u) => {
+    const q = query.trim().toLowerCase();
+    if (!q) return true;
+    return (
+      u.email.toLowerCase().includes(q) ||
+      (u.name ?? "").toLowerCase().includes(q)
+    );
+  });
+
+  async function call(id: string, init: RequestInit, path = "") {
+    setBusy(id);
+    onError(null);
+    try {
+      const res = await fetch(`/api/admin/users/${id}${path}`, {
+        headers: { "Content-Type": "application/json" },
+        ...init,
+      });
+      if (!res.ok) {
+        const detail = await res.json().catch(() => null);
+        onError(detail?.error ?? `L'opération a échoué (${res.status}).`);
+        return false;
+      }
+      router.refresh();
+      return true;
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  const patch = (id: string, data: Record<string, unknown>) =>
+    call(id, { method: "PATCH", body: JSON.stringify(data) });
+
+  async function setPassword(user: AdminUser) {
+    const password = window.prompt(
+      `Nouveau mot de passe pour ${user.email}.\n\nHuit caractères minimum. Il n'y a pas d'envoi d'e-mail : transmettez-le vous-même.`
+    );
+    if (!password) return;
+    const done = await call(
+      user.id,
+      { method: "POST", body: JSON.stringify({ password }) },
+      "/password"
+    );
+    if (done) window.alert(`Mot de passe modifié pour ${user.email}.`);
+  }
+
+  async function remove(user: AdminUser) {
+    const typed = window.prompt(
+      `Supprimer définitivement ${user.email} ?\n\nConversations, messages et mémoire partent avec.\nTapez l'adresse pour confirmer.`
+    );
+    if (typed?.trim().toLowerCase() !== user.email.toLowerCase()) return;
+    await call(user.id, { method: "DELETE" });
+  }
+
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+      <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+        <input
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder="Filtrer par nom ou adresse…"
+          aria-label="Filtrer les comptes"
+          style={{ ...inputStyle, minWidth: 280 }}
+        />
+        <span style={{ fontSize: 13, color: c.faint, fontFamily: f.mono }}>
+          {visible.length} / {users.length}
+        </span>
+      </div>
+
+      <div
+        style={{
+          display: "flex",
+          flexDirection: "column",
+          background: c.card,
+          border: `2px solid ${c.ink}`,
+          borderRadius: 16,
+          overflow: "hidden",
+        }}
+      >
+        <div
+          style={{
+            display: "grid",
+            gridTemplateColumns: "2fr 1fr 1fr 1.4fr",
+            fontSize: 11,
+            fontWeight: 600,
+            letterSpacing: "0.09em",
+            textTransform: "uppercase",
+            color: c.faint,
+            padding: "12px 20px",
+            background: c.sand,
+            borderBottom: `2px solid ${c.ink}`,
+          }}
+        >
+          <span>Compte</span>
+          <span>Forfait</span>
+          <span>Rôle</span>
+          <span>Actions</span>
+        </div>
+
+        {visible.length === 0 ? (
+          <p style={{ margin: 0, padding: "20px", fontSize: 14, color: c.faint }}>
+            Aucun compte ne correspond.
+          </p>
+        ) : null}
+
+        {visible.map((u) => (
+          <div
+            key={u.id}
+            style={{
+              display: "grid",
+              gridTemplateColumns: "2fr 1fr 1fr 1.4fr",
+              alignItems: "center",
+              gap: 10,
+              padding: "12px 20px",
+              borderBottom: `1.5px solid ${line(0.14)}`,
+              opacity: busy === u.id ? 0.5 : 1,
+              background: u.blocked ? c.redBg : "transparent",
+            }}
+          >
+            <div
+              style={{
+                display: "flex",
+                alignItems: "center",
+                gap: 11,
+                minWidth: 0,
+              }}
+            >
+              <div
+                style={{
+                  width: 31,
+                  height: 31,
+                  flex: "none",
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  background: c.clay,
+                  border: `1.5px solid ${c.ink}`,
+                  borderRadius: "50%",
+                  fontSize: 11.5,
+                  fontWeight: 600,
+                }}
+              >
+                {(u.name?.trim() || u.email).slice(0, 2).toUpperCase()}
+              </div>
+              <div
+                style={{
+                  display: "flex",
+                  flexDirection: "column",
+                  lineHeight: 1.25,
+                  minWidth: 0,
+                }}
+              >
+                <span
+                  style={{
+                    fontWeight: 500,
+                    fontSize: 14.5,
+                    whiteSpace: "nowrap",
+                    overflow: "hidden",
+                    textOverflow: "ellipsis",
+                  }}
+                >
+                  {u.name ?? "—"}
+                  {u.id === currentAdminId ? (
+                    <span style={{ color: c.faint, fontWeight: 400 }}> (vous)</span>
+                  ) : null}
+                </span>
+                <span
+                  style={{
+                    fontSize: 12.5,
+                    color: c.faint,
+                    whiteSpace: "nowrap",
+                    overflow: "hidden",
+                    textOverflow: "ellipsis",
+                  }}
+                >
+                  {u.email} · {u.conversationCount} conv. · {u.memoryCount} notes
+                  · {u.createdAt}
+                </span>
+              </div>
+            </div>
+
+            <select
+              value={u.planId ?? ""}
+              aria-label={`Forfait de ${u.email}`}
+              onChange={(e) =>
+                patch(u.id, { planId: e.target.value || null })
+              }
+              style={selectStyle}
+            >
+              <option value="">Aucun</option>
+              {plans.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name}
+                </option>
+              ))}
+            </select>
+
+            <select
+              value={u.role}
+              aria-label={`Rôle de ${u.email}`}
+              onChange={(e) => patch(u.id, { role: e.target.value })}
+              style={selectStyle}
+            >
+              <option value="USER">Utilisateur</option>
+              <option value="ADMIN">Administrateur</option>
+            </select>
+
+            <div style={{ display: "flex", gap: 7, flexWrap: "wrap" }}>
+              <HButton
+                onClick={() => setPassword(u)}
+                style={{
+                  padding: "5px 10px",
+                  fontSize: 12.5,
+                  background: c.card,
+                  border: `1.5px solid ${c.ink}`,
+                  borderRadius: 8,
+                  cursor: "pointer",
+                  color: c.ink,
+                }}
+                hover={{ background: c.blush }}
+              >
+                Mot de passe
+              </HButton>
+              <HButton
+                onClick={() => patch(u.id, { blocked: !u.blocked })}
+                style={{
+                  padding: "5px 10px",
+                  fontSize: 12.5,
+                  background: u.blocked ? c.amberBg : c.card,
+                  border: `1.5px solid ${c.ink}`,
+                  borderRadius: 8,
+                  cursor: "pointer",
+                  color: c.ink,
+                }}
+                hover={{ background: c.blush }}
+              >
+                {u.blocked ? "Réactiver" : "Suspendre"}
+              </HButton>
+              <HButton
+                onClick={() => remove(u)}
+                style={{
+                  padding: "5px 10px",
+                  fontSize: 12.5,
+                  background: "transparent",
+                  border: `1.5px solid ${line(0.4)}`,
+                  borderRadius: 8,
+                  cursor: "pointer",
+                  color: c.muted,
+                }}
+                hover={{ borderColor: c.red, color: c.ink, background: c.redBg }}
+              >
+                Supprimer
+              </HButton>
+            </div>
+          </div>
+        ))}
+      </div>
+
+      <p style={{ margin: 0, fontSize: 13, color: c.faint, maxWidth: "80ch" }}>
+        Suspendre un compte le déconnecte au prochain appel et lui refuse la
+        connexion, sans rien effacer. Changer un mot de passe ne déconnecte pas
+        les sessions déjà ouvertes : suspendez puis réactivez le compte pour
+        cela.
+      </p>
+    </div>
+  );
+}

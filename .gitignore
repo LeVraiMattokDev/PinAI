@@ -27,3 +27,6 @@ next-env.d.ts
 /.agents/
 /.windsurf/
 /.claude/skills/
+
+# Journaux PM2
+/logs/

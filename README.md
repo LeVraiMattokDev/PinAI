@@ -31,7 +31,7 @@ L'application écoute sur http://localhost:3000.
 | `OPENROUTER_UTILITY_MODEL` | non         | Modèle des tâches internes. Défaut : le modèle principal. |
 | `OPENROUTER_BASE_URL`      | non         | Pour passer par un proxy.                                 |
 | `AUTH_GOOGLE_ID` / `_SECRET` | non       | Active le bouton « Continuer avec Google ».               |
-| `MONTHLY_MESSAGE_QUOTA`    | non         | Jauge de la barre latérale. Défaut : 1500.                |
+| `MONTHLY_MESSAGE_QUOTA`    | non         | Quota de repli pour un compte sans forfait. Défaut : 1500. |
 | `DATABASE_POOL_*`          | non         | Taille du pool et délais. Voir `.env.example`.            |
 
 ### Base de données
@@ -55,13 +55,29 @@ vous passez aux migrations versionnées.
 > requêtes concurrentes). Un chargement de page qui ouvre plusieurs requêtes
 > suffit à le déclencher.
 
-### Compte administrateur
+### Forfaits et premier administrateur
 
-Le rôle se change en base :
-
-```sql
-UPDATE users SET role = 'ADMIN' WHERE email = 'vous@exemple.ch';
+```bash
+npm run db:seed                                  # crée Découverte, Atelier, Studio
+npm run admin:grant -- vous@exemple.ch           # promeut un compte existant
 ```
+
+`db:seed` est idempotent : relancé, il ne duplique rien et n'écrase pas les
+forfaits modifiés depuis la console. `admin:grant -- … --revoke` retire le rôle.
+
+## Déploiement avec PM2
+
+```bash
+npm ci && npm run build
+pm2 start ecosystem.config.cjs
+pm2 save && pm2 startup
+```
+
+L'application tourne en mode `fork`, une seule instance : chaque instance ouvre
+son propre pool Postgres, donc passer en cluster multiplie les connexions. Pour
+monter en charge, augmentez `instances` dans `ecosystem.config.cjs` et divisez
+`DATABASE_POOL_MAX` d'autant. Les secrets restent dans `.env`, lu par Next au
+démarrage.
 
 ## Scripts
 
@@ -73,7 +89,9 @@ UPDATE users SET role = 'ADMIN' WHERE email = 'vous@exemple.ch';
 | `npm run lint`      | ESLint                                  |
 | `npm run typecheck` | `tsc --noEmit`                          |
 | `npm run db:push`   | Applique le schéma Prisma à la base      |
+| `npm run db:seed`   | Crée les trois forfaits d'origine        |
 | `npm run db:studio` | Explorateur de base Prisma              |
+| `npm run admin:grant -- <e-mail>` | Donne le rôle administrateur |
 
 ## Comment ça marche
 
@@ -120,24 +138,54 @@ nommer le modèle sous-jacent ou son fournisseur.
    les paramètres : lecture, modification, suppression note par note, effacement
    total, et interrupteur qui coupe l'injection *et* l'extraction.
 
+## Administration
+
+`/admin`, réservé au rôle `ADMIN`, en trois volets :
+
+- **Vue d'ensemble** — comptes, messages par jour sur trente jours (réflexion
+  approfondie séparée des réponses rapides), notes en mémoire, répartition des
+  forfaits. Tout vient de la base.
+- **Comptes** — recherche, changement de forfait et de rôle, définition d'un
+  mot de passe, suspension, suppression.
+- **Forfaits** — création, modification, masquage et suppression. Ce que
+  contient ce volet est exactement ce qu'affiche la page Tarifs.
+
+Quelques règles appliquées côté serveur :
+
+- on ne peut ni se retrograder, ni se suspendre, ni se supprimer soi-même
+  depuis la console, et le dernier administrateur ne peut pas être retiré ;
+- suspendre un compte invalide sa session au prochain appel et lui refuse la
+  connexion, sans rien effacer ;
+- il n'y a pas d'envoi d'e-mail : l'administrateur choisit le mot de passe et
+  le transmet lui-même. Les sessions ouvertes ne sont pas coupées pour autant —
+  suspendez puis réactivez le compte si vous voulez les fermer ;
+- supprimer un forfait ne supprime aucun compte : les comptes rattachés se
+  retrouvent simplement sans forfait, et retombent sur `MONTHLY_MESSAGE_QUOTA`.
+
 ## API
 
-| Route                       | Méthodes            | Rôle                                    |
-| --------------------------- | ------------------- | --------------------------------------- |
-| `/api/chat`                 | POST                | Réponse streamée, mémoire, titrage      |
-| `/api/conversations`        | GET, POST           | Liste, création                         |
-| `/api/conversations/[id]`   | GET, PATCH, DELETE  | Détail, renommage, suppression          |
-| `/api/memory`               | GET, POST, DELETE   | Liste, ajout, effacement total          |
-| `/api/memory/[id]`          | PATCH, DELETE       | Modification, suppression               |
-| `/api/settings`             | GET, PATCH          | Mémoire active, historique, langue      |
-| `/api/profile`              | PATCH               | Nom affiché                             |
-| `/api/register`             | POST                | Création de compte                      |
-| `/api/account`              | DELETE              | Suppression du compte                   |
-| `/api/auth/[...nextauth]`   | GET, POST           | Auth.js                                 |
+| Route                            | Méthodes            | Rôle                                    |
+| -------------------------------- | ------------------- | --------------------------------------- |
+| `/api/chat`                      | POST                | Réponse streamée, mémoire, titrage      |
+| `/api/conversations`             | GET, POST           | Liste, création                         |
+| `/api/conversations/[id]`        | GET, PATCH, DELETE  | Détail, renommage, suppression          |
+| `/api/memory`                    | GET, POST, DELETE   | Liste, ajout, effacement total          |
+| `/api/memory/[id]`               | PATCH, DELETE       | Modification, suppression               |
+| `/api/settings`                  | GET, PATCH          | Mémoire active, historique, langue      |
+| `/api/profile`                   | PATCH               | Nom affiché                             |
+| `/api/register`                  | POST                | Création de compte                      |
+| `/api/account`                   | DELETE              | Suppression de son propre compte        |
+| `/api/auth/[...nextauth]`        | GET, POST           | Auth.js                                 |
+| `/api/admin/plans`               | GET, POST           | Forfaits : liste, création              |
+| `/api/admin/plans/[id]`          | PATCH, DELETE       | Forfaits : modification, suppression    |
+| `/api/admin/users`               | GET                 | Comptes : liste, recherche, pagination  |
+| `/api/admin/users/[id]`          | PATCH, DELETE       | Rôle, forfait, suspension, suppression  |
+| `/api/admin/users/[id]/password` | POST                | Définit un nouveau mot de passe         |
 
-Toutes les routes exigent une session, sauf `/api/register` et `/api/auth/*`.
-Les accès se font systématiquement par `where: { id, userId }` : un identifiant
-deviné ne donne rien.
+Toutes les routes exigent une session, sauf `/api/register` et `/api/auth/*` ;
+celles sous `/api/admin` exigent en plus le rôle `ADMIN`. Les accès utilisateur
+se font systématiquement par `where: { id, userId }` : un identifiant deviné ne
+donne rien.
 
 ## Structure
 
@@ -202,10 +250,14 @@ fichiers).
   « 3 sessions actives » et une double authentification, sans rien derrière ;
   remplacés par une déconnexion réelle. Les onglets *Confidentialité* et
   *Notifications* restent des interrupteurs de maquette, sans effet.
-- **Abonnement** : aucun système de facturation. L'onglet et la page Tarifs sont
-  des maquettes. La jauge de la barre latérale, elle, compte les vrais messages
-  du mois.
-- **Admin** : chiffres de la maquette, protégés par le rôle `ADMIN`.
+- **Abonnement** : les forfaits existent en base et sont administrables, mais il
+  n'y a **aucun paiement** — attribuer un forfait est un geste d'administrateur.
+  L'onglet « Abonnement » des paramètres et le tableau comparatif de la page
+  Tarifs restent du contenu de maquette ; les cartes de prix, elles, viennent de
+  la base. La jauge de la barre latérale compte les vrais messages du mois,
+  contre le quota du forfait du compte.
+- **Quota** : affiché, jamais appliqué. Dépasser son forfait ne bloque rien pour
+  l'instant.
 - **Blog** : les six billets secondaires réutilisent le corps de l'article à la
   une, seule vraie rédaction fournie par les maquettes.
 - **Captures d'écran** : remplacées par des aplats rayés
@@ -214,7 +266,9 @@ fichiers).
 ## Ce qui reste à faire
 
 - Migrations Prisma versionnées plutôt que `db:push`.
-- Réinitialisation du mot de passe par e-mail.
-- Facturation et quotas réellement appliqués.
-- Écrans d'administration autres que la vue d'ensemble.
+- Réinitialisation du mot de passe par l'utilisateur lui-même (nécessite l'envoi
+  d'e-mails).
+- Paiement, et quotas réellement appliqués.
 - Honorer `historyEnabled` (aujourd'hui enregistré mais sans effet).
+- Pagination de la liste des comptes dans la console (l'API la gère, l'écran
+  affiche les cinquante plus récents).

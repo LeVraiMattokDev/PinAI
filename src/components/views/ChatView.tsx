@@ -43,7 +43,13 @@ type Props = {
   messages: ChatMessage[];
   memories: ChatMemory[];
   memoryEnabled: boolean;
-  quota: { used: number; limit: number; renewal: string };
+  /** `limit` à 0 signifie « illimité ». */
+  quota: {
+    used: number;
+    limit: number;
+    planName: string | null;
+    renewal: string;
+  };
 };
 
 const MAX_IMAGES = 4;
@@ -372,10 +378,13 @@ export function ChatView(props: Props) {
     router.refresh();
   }
 
-  const quotaPct = Math.min(
-    100,
-    Math.round((props.quota.used / Math.max(1, props.quota.limit)) * 100)
-  );
+  const unlimited = props.quota.limit === 0;
+  const quotaPct = unlimited
+    ? 0
+    : Math.min(
+        100,
+        Math.round((props.quota.used / Math.max(1, props.quota.limit)) * 100)
+      );
 
   return (
     <div
@@ -567,31 +576,36 @@ export function ChatView(props: Props) {
               fontSize: 12,
             }}
           >
-            <span style={{ color: c.faint }}>Messages du mois</span>
+            <span style={{ color: c.faint }}>
+              {props.quota.planName ?? "Messages du mois"}
+            </span>
             <span style={{ fontFamily: f.mono, fontSize: 11.5 }}>
-              {quotaPct} % utilisés
+              {unlimited ? "illimité" : `${quotaPct} % utilisés`}
             </span>
           </div>
-          <div
-            style={{
-              height: 7,
-              border: `1.5px solid ${c.ink}`,
-              borderRadius: 99,
-              background: c.sand,
-              overflow: "hidden",
-            }}
-          >
+          {!unlimited ? (
             <div
               style={{
-                height: "100%",
-                width: `${quotaPct}%`,
-                background: c.accent,
+                height: 7,
+                border: `1.5px solid ${c.ink}`,
+                borderRadius: 99,
+                background: c.sand,
+                overflow: "hidden",
               }}
-            />
-          </div>
+            >
+              <div
+                style={{
+                  height: "100%",
+                  width: `${quotaPct}%`,
+                  background: quotaPct >= 90 ? c.red : c.accent,
+                }}
+              />
+            </div>
+          ) : null}
           <div style={{ fontSize: 11.5, color: c.faint }}>
-            {props.quota.used} / {props.quota.limit} · remise à zéro le{" "}
-            {props.quota.renewal}
+            {unlimited
+              ? `${props.quota.used} message${props.quota.used > 1 ? "s" : ""} ce mois-ci`
+              : `${props.quota.used} / ${props.quota.limit} · remise à zéro le ${props.quota.renewal}`}
           </div>
         </div>
 
