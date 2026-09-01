@@ -1,0 +1,585 @@
+"use client";
+
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { HButton } from "@/components/ui/interactive";
+import { c, f, line } from "@/lib/theme";
+import type { AdminPlan } from "@/components/admin/types";
+
+export type AdminPersona = {
+  id: string;
+  slug: string;
+  name: string;
+  tagline: string | null;
+  model: string;
+  temperature: number | null;
+  systemPrompt: string | null;
+  memoryInstructions: string | null;
+  supportsReasoning: boolean;
+  isDefault: boolean;
+  isPublic: boolean;
+  position: number;
+  allowedPlanIds: string[];
+};
+
+type Draft = Omit<AdminPersona, "id">;
+
+const field = {
+  padding: "9px 12px",
+  background: c.paper,
+  border: `1.5px solid ${c.ink}`,
+  borderRadius: 9,
+  fontSize: 14,
+  color: c.ink,
+  outline: "none",
+  width: "100%",
+  fontFamily: "inherit",
+} as const;
+
+const label = {
+  fontSize: 12,
+  fontWeight: 600,
+  letterSpacing: "0.04em",
+  color: c.muted,
+} as const;
+
+const blank: Draft = {
+  slug: "",
+  name: "",
+  tagline: "",
+  model: "",
+  temperature: null,
+  systemPrompt: "",
+  memoryInstructions: "",
+  supportsReasoning: true,
+  isDefault: false,
+  isPublic: true,
+  position: 0,
+  allowedPlanIds: [],
+};
+
+function Field({
+  title,
+  hint,
+  children,
+}: {
+  title: string;
+  hint?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+      <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
+        <span style={label}>{title}</span>
+        {hint ? (
+          <span style={{ fontSize: 11.5, color: c.faint }}>{hint}</span>
+        ) : null}
+      </div>
+      {children}
+    </div>
+  );
+}
+
+function PersonaForm({
+  draft,
+  setDraft,
+  plans,
+  onSubmit,
+  onCancel,
+  submitLabel,
+  busy,
+}: {
+  draft: Draft;
+  setDraft: (next: Draft) => void;
+  plans: AdminPlan[];
+  onSubmit: () => void;
+  onCancel: () => void;
+  submitLabel: string;
+  busy: boolean;
+}) {
+  const set = <K extends keyof Draft>(key: K, value: Draft[K]) =>
+    setDraft({ ...draft, [key]: value });
+
+  return (
+    <div
+      style={{
+        display: "flex",
+        flexDirection: "column",
+        gap: 16,
+        padding: "22px 24px",
+        background: c.card,
+        border: `2px solid ${c.ink}`,
+        borderRadius: 16,
+      }}
+    >
+      <div
+        style={{ display: "grid", gridTemplateColumns: "1.4fr 1fr 0.6fr", gap: 14 }}
+      >
+        <Field title="Nom montré à l'utilisateur">
+          <input
+            value={draft.name}
+            onChange={(e) => {
+              const name = e.target.value;
+              setDraft({
+                ...draft,
+                name,
+                slug:
+                  draft.slug ||
+                  name
+                    .toLowerCase()
+                    .normalize("NFD")
+                    .replace(/[̀-ͯ]/g, "")
+                    .replace(/[^a-z0-9]+/g, "-")
+                    .replace(/^-|-$/g, ""),
+              });
+            }}
+            placeholder="PinAI"
+            style={field}
+          />
+        </Field>
+        <Field title="Slug">
+          <input
+            value={draft.slug}
+            onChange={(e) =>
+              set("slug", e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, "-"))
+            }
+            style={{ ...field, fontFamily: f.mono }}
+          />
+        </Field>
+        <Field title="Position">
+          <input
+            type="number"
+            value={draft.position}
+            onChange={(e) => set("position", Number(e.target.value))}
+            style={field}
+          />
+        </Field>
+      </div>
+
+      <Field
+        title="Description"
+        hint="Affichée en infobulle sur le sélecteur du chat."
+      >
+        <input
+          value={draft.tagline ?? ""}
+          onChange={(e) => set("tagline", e.target.value)}
+          placeholder="Rapide et direct, pour les questions courantes"
+          style={field}
+        />
+      </Field>
+
+      <div style={{ display: "grid", gridTemplateColumns: "2fr 1fr", gap: 14 }}>
+        <Field
+          title="Modèle OpenRouter"
+          hint="Jamais montré à l'utilisateur. Exemple : z-ai/glm-5.3-flash"
+        >
+          <input
+            value={draft.model}
+            onChange={(e) => set("model", e.target.value.trim())}
+            placeholder="z-ai/glm-5.3-flash"
+            style={{ ...field, fontFamily: f.mono }}
+          />
+        </Field>
+        <Field title="Température" hint="Vide = celle du document global.">
+          <input
+            value={draft.temperature === null ? "" : String(draft.temperature)}
+            onChange={(e) => {
+              const raw = e.target.value.replace(",", ".").trim();
+              const n = Number(raw);
+              set(
+                "temperature",
+                raw === "" || !Number.isFinite(n) ? null : Math.min(2, Math.max(0, n))
+              );
+            }}
+            placeholder="0.7"
+            style={field}
+          />
+        </Field>
+      </div>
+
+      <Field
+        title="Prompt système"
+        hint="Vide, celui du document « Modèle et prompts » s'applique. Pensez à y garder l'interdiction de nommer le modèle."
+      >
+        <textarea
+          value={draft.systemPrompt ?? ""}
+          onChange={(e) => set("systemPrompt", e.target.value)}
+          rows={12}
+          style={{ ...field, lineHeight: 1.6, resize: "vertical" }}
+        />
+      </Field>
+
+      <Field
+        title="Consignes de mémoire"
+        hint="Vide, celles du document global s'appliquent."
+      >
+        <textarea
+          value={draft.memoryInstructions ?? ""}
+          onChange={(e) => set("memoryInstructions", e.target.value)}
+          rows={6}
+          style={{ ...field, lineHeight: 1.6, resize: "vertical" }}
+        />
+      </Field>
+
+      <Field
+        title="Forfaits autorisés"
+        hint="Aucun coché = accessible à tout le monde, y compris sans forfait."
+      >
+        <div style={{ display: "flex", gap: 14, flexWrap: "wrap" }}>
+          {plans.map((p) => (
+            <label
+              key={p.id}
+              style={{
+                display: "flex",
+                alignItems: "center",
+                gap: 7,
+                fontSize: 13.5,
+                cursor: "pointer",
+              }}
+            >
+              <input
+                type="checkbox"
+                checked={draft.allowedPlanIds.includes(p.id)}
+                onChange={(e) =>
+                  set(
+                    "allowedPlanIds",
+                    e.target.checked
+                      ? [...draft.allowedPlanIds, p.id]
+                      : draft.allowedPlanIds.filter((x) => x !== p.id)
+                  )
+                }
+                style={{ width: 15, height: 15, accentColor: c.accent }}
+              />
+              {p.name}
+            </label>
+          ))}
+          {plans.length === 0 ? (
+            <span style={{ fontSize: 13, color: c.faint }}>
+              Aucun forfait défini.
+            </span>
+          ) : null}
+        </div>
+      </Field>
+
+      <div style={{ display: "flex", alignItems: "center", gap: 22 }}>
+        {(
+          [
+            ["supportsReasoning", "Réflexion approfondie"],
+            ["isDefault", "Par défaut"],
+            ["isPublic", "Proposé"],
+          ] as const
+        ).map(([key, text]) => (
+          <label
+            key={key}
+            style={{
+              display: "flex",
+              alignItems: "center",
+              gap: 8,
+              fontSize: 14,
+              cursor: "pointer",
+            }}
+          >
+            <input
+              type="checkbox"
+              checked={draft[key]}
+              onChange={(e) => set(key, e.target.checked)}
+              style={{ width: 16, height: 16, accentColor: c.accent }}
+            />
+            {text}
+          </label>
+        ))}
+
+        <div style={{ flex: 1 }} />
+
+        <HButton
+          onClick={onCancel}
+          style={{
+            padding: "9px 16px",
+            background: "transparent",
+            border: `1.5px solid ${line(0.4)}`,
+            borderRadius: 10,
+            fontSize: 14,
+            cursor: "pointer",
+            color: c.muted,
+          }}
+          hover={{ borderColor: c.ink, color: c.ink }}
+        >
+          Annuler
+        </HButton>
+        <HButton
+          onClick={onSubmit}
+          style={{
+            padding: "9px 18px",
+            background: c.accent,
+            color: c.card,
+            border: `2px solid ${c.ink}`,
+            borderRadius: 10,
+            boxShadow: `3px 3px 0 ${c.ink}`,
+            fontSize: 14,
+            fontWeight: 600,
+            cursor: busy ? "wait" : "pointer",
+          }}
+          hover={{ background: c.accentHover }}
+        >
+          {busy ? "Un instant…" : submitLabel}
+        </HButton>
+      </div>
+    </div>
+  );
+}
+
+export function PersonasPanel({
+  personas,
+  plans,
+  onError,
+}: {
+  personas: AdminPersona[];
+  plans: AdminPlan[];
+  onError: (message: string | null) => void;
+}) {
+  const router = useRouter();
+  const [editing, setEditing] = useState<string | null>(null);
+  const [creating, setCreating] = useState(false);
+  const [draft, setDraft] = useState<Draft>(blank);
+  const [busy, setBusy] = useState(false);
+
+  async function save(url: string, method: "POST" | "PATCH") {
+    setBusy(true);
+    onError(null);
+    try {
+      const res = await fetch(url, {
+        method,
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          ...draft,
+          tagline: draft.tagline?.trim() || null,
+          systemPrompt: draft.systemPrompt?.trim() || null,
+          memoryInstructions: draft.memoryInstructions?.trim() || null,
+        }),
+      });
+      if (!res.ok) {
+        const detail = await res.json().catch(() => null);
+        onError(detail?.error ?? `L'enregistrement a échoué (${res.status}).`);
+        return;
+      }
+      setEditing(null);
+      setCreating(false);
+      router.refresh();
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function remove(persona: AdminPersona) {
+    if (
+      !window.confirm(
+        `Supprimer « ${persona.name} » ? Les conversations menées avec lui sont conservées.`
+      )
+    ) {
+      return;
+    }
+    onError(null);
+    const res = await fetch(`/api/admin/personas/${persona.id}`, {
+      method: "DELETE",
+    });
+    if (!res.ok) {
+      onError("La suppression a échoué.");
+      return;
+    }
+    router.refresh();
+  }
+
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+      <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
+        <span
+          style={{ fontSize: 13.5, color: c.muted, maxWidth: "70ch" }}
+        >
+          Chaque assistant associe un nom public à un modèle et à ses propres
+          consignes. Le nom du modèle ne quitte jamais le serveur.
+        </span>
+        <div style={{ flex: 1 }} />
+        <HButton
+          onClick={() => {
+            setDraft({ ...blank, position: personas.length });
+            setCreating(true);
+            setEditing(null);
+          }}
+          style={{
+            display: "flex",
+            alignItems: "center",
+            gap: 8,
+            padding: "9px 16px",
+            background: c.accent,
+            color: c.card,
+            border: `2px solid ${c.ink}`,
+            borderRadius: 10,
+            boxShadow: `3px 3px 0 ${c.ink}`,
+            fontSize: 14,
+            fontWeight: 600,
+            cursor: "pointer",
+          }}
+          hover={{ background: c.accentHover }}
+        >
+          <span style={{ fontSize: 16, lineHeight: 1 }}>+</span>
+          Nouvel assistant
+        </HButton>
+      </div>
+
+      {creating ? (
+        <PersonaForm
+          draft={draft}
+          setDraft={setDraft}
+          plans={plans}
+          onSubmit={() => save("/api/admin/personas", "POST")}
+          onCancel={() => setCreating(false)}
+          submitLabel="Créer l'assistant"
+          busy={busy}
+        />
+      ) : null}
+
+      {personas.map((persona) =>
+        editing === persona.id ? (
+          <PersonaForm
+            key={persona.id}
+            draft={draft}
+            setDraft={setDraft}
+            plans={plans}
+            onSubmit={() => save(`/api/admin/personas/${persona.id}`, "PATCH")}
+            onCancel={() => setEditing(null)}
+            submitLabel="Enregistrer"
+            busy={busy}
+          />
+        ) : (
+          <div
+            key={persona.id}
+            style={{
+              display: "flex",
+              alignItems: "center",
+              gap: 20,
+              padding: "16px 20px",
+              background: c.card,
+              border: `2px solid ${c.ink}`,
+              borderRadius: 14,
+              opacity: persona.isPublic ? 1 : 0.6,
+            }}
+          >
+            <div
+              style={{
+                display: "flex",
+                flexDirection: "column",
+                gap: 3,
+                flex: 1,
+                minWidth: 0,
+              }}
+            >
+              <div style={{ display: "flex", alignItems: "center", gap: 9 }}>
+                <span style={{ fontFamily: f.serif, fontSize: 20 }}>
+                  {persona.name}
+                </span>
+                {persona.isDefault ? (
+                  <span
+                    style={{
+                      padding: "2px 9px",
+                      fontSize: 11,
+                      fontWeight: 600,
+                      background: c.accent,
+                      color: c.card,
+                      border: `1.5px solid ${c.ink}`,
+                      borderRadius: 99,
+                    }}
+                  >
+                    Par défaut
+                  </span>
+                ) : null}
+                {!persona.isPublic ? (
+                  <span
+                    style={{
+                      padding: "2px 9px",
+                      fontSize: 11,
+                      fontWeight: 600,
+                      background: c.clay,
+                      border: `1.5px solid ${c.ink}`,
+                      borderRadius: 99,
+                    }}
+                  >
+                    Masqué
+                  </span>
+                ) : null}
+              </div>
+              <span
+                style={{ fontFamily: f.mono, fontSize: 12, color: c.muted }}
+              >
+                {persona.model}
+                {persona.temperature !== null
+                  ? ` · température ${persona.temperature}`
+                  : ""}
+                {persona.supportsReasoning ? "" : " · sans réflexion approfondie"}
+              </span>
+              <span style={{ fontSize: 12.5, color: c.faint }}>
+                {persona.systemPrompt
+                  ? "Prompt propre"
+                  : "Prompt du document global"}
+                {" · "}
+                {persona.allowedPlanIds.length === 0
+                  ? "tous les comptes"
+                  : `réservé à ${persona.allowedPlanIds
+                      .map((id) => plans.find((p) => p.id === id)?.name ?? "?")
+                      .join(", ")}`}
+              </span>
+            </div>
+
+            <div style={{ display: "flex", gap: 8, flex: "none" }}>
+              <HButton
+                onClick={() => {
+                  const { id: _drop, ...rest } = persona;
+                  void _drop;
+                  setDraft(rest);
+                  setEditing(persona.id);
+                  setCreating(false);
+                }}
+                style={{
+                  padding: "7px 14px",
+                  fontSize: 13.5,
+                  fontWeight: 600,
+                  background: c.card,
+                  border: `1.5px solid ${c.ink}`,
+                  borderRadius: 9,
+                  cursor: "pointer",
+                  color: c.ink,
+                }}
+                hover={{ background: c.blush }}
+              >
+                Modifier
+              </HButton>
+              <HButton
+                onClick={() => remove(persona)}
+                style={{
+                  padding: "7px 14px",
+                  fontSize: 13.5,
+                  background: "transparent",
+                  border: `1.5px solid ${line(0.4)}`,
+                  borderRadius: 9,
+                  cursor: "pointer",
+                  color: c.muted,
+                }}
+                hover={{ borderColor: c.red, color: c.ink, background: c.redBg }}
+              >
+                Supprimer
+              </HButton>
+            </div>
+          </div>
+        )
+      )}
+
+      {personas.length === 0 && !creating ? (
+        <p style={{ margin: 0, fontSize: 14, color: c.faint }}>
+          Aucun assistant. Le chat utilise alors le modèle et le prompt du
+          document « Modèle et prompts ».{" "}
+          <code style={{ fontFamily: f.mono }}>npm run db:seed</code> en crée
+          deux.
+        </p>
+      ) : null}
+    </div>
+  );
+}

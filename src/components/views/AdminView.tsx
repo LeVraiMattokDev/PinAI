@@ -4,6 +4,10 @@ import { useState } from "react";
 import Link from "next/link";
 import { signOut } from "next-auth/react";
 import { ContentPanel } from "@/components/admin/ContentPanel";
+import {
+  PersonasPanel,
+  type AdminPersona,
+} from "@/components/admin/PersonasPanel";
 import { PlansPanel } from "@/components/admin/PlansPanel";
 import { PostsPanel, type AdminPost } from "@/components/admin/PostsPanel";
 import { StatusPanel } from "@/components/admin/StatusPanel";
@@ -46,6 +50,7 @@ type Props = {
   incidents: AdminIncident[];
   content: Record<string, Record<string, unknown> | undefined>;
   posts: AdminPost[];
+  personas: AdminPersona[];
   currentAdminId: string;
 };
 
@@ -73,6 +78,12 @@ const NAV = [
     label: "Statut",
     title: "État des services",
     sub: "Ce que voit la page de statut, incidents compris",
+  },
+  {
+    key: "personas",
+    label: "Assistants",
+    title: "Assistants",
+    sub: "Les noms proposés dans le chat, leur modèle et leurs consignes",
   },
   {
     key: "content",
@@ -675,6 +686,14 @@ export function AdminView(props: Props) {
             <StatusPanel
               services={props.services}
               incidents={props.incidents}
+              onError={setError}
+            />
+          ) : null}
+
+          {page === "personas" ? (
+            <PersonasPanel
+              personas={props.personas}
+              plans={props.plans}
               onError={setError}
             />
           ) : null}

@@ -135,10 +135,13 @@ model Conversation {
   id        String   @id @default(cuid())
   userId    String
   title     String   @default("Nouvelle conversation")
+  /// Assistant utilisé pour ce fil. Nul si l'assistant a été supprimé depuis.
+  personaId String?
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
   user     User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  persona  Persona?  @relation(fields: [personaId], references: [id], onDelete: SetNull)
   messages Message[]
 
   @@index([userId, updatedAt(sort: Desc)])
@@ -272,6 +275,50 @@ model UserMemory {
 
   @@index([userId, updatedAt(sort: Desc)])
   @@map("user_memories")
+}
+
+// ─── Assistants ─────────────────────────────────────────────────────────────
+
+/// Un assistant proposé à l'utilisateur : un nom public, un modèle
+/// OpenRouter et ses propres consignes.
+///
+/// Le nom du modèle sous-jacent n'est jamais montré : c'est tout l'intérêt de
+/// cette table. On peut ainsi changer de modèle sans que personne ne le voie,
+/// ou proposer « PinAI » et « PinAI Profond » sur deux modèles différents.
+model Persona {
+  id      String  @id @default(cuid())
+  slug    String  @unique
+  /// Nom montré à l'utilisateur.
+  name    String
+  /// Une ligne d'explication, affichée en infobulle dans le sélecteur.
+  tagline String?
+
+  /// Identifiant OpenRouter. Jamais exposé côté navigateur.
+  model       String
+  temperature Float?
+
+  /// Consignes propres à cet assistant. Vides, celles du document
+  /// « Modèle et prompts » s'appliquent.
+  systemPrompt       String?
+  memoryInstructions String?
+
+  /// Propose la bascule « réflexion approfondie » pour cet assistant.
+  supportsReasoning Boolean @default(true)
+  /// Assistant retenu quand l'utilisateur n'a rien choisi.
+  isDefault         Boolean @default(false)
+  isPublic          Boolean @default(true)
+  position          Int     @default(0)
+
+  /// Forfaits autorisés. Vide = accessible à tous.
+  allowedPlanIds String[] @default([])
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  conversations Conversation[]
+
+  @@index([isPublic, position])
+  @@map("personas")
 }
 
 // ─── Contenu éditorial ──────────────────────────────────────────────────────

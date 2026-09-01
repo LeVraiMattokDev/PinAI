@@ -4,6 +4,7 @@ import { auth } from "@/lib/auth";
 import { listMemories } from "@/lib/memory";
 import { prisma } from "@/lib/prisma";
 import { quotaFor } from "@/lib/usage";
+import { availablePersonas } from "@/lib/personas";
 import { ChatView } from "@/components/views/ChatView";
 
 export const metadata: Metadata = { title: "Conversation" };
@@ -44,7 +45,7 @@ export default async function ChatPage({
   startOfMonth.setDate(1);
   startOfMonth.setHours(0, 0, 0, 0);
 
-  const [conversations, active, memories, settings, quota] =
+  const [conversations, active, memories, settings, quota, account] =
     await Promise.all([
     prisma.conversation.findMany({
       where: { userId },
@@ -64,7 +65,13 @@ export default async function ChatPage({
       update: {},
     }),
     quotaFor(userId),
+    prisma.user.findUnique({
+      where: { id: userId },
+      select: { planId: true },
+    }),
   ]);
+
+  const personas = await availablePersonas(account?.planId ?? null);
 
   // Historique désactivé : on purge ce qui dépasse trente jours. Fait ici
   // plutôt que par une tâche planifiée, pour ne dépendre d'aucun ordonnanceur.
@@ -117,6 +124,8 @@ export default async function ChatPage({
             : `Ajouté par vous · ${dayFormat.format(m.createdAt)}`,
       }))}
       isAdmin={session.user.role === "ADMIN"}
+      personas={personas}
+      activePersonaId={active?.personaId ?? null}
       memoryEnabled={settings.memoryEnabled}
       quota={{
         percent: quota.percent,

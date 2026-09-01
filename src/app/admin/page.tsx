@@ -87,6 +87,7 @@ export default async function AdminPage() {
     usageByUser,
     docs,
     posts,
+    personas,
   ] = await Promise.all([
     prisma.user.count(),
     prisma.user.count({ where: { createdAt: { gte: since30 } } }),
@@ -142,6 +143,9 @@ export default async function AdminPage() {
     getAllDocs(),
     prisma.blogPost.findMany({
       orderBy: [{ publishedAt: "desc" }, { createdAt: "desc" }],
+    }),
+    prisma.persona.findMany({
+      orderBy: [{ position: "asc" }, { createdAt: "asc" }],
     }),
   ]);
 
@@ -251,6 +255,7 @@ export default async function AdminPage() {
         publishedAt: p.publishedAt ? p.publishedAt.toISOString() : null,
         publishedLabel: formatDate(p.publishedAt),
       }))}
+      personas={personas}
       currentAdminId={session.user.id}
     />
   );

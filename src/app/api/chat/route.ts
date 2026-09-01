@@ -12,6 +12,7 @@ import { TITLE_PROMPT, buildSystemPrompt } from "@/lib/prompt";
 import { quotaFor, recordUsage } from "@/lib/usage";
 import { rateLimit, tooManyRequests } from "@/lib/ratelimit";
 import { modelSettings } from "@/lib/cms/model";
+import { resolvePersona } from "@/lib/personas";
 
 /** Nombre de messages d'historique renvoyés au modèle. */
 const HISTORY_LIMIT = 40;
@@ -26,6 +27,8 @@ const MAX_IMAGE_CHARS = 1_400_000; // ~1 Mo une fois encodé en base64
 
 const schema = z.object({
   conversationId: z.string().min(1).optional(),
+  /// Assistant choisi. Ignoré si la conversation en a déjà un.
+  personaId: z.string().min(1).nullable().optional(),
   content: z
     .string()
     .trim()
@@ -105,11 +108,28 @@ export async function POST(request: Request) {
   if (parsed.data.conversationId && !conversation) {
     return Response.json({ error: "Conversation introuvable." }, { status: 404 });
   }
+  // Le forfait détermine les assistants accessibles.
+  const account = await prisma.user.findUnique({
+    where: { id: userId },
+    select: { planId: true },
+  });
+
+  // Un fil garde son assistant : changer d'assistant en cours de route
+  // reviendrait à changer d'interlocuteur au milieu d'une conversation.
+  const persona = await resolvePersona(
+    conversation?.personaId ?? parsed.data.personaId ?? null,
+    account?.planId ?? null
+  );
+
   if (!conversation) {
-    conversation = await prisma.conversation.create({ data: { userId } });
+    conversation = await prisma.conversation.create({
+      data: { userId, personaId: persona.id },
+    });
   }
   const conversationId = conversation.id;
   const needsTitle = conversation.title === "Nouvelle conversation";
+  // Nom distinct de la variable qui accumule le texte du raisonnement.
+  const useReasoning = deepThink && persona.supportsReasoning;
 
   await prisma.message.create({
     data: { conversationId, role: "USER", content, images, deepThink },
@@ -130,13 +150,13 @@ export async function POST(request: Request) {
   ]);
   const system = buildSystemPrompt(
     memories,
-    model.identity,
-    model.memoryInstructions
+    persona.identity,
+    persona.memoryInstructions
   );
 
   const messages: ChatMessage[] = [
     { role: "system", content: system },
-    ...(deepThink
+    ...(useReasoning
       ? [{ role: "system" as const, content: model.deepThink }]
       : []),
     ...history.map(toChatMessage),
@@ -159,13 +179,13 @@ export async function POST(request: Request) {
 
         for await (const chunk of streamChat({
           messages,
-          model: model.chatModel,
-          temperature: model.temperature,
-          reasoning: deepThink,
+          model: persona.model,
+          temperature: persona.temperature,
+          reasoning: useReasoning,
           signal: request.signal,
         })) {
           if (chunk.type === "usage") {
-            await recordUsage(userId, "CHAT", model.chatModel, chunk.usage);
+            await recordUsage(userId, "CHAT", persona.model, chunk.usage);
             continue; // le décompte ne descend pas jusqu'au navigateur
           }
           if (chunk.type === "reasoning") {

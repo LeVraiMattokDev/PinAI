@@ -16,6 +16,7 @@ import {
   ARTICLE_TOC,
   POSTS,
 } from "../src/lib/content";
+import { IDENTITY_PROMPT } from "../src/lib/prompt";
 
 const pool = new Pool({ connectionString: process.env.DATABASE_URL });
 const prisma = new PrismaClient({ adapter: new PrismaPg(pool) });
@@ -79,6 +80,44 @@ const PLANS = [
   },
 ];
 
+/**
+ * Deux assistants, pour montrer les deux axes : un nom public découplé du
+ * modèle, et un prompt propre à chaque nom. Le second garde les règles
+ * d'identité — sans elles, il révélerait le modèle sous-jacent.
+ */
+const PERSONAS = [
+  {
+    slug: "pinai",
+    name: "PinAI",
+    tagline: "L'assistant complet, pour tout type de demande.",
+    model: process.env.OPENROUTER_MODEL ?? "z-ai/glm-5.3-flash",
+    temperature: null,
+    systemPrompt: null,
+    memoryInstructions: null,
+    supportsReasoning: true,
+    isDefault: true,
+    position: 0,
+  },
+  {
+    slug: "pinai-concis",
+    name: "PinAI Concis",
+    tagline: "Va droit au but. Trois phrases maximum, sauf demande contraire.",
+    model: process.env.OPENROUTER_MODEL ?? "z-ai/glm-5.3-flash",
+    temperature: 0.3,
+    systemPrompt: `${IDENTITY_PROMPT}
+
+# Concision
+Tu réponds en trois phrases au maximum, sauf si l'utilisateur demande
+explicitement du détail. Pas d'introduction, pas de récapitulatif final, pas de
+liste à puces quand une phrase suffit. Si la question appelle vraiment un long
+développement, dis-le en une phrase et propose de développer.`,
+    memoryInstructions: null,
+    supportsReasoning: false,
+    isDefault: false,
+    position: 1,
+  },
+];
+
 const SERVICES = [
   { slug: "application-web", name: "Application web", position: 0 },
   { slug: "api", name: "API", position: 1 },
@@ -101,6 +140,18 @@ function parseFrenchDate(text: string) {
 }
 
 async function main() {
+  for (const persona of PERSONAS) {
+    const existing = await prisma.persona.findUnique({
+      where: { slug: persona.slug },
+    });
+    if (existing) {
+      console.log(`= assistant ${persona.slug} existe déjà`);
+      continue;
+    }
+    await prisma.persona.create({ data: persona });
+    console.log(`+ assistant ${persona.slug} créé`);
+  }
+
   for (const post of POSTS) {
     const existing = await prisma.blogPost.findUnique({
       where: { slug: post.slug },

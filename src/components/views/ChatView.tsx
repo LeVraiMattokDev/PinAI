@@ -55,6 +55,10 @@ type Props = {
     renewal: string;
   };
   isAdmin: boolean;
+  /** Assistants proposés à ce compte. Le modèle sous-jacent n'y figure pas. */
+  personas: { id: string; name: string; tagline: string | null; supportsReasoning: boolean }[];
+  /** Assistant du fil ouvert. Un fil garde le sien. */
+  activePersonaId: string | null;
 };
 
 const MAX_IMAGES = 2;
@@ -150,6 +154,11 @@ export function ChatView(props: Props) {
   const [messages, setMessages] = useState<ChatMessage[]>(props.messages);
   const [draft, setDraft] = useState("");
   const [deep, setDeep] = useState(false);
+  // Le choix n'est possible qu'au premier message : ensuite le fil garde son
+  // assistant, pour ne pas changer d'interlocuteur en cours de route.
+  const [personaId, setPersonaId] = useState<string | null>(
+    props.activePersonaId ?? props.personas[0]?.id ?? null
+  );
   const [attachments, setAttachments] = useState<
     { name: string; dataUrl: string }[]
   >([]);
@@ -186,6 +195,7 @@ export function ChatView(props: Props) {
       setMessages(props.messages);
       setPending(null);
       setError(null);
+      setPersonaId(props.activePersonaId ?? props.personas[0]?.id ?? null);
     }
   }
 
@@ -232,7 +242,13 @@ export function ChatView(props: Props) {
 
     try {
       await readStream(
-        { conversationId: convId, content: text, images, deepThink: deep },
+        {
+          conversationId: convId,
+          personaId,
+          content: text,
+          images,
+          deepThink: deep,
+        },
         (event) => {
           switch (event.type) {
             case "meta":
@@ -412,6 +428,8 @@ export function ChatView(props: Props) {
     router.refresh();
   }
 
+  const selectedPersona =
+    props.personas.find((p) => p.id === personaId) ?? props.personas[0] ?? null;
   const unlimited = props.quota.unlimited;
   const quotaPct = props.quota.percent;
 
@@ -778,7 +796,7 @@ export function ChatView(props: Props) {
                 background: c.card,
               }}
             >
-              PinAI v2
+              {props.personas.find((p) => p.id === personaId)?.name ?? "PinAI"}
             </span>
             <HButton
               onClick={() => setMenuOpen((v) => !v)}
@@ -1190,6 +1208,43 @@ export function ChatView(props: Props) {
                 ▣
               </HButton>
 
+              {props.personas.length > 1 && messages.length === 0 ? (
+                <div
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    gap: 5,
+                    padding: 3,
+                    background: c.sand,
+                    border: `1.5px solid ${c.ink}`,
+                    borderRadius: 99,
+                  }}
+                >
+                  {props.personas.map((p) => (
+                    <button
+                      key={p.id}
+                      type="button"
+                      onClick={() => setPersonaId(p.id)}
+                      title={p.tagline ?? p.name}
+                      aria-pressed={p.id === personaId}
+                      style={{
+                        padding: "4px 11px",
+                        borderRadius: 99,
+                        border: "none",
+                        cursor: "pointer",
+                        fontSize: 12.5,
+                        fontWeight: p.id === personaId ? 600 : 400,
+                        background: p.id === personaId ? c.card : "transparent",
+                        color: c.ink,
+                      }}
+                    >
+                      {p.name}
+                    </button>
+                  ))}
+                </div>
+              ) : null}
+
+              {selectedPersona?.supportsReasoning !== false ? (
               <button
                 type="button"
                 onClick={() => setDeep((v) => !v)}
@@ -1233,6 +1288,7 @@ export function ChatView(props: Props) {
                 </span>
                 Réflexion approfondie
               </button>
+              ) : null}
 
               <div style={{ flex: 1 }} />
               <span
