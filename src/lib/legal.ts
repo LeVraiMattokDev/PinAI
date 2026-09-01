@@ -1,14 +1,14 @@
 /**
  * Documents légaux servis par défaut.
  *
- * Ils sont éditables depuis la console (volet Contenu → Documents légaux).
- * Les mentions « [À COMPLÉTER : … ] » signalent ce qui ne peut pas être
- * déduit du code : coordonnées de l'association, hébergeur, responsable.
- * Elles doivent être remplacées avant toute ouverture au public — mieux vaut
- * un texte visiblement incomplet qu'une affirmation fausse.
+ * Ils sont éditables depuis la console (volet Contenu → Documents légaux) :
+ * une correction juridique n'a pas à passer par un déploiement. Ce fichier
+ * n'est que le texte livré à l'installation.
+ *
+ * Ce qu'ils affirment doit rester vrai. Si l'hébergement, le siège ou le
+ * traitement des messages changent, ces textes changent avec — et la date de
+ * mise à jour avec eux.
  */
-
-const TODO = (what: string) => `[À COMPLÉTER : ${what}]`;
 
 export type LegalSection = {
   h: string;
@@ -27,7 +27,7 @@ export const DOCS: Record<string, LegalDoc> = {
   privacy: {
     label: "Confidentialité",
     title: "Politique de confidentialité",
-    updated: TODO("date de mise à jour"),
+    updated: "1er septembre 2026",
     sections: [
       {
         h: "Qui traite vos données",
@@ -75,7 +75,7 @@ export const DOCS: Record<string, LegalDoc> = {
         h: "Sous-traitants",
         paras: [
           "Le service repose sur un petit nombre de prestataires. La liste détaillée figure dans le document « Sous-traitants ».",
-          `Point important : vos messages sont transmis à OpenRouter, qui les achemine vers le fournisseur du modèle utilisé. Le traitement peut donc avoir lieu hors de Suisse et hors de l'Union européenne. ${TODO("préciser le modèle retenu et la localisation annoncée par son fournisseur, ou retirer cette réserve si vous vous engagez sur une région")}`,
+          `Point important : vos messages sont transmis à OpenRouter, qui les achemine vers le fournisseur du modèle utilisé. Le traitement peut donc avoir lieu hors de Suisse et hors de l'Union européenne.`,
         ],
         list: null,
       },
@@ -92,7 +92,7 @@ export const DOCS: Record<string, LegalDoc> = {
   terms: {
     label: "Conditions d'utilisation",
     title: "Conditions générales d'utilisation",
-    updated: TODO("date de mise à jour"),
+    updated: "1er septembre 2026",
     sections: [
       {
         h: "Objet",
@@ -143,7 +143,7 @@ export const DOCS: Record<string, LegalDoc> = {
       {
         h: "Droit applicable",
         paras: [
-          `Ces conditions sont soumises au droit suisse. Le for juridique est ${TODO("commune du siège de l'association")}, sous réserve des dispositions impératives protégeant les consommateurs.`,
+          "Ces conditions sont soumises au droit suisse. Le for juridique est Sierre, sous réserve des dispositions impératives protégeant les consommateurs.",
         ],
         list: null,
       },
@@ -153,7 +153,7 @@ export const DOCS: Record<string, LegalDoc> = {
   imprint: {
     label: "Mentions légales",
     title: "Mentions légales",
-    updated: TODO("date de mise à jour"),
+    updated: "1er septembre 2026",
     sections: [
       {
         h: "Éditeur",
@@ -192,16 +192,16 @@ export const DOCS: Record<string, LegalDoc> = {
   subprocessors: {
     label: "Sous-traitants",
     title: "Liste des sous-traitants",
-    updated: TODO("date de mise à jour"),
+    updated: "1er septembre 2026",
     sections: [
       {
         h: "Infrastructure",
         paras: [
-          "Ces prestataires hébergent ou traitent des données nécessaires au fonctionnement du service.",
+          "L'infrastructure est tenue par l'association elle-même. Seul le traitement des messages par le modèle de langage passe par un tiers.",
         ],
         list: [
           "Hébergement applicatif : aucun prestataire. L'application tourne sur les serveurs de l'association, dans ses locaux à Granges (Suisse).",
-          "Base de données : Neon (Postgres géré). Les conversations, la mémoire et les comptes y sont stockés.",
+          "Base de données : aucun prestataire. Le Postgres qui contient les comptes, les conversations et la mémoire tourne sur la même machine, dans les locaux de l'association.",
         ],
       },
       {

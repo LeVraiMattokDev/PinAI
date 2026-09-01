@@ -23,7 +23,7 @@ L'application écoute sur http://localhost:3000.
 
 | Variable                   | Obligatoire | Rôle                                                     |
 | -------------------------- | ----------- | -------------------------------------------------------- |
-| `DATABASE_URL`             | oui         | Postgres. Neon, Supabase, ou une base locale.             |
+| `DATABASE_URL`             | oui         | Postgres. En production, l'instance locale de la machine. |
 | `AUTH_SECRET`              | oui         | Signature des sessions. `npx auth secret`                 |
 | `AUTH_URL`                 | en prod     | URL publique de l'application.                            |
 | `OPENROUTER_API_KEY`       | oui         | https://openrouter.ai/keys                                |
@@ -39,8 +39,10 @@ L'application écoute sur http://localhost:3000.
 
 ### Base de données
 
-Un vrai Postgres, en développement comme en production : Neon, Supabase, ou un
-serveur local. Collez la chaîne de connexion dans `DATABASE_URL`, puis :
+Un vrai Postgres, en développement comme en production. En production il
+tourne sur la même machine que l'application ; en développement, une instance
+locale ou une base gérée font aussi bien l'affaire. Collez la chaîne de
+connexion dans `DATABASE_URL`, puis :
 
 ```bash
 npm run db:deploy   # applique les migrations versionnées
@@ -72,8 +74,26 @@ forfaits modifiés depuis la console. `admin:grant -- … --revoke` retire le r�
 
 ## Déploiement
 
-Cible : un VPS Linux, l'application derrière un reverse proxy, sur
-`ai.pinstudio.ch`.
+Cible : une machine Debian dans les locaux de l'association, l'application
+derrière un reverse proxy, sur `ai.pinstudio.ch`. Rien n'est délégué à un
+hébergeur — c'est ce que disent les mentions légales, et ce doit rester vrai.
+
+### La machine
+
+```bash
+sudo apt install postgresql nginx
+sudo -u postgres createuser --pwprompt pinai
+sudo -u postgres createdb --owner=pinai pinai
+```
+
+Postgres n'écoute que sur la boucle locale par défaut sous Debian : gardez-le
+ainsi, l'application tourne sur la même machine. `DATABASE_URL` prend donc
+`127.0.0.1:5432` et `sslmode=disable`.
+
+Node se prend chez NodeSource plutôt que dans les dépôts Debian, dont la
+version traîne toujours plusieurs majeures en retard.
+
+### L'application
 
 ```bash
 npm ci
@@ -110,6 +130,32 @@ server {
   }
 }
 ```
+
+### Sauvegardes
+
+Un hébergeur n'est plus là pour les faire. La base contient les comptes, les
+conversations et la mémoire : sans copie, une panne de disque efface tout.
+
+```bash
+sudo -u postgres pg_dump pinai | gzip > /var/backups/pinai-$(date +%F).sql.gz
+```
+
+En tâche `cron` quotidienne, avec une copie **hors de la machine** — un disque
+externe ou une autre machine. Une sauvegarde sur le disque qu'elle protège ne
+protège de rien. Testez la restauration au moins une fois : une sauvegarde
+jamais restaurée n'est qu'une supposition.
+
+### Accès depuis l'extérieur
+
+La machine est derrière votre connexion, pas dans un centre de données :
+
+- redirigez les ports 80 et 443 vers elle sur le routeur ;
+- si l'adresse IP publique change, un client DNS dynamique doit tenir à jour
+  l'enregistrement de `ai.pinstudio.ch` ;
+- `certbot --nginx -d ai.pinstudio.ch` obtient le certificat et le renouvelle,
+  ce qui suppose que le port 80 reste joignable ;
+- une coupure de courant ou de ligne fait tomber le service : c'est le prix de
+  l'auto-hébergement, et la page de statut sert justement à le dire.
 
 ### Webhook Stripe
 
