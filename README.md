@@ -32,19 +32,28 @@ L'application écoute sur http://localhost:3000.
 | `OPENROUTER_BASE_URL`      | non         | Pour passer par un proxy.                                 |
 | `AUTH_GOOGLE_ID` / `_SECRET` | non       | Active le bouton « Continuer avec Google ».               |
 | `MONTHLY_MESSAGE_QUOTA`    | non         | Jauge de la barre latérale. Défaut : 1500.                |
+| `DATABASE_POOL_*`          | non         | Taille du pool et délais. Voir `.env.example`.            |
 
 ### Base de données
 
-Pour un Postgres local sans rien installer :
+Un vrai Postgres, en développement comme en production : Neon, Supabase, ou un
+serveur local. Collez la chaîne de connexion dans `DATABASE_URL`, puis :
 
 ```bash
-npx prisma dev --name pinai     # affiche une DATABASE_URL à coller dans .env
 npm run db:push
 ```
 
-En production, une base Postgres hébergée (Neon, Supabase, …) et
-`npm run db:push` — ou `npx prisma migrate deploy` si vous passez aux
-migrations versionnées.
+En production, `npm run db:push` également — ou `npx prisma migrate deploy` si
+vous passez aux migrations versionnées.
+
+> **Évitez `npx prisma dev`** pour ce projet. Ce Postgres local émulé (adossé à
+> SQLite) casse dès que plusieurs requêtes arrivent en parallèle : erreurs
+> `08P01 bind message supplies N parameters…` et `34000 portal "" does not
+> exist`, c'est-à-dire des requêtes qui se mélangent sur une même connexion.
+> Le défaut est bien dans ce serveur et non dans l'application : un script
+> `pg` seul, sans Prisma, échoue de la même façon (318 erreurs sur 480
+> requêtes concurrentes). Un chargement de page qui ouvre plusieurs requêtes
+> suffit à le déclencher.
 
 ### Compte administrateur
 
