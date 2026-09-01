@@ -26,7 +26,9 @@ const MAX_IMAGES = 2;
 const MAX_IMAGE_CHARS = 1_400_000; // ~1 Mo une fois encodé en base64
 
 const schema = z.object({
-  conversationId: z.string().min(1).optional(),
+  // Nul pour une conversation qui n'existe pas encore : c'est l'état du client
+  // au tout premier message, et il l'envoie tel quel.
+  conversationId: z.string().min(1).nullable().optional(),
   /// Assistant choisi. Ignoré si la conversation en a déjà un.
   personaId: z.string().min(1).nullable().optional(),
   content: z
