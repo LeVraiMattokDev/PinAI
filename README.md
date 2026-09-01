@@ -131,11 +131,18 @@ Le reste de cette section décrit les mêmes étapes à la main.
 
 ### La machine
 
+Les commandes ci-dessous sont écrites pour un compte ordinaire. En root —
+c'est le cas sur un conteneur, où `sudo` n'est souvent pas installé — retirez
+le `sudo` et remplacez `sudo -u postgres` par `runuser -u postgres --`.
+
 ```bash
 sudo apt install postgresql nginx
 sudo -u postgres createuser --pwprompt pinai
 sudo -u postgres createdb --owner=pinai pinai
 ```
+
+Le script d'installation, lui, choisit tout seul : il exécute directement
+quand il est déjà root, et passe par `runuser` pour changer de compte.
 
 Postgres n'écoute que sur la boucle locale par défaut sous Debian : gardez-le
 ainsi, l'application tourne sur la même machine. `DATABASE_URL` prend donc
@@ -212,6 +219,7 @@ conversations et la mémoire : sans copie, une panne de disque efface tout.
 
 ```bash
 sudo -u postgres pg_dump pinai | gzip > /var/backups/pinai-$(date +%F).sql.gz
+# en root :  runuser -u postgres -- pg_dump pinai | gzip > …
 ```
 
 En tâche `cron` quotidienne, avec une copie **hors de la machine** — un disque
