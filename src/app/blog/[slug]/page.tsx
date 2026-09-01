@@ -1,0 +1,349 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { SiteShell } from "@/components/site/SiteShell";
+import { HLink } from "@/components/ui/interactive";
+import { Hatch } from "@/components/ui/Placeholder";
+import { c, f, line } from "@/lib/theme";
+import {
+  ARTICLE_BODY,
+  ARTICLE_LEAD,
+  ARTICLE_TOC,
+  POSTS,
+  getPost,
+  otherPosts,
+} from "@/lib/content";
+
+type Params = { params: Promise<{ slug: string }> };
+
+export function generateStaticParams() {
+  return POSTS.map((p) => ({ slug: p.slug }));
+}
+
+export async function generateMetadata({ params }: Params): Promise<Metadata> {
+  const post = getPost((await params).slug);
+  if (!post) return { title: "Article introuvable" };
+  return { title: post.title, description: post.excerpt };
+}
+
+export default async function ArticlePage({ params }: Params) {
+  const post = getPost((await params).slug);
+  if (!post) notFound();
+
+  const next = otherPosts(post.slug);
+
+  return (
+    <SiteShell active="blog">
+      <article
+        style={{
+          maxWidth: 1120,
+          margin: "0 auto",
+          padding: "48px 40px 24px",
+          display: "grid",
+          gridTemplateColumns: "1fr 200px",
+          gap: 56,
+          alignItems: "start",
+        }}
+      >
+        <div
+          style={{
+            minWidth: 0,
+            display: "flex",
+            flexDirection: "column",
+            gap: 22,
+          }}
+        >
+          <Link
+            href="/blog"
+            style={{ fontSize: 14, color: c.faint, width: "fit-content" }}
+          >
+            ← Tous les articles
+          </Link>
+          <span style={{ fontFamily: f.mono, fontSize: 12.5, color: c.accent }}>
+            {post.tag}
+          </span>
+          <h1
+            style={{
+              margin: 0,
+              fontFamily: f.serif,
+              fontWeight: 500,
+              fontSize: 46,
+              lineHeight: 1.12,
+              letterSpacing: "-0.02em",
+              maxWidth: "22ch",
+              textWrap: "balance",
+            }}
+          >
+            {post.title}
+          </h1>
+          <div
+            style={{
+              display: "flex",
+              alignItems: "center",
+              gap: 12,
+              paddingBottom: 22,
+              borderBottom: `2px solid ${c.ink}`,
+            }}
+          >
+            <div
+              style={{
+                width: 36,
+                height: 36,
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                background: c.clay,
+                border: `1.5px solid ${c.ink}`,
+                borderRadius: "50%",
+                fontSize: 13,
+                fontWeight: 600,
+              }}
+            >
+              CM
+            </div>
+            <div
+              style={{
+                display: "flex",
+                flexDirection: "column",
+                lineHeight: 1.3,
+              }}
+            >
+              <span style={{ fontSize: 14.5, fontWeight: 500 }}>
+                {post.author}
+              </span>
+              <span style={{ fontSize: 13, color: c.faint }}>
+                {post.date} · {post.readingTime}
+              </span>
+            </div>
+          </div>
+
+          <Hatch
+            label="image d'ouverture — 1600 × 900"
+            height={340}
+            step={11}
+          />
+
+          <p
+            style={{
+              margin: 0,
+              fontFamily: f.serif,
+              fontSize: 22,
+              lineHeight: 1.5,
+              color: "#4A362A",
+              textWrap: "pretty",
+            }}
+          >
+            {ARTICLE_LEAD}
+          </p>
+
+          {ARTICLE_BODY.map(([kind, text], i) => {
+            if (kind === "h") {
+              return (
+                <h2
+                  key={i}
+                  style={{
+                    margin: "18px 0 0",
+                    fontFamily: f.serif,
+                    fontWeight: 500,
+                    fontSize: 29,
+                    letterSpacing: "-0.01em",
+                  }}
+                >
+                  {text}
+                </h2>
+              );
+            }
+            if (kind === "quote") {
+              return (
+                <blockquote
+                  key={i}
+                  style={{
+                    margin: "10px 0",
+                    padding: "20px 24px",
+                    background: c.blush,
+                    border: `2px solid ${c.ink}`,
+                    borderRadius: 14,
+                    fontFamily: f.serif,
+                    fontSize: 21,
+                    lineHeight: 1.45,
+                    fontStyle: "italic",
+                  }}
+                >
+                  {text}
+                </blockquote>
+              );
+            }
+            return (
+              <p
+                key={i}
+                style={{
+                  margin: 0,
+                  fontSize: 17,
+                  lineHeight: 1.72,
+                  textWrap: "pretty",
+                }}
+              >
+                {text}
+              </p>
+            );
+          })}
+
+          <div
+            style={{
+              display: "flex",
+              gap: 10,
+              paddingTop: 26,
+              marginTop: 14,
+              borderTop: `1.5px solid ${line(0.25)}`,
+            }}
+          >
+            <span style={{ fontSize: 14, color: c.faint, marginRight: "auto" }}>
+              Partager
+            </span>
+            <a
+              href="#"
+              style={{
+                padding: "6px 13px",
+                fontSize: 13.5,
+                background: c.card,
+                border: `1.5px solid ${c.ink}`,
+                borderRadius: 8,
+              }}
+            >
+              Copier le lien
+            </a>
+            <a
+              href="#"
+              style={{
+                padding: "6px 13px",
+                fontSize: 13.5,
+                background: c.card,
+                border: `1.5px solid ${c.ink}`,
+                borderRadius: 8,
+              }}
+            >
+              LinkedIn
+            </a>
+          </div>
+        </div>
+
+        <aside
+          style={{
+            position: "sticky",
+            top: 100,
+            display: "flex",
+            flexDirection: "column",
+            gap: 10,
+          }}
+        >
+          <span
+            style={{
+              fontSize: 11,
+              fontWeight: 600,
+              letterSpacing: "0.12em",
+              textTransform: "uppercase",
+              color: c.faint,
+            }}
+          >
+            Sommaire
+          </span>
+          {ARTICLE_TOC.map((t) => (
+            <a
+              key={t}
+              href="#"
+              style={{
+                fontSize: 14,
+                color: c.muted,
+                padding: "5px 0",
+                borderTop: `1.5px solid ${line(0.18)}`,
+              }}
+            >
+              {t}
+            </a>
+          ))}
+        </aside>
+      </article>
+
+      <section
+        style={{
+          borderTop: `2px solid ${c.ink}`,
+          background: c.sand,
+          marginTop: 56,
+        }}
+      >
+        <div
+          style={{
+            maxWidth: 1120,
+            margin: "0 auto",
+            padding: "56px 40px",
+            display: "flex",
+            flexDirection: "column",
+            gap: 22,
+          }}
+        >
+          <h2
+            style={{
+              margin: 0,
+              fontFamily: f.serif,
+              fontWeight: 500,
+              fontSize: 30,
+            }}
+          >
+            À lire ensuite
+          </h2>
+          <div
+            style={{
+              display: "grid",
+              gridTemplateColumns: "repeat(3,1fr)",
+              gap: 22,
+            }}
+          >
+            {next.map((n) => (
+              <HLink
+                key={n.slug}
+                href={`/blog/${n.slug}`}
+                style={{
+                  display: "flex",
+                  flexDirection: "column",
+                  gap: 8,
+                  padding: 20,
+                  background: c.card,
+                  border: `2px solid ${c.ink}`,
+                  borderRadius: 14,
+                  color: c.ink,
+                }}
+                hover={{
+                  boxShadow: `4px 4px 0 ${c.ink}`,
+                  transform: "translate(-1px,-1px)",
+                  color: c.ink,
+                }}
+              >
+                <span
+                  style={{
+                    fontFamily: f.mono,
+                    fontSize: 11.5,
+                    color: c.accent,
+                  }}
+                >
+                  {n.tag}
+                </span>
+                <h3
+                  style={{
+                    margin: 0,
+                    fontFamily: f.serif,
+                    fontWeight: 500,
+                    fontSize: 20,
+                    lineHeight: 1.3,
+                  }}
+                >
+                  {n.title}
+                </h3>
+                <span style={{ fontSize: 13, color: c.faint }}>{n.date}</span>
+              </HLink>
+            ))}
+          </div>
+        </div>
+      </section>
+    </SiteShell>
+  );
+}

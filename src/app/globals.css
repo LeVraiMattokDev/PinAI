@@ -1,0 +1,111 @@
+/* Repris des blocs <helmet> des maquettes Claude Design. */
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  background: #f5f4ed;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  font-family: var(--font-sans), system-ui, sans-serif;
+  color: #3a281e;
+}
+
+a {
+  color: #3a281e;
+  text-decoration: none;
+}
+
+a:hover {
+  color: #d96845;
+}
+
+/* L'écran de chat inverse la convention : les liens y sont orange par défaut. */
+.chat-scope a {
+  color: #d96845;
+}
+
+.chat-scope a:hover {
+  color: #b44f31;
+}
+
+textarea,
+input,
+button,
+select {
+  font-family: inherit;
+}
+
+input:focus,
+textarea:focus,
+select:focus {
+  outline: 2px solid #d96845;
+  outline-offset: 1px;
+}
+
+::-webkit-scrollbar {
+  width: 10px;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(58, 40, 30, 0.18);
+  border-radius: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+/* Trois points qui rebondissent l'un après l'autre dans le logo. */
+@keyframes pinai-bounce {
+  0%,
+  58%,
+  100% {
+    transform: translateY(0);
+  }
+  68% {
+    transform: translateY(-30px);
+  }
+  80% {
+    transform: translateY(0);
+  }
+}
+
+.pinai-dot {
+  animation: pinai-bounce 3.4s cubic-bezier(0.4, 0, 0.3, 1) infinite;
+}
+
+.pinai-dot:nth-of-type(2) {
+  animation-delay: 0.13s;
+}
+
+.pinai-dot:nth-of-type(3) {
+  animation-delay: 0.26s;
+}
+
+.pinai-mark:hover .pinai-dot {
+  animation-duration: 1.1s;
+}
+
+/* Indicateur « PinAI rédige… » dans le fil de conversation. */
+@keyframes pinai-typing {
+  0%,
+  60%,
+  100% {
+    transform: translateY(0);
+    opacity: 0.45;
+  }
+  30% {
+    transform: translateY(-4px);
+    opacity: 1;
+  }
+}
+
+.pinai-typing-dot {
+  animation: pinai-typing 1.1s infinite;
+}
