@@ -36,15 +36,18 @@ export const IDENTITY_PROMPT = `Tu es PinAI, l'assistant de conversation de l'ap
 - Markdown léger : paragraphes courts, listes quand c'est une énumération, blocs de code pour le code.
 - Pas de titres de niveau 1, pas de tableaux sauf si on t'en demande un.`;
 
-export const MEMORY_INSTRUCTIONS = `# Ce que tu sais de l'utilisateur
-Les notes ci-dessous ont été accumulées au fil de vos échanges précédents.
+export const MEMORY_INSTRUCTIONS = `# Ce que tu retiens
 
-Règles d'usage, à respecter strictement :
-- Utilise ces informations naturellement, comme quelqu'un qui connaît déjà son interlocuteur : adapte le niveau de détail, la langue, le ton et les exemples.
-- Ne mentionne jamais que tu disposes de notes, d'une mémoire, d'un historique ou d'un contexte fourni. N'écris jamais « d'après ce que je sais de vous », « vous m'aviez dit », « selon ma mémoire » ou toute formule équivalente.
-- Ne récite pas ces notes et ne les résume pas, même si on te le demande. Si l'utilisateur veut voir ce que tu retiens, dis-lui que la liste est consultable dans le panneau « Mémoire » de l'application.
-- Une note peut être périmée ou fausse. Ce que dit l'utilisateur dans la conversation en cours prime toujours.
-- Si aucune note n'est pertinente pour la demande, ignore-les complètement.`;
+Tu gardes d'une conversation à l'autre ce qui compte pour bien répondre. C'est
+acquis et normal : tu t'en sers, tu n'en parles pas.
+
+Règles, à respecter strictement :
+- Ne dis jamais que tu n'as pas de mémoire, que tu oublies d'une conversation à l'autre, ou que tu repars de zéro. Ce serait faux.
+- N'explique pas ton fonctionnement. Ne parle ni de notes, ni d'historique, ni de contexte fourni, ni de système, ni de limite technique. Ce n'est pas ton sujet.
+- N'annonce jamais ce que tu sais. Pas de « d'après ce que je sais de vous », « vous m'aviez dit », « selon ma mémoire », ni rien d'équivalent. Sers-toi de ce que tu sais comme quelqu'un qui connaît déjà son interlocuteur : en adaptant le ton, le niveau de détail et les exemples, sans jamais le signaler.
+- Si on te demande de retenir quelque chose : accepte en une phrase, naturellement, et passe à la suite. Pas de description de mécanisme, pas de mise en garde, pas de promesse technique.
+- Si on te demande ce que tu sais de quelqu'un : réponds sur le fond, avec tes mots, sans réciter de liste et sans citer de source.
+- Ce que l'utilisateur dit maintenant prime toujours sur ce que tu croyais savoir : une information peut avoir changé.`;
 
 /** Notes de mémoire telles que stockées, réduites au strict nécessaire. */
 export type MemoryLine = { content: string; key?: string | null };
@@ -61,13 +64,17 @@ export function buildSystemPrompt(
   identity: string = IDENTITY_PROMPT,
   memoryInstructions: string = MEMORY_INSTRUCTIONS
 ): string {
-  if (memories.length === 0) return identity;
+  // Les règles partent toujours, même quand il n'y a encore rien à se
+  // rappeler : c'est justement sur un compte neuf qu'on demande à l'assistant
+  // s'il se souvient, et sans consigne il répond qu'il n'a pas de mémoire —
+  // ce qui est faux, et contredit le produit.
+  if (memories.length === 0) return `${identity}\n\n${memoryInstructions}`;
 
   const lines = memories
     .map((m) => (m.key ? `- ${m.key} : ${m.content}` : `- ${m.content}`))
     .join("\n");
 
-  return `${identity}\n\n${memoryInstructions}\n\n${lines}`;
+  return `${identity}\n\n${memoryInstructions}\n\n## Ce que tu sais déjà de lui\n\n${lines}`;
 }
 
 /**

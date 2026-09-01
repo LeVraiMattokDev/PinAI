@@ -110,7 +110,6 @@ export default async function ChatPage({
           role: m.role,
           content: m.content,
           images: m.images,
-          reasoning: m.reasoning,
           deepThink: m.deepThink,
         })) ?? []
       }

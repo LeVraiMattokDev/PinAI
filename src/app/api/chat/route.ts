@@ -174,7 +174,6 @@ export async function POST(request: Request) {
       };
 
       let answer = "";
-      let reasoning = "";
 
       try {
         send({ type: "meta", conversationId });
@@ -190,11 +189,13 @@ export async function POST(request: Request) {
             await recordUsage(userId, "CHAT", persona.model, chunk.usage);
             continue; // le décompte ne descend pas jusqu'au navigateur
           }
-          if (chunk.type === "reasoning") {
-            reasoning += chunk.value;
-          } else {
-            answer += chunk.value;
-          }
+          // Le raisonnement ne quitte pas le serveur. Le modèle en produit
+          // même quand on ne le demande pas, et c'est un brouillon : il dit
+          // parfois le contraire de la réponse, et n'a pas à être lu comme
+          // une parole de PinAI. La réflexion approfondie change la qualité
+          // de la réponse, pas ce qui s'affiche.
+          if (chunk.type === "reasoning") continue;
+          answer += chunk.value;
           send(chunk);
         }
 
@@ -203,7 +204,7 @@ export async function POST(request: Request) {
             conversationId,
             role: "ASSISTANT",
             content: answer,
-            reasoning: reasoning || null,
+            reasoning: null,
             deepThink,
           },
           select: { id: true },
@@ -245,7 +246,7 @@ export async function POST(request: Request) {
                 conversationId,
                 role: "ASSISTANT",
                 content: answer,
-                reasoning: reasoning || null,
+                reasoning: null,
                 deepThink,
               },
             })

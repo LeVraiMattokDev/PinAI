@@ -2,6 +2,7 @@ import { revalidateTag } from "next/cache";
 import { TAGS } from "@/lib/cache";
 import { planInputSchema, requireAdmin } from "@/lib/admin";
 import { prisma } from "@/lib/prisma";
+import { synchroniserForfait } from "@/lib/stripe-plans";
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -41,11 +42,14 @@ export async function PATCH(request: Request, { params }: Params) {
     return Response.json({ error: "Forfait introuvable." }, { status: 404 });
   }
 
+  // Un prix Stripe est immuable : changer un montant cree un nouveau prix et
+  // archive l'ancien, sans toucher aux abonnements en cours.
+  const stripe = await synchroniserForfait(id);
   const plan = await prisma.plan.findUnique({ where: { id } });
   // L\'éditeur doit voir sa modification tout de suite : pas de contenu
   // périmé servi en attendant.
   revalidateTag(TAGS.plans, { expire: 0 });
-  return Response.json({ plan });
+  return Response.json({ plan, stripe });
 }
 
 export async function DELETE(_request: Request, { params }: Params) {

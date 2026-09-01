@@ -51,7 +51,6 @@ export default function ApercuPage() {
           content:
             "J'ai repris la devanture de la boutique en beige et terracotta. Tu me proposes une troisième couleur pour les étiquettes ?",
           images: [],
-          reasoning: null,
           deepThink: false,
         },
         {
@@ -59,7 +58,6 @@ export default function ApercuPage() {
           role: "ASSISTANT",
           content: REPONSE,
           images: [],
-          reasoning: null,
           deepThink: false,
         },
         {
@@ -67,7 +65,6 @@ export default function ApercuPage() {
           role: "USER",
           content: "L'olive passe à l'impression thermique ?",
           images: [],
-          reasoning: null,
           deepThink: false,
         },
         {
@@ -75,7 +72,6 @@ export default function ApercuPage() {
           role: "ASSISTANT",
           content: SUITE,
           images: [],
-          reasoning: null,
           deepThink: false,
         },
       ]}

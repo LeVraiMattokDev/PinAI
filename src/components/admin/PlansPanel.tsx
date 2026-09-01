@@ -24,9 +24,9 @@ const label = {
   color: c.muted,
 } as const;
 
-/** Les prix sont stockés en centimes ; l'interface travaille en euros. */
+/** Les prix sont stockés en centimes ; l'interface travaille en unités. */
 const toUnits = (cents: number | null) =>
-  cents === null ? "" : String(cents / 100);
+  cents === null ? "" : String(cents / 100).replace(".", ",");
 const toCents = (units: string) => {
   const n = Number(units.replace(",", "."));
   return Number.isFinite(n) ? Math.round(n * 100) : 0;
@@ -86,6 +86,18 @@ function PlanForm({
 }) {
   const set = <K extends keyof PlanDraft>(key: K, value: PlanDraft[K]) =>
     onChange({ ...draft, [key]: value });
+
+  // Ces trois champs gardent le texte tapé tel quel. Reformater à chaque
+  // frappe depuis la valeur enregistrée effaçait la virgule à peine posée
+  // (« 12, » redevenait « 12 ») et avalait la ligne vide qu'on venait
+  // d'ajouter au contenu du forfait. Le nettoyage attend l'enregistrement.
+  const [prixMensuel, setPrixMensuel] = useState(() =>
+    toUnits(draft.priceMonthlyCents)
+  );
+  const [prixAnnuel, setPrixAnnuel] = useState(() =>
+    toUnits(draft.priceYearlyCents)
+  );
+  const [contenu, setContenu] = useState(() => draft.features.join("\n"));
 
   return (
     <div
@@ -152,21 +164,27 @@ function PlanForm({
       >
         <Field title="Prix mensuel">
           <input
-            value={toUnits(draft.priceMonthlyCents)}
-            onChange={(e) => set("priceMonthlyCents", toCents(e.target.value))}
+            value={prixMensuel}
+            inputMode="decimal"
+            onChange={(e) => {
+              setPrixMensuel(e.target.value);
+              set("priceMonthlyCents", toCents(e.target.value));
+            }}
             placeholder="12"
             style={field}
           />
         </Field>
         <Field title="Prix annuel (par mois)">
           <input
-            value={toUnits(draft.priceYearlyCents)}
-            onChange={(e) =>
+            value={prixAnnuel}
+            inputMode="decimal"
+            onChange={(e) => {
+              setPrixAnnuel(e.target.value);
               set(
                 "priceYearlyCents",
                 e.target.value.trim() === "" ? null : toCents(e.target.value)
-              )
-            }
+              );
+            }}
             placeholder="9,60"
             style={field}
           />
@@ -224,45 +242,35 @@ function PlanForm({
       </div>
 
       <div
-        style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 14 }}
+        style={{
+          display: "flex",
+          flexDirection: "column",
+          gap: 8,
+          padding: "14px 16px",
+          background: c.sand,
+          border: `1.5px solid ${line(0.2)}`,
+          borderRadius: 12,
+        }}
       >
-        <Field title="Prix Stripe mensuel">
-          <input
-            value={draft.stripePriceMonthly ?? ""}
-            onChange={(e) =>
-              set(
-                "stripePriceMonthly",
-                e.target.value.trim() === "" ? null : e.target.value.trim()
-              )
-            }
-            placeholder="price_1AbC…"
-            style={{ ...field, fontFamily: f.mono }}
-          />
-        </Field>
-        <Field title="Prix Stripe annuel">
-          <input
-            value={draft.stripePriceYearly ?? ""}
-            onChange={(e) =>
-              set(
-                "stripePriceYearly",
-                e.target.value.trim() === "" ? null : e.target.value.trim()
-              )
-            }
-            placeholder="price_1XyZ…"
-            style={{ ...field, fontFamily: f.mono }}
-          />
-        </Field>
+        <span style={{ ...label, marginBottom: 2 }}>Stripe</span>
+        <p style={{ margin: 0, fontSize: 13, color: c.muted }}>
+          Le produit et les prix sont créés dans Stripe à l&apos;enregistrement.
+          Changer un montant y crée un nouveau prix et archive l&apos;ancien :
+          les abonnements en cours gardent le tarif auquel ils ont souscrit.
+        </p>
+        <div style={{ display: "flex", gap: 20, fontSize: 12.5, color: c.faint, fontFamily: f.mono, flexWrap: "wrap" }}>
+          <span>mensuel : {draft.stripePriceMonthly ?? "—"}</span>
+          <span>annuel : {draft.stripePriceYearly ?? "—"}</span>
+        </div>
       </div>
 
       <Field title="Contenu du forfait — une ligne par élément">
         <textarea
-          value={draft.features.join("\n")}
-          onChange={(e) =>
-            set(
-              "features",
-              e.target.value.split("\n").map((l) => l.trim()).filter(Boolean)
-            )
-          }
+          value={contenu}
+          onChange={(e) => {
+            setContenu(e.target.value);
+            set("features", e.target.value.split("\n"));
+          }}
           rows={5}
           placeholder={
             "Usage quotidien confortable\nRéflexion approfondie incluse"
@@ -351,6 +359,10 @@ export function PlansPanel({
   const [creating, setCreating] = useState(false);
   const [draft, setDraft] = useState<PlanDraft>(emptyPlan);
   const [busy, setBusy] = useState(false);
+  const [stripe, setStripe] = useState<{
+    etat: string;
+    message: string;
+  } | null>(null);
 
   async function save(url: string, method: "POST" | "PATCH") {
     setBusy(true);
@@ -362,13 +374,18 @@ export function PlansPanel({
         body: JSON.stringify({
           ...draft,
           tagline: draft.tagline?.trim() || null,
+          // Les lignes vides servaient à taper ; elles ne partent pas.
+          features: draft.features.map((l) => l.trim()).filter(Boolean),
         }),
       });
+      const corps = await res.json().catch(() => null);
       if (!res.ok) {
-        const detail = await res.json().catch(() => null);
-        onError(detail?.error ?? `L'enregistrement a échoué (${res.status}).`);
+        onError(corps?.error ?? `L'enregistrement a échoué (${res.status}).`);
         return;
       }
+      // Le forfait est enregistré quoi qu'il arrive ; Stripe, lui, peut avoir
+      // refusé. On le dit plutôt que de laisser croire que tout est en place.
+      setStripe(corps?.stripe ?? null);
       setEditing(null);
       setCreating(false);
       router.refresh();
@@ -394,8 +411,49 @@ export function PlansPanel({
     router.refresh();
   }
 
+  // Vert quand Stripe a suivi, ambre quand il n'y avait rien à faire ou que la
+  // clé manque, rouge quand il a refusé. Le forfait, lui, est toujours sauvé.
+  const teinte =
+    stripe?.etat === "ok"
+      ? { fond: c.greenBg, bord: c.green }
+      : stripe?.etat === "echec"
+        ? { fond: c.redBg, bord: c.red }
+        : { fond: c.amberBg, bord: c.amber };
+
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+      {stripe ? (
+        <div
+          style={{
+            display: "flex",
+            alignItems: "flex-start",
+            gap: 12,
+            padding: "12px 15px",
+            background: teinte.fond,
+            border: `1.5px solid ${teinte.bord}`,
+            borderRadius: 12,
+            fontSize: 13.5,
+          }}
+        >
+          <span style={{ flex: 1 }}>{stripe.message}</span>
+          <button
+            type="button"
+            onClick={() => setStripe(null)}
+            style={{
+              background: "none",
+              border: "none",
+              padding: 0,
+              cursor: "pointer",
+              color: c.muted,
+              fontSize: 13.5,
+              textDecoration: "underline",
+            }}
+          >
+            Fermer
+          </button>
+        </div>
+      ) : null}
+
       <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
         <span style={{ fontSize: 13.5, color: c.muted }}>
           {plans.length} forfait{plans.length > 1 ? "s" : ""} ·{" "}

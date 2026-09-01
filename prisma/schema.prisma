@@ -57,8 +57,10 @@ model Plan {
   perLabel          String  @default("/ mois")
   perLabelYearly    String?
 
-  /// Identifiants de prix Stripe. Sans eux, le forfait n'est pas achetable et
-  /// ne peut qu'être attribué à la main depuis la console.
+  /// Produit et prix Stripe, créés automatiquement à l'enregistrement du
+  /// forfait. Sans eux, le forfait n'est pas achetable et ne peut qu'être
+  /// attribué à la main depuis la console.
+  stripeProductId    String?
   stripePriceMonthly String?
   stripePriceYearly  String?
 

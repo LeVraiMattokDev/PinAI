@@ -23,7 +23,6 @@ export type ChatMessage = {
   role: "USER" | "ASSISTANT";
   content: string;
   images: string[];
-  reasoning: string | null;
   deepThink: boolean;
 };
 
@@ -95,7 +94,6 @@ async function compress(file: File): Promise<string> {
 type StreamEvent =
   | { type: "meta"; conversationId: string }
   | { type: "text"; value: string }
-  | { type: "reasoning"; value: string }
   | { type: "saved"; messageId: string }
   | { type: "done"; conversationId: string; title: string | null; memoryAdded: number }
   | { type: "error"; message: string };
@@ -165,7 +163,6 @@ export function ChatView(props: Props) {
 
   const [pending, setPending] = useState<{
     text: string;
-    reasoning: string;
   } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -227,14 +224,13 @@ export function ChatView(props: Props) {
         role: "USER",
         content: text,
         images,
-        reasoning: null,
         deepThink: deep,
       },
     ]);
     setDraft("");
     setAttachments([]);
     setError(null);
-    setPending({ text: "", reasoning: "" });
+    setPending({ text: "" });
 
     const controller = new AbortController();
     abort.current = controller;
@@ -260,11 +256,6 @@ export function ChatView(props: Props) {
                 p ? { ...p, text: p.text + event.value } : p
               );
               break;
-            case "reasoning":
-              setPending((p) =>
-                p ? { ...p, reasoning: p.reasoning + event.value } : p
-              );
-              break;
             case "saved":
               setPending((p) => {
                 if (p) {
@@ -275,7 +266,6 @@ export function ChatView(props: Props) {
                       role: "ASSISTANT",
                       content: p.text,
                       images: [],
-                      reasoning: p.reasoning || null,
                       deepThink: deep,
                     },
                   ]);
@@ -316,7 +306,6 @@ export function ChatView(props: Props) {
               role: "ASSISTANT",
               content: p.text,
               images: [],
-              reasoning: p.reasoning || null,
               deepThink: deep,
             },
           ]);
@@ -967,7 +956,6 @@ export function ChatView(props: Props) {
                       gap: 14,
                     }}
                   >
-                    {m.reasoning ? <Reasoning text={m.reasoning} /> : null}
                     <Answer text={m.content} />
                   </div>
                 </div>
@@ -988,9 +976,6 @@ export function ChatView(props: Props) {
                     gap: 14,
                   }}
                 >
-                  {pending.reasoning ? (
-                    <Reasoning text={pending.reasoning} live />
-                  ) : null}
                   {pending.text ? (
                     <Answer text={pending.text} />
                   ) : (
@@ -1354,43 +1339,6 @@ export function ChatView(props: Props) {
 }
 
 /** Bloc « réflexion approfondie » affiché au-dessus de la réponse. */
-function Reasoning({ text, live = false }: { text: string; live?: boolean }) {
-  return (
-    <div
-      style={{
-        padding: "12px 15px",
-        background: c.sand,
-        border: `1.5px dashed ${line(0.45)}`,
-        borderRadius: 12,
-      }}
-    >
-      <div
-        style={{
-          fontSize: 11,
-          fontWeight: 600,
-          letterSpacing: "0.1em",
-          textTransform: "uppercase",
-          color: c.faint,
-          marginBottom: 5,
-        }}
-      >
-        Réflexion approfondie{live ? " · en cours" : ""}
-      </div>
-      <p
-        style={{
-          margin: 0,
-          fontSize: 14,
-          color: c.muted,
-          fontStyle: "italic",
-          whiteSpace: "pre-wrap",
-          textWrap: "pretty",
-        }}
-      >
-        {text}
-      </p>
-    </div>
-  );
-}
 
 function MemoryDrawer({
   memories,

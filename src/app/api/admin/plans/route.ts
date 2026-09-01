@@ -2,6 +2,7 @@ import { revalidateTag } from "next/cache";
 import { TAGS } from "@/lib/cache";
 import { planInputSchema, requireAdmin } from "@/lib/admin";
 import { prisma } from "@/lib/prisma";
+import { synchroniserForfait } from "@/lib/stripe-plans";
 
 export async function GET() {
   const guard = await requireAdmin();
@@ -42,8 +43,13 @@ export async function POST(request: Request) {
   }
 
   const plan = await prisma.plan.create({ data: parsed.data });
+
+  // Le produit et les prix Stripe suivent tout seuls. Un echec ici ne perd pas
+  // le forfait : il est deja enregistre, et la console dit ce qui a manque.
+  const stripe = await synchroniserForfait(plan.id);
+  const enregistre = await prisma.plan.findUnique({ where: { id: plan.id } });
   // L\'éditeur doit voir sa modification tout de suite : pas de contenu
   // périmé servi en attendant.
   revalidateTag(TAGS.plans, { expire: 0 });
-  return Response.json({ plan }, { status: 201 });
+  return Response.json({ plan: enregistre, stripe }, { status: 201 });
 }
