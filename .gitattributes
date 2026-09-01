@@ -1,0 +1,6 @@
+# Le dépôt est édité sous Windows mais déployé sur Debian. Un script shell
+# livré avec des fins de ligne CRLF échoue au lancement sur « bad interpreter:
+# /usr/bin/env bash^M » — erreur illisible pour qui ne la connaît pas. Ces
+# fichiers gardent donc des fins de ligne LF quelle que soit la machine.
+*.sh text eol=lf
+*.mjs text eol=lf
