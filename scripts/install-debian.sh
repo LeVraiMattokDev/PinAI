@@ -363,6 +363,12 @@ fi
 titre "Dépendances et build"
 cd "$RACINE"
 sous "$COMPTE" npm ci
+# Le client Prisma est engendre depuis le schema et n'est pas versionne : sans
+# cette etape, un clone neuf n'a pas de src/generated/prisma, et le seed comme
+# le build echouent sur un module introuvable. `npm ci` s'en charge via
+# postinstall ; on le refait ici pour que l'etape soit visible et pour survivre
+# a un --ignore-scripts.
+sous "$COMPTE" npm run db:generate
 sous "$COMPTE" npm run db:deploy
 sous "$COMPTE" npm run db:seed
 sous "$COMPTE" npm run build
