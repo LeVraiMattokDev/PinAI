@@ -19,3 +19,11 @@ next-env.d.ts
 
 /prisma/*.db
 /prisma/*.db-journal
+
+/src/generated/prisma
+
+# Documentation d'agent vendorée par `prisma init` (trois copies du même
+# contenu). Reproductible depuis skills-lock.json, qui reste versionné.
+/.agents/
+/.windsurf/
+/.claude/skills/

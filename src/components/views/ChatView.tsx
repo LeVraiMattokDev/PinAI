@@ -2,232 +2,380 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { Answer } from "@/components/chat/Answer";
 import { HButton } from "@/components/ui/interactive";
 import { LogoMark } from "@/components/ui/Logo";
-import { highlight } from "@/lib/highlight";
-import { c, f, hatch, line } from "@/lib/theme";
+import { c, f, line } from "@/lib/theme";
 
 /**
- * Écran de conversation, porté depuis PinAI Chat.dc.html.
- *
- * Les données sont encore celles de la maquette : la branche 2 du chantier
- * remplace CONVOS / BASE / MEMORIES par les conversations, messages et
- * mémoires de l'utilisateur connecté, et `send()` par un appel streamé à
- * l'API OpenRouter côté serveur.
+ * Écran de conversation, porté depuis PinAI Chat.dc.html et branché sur l'API.
  *
  * La génération d'images de la maquette (bascule « Générer une image » et
- * sélecteur Esquisse / Corail) est volontairement absente : seule la vision
- * (envoi d'images au modèle) est prévue pour l'instant.
+ * sélecteur Esquisse / Corail) n'est pas reprise : seule la vision, c'est-à-dire
+ * l'envoi d'images au modèle, est implémentée.
  */
 
-type CodeBlock = { lang: string; source: string };
+export type ChatConversation = { id: string; title: string; date: string };
 
-type Message = {
+export type ChatMessage = {
   id: string;
-  role: "user" | "ai";
-  paras: string[];
-  image?: string | null;
-  thinking?: string | null;
-  thinkTime?: string;
-  code?: CodeBlock | null;
-  showActions?: boolean;
+  role: "USER" | "ASSISTANT";
+  content: string;
+  images: string[];
+  reasoning: string | null;
+  deepThink: boolean;
 };
 
-type MemoryNote = {
+export type ChatMemory = {
   id: string;
-  text: string;
+  content: string;
+  source: "AI" | "USER";
   meta: string;
-  /** true = ajoutée par PinAI, false = ajoutée à la main par l'utilisateur */
-  auto: boolean;
 };
 
-const SNIPPET = `// Regroupe une liste d'objets par une clé
-function groupBy(items, key) {
-  return items.reduce((acc, item) => {
-    const k = item[key] ?? "sans valeur";
-    (acc[k] ||= []).push(item);
-    return acc;
-  }, {});
+type Props = {
+  user: { name: string | null; email: string };
+  conversations: ChatConversation[];
+  activeId: string | null;
+  activeTitle: string;
+  activeDate: string;
+  messages: ChatMessage[];
+  memories: ChatMemory[];
+  memoryEnabled: boolean;
+  quota: { used: number; limit: number; renewal: string };
+};
+
+const MAX_IMAGES = 4;
+const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
+
+type StreamEvent =
+  | { type: "meta"; conversationId: string }
+  | { type: "text"; value: string }
+  | { type: "reasoning"; value: string }
+  | { type: "saved"; messageId: string }
+  | { type: "done"; conversationId: string; title: string | null; memoryAdded: number }
+  | { type: "error"; message: string };
+
+/** Lit le flux NDJSON de /api/chat et rend chaque événement. */
+async function readStream(
+  payload: unknown,
+  onEvent: (event: StreamEvent) => void,
+  signal: AbortSignal
+) {
+  const res = await fetch("/api/chat", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+    signal,
+  });
+
+  if (!res.ok || !res.body) {
+    const detail = await res.json().catch(() => null);
+    throw new Error(detail?.error ?? `PinAI a renvoyé une erreur ${res.status}.`);
+  }
+
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+
+    let cut: number;
+    while ((cut = buffer.indexOf("\n")) !== -1) {
+      const raw = buffer.slice(0, cut).trim();
+      buffer = buffer.slice(cut + 1);
+      if (!raw) continue;
+      try {
+        onEvent(JSON.parse(raw) as StreamEvent);
+      } catch {
+        // Ligne tronquée : elle sera complétée au tour suivant.
+      }
+    }
+  }
 }
 
-const parVille = groupBy(clients, "ville");`;
+function initials(name: string | null, email: string) {
+  const source = name?.trim() || email;
+  const parts = source.split(/[\s@._-]+/).filter(Boolean);
+  return (parts[0]?.[0] ?? "?").concat(parts[1]?.[0] ?? "").toUpperCase();
+}
 
-const CONVOS = [
-  { id: "c1", title: "Regrouper des objets en JavaScript", date: "Aujourd'hui · 14:02" },
-  { id: "c2", title: "Relire la maquette de la page d'accueil", date: "Aujourd'hui · 09:41" },
-  { id: "c3", title: "Traduire un e-mail en anglais", date: "Hier" },
-  { id: "c4", title: "Résumé d'un article de presse", date: "Hier" },
-  { id: "c5", title: "Idées de titres pour une conférence", date: "28 août" },
-  { id: "c6", title: "Affiche pour la fête du quartier", date: "26 août" },
-];
+export function ChatView(props: Props) {
+  const router = useRouter();
 
-const BASE: Message[] = [
-  {
-    id: "m-1",
-    role: "user",
-    paras: [
-      "Comment regrouper une liste d'objets par une de leurs clés en JavaScript, sans bibliothèque ?",
-    ],
-  },
-  {
-    id: "m-2",
-    role: "ai",
-    paras: [
-      "Un reduce suffit. L'idée est de construire un objet dont chaque clé contient le tableau des éléments correspondants.",
-      "La valeur de repli évite qu'un élément sans la clé disparaisse silencieusement :",
-    ],
-    code: { lang: "javascript", source: SNIPPET },
-    showActions: true,
-  },
-  {
-    id: "m-3",
-    role: "user",
-    paras: [
-      "Merci. Autre sujet : voici la maquette de ma page d'accueil, la mise en page tient la route ?",
-    ],
-    image: "maquette-accueil.png",
-  },
-  {
-    id: "m-4",
-    role: "ai",
-    paras: [
-      "La grille fonctionne bien : les vignettes gardent un rapport constant et les titres restent lisibles à petite taille. Deux remarques.",
-      "D'abord, l'écart entre les colonnes est plus serré que celui entre les lignes, ce qui casse la lecture verticale. Ensuite, les étiquettes se confondent avec les légendes ; un fond plein les distinguerait immédiatement.",
-      "Si vous voulez, je peux détailler les valeurs d'espacement à appliquer.",
-    ],
-    showActions: true,
-  },
-];
-
-const MEMORIES: MemoryNote[] = [
-  {
-    id: "m1",
-    text: "Écrit en français, tutoie rarement : préfère le vouvoiement.",
-    meta: "Ajouté par PinAI · 12 août",
-    auto: true,
-  },
-  {
-    id: "m2",
-    text: "Travaille en design d'interface, surtout sur des maquettes web.",
-    meta: "Ajouté par PinAI · 18 août",
-    auto: true,
-  },
-  {
-    id: "m3",
-    text: "Veut des réponses courtes, avec un exemple de code quand c'est technique.",
-    meta: "Ajouté par PinAI · 24 août",
-    auto: true,
-  },
-  {
-    id: "m4",
-    text: "Utilise JavaScript sans framework sur ses projets personnels.",
-    meta: "Ajouté par vous · 28 août",
-    auto: false,
-  },
-];
-
-/** Repère grossier des phrases qui valent une note de mémoire. */
-const WORTH_REMEMBERING =
-  /\b(je |j'|mon |ma |mes |toujours|jamais|préfère|plutôt)/i;
-
-export function ChatView() {
-  const [active, setActive] = useState("c1");
-  const [messages, setMessages] = useState<Message[]>(BASE);
+  const [convId, setConvId] = useState<string | null>(props.activeId);
+  const [messages, setMessages] = useState<ChatMessage[]>(props.messages);
   const [draft, setDraft] = useState("");
   const [deep, setDeep] = useState(false);
-  const [typing, setTyping] = useState(false);
-  const [copied, setCopied] = useState<string | null>(null);
+  const [attachments, setAttachments] = useState<
+    { name: string; dataUrl: string }[]
+  >([]);
+
+  const [pending, setPending] = useState<{
+    text: string;
+    reasoning: string;
+  } | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [menuOpen, setMenuOpen] = useState(false);
 
   const [memoryOpen, setMemoryOpen] = useState(false);
-  const [memoryOn, setMemoryOn] = useState(true);
-  const [memories, setMemories] = useState<MemoryNote[]>(MEMORIES);
+  const [memoryOn, setMemoryOn] = useState(props.memoryEnabled);
+  const [memories, setMemories] = useState(props.memories);
   const [newMemory, setNewMemory] = useState("");
 
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const fileInput = useRef<HTMLInputElement>(null);
   const feedEnd = useRef<HTMLDivElement>(null);
+  const abort = useRef<AbortController | null>(null);
 
-  useEffect(() => () => {
-    if (timer.current) clearTimeout(timer.current);
-  }, []);
+  // Changement de conversation depuis la barre latérale ou l'URL : on rejoue
+  // l'état renvoyé par le serveur. Ajustement pendant le rendu plutôt que dans
+  // un effet, comme le recommande React pour recaler un état sur une prop.
+  //
+  // Deux garde-fous : on ne réagit qu'au *changement* de `props.activeId`, et
+  // seulement s'il désigne un autre fil que celui affiché. Sans cela, la
+  // conversation créée en cours de route (identifiant reçu avant que l'URL ne
+  // soit mise à jour) effacerait la réponse en train d'arriver.
+  const [syncedId, setSyncedId] = useState<string | null>(props.activeId);
+  if (props.activeId !== syncedId) {
+    setSyncedId(props.activeId);
+    if (props.activeId !== convId) {
+      setConvId(props.activeId);
+      setMessages(props.messages);
+      setPending(null);
+      setError(null);
+    }
+  }
+
+  const [syncedMemories, setSyncedMemories] = useState(props.memories);
+  if (props.memories !== syncedMemories) {
+    setSyncedMemories(props.memories);
+    setMemories(props.memories);
+  }
 
   useEffect(() => {
     feedEnd.current?.scrollIntoView({ behavior: "smooth", block: "end" });
-  }, [messages, typing]);
+  }, [messages, pending]);
 
-  const conv = CONVOS.find((x) => x.id === active) ?? CONVOS[0];
+  useEffect(() => () => abort.current?.abort(), []);
 
-  function send() {
+  const busy = pending !== null;
+
+  // ─── Envoi d'un message ────────────────────────────────────────────────
+
+  async function send() {
     const text = draft.trim();
-    if (!text || typing) return;
+    if (!text || busy) return;
 
-    const worth = memoryOn && WORTH_REMEMBERING.test(text);
-    const note = worth
-      ? text.length > 90
-        ? `${text.slice(0, 88).trim()}…`
-        : text
-      : null;
-
+    const images = attachments.map((a) => a.dataUrl);
     setMessages((prev) => [
       ...prev,
-      { id: `u-${Date.now()}`, role: "user", paras: [text] },
-    ]);
-    setDraft("");
-    setTyping(true);
-
-    // Réponse simulée en attendant le branchement sur OpenRouter.
-    timer.current = setTimeout(() => {
-      setTyping(false);
-      if (note) {
-        setMemories((prev) => [
-          ...prev,
-          {
-            id: `m-${Date.now()}`,
-            text: note,
-            meta: "Ajouté par PinAI · à l'instant",
-            auto: true,
-          },
-        ]);
-      }
-      setMessages((prev) => [
-        ...prev,
-        {
-          id: `a-${Date.now()}`,
-          role: "ai",
-          thinking: deep
-            ? "Je reformule la demande, je vérifie les points ambigus, puis je construis la réponse avant de l'écrire."
-            : null,
-          thinkTime: "8 s",
-          paras: [
-            deep
-              ? "J'ai pris le temps de reprendre la question dans son ensemble. Voici ce que je retiens et ce que je vous propose comme prochaine étape."
-              : "Voici une première piste. Dites-moi si vous voulez que j'aille plus loin sur un point précis.",
-          ],
-          showActions: true,
-        },
-      ]);
-    }, 1100);
-  }
-
-  function addMemory() {
-    const t = newMemory.trim();
-    if (!t) return;
-    setMemories((prev) => [
-      ...prev,
       {
-        id: `m-${Date.now()}`,
-        text: t,
-        meta: "Ajouté par vous · à l'instant",
-        auto: false,
+        id: `local-${Date.now()}`,
+        role: "USER",
+        content: text,
+        images,
+        reasoning: null,
+        deepThink: deep,
       },
     ]);
-    setNewMemory("");
+    setDraft("");
+    setAttachments([]);
+    setError(null);
+    setPending({ text: "", reasoning: "" });
+
+    const controller = new AbortController();
+    abort.current = controller;
+    let createdId = convId;
+
+    try {
+      await readStream(
+        { conversationId: convId, content: text, images, deepThink: deep },
+        (event) => {
+          switch (event.type) {
+            case "meta":
+              createdId = event.conversationId;
+              setConvId(event.conversationId);
+              break;
+            case "text":
+              setPending((p) =>
+                p ? { ...p, text: p.text + event.value } : p
+              );
+              break;
+            case "reasoning":
+              setPending((p) =>
+                p ? { ...p, reasoning: p.reasoning + event.value } : p
+              );
+              break;
+            case "saved":
+              setPending((p) => {
+                if (p) {
+                  setMessages((prev) => [
+                    ...prev,
+                    {
+                      id: event.messageId,
+                      role: "ASSISTANT",
+                      content: p.text,
+                      images: [],
+                      reasoning: p.reasoning || null,
+                      deepThink: deep,
+                    },
+                  ]);
+                }
+                return null;
+              });
+              break;
+            case "done":
+              // Remet la barre latérale, le titre et le quota à jour.
+              if (createdId && createdId !== props.activeId) {
+                router.replace(`/chat?c=${createdId}`, { scroll: false });
+              } else {
+                router.refresh();
+              }
+              break;
+            case "error":
+              setError(event.message);
+              break;
+          }
+        },
+        controller.signal
+      );
+    } catch (err) {
+      if ((err as Error).name !== "AbortError") {
+        setError(
+          err instanceof Error ? err.message : "PinAI n'a pas pu répondre."
+        );
+      }
+    } finally {
+      // Si le flux s'est interrompu avant « saved », on conserve tout de même
+      // ce qui a été reçu.
+      setPending((p) => {
+        if (p && p.text.trim()) {
+          setMessages((prev) => [
+            ...prev,
+            {
+              id: `partial-${Date.now()}`,
+              role: "ASSISTANT",
+              content: p.text,
+              images: [],
+              reasoning: p.reasoning || null,
+              deepThink: deep,
+            },
+          ]);
+        }
+        return null;
+      });
+      abort.current = null;
+    }
   }
 
-  function copyCode(id: string, source: string) {
-    if (navigator.clipboard) void navigator.clipboard.writeText(source);
-    setCopied(id);
-    setTimeout(() => setCopied((v) => (v === id ? null : v)), 1600);
+  // ─── Pièces jointes ────────────────────────────────────────────────────
+
+  function onFiles(files: FileList | null) {
+    if (!files) return;
+    const room = MAX_IMAGES - attachments.length;
+    const accepted = Array.from(files)
+      .filter((file) => file.type.startsWith("image/"))
+      .slice(0, Math.max(0, room));
+
+    for (const file of accepted) {
+      if (file.size > MAX_IMAGE_BYTES) {
+        setError(`« ${file.name} » dépasse 5 Mo.`);
+        continue;
+      }
+      const reader = new FileReader();
+      reader.onload = () =>
+        setAttachments((prev) =>
+          prev.length >= MAX_IMAGES
+            ? prev
+            : [...prev, { name: file.name, dataUrl: String(reader.result) }]
+        );
+      reader.readAsDataURL(file);
+    }
   }
+
+  // ─── Conversations ─────────────────────────────────────────────────────
+
+  async function renameConversation() {
+    if (!convId) return;
+    const title = window.prompt("Nouveau titre", props.activeTitle);
+    if (!title?.trim()) return;
+    await fetch(`/api/conversations/${convId}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ title: title.trim() }),
+    });
+    setMenuOpen(false);
+    router.refresh();
+  }
+
+  async function deleteConversation() {
+    if (!convId) return;
+    if (!window.confirm("Supprimer définitivement cette conversation ?")) return;
+    await fetch(`/api/conversations/${convId}`, { method: "DELETE" });
+    setMenuOpen(false);
+    router.push("/chat");
+  }
+
+  // ─── Mémoire ───────────────────────────────────────────────────────────
+
+  async function toggleMemory() {
+    const next = !memoryOn;
+    setMemoryOn(next);
+    await fetch("/api/settings", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ memoryEnabled: next }),
+    });
+  }
+
+  async function addMemory() {
+    const content = newMemory.trim();
+    if (content.length < 3) return;
+    setNewMemory("");
+    const res = await fetch("/api/memory", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ content }),
+    });
+    if (res.ok) router.refresh();
+  }
+
+  async function saveMemory(id: string, content: string) {
+    setMemories((prev) =>
+      prev.map((m) =>
+        m.id === id
+          ? { ...m, content, source: "USER", meta: "Modifié par vous" }
+          : m
+      )
+    );
+    await fetch(`/api/memory/${id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ content }),
+    });
+  }
+
+  async function removeMemory(id: string) {
+    setMemories((prev) => prev.filter((m) => m.id !== id));
+    await fetch(`/api/memory/${id}`, { method: "DELETE" });
+    router.refresh();
+  }
+
+  async function clearMemory() {
+    if (!window.confirm("Effacer tout ce que PinAI retient de vous ?")) return;
+    setMemories([]);
+    await fetch("/api/memory", { method: "DELETE" });
+    router.refresh();
+  }
+
+  const quotaPct = Math.min(
+    100,
+    Math.round((props.quota.used / Math.max(1, props.quota.limit)) * 100)
+  );
 
   return (
     <div
@@ -270,11 +418,7 @@ export function ChatView() {
         </div>
 
         <HButton
-          onClick={() => {
-            setMessages([]);
-            setDraft("");
-            setTyping(false);
-          }}
+          onClick={() => router.push("/chat")}
           style={{
             display: "flex",
             alignItems: "center",
@@ -362,11 +506,16 @@ export function ChatView() {
           >
             Conversations
           </div>
-          {CONVOS.map((x) => (
+          {props.conversations.length === 0 ? (
+            <p style={{ margin: "4px 2px", fontSize: 13, color: c.faint }}>
+              Aucune conversation pour l&apos;instant.
+            </p>
+          ) : null}
+          {props.conversations.map((x) => (
             <button
               key={x.id}
               type="button"
-              onClick={() => setActive(x.id)}
+              onClick={() => router.push(`/chat?c=${x.id}`)}
               style={{
                 display: "flex",
                 flexDirection: "column",
@@ -378,14 +527,14 @@ export function ChatView() {
                 borderRadius: 10,
                 cursor: "pointer",
                 fontSize: 14,
-                background: x.id === active ? c.blush : "transparent",
-                border: `1.5px solid ${x.id === active ? c.ink : "transparent"}`,
+                background: x.id === convId ? c.blush : "transparent",
+                border: `1.5px solid ${x.id === convId ? c.ink : "transparent"}`,
                 color: c.ink,
               }}
             >
               <span
                 style={{
-                  fontWeight: x.id === active ? 600 : 400,
+                  fontWeight: x.id === convId ? 600 : 400,
                   whiteSpace: "nowrap",
                   overflow: "hidden",
                   textOverflow: "ellipsis",
@@ -418,9 +567,9 @@ export function ChatView() {
               fontSize: 12,
             }}
           >
-            <span style={{ color: c.faint }}>Forfait Atelier</span>
+            <span style={{ color: c.faint }}>Messages du mois</span>
             <span style={{ fontFamily: f.mono, fontSize: 11.5 }}>
-              64 % utilisés
+              {quotaPct} % utilisés
             </span>
           </div>
           <div
@@ -432,10 +581,17 @@ export function ChatView() {
               overflow: "hidden",
             }}
           >
-            <div style={{ height: "100%", width: "64%", background: c.accent }} />
+            <div
+              style={{
+                height: "100%",
+                width: `${quotaPct}%`,
+                background: c.accent,
+              }}
+            />
           </div>
           <div style={{ fontSize: 11.5, color: c.faint }}>
-            Renouvellement le 14 octobre
+            {props.quota.used} / {props.quota.limit} · remise à zéro le{" "}
+            {props.quota.renewal}
           </div>
         </div>
 
@@ -447,11 +603,8 @@ export function ChatView() {
             gap: 10,
             width: "100%",
             padding: "8px 6px",
-            background: "transparent",
             borderTop: `1.5px solid ${line(0.18)}`,
             paddingTop: 14,
-            cursor: "pointer",
-            textAlign: "left",
             color: c.ink,
           }}
         >
@@ -470,13 +623,26 @@ export function ChatView() {
               fontWeight: 600,
             }}
           >
-            CM
+            {initials(props.user.name, props.user.email)}
           </div>
           <div
-            style={{ display: "flex", flexDirection: "column", lineHeight: 1.3 }}
+            style={{
+              display: "flex",
+              flexDirection: "column",
+              lineHeight: 1.3,
+              minWidth: 0,
+            }}
           >
-            <span style={{ fontSize: 13.5, fontWeight: 500 }}>
-              Camille Moreau
+            <span
+              style={{
+                fontSize: 13.5,
+                fontWeight: 500,
+                whiteSpace: "nowrap",
+                overflow: "hidden",
+                textOverflow: "ellipsis",
+              }}
+            >
+              {props.user.name ?? props.user.email}
             </span>
             <span style={{ fontSize: 11.5, color: c.faint }}>
               Paramètres du compte
@@ -509,16 +675,33 @@ export function ChatView() {
               display: "flex",
               flexDirection: "column",
               lineHeight: 1.25,
+              minWidth: 0,
             }}
           >
-            <span style={{ fontFamily: f.serif, fontSize: 20 }}>
-              {conv.title}
+            <span
+              style={{
+                fontFamily: f.serif,
+                fontSize: 20,
+                whiteSpace: "nowrap",
+                overflow: "hidden",
+                textOverflow: "ellipsis",
+              }}
+            >
+              {props.activeTitle}
             </span>
             <span style={{ fontSize: 12, color: c.faint }}>
-              {messages.length} messages · {conv.date}
+              {messages.length} message{messages.length > 1 ? "s" : ""}
+              {props.activeDate ? ` · ${props.activeDate}` : ""}
             </span>
           </div>
-          <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+          <div
+            style={{
+              display: "flex",
+              alignItems: "center",
+              gap: 10,
+              position: "relative",
+            }}
+          >
             <span
               style={{
                 padding: "5px 11px",
@@ -529,9 +712,12 @@ export function ChatView() {
                 background: c.card,
               }}
             >
-              PinAI v2 · Atelier
+              PinAI v2
             </span>
             <HButton
+              onClick={() => setMenuOpen((v) => !v)}
+              aria-label="Actions sur la conversation"
+              disabled={!convId}
               style={{
                 width: 34,
                 height: 34,
@@ -541,14 +727,65 @@ export function ChatView() {
                 background: c.card,
                 border: `1.5px solid ${c.ink}`,
                 borderRadius: 9,
-                cursor: "pointer",
+                cursor: convId ? "pointer" : "not-allowed",
+                opacity: convId ? 1 : 0.45,
                 fontSize: 16,
                 color: c.ink,
               }}
-              hover={{ background: c.blush }}
+              hover={convId ? { background: c.blush } : undefined}
             >
               ⋯
             </HButton>
+            {menuOpen && convId ? (
+              <div
+                style={{
+                  position: "absolute",
+                  top: 42,
+                  right: 0,
+                  zIndex: 10,
+                  display: "flex",
+                  flexDirection: "column",
+                  minWidth: 180,
+                  background: c.card,
+                  border: `2px solid ${c.ink}`,
+                  borderRadius: 11,
+                  boxShadow: `3px 3px 0 ${c.ink}`,
+                  overflow: "hidden",
+                }}
+              >
+                <HButton
+                  onClick={renameConversation}
+                  style={{
+                    padding: "10px 14px",
+                    textAlign: "left",
+                    background: "transparent",
+                    border: "none",
+                    cursor: "pointer",
+                    fontSize: 14,
+                    color: c.ink,
+                  }}
+                  hover={{ background: c.blush }}
+                >
+                  Renommer
+                </HButton>
+                <HButton
+                  onClick={deleteConversation}
+                  style={{
+                    padding: "10px 14px",
+                    textAlign: "left",
+                    background: "transparent",
+                    border: "none",
+                    borderTop: `1.5px solid ${line(0.18)}`,
+                    cursor: "pointer",
+                    fontSize: 14,
+                    color: c.red,
+                  }}
+                  hover={{ background: c.redBg }}
+                >
+                  Supprimer
+                </HButton>
+              </div>
+            ) : null}
           </div>
         </header>
 
@@ -569,9 +806,33 @@ export function ChatView() {
               gap: 26,
             }}
           >
+            {messages.length === 0 && !pending ? (
+              <div
+                style={{
+                  display: "flex",
+                  flexDirection: "column",
+                  alignItems: "center",
+                  gap: 12,
+                  padding: "60px 0",
+                  textAlign: "center",
+                }}
+              >
+                <LogoMark size={52} />
+                <span style={{ fontFamily: f.serif, fontSize: 26 }}>
+                  Que puis-je faire pour vous ?
+                </span>
+                <span style={{ fontSize: 14, color: c.faint }}>
+                  Posez une question, collez un texte, joignez une image.
+                </span>
+              </div>
+            ) : null}
+
             {messages.map((m) =>
-              m.role === "user" ? (
-                <div key={m.id} style={{ display: "flex", justifyContent: "flex-end" }}>
+              m.role === "USER" ? (
+                <div
+                  key={m.id}
+                  style={{ display: "flex", justifyContent: "flex-end" }}
+                >
                   <div
                     style={{
                       maxWidth: "80%",
@@ -584,37 +845,25 @@ export function ChatView() {
                       borderRadius: "16px 16px 5px 16px",
                     }}
                   >
-                    {m.image ? (
-                      <div
+                    {m.images.map((src, i) => (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        key={i}
+                        src={src}
+                        alt="Image jointe"
                         style={{
-                          height: 170,
+                          maxHeight: 260,
+                          width: "100%",
+                          objectFit: "contain",
                           border: `1.5px solid ${c.ink}`,
                           borderRadius: 10,
-                          display: "flex",
-                          alignItems: "flex-end",
-                          padding: 10,
-                          background: hatch(9),
+                          background: c.card,
                         }}
-                      >
-                        <span
-                          style={{
-                            fontFamily: f.mono,
-                            fontSize: 10.5,
-                            padding: "3px 7px",
-                            background: c.card,
-                            border: `1px solid ${c.ink}`,
-                            borderRadius: 5,
-                          }}
-                        >
-                          {m.image}
-                        </span>
-                      </div>
-                    ) : null}
-                    {m.paras.map((p, i) => (
-                      <p key={i} style={{ margin: 0, textWrap: "pretty" }}>
-                        {p}
-                      </p>
+                      />
                     ))}
+                    <p style={{ margin: 0, whiteSpace: "pre-wrap", textWrap: "pretty" }}>
+                      {m.content}
+                    </p>
                   </div>
                 </div>
               ) : (
@@ -634,204 +883,83 @@ export function ChatView() {
                       gap: 14,
                     }}
                   >
-                    {m.thinking ? (
-                      <div
-                        style={{
-                          padding: "12px 15px",
-                          background: c.sand,
-                          border: `1.5px dashed ${line(0.45)}`,
-                          borderRadius: 12,
-                        }}
-                      >
-                        <div
-                          style={{
-                            fontSize: 11,
-                            fontWeight: 600,
-                            letterSpacing: "0.1em",
-                            textTransform: "uppercase",
-                            color: c.faint,
-                            marginBottom: 5,
-                          }}
-                        >
-                          Réflexion approfondie · {m.thinkTime}
-                        </div>
-                        <p
-                          style={{
-                            margin: 0,
-                            fontSize: 14,
-                            color: c.muted,
-                            fontStyle: "italic",
-                            textWrap: "pretty",
-                          }}
-                        >
-                          {m.thinking}
-                        </p>
-                      </div>
-                    ) : null}
-
-                    {m.paras.map((p, i) => (
-                      <p key={i} style={{ margin: 0, textWrap: "pretty" }}>
-                        {p}
-                      </p>
-                    ))}
-
-                    {m.code ? (
-                      <div
-                        style={{
-                          border: `2px solid ${c.ink}`,
-                          borderRadius: 12,
-                          overflow: "hidden",
-                          background: "#FBF8EE",
-                        }}
-                      >
-                        <div
-                          style={{
-                            display: "flex",
-                            alignItems: "center",
-                            justifyContent: "space-between",
-                            padding: "8px 12px",
-                            background: c.sand,
-                            borderBottom: `1.5px solid ${c.ink}`,
-                          }}
-                        >
-                          <span
-                            style={{
-                              fontFamily: f.mono,
-                              fontSize: 11.5,
-                              color: c.faint,
-                            }}
-                          >
-                            {m.code.lang}
-                          </span>
-                          <HButton
-                            onClick={() => copyCode(m.id, m.code!.source)}
-                            style={{
-                              display: "flex",
-                              alignItems: "center",
-                              gap: 6,
-                              padding: "4px 10px",
-                              fontSize: 11.5,
-                              fontWeight: 500,
-                              background: c.card,
-                              border: `1.5px solid ${c.ink}`,
-                              borderRadius: 7,
-                              cursor: "pointer",
-                              color: c.ink,
-                            }}
-                            hover={{ background: c.blush }}
-                          >
-                            {copied === m.id ? "Copié" : "Copier"}
-                          </HButton>
-                        </div>
-                        <div
-                          style={{
-                            padding: "14px 16px",
-                            fontFamily: f.mono,
-                            fontSize: 13,
-                            lineHeight: 1.75,
-                            overflowX: "auto",
-                          }}
-                        >
-                          {highlight(m.code.source).map((tokens, li) => (
-                            <div key={li} style={{ whiteSpace: "pre" }}>
-                              {tokens.map((tok, ti) => (
-                                <span key={ti} style={{ color: tok.c }}>
-                                  {tok.t}
-                                </span>
-                              ))}
-                            </div>
-                          ))}
-                        </div>
-                      </div>
-                    ) : null}
-
-                    {m.image ? (
-                      <div
-                        style={{
-                          height: 250,
-                          border: `2px solid ${c.ink}`,
-                          borderRadius: 12,
-                          display: "flex",
-                          alignItems: "flex-end",
-                          padding: 12,
-                          background: hatch(10),
-                        }}
-                      >
-                        <span
-                          style={{
-                            fontFamily: f.mono,
-                            fontSize: 11,
-                            padding: "4px 8px",
-                            background: c.card,
-                            border: `1.5px solid ${c.ink}`,
-                            borderRadius: 6,
-                          }}
-                        >
-                          {m.image}
-                        </span>
-                      </div>
-                    ) : null}
-
-                    {m.showActions ? (
-                      <div style={{ display: "flex", gap: 8, marginTop: -2 }}>
-                        {["Copier", "Régénérer"].map((label) => (
-                          <HButton
-                            key={label}
-                            style={{
-                              padding: "4px 10px",
-                              fontSize: 12,
-                              background: "transparent",
-                              border: `1.5px solid ${line(0.28)}`,
-                              borderRadius: 7,
-                              cursor: "pointer",
-                              color: c.faint,
-                            }}
-                            hover={{ color: c.ink, borderColor: c.ink }}
-                          >
-                            {label}
-                          </HButton>
-                        ))}
-                      </div>
-                    ) : null}
+                    {m.reasoning ? <Reasoning text={m.reasoning} /> : null}
+                    <Answer text={m.content} />
                   </div>
                 </div>
               )
             )}
 
-            {typing ? (
-              <div style={{ display: "flex", gap: 13, alignItems: "center" }}>
-                <LogoMark size={32} />
+            {pending ? (
+              <div style={{ display: "flex", gap: 13, alignItems: "flex-start" }}>
+                <div style={{ marginTop: 2 }}>
+                  <LogoMark size={32} />
+                </div>
                 <div
                   style={{
+                    flex: 1,
+                    minWidth: 0,
                     display: "flex",
-                    alignItems: "center",
-                    gap: 10,
-                    padding: "10px 15px",
-                    background: c.card,
-                    border: `1.5px solid ${line(0.3)}`,
-                    borderRadius: 12,
+                    flexDirection: "column",
+                    gap: 14,
                   }}
                 >
-                  <div style={{ display: "flex", gap: 5 }}>
-                    {[0, 0.15, 0.3].map((delay) => (
-                      <span
-                        key={delay}
-                        className="pinai-typing-dot"
-                        style={{
-                          width: 6,
-                          height: 6,
-                          borderRadius: "50%",
-                          background: c.accent,
-                          display: "block",
-                          animationDelay: `${delay}s`,
-                        }}
-                      />
-                    ))}
-                  </div>
-                  <span style={{ fontSize: 13, color: c.faint }}>
-                    {deep ? "PinAI réfléchit en profondeur…" : "PinAI rédige…"}
-                  </span>
+                  {pending.reasoning ? (
+                    <Reasoning text={pending.reasoning} live />
+                  ) : null}
+                  {pending.text ? (
+                    <Answer text={pending.text} />
+                  ) : (
+                    <div
+                      style={{
+                        display: "flex",
+                        alignItems: "center",
+                        gap: 10,
+                        padding: "10px 15px",
+                        width: "fit-content",
+                        background: c.card,
+                        border: `1.5px solid ${line(0.3)}`,
+                        borderRadius: 12,
+                      }}
+                    >
+                      <div style={{ display: "flex", gap: 5 }}>
+                        {[0, 0.15, 0.3].map((delay) => (
+                          <span
+                            key={delay}
+                            className="pinai-typing-dot"
+                            style={{
+                              width: 6,
+                              height: 6,
+                              borderRadius: "50%",
+                              background: c.accent,
+                              display: "block",
+                              animationDelay: `${delay}s`,
+                            }}
+                          />
+                        ))}
+                      </div>
+                      <span style={{ fontSize: 13, color: c.faint }}>
+                        {deep
+                          ? "PinAI réfléchit en profondeur…"
+                          : "PinAI rédige…"}
+                      </span>
+                    </div>
+                  )}
                 </div>
+              </div>
+            ) : null}
+
+            {error ? (
+              <div
+                style={{
+                  padding: "12px 15px",
+                  background: c.redBg,
+                  border: `1.5px solid ${c.red}`,
+                  borderRadius: 12,
+                  fontSize: 14,
+                }}
+              >
+                {error}
               </div>
             ) : null}
 
@@ -854,13 +982,55 @@ export function ChatView() {
               boxShadow: `4px 4px 0 ${c.ink}`,
             }}
           >
+            {attachments.length > 0 ? (
+              <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                {attachments.map((a, i) => (
+                  <span
+                    key={`${a.name}-${i}`}
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                      gap: 8,
+                      padding: "4px 8px",
+                      fontFamily: f.mono,
+                      fontSize: 11.5,
+                      background: c.sand,
+                      border: `1.5px solid ${c.ink}`,
+                      borderRadius: 7,
+                    }}
+                  >
+                    {a.name}
+                    <button
+                      type="button"
+                      aria-label={`Retirer ${a.name}`}
+                      onClick={() =>
+                        setAttachments((prev) =>
+                          prev.filter((_, j) => j !== i)
+                        )
+                      }
+                      style={{
+                        background: "none",
+                        border: "none",
+                        cursor: "pointer",
+                        padding: 0,
+                        fontSize: 13,
+                        color: c.muted,
+                      }}
+                    >
+                      ×
+                    </button>
+                  </span>
+                ))}
+              </div>
+            ) : null}
+
             <textarea
               value={draft}
               onChange={(e) => setDraft(e.target.value)}
               onKeyDown={(e) => {
                 if (e.key === "Enter" && !e.shiftKey) {
                   e.preventDefault();
-                  send();
+                  void send();
                 }
               }}
               rows={2}
@@ -879,9 +1049,21 @@ export function ChatView() {
               }}
             />
             <div style={{ display: "flex", alignItems: "center", gap: 9 }}>
+              <input
+                ref={fileInput}
+                type="file"
+                accept="image/*"
+                multiple
+                hidden
+                onChange={(e) => {
+                  onFiles(e.target.files);
+                  e.target.value = "";
+                }}
+              />
               <HButton
                 title="Joindre une image"
                 aria-label="Joindre une image"
+                onClick={() => fileInput.current?.click()}
                 style={{
                   width: 34,
                   height: 34,
@@ -951,8 +1133,8 @@ export function ChatView() {
                 ⏎ envoyer
               </span>
               <HButton
-                onClick={send}
-                aria-label="Envoyer"
+                onClick={() => (busy ? abort.current?.abort() : void send())}
+                aria-label={busy ? "Arrêter" : "Envoyer"}
                 style={{
                   width: 38,
                   height: 38,
@@ -970,7 +1152,7 @@ export function ChatView() {
                 hover={{ background: c.accentHover }}
                 active={{ transform: "translate(1px,1px)" }}
               >
-                ↑
+                {busy ? "■" : "↑"}
               </HButton>
             </div>
           </div>
@@ -989,312 +1171,363 @@ export function ChatView() {
       </main>
 
       {memoryOpen ? (
+        <MemoryDrawer
+          memories={memories}
+          memoryOn={memoryOn}
+          newMemory={newMemory}
+          onNewMemory={setNewMemory}
+          onAdd={addMemory}
+          onClose={() => setMemoryOpen(false)}
+          onToggle={toggleMemory}
+          onSave={saveMemory}
+          onRemove={removeMemory}
+          onClear={clearMemory}
+        />
+      ) : null}
+    </div>
+  );
+}
+
+/** Bloc « réflexion approfondie » affiché au-dessus de la réponse. */
+function Reasoning({ text, live = false }: { text: string; live?: boolean }) {
+  return (
+    <div
+      style={{
+        padding: "12px 15px",
+        background: c.sand,
+        border: `1.5px dashed ${line(0.45)}`,
+        borderRadius: 12,
+      }}
+    >
+      <div
+        style={{
+          fontSize: 11,
+          fontWeight: 600,
+          letterSpacing: "0.1em",
+          textTransform: "uppercase",
+          color: c.faint,
+          marginBottom: 5,
+        }}
+      >
+        Réflexion approfondie{live ? " · en cours" : ""}
+      </div>
+      <p
+        style={{
+          margin: 0,
+          fontSize: 14,
+          color: c.muted,
+          fontStyle: "italic",
+          whiteSpace: "pre-wrap",
+          textWrap: "pretty",
+        }}
+      >
+        {text}
+      </p>
+    </div>
+  );
+}
+
+function MemoryDrawer({
+  memories,
+  memoryOn,
+  newMemory,
+  onNewMemory,
+  onAdd,
+  onClose,
+  onToggle,
+  onSave,
+  onRemove,
+  onClear,
+}: {
+  memories: ChatMemory[];
+  memoryOn: boolean;
+  newMemory: string;
+  onNewMemory: (v: string) => void;
+  onAdd: () => void;
+  onClose: () => void;
+  onToggle: () => void;
+  onSave: (id: string, content: string) => void;
+  onRemove: (id: string) => void;
+  onClear: () => void;
+}) {
+  return (
+    <div
+      style={{
+        position: "fixed",
+        inset: 0,
+        zIndex: 20,
+        display: "flex",
+        justifyContent: "flex-end",
+        background: "rgba(58,40,30,0.28)",
+      }}
+    >
+      <div onClick={onClose} style={{ flex: 1 }} aria-hidden />
+      <div
+        style={{
+          width: 400,
+          maxWidth: "92vw",
+          height: "100%",
+          display: "flex",
+          flexDirection: "column",
+          background: c.paper,
+          borderLeft: `2px solid ${c.ink}`,
+        }}
+      >
         <div
           style={{
-            position: "fixed",
-            inset: 0,
-            zIndex: 20,
             display: "flex",
-            justifyContent: "flex-end",
-            background: "rgba(58,40,30,0.28)",
+            alignItems: "flex-start",
+            justifyContent: "space-between",
+            gap: 14,
+            padding: "20px 22px",
+            borderBottom: `2px solid ${c.ink}`,
+          }}
+        >
+          <div style={{ display: "flex", flexDirection: "column", gap: 3 }}>
+            <span style={{ fontFamily: f.serif, fontSize: 22 }}>Mémoire</span>
+            <span style={{ fontSize: 12.5, color: c.faint }}>
+              Ce que PinAI retient d&apos;une conversation à l&apos;autre
+            </span>
+          </div>
+          <HButton
+            onClick={onClose}
+            aria-label="Fermer"
+            style={{
+              width: 30,
+              height: 30,
+              flex: "none",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              background: c.card,
+              border: `1.5px solid ${c.ink}`,
+              borderRadius: 8,
+              cursor: "pointer",
+              fontSize: 15,
+              color: c.ink,
+            }}
+            hover={{ background: c.blush }}
+          >
+            ×
+          </HButton>
+        </div>
+
+        <div
+          style={{
+            display: "flex",
+            alignItems: "center",
+            gap: 12,
+            padding: "14px 22px",
+            borderBottom: `1.5px solid ${line(0.2)}`,
           }}
         >
           <div
-            onClick={() => setMemoryOpen(false)}
-            style={{ flex: 1 }}
-            aria-hidden
-          />
-          <div
             style={{
-              width: 400,
-              maxWidth: "92vw",
-              height: "100%",
               display: "flex",
               flexDirection: "column",
-              background: c.paper,
-              borderLeft: `2px solid ${c.ink}`,
+              flex: 1,
+              lineHeight: 1.35,
             }}
           >
-            <div
+            <span style={{ fontSize: 14, fontWeight: 500 }}>Mémoire active</span>
+            <span style={{ fontSize: 12.5, color: c.faint }}>
+              PinAI ajoute et corrige ces notes lui-même.
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={onToggle}
+            aria-pressed={memoryOn}
+            aria-label="Activer la mémoire"
+            style={{
+              width: 44,
+              height: 25,
+              flex: "none",
+              borderRadius: 99,
+              border: `2px solid ${c.ink}`,
+              cursor: "pointer",
+              padding: 2,
+              display: "flex",
+              alignItems: "center",
+              justifyContent: memoryOn ? "flex-end" : "flex-start",
+              background: memoryOn ? c.accent : c.clay,
+            }}
+          >
+            <span
               style={{
-                display: "flex",
-                alignItems: "flex-start",
-                justifyContent: "space-between",
-                gap: 14,
-                padding: "20px 22px",
-                borderBottom: `2px solid ${c.ink}`,
+                width: 17,
+                height: 17,
+                borderRadius: "50%",
+                background: c.ink,
+                display: "block",
               }}
-            >
-              <div
-                style={{ display: "flex", flexDirection: "column", gap: 3 }}
-              >
-                <span style={{ fontFamily: f.serif, fontSize: 22 }}>
-                  Mémoire
-                </span>
-                <span style={{ fontSize: 12.5, color: c.faint }}>
-                  Ce que PinAI retient d&apos;une conversation à l&apos;autre
-                </span>
-              </div>
-              <HButton
-                onClick={() => setMemoryOpen(false)}
-                aria-label="Fermer"
-                style={{
-                  width: 30,
-                  height: 30,
-                  flex: "none",
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  background: c.card,
-                  border: `1.5px solid ${c.ink}`,
-                  borderRadius: 8,
-                  cursor: "pointer",
-                  fontSize: 15,
-                  color: c.ink,
-                }}
-                hover={{ background: c.blush }}
-              >
-                ×
-              </HButton>
-            </div>
+            />
+          </button>
+        </div>
 
+        <div
+          style={{
+            flex: 1,
+            minHeight: 0,
+            overflowY: "auto",
+            padding: "16px 22px",
+            display: "flex",
+            flexDirection: "column",
+            gap: 12,
+          }}
+        >
+          {memories.map((note) => (
             <div
+              key={note.id}
               style={{
                 display: "flex",
-                alignItems: "center",
-                gap: 12,
-                padding: "14px 22px",
-                borderBottom: `1.5px solid ${line(0.2)}`,
+                flexDirection: "column",
+                gap: 8,
+                padding: "14px 15px",
+                background: c.card,
+                border: `1.5px ${note.source === "AI" ? "solid" : "dashed"} ${line(
+                  note.source === "AI" ? 0.35 : 0.45
+                )}`,
+                borderRadius: 12,
               }}
             >
-              <div
-                style={{
-                  display: "flex",
-                  flexDirection: "column",
-                  flex: 1,
-                  lineHeight: 1.35,
+              <textarea
+                defaultValue={note.content}
+                aria-label="Note de mémoire"
+                onBlur={(e) => {
+                  const v = e.target.value.trim();
+                  if (v && v !== note.content) onSave(note.id, v);
                 }}
-              >
-                <span style={{ fontSize: 14, fontWeight: 500 }}>
-                  Mémoire active
-                </span>
-                <span style={{ fontSize: 12.5, color: c.faint }}>
-                  PinAI ajoute et corrige ces notes lui-même.
-                </span>
-              </div>
-              <button
-                type="button"
-                onClick={() => setMemoryOn((v) => !v)}
-                aria-pressed={memoryOn}
-                aria-label="Activer la mémoire"
+                rows={Math.max(1, Math.ceil(note.content.length / 42))}
                 style={{
-                  width: 44,
-                  height: 25,
-                  flex: "none",
-                  borderRadius: 99,
-                  border: `2px solid ${c.ink}`,
-                  cursor: "pointer",
-                  padding: 2,
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: memoryOn ? "flex-end" : "flex-start",
-                  background: memoryOn ? c.accent : c.clay,
+                  width: "calc(100% + 12px)",
+                  padding: "4px 6px",
+                  margin: "-4px -6px",
+                  background: "transparent",
+                  border: "1.5px solid transparent",
+                  borderRadius: 7,
+                  fontSize: 14.5,
+                  lineHeight: 1.5,
+                  color: c.ink,
+                  outline: "none",
+                  resize: "none",
+                  overflow: "hidden",
                 }}
-              >
+              />
+              <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
                 <span
                   style={{
-                    width: 17,
-                    height: 17,
-                    borderRadius: "50%",
-                    background: c.ink,
-                    display: "block",
-                  }}
-                />
-              </button>
-            </div>
-
-            <div
-              style={{
-                flex: 1,
-                minHeight: 0,
-                overflowY: "auto",
-                padding: "16px 22px",
-                display: "flex",
-                flexDirection: "column",
-                gap: 12,
-              }}
-            >
-              {memories.map((note) => (
-                <div
-                  key={note.id}
-                  style={{
-                    display: "flex",
-                    flexDirection: "column",
-                    gap: 8,
-                    padding: "14px 15px",
-                    background: c.card,
-                    border: `1.5px ${note.auto ? "solid" : "dashed"} ${line(
-                      note.auto ? 0.35 : 0.45
-                    )}`,
-                    borderRadius: 12,
-                  }}
-                >
-                  <textarea
-                    value={note.text}
-                    aria-label="Note de mémoire"
-                    onChange={(e) => {
-                      const v = e.target.value;
-                      setMemories((prev) =>
-                        prev.map((x) =>
-                          x.id === note.id
-                            ? {
-                                ...x,
-                                text: v,
-                                meta: "Modifié par vous · à l'instant",
-                              }
-                            : x
-                        )
-                      );
-                    }}
-                    rows={Math.max(1, Math.ceil(note.text.length / 42))}
-                    style={{
-                      width: "calc(100% + 12px)",
-                      padding: "4px 6px",
-                      margin: "-4px -6px",
-                      background: "transparent",
-                      border: "1.5px solid transparent",
-                      borderRadius: 7,
-                      fontSize: 14.5,
-                      lineHeight: 1.5,
-                      color: c.ink,
-                      outline: "none",
-                      resize: "none",
-                      overflow: "hidden",
-                    }}
-                  />
-                  <div
-                    style={{ display: "flex", alignItems: "center", gap: 10 }}
-                  >
-                    <span
-                      style={{
-                        fontSize: 12,
-                        color: c.faint,
-                        flex: 1,
-                        minWidth: 0,
-                      }}
-                    >
-                      {note.meta}
-                    </span>
-                    <HButton
-                      onClick={() =>
-                        setMemories((prev) =>
-                          prev.filter((x) => x.id !== note.id)
-                        )
-                      }
-                      style={{
-                        flex: "none",
-                        padding: "3px 10px",
-                        fontSize: 12,
-                        background: c.card,
-                        border: `1.5px solid ${line(0.4)}`,
-                        borderRadius: 7,
-                        cursor: "pointer",
-                        color: c.muted,
-                      }}
-                      hover={{ borderColor: c.red, color: c.ink }}
-                    >
-                      Supprimer
-                    </HButton>
-                  </div>
-                </div>
-              ))}
-              {memories.length === 0 ? (
-                <p
-                  style={{
-                    margin: 0,
-                    fontSize: 14,
+                    fontSize: 12,
                     color: c.faint,
-                    textWrap: "pretty",
-                  }}
-                >
-                  Rien en mémoire pour l&apos;instant. PinAI ajoutera une note
-                  quand vous lui direz quelque chose qui vaut la peine
-                  d&apos;être retenu.
-                </p>
-              ) : null}
-            </div>
-
-            <div
-              style={{
-                display: "flex",
-                flexDirection: "column",
-                gap: 10,
-                padding: "16px 22px",
-                borderTop: `2px solid ${c.ink}`,
-              }}
-            >
-              <div style={{ display: "flex", gap: 9 }}>
-                <input
-                  value={newMemory}
-                  onChange={(e) => setNewMemory(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter") {
-                      e.preventDefault();
-                      addMemory();
-                    }
-                  }}
-                  placeholder="Ajouter une note vous-même…"
-                  aria-label="Ajouter une note de mémoire"
-                  style={{
                     flex: 1,
                     minWidth: 0,
-                    padding: "10px 12px",
-                    background: c.card,
-                    border: `1.5px solid ${c.ink}`,
-                    borderRadius: 10,
-                    fontSize: 14,
-                    color: c.ink,
-                    outline: "none",
                   }}
-                />
+                >
+                  {note.meta}
+                </span>
                 <HButton
-                  onClick={addMemory}
+                  onClick={() => onRemove(note.id)}
                   style={{
                     flex: "none",
-                    padding: "10px 15px",
-                    background: c.accent,
-                    color: c.card,
-                    border: `2px solid ${c.ink}`,
-                    borderRadius: 10,
-                    fontSize: 14,
-                    fontWeight: 600,
+                    padding: "3px 10px",
+                    fontSize: 12,
+                    background: c.card,
+                    border: `1.5px solid ${line(0.4)}`,
+                    borderRadius: 7,
                     cursor: "pointer",
+                    color: c.muted,
                   }}
-                  hover={{ background: c.accentHover }}
+                  hover={{ borderColor: c.red, color: c.ink }}
                 >
-                  Ajouter
+                  Supprimer
                 </HButton>
               </div>
-              <button
-                type="button"
-                onClick={() => setMemories([])}
-                style={{
-                  alignSelf: "flex-start",
-                  padding: 0,
-                  background: "none",
-                  border: "none",
-                  fontSize: 13,
-                  color: c.faint,
-                  cursor: "pointer",
-                  textDecoration: "underline",
-                }}
-              >
-                Tout effacer
-              </button>
             </div>
-          </div>
+          ))}
+          {memories.length === 0 ? (
+            <p
+              style={{
+                margin: 0,
+                fontSize: 14,
+                color: c.faint,
+                textWrap: "pretty",
+              }}
+            >
+              Rien en mémoire pour l&apos;instant. PinAI ajoutera une note quand
+              vous lui direz quelque chose qui vaut la peine d&apos;être retenu.
+            </p>
+          ) : null}
         </div>
-      ) : null}
+
+        <div
+          style={{
+            display: "flex",
+            flexDirection: "column",
+            gap: 10,
+            padding: "16px 22px",
+            borderTop: `2px solid ${c.ink}`,
+          }}
+        >
+          <div style={{ display: "flex", gap: 9 }}>
+            <input
+              value={newMemory}
+              onChange={(e) => onNewMemory(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  onAdd();
+                }
+              }}
+              placeholder="Ajouter une note vous-même…"
+              aria-label="Ajouter une note de mémoire"
+              style={{
+                flex: 1,
+                minWidth: 0,
+                padding: "10px 12px",
+                background: c.card,
+                border: `1.5px solid ${c.ink}`,
+                borderRadius: 10,
+                fontSize: 14,
+                color: c.ink,
+                outline: "none",
+              }}
+            />
+            <HButton
+              onClick={onAdd}
+              style={{
+                flex: "none",
+                padding: "10px 15px",
+                background: c.accent,
+                color: c.card,
+                border: `2px solid ${c.ink}`,
+                borderRadius: 10,
+                fontSize: 14,
+                fontWeight: 600,
+                cursor: "pointer",
+              }}
+              hover={{ background: c.accentHover }}
+            >
+              Ajouter
+            </HButton>
+          </div>
+          <button
+            type="button"
+            onClick={onClear}
+            style={{
+              alignSelf: "flex-start",
+              padding: 0,
+              background: "none",
+              border: "none",
+              fontSize: 13,
+              color: c.faint,
+              cursor: "pointer",
+              textDecoration: "underline",
+            }}
+          >
+            Tout effacer
+          </button>
+        </div>
+      </div>
     </div>
   );
 }

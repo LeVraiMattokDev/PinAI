@@ -2,6 +2,8 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { signOut } from "next-auth/react";
 import { HButton, HLink } from "@/components/ui/interactive";
 import { LogoMark } from "@/components/ui/Logo";
 import { c, f, line } from "@/lib/theme";
@@ -10,12 +12,25 @@ import { c, f, line } from "@/lib/theme";
  * Paramètres du compte, portés depuis PinAI Parametres.dc.html.
  *
  * La maquette contenait une branche « Tableaux » sans onglet correspondant :
- * elle n'est pas reprise. Un onglet « Mémoire » sera ajouté ici quand la
- * mémoire persistante sera branchée sur la base.
+ * elle n'est pas reprise. L'onglet « Mémoire » est un ajout : il donne accès
+ * à ce que PinAI retient de l'utilisateur, comme l'exige la fiche produit.
  */
+
+export type SettingsMemory = {
+  id: string;
+  content: string;
+  source: "AI" | "USER";
+  meta: string;
+};
 
 const TABS = [
   { key: "account", label: "Compte", title: "Compte", sub: "Identité, langue et sécurité" },
+  {
+    key: "memory",
+    label: "Mémoire",
+    title: "Mémoire",
+    sub: "Ce que PinAI retient de vous d'une conversation à l'autre",
+  },
   { key: "billing", label: "Abonnement", title: "Abonnement", sub: "Forfait, quota et factures" },
   {
     key: "privacy",
@@ -29,15 +44,21 @@ const TABS = [
 type TabKey = (typeof TABS)[number]["key"];
 
 type Row =
-  | { kind: "input"; field: FieldKey; label: string; hint?: string }
+  | {
+      kind: "input";
+      field: FieldKey;
+      label: string;
+      hint?: string;
+      readOnly?: boolean;
+    }
   | { kind: "toggle"; toggle: ToggleKey; label: string; hint?: string }
-  | { kind: "action"; label: string; hint?: string; action: string; primary?: boolean };
+  | { kind: "action"; label: string; hint?: string; action: string; primary?: boolean }
+  | { kind: "signout"; label: string; hint?: string };
 
 type Block = { title: string; note?: string; rows: Row[] };
 
 type FieldKey = "name" | "email" | "lang";
 type ToggleKey =
-  | "twofa"
   | "history"
   | "improve"
   | "quota80"
@@ -62,35 +83,24 @@ const BLOCKS: Record<TabKey, Block[]> = {
           kind: "input",
           field: "email",
           label: "Adresse e-mail",
-          hint: "Utilisée pour la connexion et les factures",
+          hint: "Sert d'identifiant de connexion, non modifiable ici",
+          readOnly: true,
         },
         { kind: "input", field: "lang", label: "Langue de l'interface" },
       ],
     },
     {
-      title: "Sécurité",
+      title: "Session",
       rows: [
         {
-          kind: "action",
-          label: "Mot de passe",
-          hint: "Modifié il y a 4 mois",
-          action: "Changer",
-        },
-        {
-          kind: "toggle",
-          toggle: "twofa",
-          label: "Double authentification",
-          hint: "Application d'authentification",
-        },
-        {
-          kind: "action",
-          label: "Appareils connectés",
-          hint: "3 sessions actives",
-          action: "Gérer",
+          kind: "signout",
+          label: "Se déconnecter",
+          hint: "Ferme la session sur cet appareil",
         },
       ],
     },
   ],
+  memory: [],
   billing: [],
   privacy: [
     {
@@ -150,29 +160,96 @@ const BLOCKS: Record<TabKey, Block[]> = {
   ],
 };
 
-export function ParametresView() {
+type Props = {
+  user: { name: string | null; email: string };
+  memories: SettingsMemory[];
+  memoryEnabled: boolean;
+  historyEnabled: boolean;
+};
+
+export function ParametresView(props: Props) {
+  const router = useRouter();
   const [tab, setTab] = useState<TabKey>("account");
   const [saved, setSaved] = useState(false);
   const [fields, setFields] = useState<Record<FieldKey, string>>({
-    name: "Camille Moreau",
-    email: "camille@atelier-cm.ch",
+    name: props.user.name ?? "",
+    email: props.user.email,
     lang: "Français",
   });
   const [toggles, setToggles] = useState<Record<ToggleKey, boolean>>({
-    twofa: true,
-    history: true,
+    history: props.historyEnabled,
     improve: false,
     quota80: true,
     quota95: true,
     weekly: false,
     incidents: true,
   });
+  const [memoryOn, setMemoryOn] = useState(props.memoryEnabled);
+  const [memories, setMemories] = useState(props.memories);
 
   const current = TABS.find((t) => t.key === tab) ?? TABS[0];
 
-  const onSave = () => {
+  /** Seuls le nom affiché et l'historique sont persistés pour l'instant. */
+  const onSave = async () => {
+    await Promise.all([
+      fetch("/api/profile", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: fields.name.trim() || null }),
+      }),
+      fetch("/api/settings", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ historyEnabled: toggles.history }),
+      }),
+    ]);
     setSaved(true);
+    router.refresh();
     setTimeout(() => setSaved(false), 2000);
+  };
+
+  const toggleMemory = async () => {
+    const next = !memoryOn;
+    setMemoryOn(next);
+    await fetch("/api/settings", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ memoryEnabled: next }),
+    });
+  };
+
+  const removeMemory = async (id: string) => {
+    setMemories((prev) => prev.filter((m) => m.id !== id));
+    await fetch(`/api/memory/${id}`, { method: "DELETE" });
+    router.refresh();
+  };
+
+  const clearMemories = async () => {
+    if (!window.confirm("Effacer tout ce que PinAI retient de vous ?")) return;
+    setMemories([]);
+    await fetch("/api/memory", { method: "DELETE" });
+    router.refresh();
+  };
+
+  /** Suppression du compte : confirmée en retapant l'adresse e-mail. */
+  const deleteAccount = async () => {
+    const typed = window.prompt(
+      `Cette action est irréversible : conversations, messages et mémoire seront effacés.\n\nTapez « ${props.user.email} » pour confirmer.`
+    );
+    if (!typed) return;
+
+    const res = await fetch("/api/account", {
+      method: "DELETE",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ confirmEmail: typed }),
+    });
+
+    if (!res.ok) {
+      const detail = await res.json().catch(() => null);
+      window.alert(detail?.error ?? "La suppression a échoué.");
+      return;
+    }
+    await signOut({ callbackUrl: "/" });
   };
 
   return (
@@ -281,16 +358,39 @@ export function ParametresView() {
               fontWeight: 600,
             }}
           >
-            CM
+            {(props.user.name?.trim() || props.user.email)
+              .slice(0, 2)
+              .toUpperCase()}
           </div>
           <div
-            style={{ display: "flex", flexDirection: "column", lineHeight: 1.25 }}
+            style={{
+              display: "flex",
+              flexDirection: "column",
+              lineHeight: 1.25,
+              minWidth: 0,
+            }}
           >
-            <span style={{ fontSize: 13.5, fontWeight: 500 }}>
-              Camille Moreau
+            <span
+              style={{
+                fontSize: 13.5,
+                fontWeight: 500,
+                whiteSpace: "nowrap",
+                overflow: "hidden",
+                textOverflow: "ellipsis",
+              }}
+            >
+              {props.user.name ?? props.user.email}
             </span>
-            <span style={{ fontSize: 11.5, color: c.faint }}>
-              Forfait Atelier
+            <span
+              style={{
+                fontSize: 11.5,
+                color: c.faint,
+                whiteSpace: "nowrap",
+                overflow: "hidden",
+                textOverflow: "ellipsis",
+              }}
+            >
+              {props.user.email}
             </span>
           </div>
         </div>
@@ -360,6 +460,228 @@ export function ParametresView() {
               gap: 20,
             }}
           >
+            {tab === "memory" ? (
+              <>
+                <div
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    gap: 18,
+                    padding: "20px 22px",
+                    background: c.blush,
+                    border: `2px solid ${c.ink}`,
+                    borderRadius: 16,
+                    boxShadow: `4px 4px 0 ${c.ink}`,
+                  }}
+                >
+                  <div
+                    style={{
+                      display: "flex",
+                      flexDirection: "column",
+                      flex: 1,
+                      lineHeight: 1.4,
+                    }}
+                  >
+                    <span style={{ fontSize: 15, fontWeight: 600 }}>
+                      Mémoire active
+                    </span>
+                    <span
+                      style={{
+                        fontSize: 13,
+                        color: c.muted,
+                        textWrap: "pretty",
+                      }}
+                    >
+                      Quand elle est activée, PinAI retient ce que vous lui dites
+                      de durable et s&apos;en sert pour mieux vous répondre.
+                      Désactivée, il n&apos;ajoute plus rien et n&apos;utilise
+                      plus les notes existantes.
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={toggleMemory}
+                    aria-pressed={memoryOn}
+                    aria-label="Mémoire active"
+                    style={{
+                      width: 44,
+                      height: 25,
+                      flex: "none",
+                      borderRadius: 99,
+                      border: `2px solid ${c.ink}`,
+                      cursor: "pointer",
+                      padding: 2,
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: memoryOn ? "flex-end" : "flex-start",
+                      background: memoryOn ? c.accent : c.clay,
+                    }}
+                  >
+                    <span
+                      style={{
+                        width: 17,
+                        height: 17,
+                        borderRadius: "50%",
+                        background: c.ink,
+                        display: "block",
+                      }}
+                    />
+                  </button>
+                </div>
+
+                <div
+                  style={{
+                    display: "flex",
+                    flexDirection: "column",
+                    background: c.card,
+                    border: `2px solid ${c.ink}`,
+                    borderRadius: 16,
+                    overflow: "hidden",
+                  }}
+                >
+                  <div
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "space-between",
+                      gap: 12,
+                      padding: "14px 20px",
+                      borderBottom: `2px solid ${c.ink}`,
+                      background: c.sand,
+                    }}
+                  >
+                    <span style={{ fontFamily: f.serif, fontSize: 19 }}>
+                      Notes mémorisées
+                    </span>
+                    <span
+                      style={{
+                        fontFamily: f.mono,
+                        fontSize: 12,
+                        color: c.muted,
+                      }}
+                    >
+                      {memories.length}
+                    </span>
+                  </div>
+
+                  {memories.length === 0 ? (
+                    <p
+                      style={{
+                        margin: 0,
+                        padding: "20px 22px",
+                        fontSize: 14,
+                        color: c.faint,
+                        textWrap: "pretty",
+                      }}
+                    >
+                      Rien en mémoire pour l&apos;instant. PinAI ajoutera une
+                      note quand vous lui direz quelque chose qui vaut la peine
+                      d&apos;être retenu.
+                    </p>
+                  ) : null}
+
+                  {memories.map((m) => (
+                    <div
+                      key={m.id}
+                      style={{
+                        display: "flex",
+                        alignItems: "center",
+                        gap: 20,
+                        padding: "15px 22px",
+                        borderBottom: `1.5px solid ${line(0.14)}`,
+                      }}
+                    >
+                      <div
+                        style={{
+                          display: "flex",
+                          flexDirection: "column",
+                          lineHeight: 1.4,
+                          flex: 1,
+                          minWidth: 0,
+                        }}
+                      >
+                        <span style={{ fontSize: 14.5, textWrap: "pretty" }}>
+                          {m.content}
+                        </span>
+                        <span style={{ fontSize: 12.5, color: c.faint }}>
+                          {m.meta}
+                        </span>
+                      </div>
+                      <HButton
+                        onClick={() => removeMemory(m.id)}
+                        style={{
+                          flex: "none",
+                          padding: "6px 12px",
+                          fontSize: 13,
+                          background: c.card,
+                          border: `1.5px solid ${line(0.4)}`,
+                          borderRadius: 9,
+                          cursor: "pointer",
+                          color: c.muted,
+                        }}
+                        hover={{ borderColor: c.red, color: c.ink }}
+                      >
+                        Supprimer
+                      </HButton>
+                    </div>
+                  ))}
+                </div>
+
+                {memories.length > 0 ? (
+                  <div
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                      gap: 18,
+                      padding: "20px 22px",
+                      background: c.card,
+                      border: `2px solid ${c.red}`,
+                      borderRadius: 16,
+                    }}
+                  >
+                    <div
+                      style={{
+                        display: "flex",
+                        flexDirection: "column",
+                        flex: 1,
+                      }}
+                    >
+                      <span style={{ fontSize: 15, fontWeight: 600 }}>
+                        Tout effacer
+                      </span>
+                      <span
+                        style={{
+                          fontSize: 13,
+                          color: c.muted,
+                          textWrap: "pretty",
+                        }}
+                      >
+                        Supprime définitivement toutes les notes. PinAI repartira
+                        de zéro à votre sujet.
+                      </span>
+                    </div>
+                    <HButton
+                      onClick={clearMemories}
+                      style={{
+                        flex: "none",
+                        padding: "9px 16px",
+                        fontSize: 14,
+                        fontWeight: 600,
+                        background: c.redBg,
+                        border: `2px solid ${c.red}`,
+                        borderRadius: 10,
+                        cursor: "pointer",
+                        color: c.ink,
+                      }}
+                      hover={{ background: "#E9BCB0" }}
+                    >
+                      Effacer
+                    </HButton>
+                  </div>
+                ) : null}
+              </>
+            ) : null}
+
             {tab === "billing" ? (
               <>
                 <div
@@ -612,6 +934,7 @@ export function ParametresView() {
                       <input
                         value={fields[r.field]}
                         aria-label={r.label}
+                        readOnly={r.readOnly}
                         onChange={(e) =>
                           setFields((prev) => ({
                             ...prev,
@@ -621,14 +944,34 @@ export function ParametresView() {
                         style={{
                           width: 280,
                           padding: "9px 12px",
-                          background: c.paper,
-                          border: `1.5px solid ${c.ink}`,
+                          background: r.readOnly ? c.sand : c.paper,
+                          border: `1.5px solid ${r.readOnly ? line(0.35) : c.ink}`,
                           borderRadius: 9,
                           fontSize: 14.5,
-                          color: c.ink,
+                          color: r.readOnly ? c.muted : c.ink,
                           outline: "none",
                         }}
                       />
+                    ) : null}
+
+                    {r.kind === "signout" ? (
+                      <HButton
+                        onClick={() => void signOut({ callbackUrl: "/" })}
+                        style={{
+                          flex: "none",
+                          padding: "8px 14px",
+                          fontSize: 13.5,
+                          fontWeight: 600,
+                          background: c.card,
+                          border: `1.5px solid ${c.ink}`,
+                          borderRadius: 9,
+                          cursor: "pointer",
+                          color: c.ink,
+                        }}
+                        hover={{ background: c.blush }}
+                      >
+                        Se déconnecter
+                      </HButton>
                     ) : null}
 
                     {r.kind === "toggle" ? (
@@ -723,6 +1066,7 @@ export function ParametresView() {
                   </span>
                 </div>
                 <HButton
+                  onClick={deleteAccount}
                   style={{
                     flex: "none",
                     padding: "9px 16px",

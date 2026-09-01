@@ -2,6 +2,8 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { signIn } from "next-auth/react";
 import { HButton, HLink } from "@/components/ui/interactive";
 import { Hatch } from "@/components/ui/Placeholder";
 import { c, f, line } from "@/lib/theme";
@@ -18,8 +20,61 @@ const fieldStyle = {
 
 const labelStyle = { fontSize: 13, fontWeight: 600 } as const;
 
-export function ConnexionView({ startSignup = false }: { startSignup?: boolean }) {
+export function ConnexionView({
+  startSignup = false,
+  googleEnabled = false,
+  next = "/chat",
+}: {
+  startSignup?: boolean;
+  googleEnabled?: boolean;
+  next?: string;
+}) {
+  const router = useRouter();
   const [signup, setSignup] = useState(startSignup);
+  const [name, setName] = useState("");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    if (busy) return;
+    setBusy(true);
+    setError(null);
+
+    try {
+      if (signup) {
+        const res = await fetch("/api/register", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ name: name.trim() || undefined, email, password }),
+        });
+        if (!res.ok) {
+          const detail = await res.json().catch(() => null);
+          setError(detail?.error ?? "La création du compte a échoué.");
+          return;
+        }
+      }
+
+      const result = await signIn("credentials", {
+        email,
+        password,
+        redirect: false,
+      });
+
+      if (result?.error) {
+        setError("E-mail ou mot de passe incorrect.");
+        return;
+      }
+      router.push(next);
+      router.refresh();
+    } catch {
+      setError("Le serveur n'a pas répondu. Réessayez.");
+    } finally {
+      setBusy(false);
+    }
+  }
 
   return (
     <div
@@ -42,10 +97,7 @@ export function ConnexionView({ startSignup = false }: { startSignup?: boolean }
           borderRight: `2px solid ${c.ink}`,
         }}
       >
-        <Link
-          href="/"
-          style={{ display: "flex", alignItems: "center", gap: 10 }}
-        >
+        <Link href="/" style={{ display: "flex", alignItems: "center", gap: 10 }}>
           <div
             style={{
               width: 34,
@@ -67,7 +119,8 @@ export function ConnexionView({ startSignup = false }: { startSignup?: boolean }
           <span style={{ fontFamily: f.serif, fontSize: 22 }}>PinAI</span>
         </Link>
 
-        <div
+        <form
+          onSubmit={submit}
           style={{
             flex: 1,
             display: "flex",
@@ -100,10 +153,10 @@ export function ConnexionView({ startSignup = false }: { startSignup?: boolean }
             </p>
           </div>
 
-          <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-            {["Continuer avec Google", "Continuer avec Apple"].map((label) => (
+          {googleEnabled ? (
+            <>
               <HButton
-                key={label}
+                onClick={() => void signIn("google", { callbackUrl: next })}
                 style={{
                   display: "flex",
                   alignItems: "center",
@@ -120,38 +173,38 @@ export function ConnexionView({ startSignup = false }: { startSignup?: boolean }
                 }}
                 hover={{ background: c.blush }}
               >
-                {label}
+                Continuer avec Google
               </HButton>
-            ))}
-          </div>
 
-          <div
-            style={{
-              display: "flex",
-              alignItems: "center",
-              gap: 12,
-              color: c.faint,
-              fontSize: 13,
-            }}
-          >
-            <span
-              style={{
-                flex: 1,
-                height: 1.5,
-                background: line(0.2),
-                display: "block",
-              }}
-            />
-            ou
-            <span
-              style={{
-                flex: 1,
-                height: 1.5,
-                background: line(0.2),
-                display: "block",
-              }}
-            />
-          </div>
+              <div
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  gap: 12,
+                  color: c.faint,
+                  fontSize: 13,
+                }}
+              >
+                <span
+                  style={{
+                    flex: 1,
+                    height: 1.5,
+                    background: line(0.2),
+                    display: "block",
+                  }}
+                />
+                ou
+                <span
+                  style={{
+                    flex: 1,
+                    height: 1.5,
+                    background: line(0.2),
+                    display: "block",
+                  }}
+                />
+              </div>
+            </>
+          ) : null}
 
           <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
             {signup ? (
@@ -161,11 +214,15 @@ export function ConnexionView({ startSignup = false }: { startSignup?: boolean }
                 </label>
                 <input
                   id="signup-nom"
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
                   placeholder="Camille Moreau"
+                  autoComplete="name"
                   style={fieldStyle}
                 />
               </div>
             ) : null}
+
             <div style={{ display: "flex", flexDirection: "column", gap: 7 }}>
               <label style={labelStyle} htmlFor="auth-email">
                 E-mail
@@ -173,10 +230,15 @@ export function ConnexionView({ startSignup = false }: { startSignup?: boolean }
               <input
                 id="auth-email"
                 type="email"
+                required
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
                 placeholder="vous@exemple.ch"
+                autoComplete="email"
                 style={fieldStyle}
               />
             </div>
+
             <div style={{ display: "flex", flexDirection: "column", gap: 7 }}>
               <div
                 style={{
@@ -188,33 +250,62 @@ export function ConnexionView({ startSignup = false }: { startSignup?: boolean }
                 <label style={labelStyle} htmlFor="auth-password">
                   Mot de passe
                 </label>
-                <a href="#" style={{ fontSize: 13, color: c.faint }}>
-                  Oublié ?
-                </a>
+                {signup ? (
+                  <span style={{ fontSize: 13, color: c.faint }}>
+                    8 caractères minimum
+                  </span>
+                ) : null}
               </div>
               <input
                 id="auth-password"
                 type="password"
+                required
+                minLength={8}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
                 placeholder="••••••••••"
+                autoComplete={signup ? "new-password" : "current-password"}
                 style={fieldStyle}
               />
             </div>
-            <HLink
-              href="/chat"
+
+            {error ? (
+              <p
+                style={{
+                  margin: 0,
+                  padding: "10px 12px",
+                  background: c.redBg,
+                  border: `1.5px solid ${c.red}`,
+                  borderRadius: 10,
+                  fontSize: 14,
+                }}
+              >
+                {error}
+              </p>
+            ) : null}
+
+            <button
+              type="submit"
+              disabled={busy}
               style={{
                 textAlign: "center",
                 padding: "13px 18px",
-                background: c.accent,
+                background: busy ? c.accentHover : c.accent,
                 color: c.card,
                 border: `2px solid ${c.ink}`,
                 borderRadius: 11,
                 boxShadow: `3px 3px 0 ${c.ink}`,
                 fontWeight: 600,
+                fontSize: 15,
+                cursor: busy ? "wait" : "pointer",
               }}
-              hover={{ background: c.accentHover, color: c.card }}
             >
-              {signup ? "Créer mon compte" : "Se connecter"}
-            </HLink>
+              {busy
+                ? "Un instant…"
+                : signup
+                  ? "Créer mon compte"
+                  : "Se connecter"}
+            </button>
           </div>
 
           <div style={{ display: "flex", gap: 6, fontSize: 14.5, color: c.muted }}>
@@ -223,7 +314,10 @@ export function ConnexionView({ startSignup = false }: { startSignup?: boolean }
             </span>
             <button
               type="button"
-              onClick={() => setSignup((s) => !s)}
+              onClick={() => {
+                setSignup((s) => !s);
+                setError(null);
+              }}
               style={{
                 background: "none",
                 border: "none",
@@ -265,7 +359,7 @@ export function ConnexionView({ startSignup = false }: { startSignup?: boolean }
               .
             </p>
           ) : null}
-        </div>
+        </form>
 
         <div style={{ display: "flex", gap: 20, fontSize: 13.5, color: c.faint }}>
           <Link href="/">← Retour au site</Link>
@@ -317,15 +411,26 @@ export function ConnexionView({ startSignup = false }: { startSignup?: boolean }
           <div
             style={{ display: "flex", flexDirection: "column", lineHeight: 1.3 }}
           >
-            <span style={{ fontSize: 14.5, fontWeight: 500 }}>
-              Léa Ruffieux
-            </span>
+            <span style={{ fontSize: 14.5, fontWeight: 500 }}>Léa Ruffieux</span>
             <span style={{ fontSize: 13, color: c.faint }}>
               Architecte d&apos;intérieur, Fribourg
             </span>
           </div>
         </div>
         <Hatch label="capture — tableau regroupé par thème" height={280} />
+        <HLink
+          href="/produit"
+          style={{
+            alignSelf: "flex-start",
+            fontSize: 14,
+            fontWeight: 600,
+            borderBottom: `2px solid ${c.accent}`,
+            paddingBottom: 2,
+          }}
+          hover={{ color: c.accent }}
+        >
+          Découvrir le produit →
+        </HLink>
       </div>
     </div>
   );
