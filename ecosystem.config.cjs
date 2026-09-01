@@ -12,14 +12,18 @@
  */
 // Le port suit PORT quand il est posé : nginx et l'application ne peuvent
 // pas diverger si le script d'installation en choisit un autre.
-const port = process.env.PORT ?? "3000";
+const port = process.env.PORT ?? "3001";
+// Le reverse proxy est sur une autre machine : il faut écouter sur toutes les
+// interfaces, pas seulement sur la boucle locale. HOTE=127.0.0.1 referme si le
+// proxy vient à tourner sur la même machine.
+const hote = process.env.HOTE ?? "0.0.0.0";
 
 module.exports = {
   apps: [
     {
       name: "pinai",
       script: "node_modules/next/dist/bin/next",
-      args: `start -p ${port}`,
+      args: `start -H ${hote} -p ${port}`,
       cwd: __dirname,
       instances: 1,
       exec_mode: "fork",
@@ -28,6 +32,7 @@ module.exports = {
       env: {
         NODE_ENV: "production",
         PORT: port,
+        HOSTNAME: hote,
       },
       // Les secrets restent dans .env, lu par Next au démarrage.
       out_file: "logs/pinai.out.log",

@@ -20,17 +20,25 @@
 # ni à votre .env ni à votre base sans le demander. Chaque étape annonce ce
 # qu'elle fait.
 #
+# Le reverse proxy et les certificats sont gérés par NPMplus, sur une autre
+# machine : le script n'installe donc ni nginx ni certbot. L'application écoute
+# sur toutes les interfaces pour que le proxy puisse la joindre, et le pare-feu
+# referme l'accès sur la seule adresse du proxy — donnez-la dans PROXY_IP.
+#
 # Réglages, tous facultatifs :
-#   DOMAINE=ai.pinstudio.ch  ADMIN=contact@pinstudio.ch  PORT=3000  COMPTE=pinai
-#   SANS_TLS=1     n'appelle pas certbot (utile si le DNS ne pointe pas encore)
-#   SANS_NGINX=1   ne configure pas de reverse proxy
+#   DOMAINE=tokrouter.mattok.ch   nom public, celui que sert NPMplus
+#   PROXY_IP=192.168.1.x          seule adresse autorisée sur le port
+#   PORT=3001  HOTE=0.0.0.0  COMPTE=pinai
+#   AVEC_NGINX=1   installe et configure nginx + certbot sur cette machine,
+#                  pour une installation sans NPMplus
 
 set -euo pipefail
 
 RACINE="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-DOMAINE="${DOMAINE:-ai.pinstudio.ch}"
+DOMAINE="${DOMAINE:-tokrouter.mattok.ch}"
 ADMIN="${ADMIN:-contact@pinstudio.ch}"
-PORT="${PORT:-3000}"
+PORT="${PORT:-3001}"
+HOTE="${HOTE:-0.0.0.0}"
 BASE="${BASE:-pinai}"
 ROLE="${ROLE:-pinai}"
 NODE_MAJEUR=22
@@ -86,6 +94,14 @@ if [[ $EUID -ne 0 ]]; then
   command -v sudo >/dev/null || fatal "sudo est absent et vous n'êtes pas root."
 fi
 
+titre "Port"
+# Deux autres applications tournent souvent sur ce genre de machine. Mieux vaut
+# s'en apercevoir maintenant qu'après le build, quand PM2 tourne en boucle.
+if command -v ss >/dev/null && ss -ltn "sport = :$PORT" 2>/dev/null | grep -q LISTEN; then
+  fatal "le port $PORT est déjà pris. Choisissez-en un autre : PORT=3002 $0"
+fi
+info "$PORT est libre, l'application y écoutera sur $HOTE"
+
 titre "Compte d'exécution"
 info "l'application tournera sous « $COMPTE » (foyer : $FOYER)"
 if [[ "$COMPTE" == "root" ]]; then
@@ -101,10 +117,9 @@ fi
 
 titre "Paquets système"
 en_root apt-get update -qq
-if [[ -n "${SANS_NGINX:-}" ]]; then
-  PAQUETS=(postgresql curl ca-certificates gnupg git)
-else
-  PAQUETS=(postgresql nginx certbot python3-certbot-nginx curl ca-certificates gnupg git)
+PAQUETS=(postgresql curl ca-certificates gnupg git)
+if [[ -n "${AVEC_NGINX:-}" ]]; then
+  PAQUETS+=(nginx certbot python3-certbot-nginx)
 fi
 en_root apt-get install -y -qq "${PAQUETS[@]}"
 info "installés : ${PAQUETS[*]}"
@@ -216,6 +231,9 @@ DATABASE_URL="postgresql://$ROLE:$MDP@127.0.0.1:5432/$BASE?sslmode=disable"
 
 AUTH_SECRET="$(openssl rand -base64 32)"
 AUTH_URL="https://$DOMAINE"
+# Derrière un proxy, l'en-tête Host reçu est celui du proxy : sans cette
+# variable, Auth.js refuse la requête et la connexion échoue.
+AUTH_TRUST_HOST="true"
 AUTH_GOOGLE_ID=""
 AUTH_GOOGLE_SECRET=""
 
@@ -266,7 +284,7 @@ sous "$COMPTE" mkdir -p logs
 info "build terminé"
 
 titre "Service"
-export PORT
+export PORT HOTE
 if sous "$COMPTE" pm2 describe pinai >/dev/null 2>&1; then
   sous "$COMPTE" pm2 reload ecosystem.config.cjs --update-env
   info "service rechargé"
@@ -280,7 +298,7 @@ info "relance au démarrage de la machine : activée"
 
 # ─── Reverse proxy ──────────────────────────────────────────────────────────
 
-if [[ -z "${SANS_NGINX:-}" ]]; then
+if [[ -n "${AVEC_NGINX:-}" ]]; then
   titre "nginx"
   SITE=/etc/nginx/sites-available/pinai
   en_root tee "$SITE" >/dev/null <<EOF
@@ -324,6 +342,31 @@ EOF
   fi
 fi
 
+# ─── Pare-feu ───────────────────────────────────────────────────────────────
+
+# L'application écoute sur toutes les interfaces pour que le proxy, qui est sur
+# une autre machine, puisse la joindre. Elle est donc visible de tout le réseau
+# local — y compris sans TLS et sans les protections que le proxy ajoute. La
+# règle referme l'accès sur la seule adresse du proxy.
+titre "Pare-feu"
+if [[ "$HOTE" == "127.0.0.1" ]]; then
+  info "l'application n'écoute que sur la boucle locale, rien à filtrer"
+elif [[ -z "${PROXY_IP:-}" ]]; then
+  souci "le port $PORT est ouvert à tout le réseau local."
+  souci "Donnez l'adresse de NPMplus pour le refermer :"
+  souci "  PROXY_IP=192.168.1.x $0"
+  souci "ou à la main :  ufw allow from <ip> to any port $PORT proto tcp"
+elif ! command -v ufw >/dev/null; then
+  souci "ufw n'est pas installé : le port $PORT reste ouvert au réseau local."
+  souci "Installez-le (apt install ufw) ou filtrez avec votre propre outil."
+else
+  en_root ufw allow from "$PROXY_IP" to any port "$PORT" proto tcp >/dev/null
+  info "port $PORT autorisé depuis $PROXY_IP uniquement"
+  if ! en_root ufw status | grep -q "^Status: active"; then
+    souci "ufw est inactif : la règle ne s'appliquera qu'après « ufw enable »."
+  fi
+fi
+
 # ─── Sauvegardes ────────────────────────────────────────────────────────────
 
 titre "Sauvegarde quotidienne"
@@ -341,8 +384,22 @@ souci "ces copies sont sur le disque qu'elles protègent. Ajoutez un envoi vers 
 titre "Terminé"
 cat <<EOF
 
-   L'application tourne sur http://127.0.0.1:$PORT sous « $COMPTE »,
-   servie sur $DOMAINE.
+   L'application écoute sur http://$HOTE:$PORT sous « $COMPTE ».
+
+   Dans NPMplus, ajoutez un hôte mandataire :
+
+     Domain Names          $DOMAINE
+     Forward Hostname/IP   $(hostname -I 2>/dev/null | awk '{print $1}')
+     Forward Port          $PORT
+     Websockets Support    activé
+     Block Common Exploits activé
+     SSL                   demandez le certificat, puis Force SSL
+
+   Trois réglages comptent pour cette application. Dans l'onglet Advanced :
+
+     proxy_buffering off;          # sinon la réponse du chat arrive d'un bloc
+     proxy_read_timeout 300s;      # une longue réponse dépasse la minute
+     client_max_body_size 20m;     # une image jointe part en base64
 
    Il reste à faire, une fois votre compte créé sur le site :
 

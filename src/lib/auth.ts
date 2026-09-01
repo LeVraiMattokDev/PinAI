@@ -24,6 +24,11 @@ const credentialsSchema = z.object({
 
 export const { handlers, auth, signIn, signOut } = NextAuth({
   adapter: PrismaAdapter(prisma),
+  // L'application tourne derrière un reverse proxy : l'en-tête Host reçu est
+  // celui du proxy, pas celui du visiteur. Sans cette ligne, Auth.js refuse la
+  // requête (« UntrustedHost ») et la connexion échoue en production alors
+  // qu'elle marche en local. AUTH_URL fixe l'adresse publique de son côté.
+  trustHost: true,
   // Obligatoire dès qu'on utilise un fournisseur « credentials » : les
   // sessions en base ne sont pas compatibles avec ce mode.
   session: { strategy: "jwt" },

@@ -114,7 +114,11 @@ relancé, il ne recrée pas ce qui existe et ne touche pas au `.env`.
 | Réglage | Effet |
 | ------- | ----- |
 | `COMPTE=…` | Compte d'exécution, quel que soit le lancement |
-| `DOMAINE=…` | Nom servi, `ai.pinstudio.ch` par défaut |
+| `DOMAINE=…` | Nom public, `tokrouter.mattok.ch` par défaut |
+| `PROXY_IP=…` | Seule adresse autorisée sur le port par le pare-feu |
+| `PORT=…` | Port d'écoute, `3001` par défaut |
+| `HOTE=…` | Interface d'écoute, `0.0.0.0` par défaut |
+| `AVEC_NGINX=1` | Installe nginx + certbot ici, pour une machine sans NPMplus |
 | `ADMIN=…` | Adresse donnée à Let's Encrypt |
 | `PORT=…` | Port de l'application, répercuté dans nginx et PM2 |
 | `SANS_TLS=1` | N'appelle pas certbot — utile tant que le DNS ne pointe pas |
@@ -159,9 +163,32 @@ processus : en cluster, il faudra la déplacer dans Redis
 
 ### Reverse proxy
 
-Il faut du HTTPS devant : PM2 sert du HTTP en clair sur le port 3000. Le proxy
-doit transmettre `X-Forwarded-For`, sans quoi la limitation de débit verra tout
-le trafic venir d'une seule adresse.
+Il faut du HTTPS devant : PM2 sert du HTTP en clair. Le proxy doit transmettre
+`X-Forwarded-For`, sans quoi la limitation de débit verra tout le trafic venir
+d'une seule adresse.
+
+Le déploiement de référence passe par **NPMplus**, sur une autre machine. Le
+script n'installe donc rien de ce côté ; il vous affiche à la fin l'hôte
+mandataire à créer. Trois réglages à mettre dans l'onglet *Advanced*, sans quoi
+l'application marche mal sans qu'on comprenne pourquoi :
+
+```nginx
+proxy_buffering off;        # sinon la réponse du chat arrive d'un bloc à la fin
+proxy_read_timeout 300s;    # une longue réponse dépasse la minute
+client_max_body_size 20m;   # une image jointe part en base64
+```
+
+Comme le proxy est ailleurs sur le réseau, l'application écoute sur `0.0.0.0`
+et se retrouve visible de tout le LAN — en clair, sans les protections du
+proxy. `PROXY_IP=` pose la règle `ufw` qui referme l'accès sur la seule adresse
+du proxy ; sans elle, le script vous prévient plutôt que de laisser faire.
+
+`AUTH_TRUST_HOST="true"` est écrit dans le `.env` pour la même raison : derrière
+un proxy, l'en-tête `Host` reçu est celui du proxy, et Auth.js refuse la requête
+sans cette variable.
+
+Pour une machine sans NPMplus, `AVEC_NGINX=1` installe nginx et certbot et
+écrit la configuration ci-dessous.
 
 ```nginx
 server {
