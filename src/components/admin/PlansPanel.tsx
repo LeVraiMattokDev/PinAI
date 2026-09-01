@@ -43,7 +43,7 @@ function toDraft(plan: AdminPlan): PlanDraft {
     currency: plan.currency,
     perLabel: plan.perLabel,
     perLabelYearly: plan.perLabelYearly,
-    messageQuota: plan.messageQuota,
+    tokenQuota: plan.tokenQuota,
     features: plan.features,
     badge: plan.badge,
     highlighted: plan.highlighted,
@@ -177,11 +177,12 @@ function PlanForm({
             style={field}
           />
         </Field>
-        <Field title="Messages / mois (0 = illimité)">
+        <Field title="Tokens / mois (0 = illimité)">
           <input
             type="number"
-            value={draft.messageQuota}
-            onChange={(e) => set("messageQuota", Number(e.target.value))}
+            step={100000}
+            value={draft.tokenQuota}
+            onChange={(e) => set("tokenQuota", Number(e.target.value))}
             style={field}
           />
         </Field>
@@ -493,9 +494,9 @@ export function PlansPanel({
                   ? ` · ${(plan.priceYearlyCents / 100).toLocaleString("fr-CH")} ${plan.currency} ${plan.perLabelYearly ?? "à l'année"}`
                   : ""}
                 {" · "}
-                {plan.messageQuota === 0
-                  ? "messages illimités"
-                  : `${plan.messageQuota} messages / mois`}
+                {plan.tokenQuota === 0
+                  ? "sans limite"
+                  : `${plan.tokenQuota.toLocaleString("fr-CH")} tokens / mois`}
                 {" · "}
                 {plan.userCount} compte{plan.userCount > 1 ? "s" : ""}
               </span>

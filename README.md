@@ -31,7 +31,7 @@ L'application écoute sur http://localhost:3000.
 | `OPENROUTER_UTILITY_MODEL` | non         | Modèle des tâches internes. Défaut : le modèle principal. |
 | `OPENROUTER_BASE_URL`      | non         | Pour passer par un proxy.                                 |
 | `AUTH_GOOGLE_ID` / `_SECRET` | non       | Active le bouton « Continuer avec Google ».               |
-| `MONTHLY_MESSAGE_QUOTA`    | non         | Quota de repli pour un compte sans forfait. Défaut : 1500. |
+| `MONTHLY_TOKEN_QUOTA`      | non         | Quota de repli, en tokens, pour un compte sans forfait. Défaut : 2 000 000. |
 | `DATABASE_POOL_*`          | non         | Taille du pool et délais. Voir `.env.example`.            |
 
 ### Base de données
@@ -160,7 +160,7 @@ Quelques règles appliquées côté serveur :
   le transmet lui-même. Les sessions ouvertes ne sont pas coupées pour autant —
   suspendez puis réactivez le compte si vous voulez les fermer ;
 - supprimer un forfait ne supprime aucun compte : les comptes rattachés se
-  retrouvent simplement sans forfait, et retombent sur `MONTHLY_MESSAGE_QUOTA`.
+  retrouvent simplement sans forfait, et retombent sur `MONTHLY_TOKEN_QUOTA`.
 
 ## API
 

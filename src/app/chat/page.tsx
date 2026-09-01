@@ -3,15 +3,10 @@ import { redirect } from "next/navigation";
 import { auth } from "@/lib/auth";
 import { listMemories } from "@/lib/memory";
 import { prisma } from "@/lib/prisma";
+import { quotaFor } from "@/lib/usage";
 import { ChatView } from "@/components/views/ChatView";
 
 export const metadata: Metadata = { title: "Conversation" };
-
-/**
- * Quota mensuel de repli, quand le compte n'a pas encore de forfait. Un
- * forfait avec `messageQuota` à 0 signifie « illimité ».
- */
-const FALLBACK_QUOTA = Number(process.env.MONTHLY_MESSAGE_QUOTA ?? 1500);
 
 const dayFormat = new Intl.DateTimeFormat("fr-CH", {
   day: "numeric",
@@ -49,7 +44,7 @@ export default async function ChatPage({
   startOfMonth.setDate(1);
   startOfMonth.setHours(0, 0, 0, 0);
 
-  const [conversations, active, memories, settings, used, account] =
+  const [conversations, active, memories, settings, quota] =
     await Promise.all([
     prisma.conversation.findMany({
       where: { userId },
@@ -68,17 +63,7 @@ export default async function ChatPage({
       create: { userId },
       update: {},
     }),
-    prisma.message.count({
-      where: {
-        role: "USER",
-        createdAt: { gte: startOfMonth },
-        conversation: { userId },
-      },
-    }),
-    prisma.user.findUnique({
-      where: { id: userId },
-      select: { plan: { select: { name: true, messageQuota: true } } },
-    }),
+    quotaFor(userId),
   ]);
 
   // Un identifiant inconnu (conversation supprimée, lien périmé) renvoie sur
@@ -121,11 +106,13 @@ export default async function ChatPage({
             ? `Ajouté par PinAI · ${dayFormat.format(m.createdAt)}`
             : `Ajouté par vous · ${dayFormat.format(m.createdAt)}`,
       }))}
+      isAdmin={session.user.role === "ADMIN"}
       memoryEnabled={settings.memoryEnabled}
       quota={{
-        used,
-        limit: account?.plan?.messageQuota ?? FALLBACK_QUOTA,
-        planName: account?.plan?.name ?? null,
+        percent: quota.percent,
+        unlimited: quota.unlimited,
+        exceeded: quota.exceeded,
+        planName: quota.planName,
         renewal: dayFormat.format(nextMonth),
       }}
     />

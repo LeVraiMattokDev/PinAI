@@ -2,6 +2,7 @@ import "server-only";
 
 import { prisma } from "@/lib/prisma";
 import { UTILITY_MODEL, complete, parseJsonObject } from "@/lib/openrouter";
+import { recordUsage } from "@/lib/usage";
 import {
   MEMORY_CONSOLIDATION_PROMPT,
   MEMORY_EXTRACTION_PROMPT,
@@ -138,7 +139,7 @@ export async function extractMemories(
   });
   const existingContents = existing.map((e) => e.content);
 
-  const raw = await complete({
+  const { text: raw, usage } = await complete({
     model: UTILITY_MODEL,
     temperature: 0,
     maxTokens: 500,
@@ -161,6 +162,8 @@ export async function extractMemories(
       },
     ],
   });
+
+  await recordUsage(userId, "MEMORY", UTILITY_MODEL, usage);
 
   const parsed = parseJsonObject<ExtractionResult>(raw);
   const candidates = (parsed?.memories ?? [])
@@ -210,7 +213,7 @@ export async function consolidateIfNeeded(userId: string): Promise<boolean> {
   const auto = notes.filter((n) => n.source === "AI");
   if (auto.length < 2) return false;
 
-  const raw = await complete({
+  const { text: raw, usage } = await complete({
     model: UTILITY_MODEL,
     temperature: 0,
     maxTokens: 1500,
@@ -224,6 +227,8 @@ export async function consolidateIfNeeded(userId: string): Promise<boolean> {
       },
     ],
   });
+
+  await recordUsage(userId, "MEMORY", UTILITY_MODEL, usage);
 
   const parsed = parseJsonObject<ExtractionResult>(raw);
   const rewritten = (parsed?.memories ?? [])

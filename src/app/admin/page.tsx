@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { startOfMonth } from "@/lib/usage";
 import { AdminView } from "@/components/views/AdminView";
 
 export const metadata: Metadata = { title: "Admin" };
@@ -13,17 +14,20 @@ const dayFormat = new Intl.DateTimeFormat("fr-CH", {
   month: "short",
 });
 
-/** Une barre par jour sur les trente derniers jours, zéros compris. */
-async function messagesPerDay() {
+/**
+ * Tokens consommés par jour sur trente jours, la conversation d'un côté et les
+ * tâches internes (mémoire, titrage) de l'autre. Les jours sans trafic sont
+ * remplis à zéro pour que le graphique garde une largeur constante.
+ */
+async function tokensPerDay() {
   const rows = await prisma.$queryRaw<
-    { day: Date; deep: bigint; fast: bigint }[]
+    { day: Date; chat: bigint; internal: bigint }[]
   >`
     SELECT date_trunc('day', "createdAt") AS day,
-           count(*) FILTER (WHERE "deepThink") AS deep,
-           count(*) FILTER (WHERE NOT "deepThink") AS fast
-      FROM messages
-     WHERE role = 'USER'
-       AND "createdAt" >= now() - make_interval(days => ${DAYS})
+           coalesce(sum("totalTokens") FILTER (WHERE kind = 'CHAT'), 0) AS chat,
+           coalesce(sum("totalTokens") FILTER (WHERE kind <> 'CHAT'), 0) AS internal
+      FROM token_usage
+     WHERE "createdAt" >= now() - make_interval(days => ${DAYS})
      GROUP BY 1
      ORDER BY 1
   `;
@@ -31,17 +35,19 @@ async function messagesPerDay() {
   const byDay = new Map(
     rows.map((r) => [
       r.day.toISOString().slice(0, 10),
-      { deep: Number(r.deep), fast: Number(r.fast) },
+      { chat: Number(r.chat), internal: Number(r.internal) },
     ])
   );
 
-  const out: { label: string; deep: number; fast: number }[] = [];
+  const out: { label: string; chat: number; internal: number }[] = [];
   for (let i = DAYS - 1; i >= 0; i--) {
     const d = new Date();
     d.setHours(0, 0, 0, 0);
     d.setDate(d.getDate() - i);
-    const key = d.toISOString().slice(0, 10);
-    const hit = byDay.get(key) ?? { deep: 0, fast: 0 };
+    const hit = byDay.get(d.toISOString().slice(0, 10)) ?? {
+      chat: 0,
+      internal: 0,
+    };
     out.push({ label: dayFormat.format(d), ...hit });
   }
   return out;
@@ -54,27 +60,40 @@ export default async function AdminPage() {
 
   const since30 = new Date();
   since30.setDate(since30.getDate() - 30);
+  const monthStart = startOfMonth();
 
   const [
     userCount,
     newUsers,
     conversationCount,
     memoryCount,
-    messages30,
-    deep30,
+    tokens30,
+    tokensChat30,
+    estimated30,
     plans,
     users,
     chart,
+    withoutPlan,
+    usageByUser,
   ] = await Promise.all([
     prisma.user.count(),
     prisma.user.count({ where: { createdAt: { gte: since30 } } }),
     prisma.conversation.count(),
     prisma.userMemory.count(),
-    prisma.message.count({
-      where: { role: "USER", createdAt: { gte: since30 } },
-    }),
-    prisma.message.count({
-      where: { role: "USER", deepThink: true, createdAt: { gte: since30 } },
+    prisma.tokenUsage
+      .aggregate({
+        where: { createdAt: { gte: since30 } },
+        _sum: { totalTokens: true },
+      })
+      .then((r) => r._sum.totalTokens ?? 0),
+    prisma.tokenUsage
+      .aggregate({
+        where: { kind: "CHAT", createdAt: { gte: since30 } },
+        _sum: { totalTokens: true },
+      })
+      .then((r) => r._sum.totalTokens ?? 0),
+    prisma.tokenUsage.count({
+      where: { estimated: true, createdAt: { gte: since30 } },
     }),
     prisma.plan.findMany({
       orderBy: [{ position: "asc" }, { createdAt: "asc" }],
@@ -90,14 +109,23 @@ export default async function AdminPage() {
         role: true,
         blocked: true,
         createdAt: true,
-        plan: { select: { id: true, name: true } },
+        plan: { select: { id: true, name: true, tokenQuota: true } },
         _count: { select: { conversations: true, memories: true } },
       },
     }),
-    messagesPerDay(),
+    tokensPerDay(),
+    prisma.user.count({ where: { planId: null } }),
+    prisma.tokenUsage.groupBy({
+      by: ["userId"],
+      where: { createdAt: { gte: monthStart } },
+      _sum: { totalTokens: true },
+    }),
   ]);
 
-  const withoutPlan = await prisma.user.count({ where: { planId: null } });
+  const usedByUser = new Map(
+    usageByUser.map((r) => [r.userId, r._sum.totalTokens ?? 0])
+  );
+  const fallbackQuota = Number(process.env.MONTHLY_TOKEN_QUOTA ?? 2_000_000);
 
   return (
     <AdminView
@@ -110,8 +138,9 @@ export default async function AdminPage() {
         newUsers,
         conversationCount,
         memoryCount,
-        messages30,
-        deep30,
+        tokens30,
+        tokensChat30,
+        estimated30,
       }}
       chart={chart}
       plans={plans.map((p) => ({
@@ -124,7 +153,7 @@ export default async function AdminPage() {
         currency: p.currency,
         perLabel: p.perLabel,
         perLabelYearly: p.perLabelYearly,
-        messageQuota: p.messageQuota,
+        tokenQuota: p.tokenQuota,
         features: p.features,
         badge: p.badge,
         highlighted: p.highlighted,
@@ -133,18 +162,26 @@ export default async function AdminPage() {
         userCount: p._count.users,
       }))}
       withoutPlan={withoutPlan}
-      users={users.map((u) => ({
-        id: u.id,
-        name: u.name,
-        email: u.email,
-        role: u.role,
-        blocked: u.blocked,
-        planId: u.plan?.id ?? null,
-        planName: u.plan?.name ?? null,
-        createdAt: dayFormat.format(u.createdAt),
-        conversationCount: u._count.conversations,
-        memoryCount: u._count.memories,
-      }))}
+      users={users.map((u) => {
+        const used = usedByUser.get(u.id) ?? 0;
+        const limit = u.plan?.tokenQuota ?? fallbackQuota;
+        return {
+          id: u.id,
+          name: u.name,
+          email: u.email,
+          role: u.role,
+          blocked: u.blocked,
+          planId: u.plan?.id ?? null,
+          planName: u.plan?.name ?? null,
+          createdAt: dayFormat.format(u.createdAt),
+          conversationCount: u._count.conversations,
+          memoryCount: u._count.memories,
+          tokensUsed: used,
+          tokenQuota: limit,
+          quotaPercent:
+            limit === 0 ? 0 : Math.min(100, Math.round((used / limit) * 100)),
+        };
+      })}
       currentAdminId={session.user.id}
     />
   );

@@ -164,6 +164,7 @@ type Props = {
   memories: SettingsMemory[];
   memoryEnabled: boolean;
   historyEnabled: boolean;
+  isAdmin: boolean;
 };
 
 export function ParametresView(props: Props) {
@@ -295,6 +296,27 @@ export function ParametresView(props: Props) {
         >
           ← Retour aux conversations
         </Link>
+
+        {props.isAdmin ? (
+          <Link
+            href="/admin"
+            style={{
+              display: "flex",
+              alignItems: "center",
+              gap: 8,
+              padding: "8px 12px",
+              background: c.blush,
+              border: `1.5px solid ${c.ink}`,
+              borderRadius: 10,
+              fontSize: 13.5,
+              fontWeight: 600,
+              color: c.ink,
+            }}
+          >
+            <span style={{ fontSize: 13 }}>⚙</span>
+            Console d&apos;administration
+          </Link>
+        ) : null}
 
         <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
           <span

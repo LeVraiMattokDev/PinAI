@@ -69,8 +69,61 @@ function body(opts: ChatOptions, stream: boolean) {
     temperature: opts.temperature ?? 0.7,
     max_tokens: opts.maxTokens,
     stream,
+    // Demande à OpenRouter de joindre le décompte de tokens, y compris en
+    // streaming (dernier événement avant [DONE]).
+    usage: { include: true },
     ...(opts.reasoning ? { reasoning: { enabled: true } } : {}),
   });
+}
+
+export type Usage = {
+  promptTokens: number;
+  completionTokens: number;
+  totalTokens: number;
+  /** true quand le fournisseur n'a rien renvoyé et qu'on a estimé. */
+  estimated: boolean;
+};
+
+/**
+ * Estimation de repli, environ quatre caractères par token. Grossière, mais
+ * suffisante pour qu'un quota reste appliqué si le fournisseur ne compte pas.
+ */
+export function estimateTokens(text: string) {
+  return Math.max(1, Math.ceil(text.length / 4));
+}
+
+function textOf(messages: ChatMessage[]) {
+  return messages
+    .map((m) =>
+      typeof m.content === "string"
+        ? m.content
+        : m.content
+            .map((p) => (p.type === "text" ? p.text : "[image]"))
+            .join(" ")
+    )
+    .join("\n");
+}
+
+function readUsage(raw: unknown): Usage | null {
+  const u = (
+    raw as {
+      usage?: {
+        prompt_tokens?: number;
+        completion_tokens?: number;
+        total_tokens?: number;
+      };
+    }
+  )?.usage;
+  if (!u) return null;
+
+  const prompt = u.prompt_tokens ?? 0;
+  const completion = u.completion_tokens ?? 0;
+  return {
+    promptTokens: prompt,
+    completionTokens: completion,
+    totalTokens: u.total_tokens ?? prompt + completion,
+    estimated: false,
+  };
 }
 
 async function assertOk(res: Response) {
@@ -84,7 +137,9 @@ async function assertOk(res: Response) {
 }
 
 /** Appel simple, réponse complète. Utilisé pour les tâches internes. */
-export async function complete(opts: ChatOptions): Promise<string> {
+export async function complete(
+  opts: ChatOptions
+): Promise<{ text: string; usage: Usage }> {
   const res = await fetch(ENDPOINT, {
     method: "POST",
     headers: headers(),
@@ -93,12 +148,23 @@ export async function complete(opts: ChatOptions): Promise<string> {
   });
   await assertOk(res);
   const json = await res.json();
-  return json?.choices?.[0]?.message?.content ?? "";
+  const text: string = json?.choices?.[0]?.message?.content ?? "";
+
+  const usage = readUsage(json) ?? {
+    promptTokens: estimateTokens(textOf(opts.messages)),
+    completionTokens: estimateTokens(text),
+    totalTokens:
+      estimateTokens(textOf(opts.messages)) + estimateTokens(text),
+    estimated: true,
+  };
+
+  return { text, usage };
 }
 
 export type StreamChunk =
   | { type: "text"; value: string }
-  | { type: "reasoning"; value: string };
+  | { type: "reasoning"; value: string }
+  | { type: "usage"; usage: Usage };
 
 /**
  * Appel streamé. Rend les fragments au fur et à mesure, en séparant le
@@ -119,6 +185,8 @@ export async function* streamChat(
   const reader = res.body.getReader();
   const decoder = new TextDecoder();
   let buffer = "";
+  let usage: Usage | null = null;
+  let produced = "";
 
   try {
     while (true) {
@@ -137,7 +205,10 @@ export async function* streamChat(
         if (!rawLine.startsWith("data:")) continue;
 
         const payload = rawLine.slice(5).trim();
-        if (payload === "[DONE]") return;
+        if (payload === "[DONE]") {
+          buffer = "";
+          break;
+        }
 
         let parsed: unknown;
         try {
@@ -146,6 +217,10 @@ export async function* streamChat(
           continue; // fragment incomplet, on attend la suite
         }
 
+        // OpenRouter place le décompte dans un événement dédié, juste avant
+        // [DONE], dont le tableau `choices` est vide.
+        usage = readUsage(parsed) ?? usage;
+
         const delta = (
           parsed as {
             choices?: { delta?: { content?: string; reasoning?: string } }[];
@@ -153,9 +228,11 @@ export async function* streamChat(
         )?.choices?.[0]?.delta;
 
         if (delta?.reasoning) {
+          produced += delta.reasoning;
           yield { type: "reasoning", value: delta.reasoning };
         }
         if (delta?.content) {
+          produced += delta.content;
           yield { type: "text", value: delta.content };
         }
       }
@@ -163,6 +240,17 @@ export async function* streamChat(
   } finally {
     await reader.cancel().catch(() => {});
   }
+
+  yield {
+    type: "usage",
+    usage: usage ?? {
+      promptTokens: estimateTokens(textOf(opts.messages)),
+      completionTokens: estimateTokens(produced),
+      totalTokens:
+        estimateTokens(textOf(opts.messages)) + estimateTokens(produced),
+      estimated: true,
+    },
+  };
 }
 
 /**

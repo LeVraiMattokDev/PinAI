@@ -2,6 +2,7 @@ import { z } from "zod";
 import { currentUserId } from "@/lib/auth";
 import { extractMemories, memoriesForPrompt } from "@/lib/memory";
 import {
+  DEFAULT_MODEL,
   UTILITY_MODEL,
   type ChatMessage,
   type ContentPart,
@@ -10,6 +11,7 @@ import {
 } from "@/lib/openrouter";
 import { prisma } from "@/lib/prisma";
 import { DEEP_THINK_PROMPT, TITLE_PROMPT, buildSystemPrompt } from "@/lib/prompt";
+import { quotaFor, recordUsage } from "@/lib/usage";
 
 /** Nombre de messages d'historique renvoyés au modèle. */
 const HISTORY_LIMIT = 40;
@@ -63,6 +65,20 @@ export async function POST(request: Request) {
     );
   }
   const { content, images, deepThink } = parsed.data;
+
+  // ─── Quota ───────────────────────────────────────────────────────────────
+  // On ne dit jamais combien de tokens : seulement que le forfait est atteint.
+  const quota = await quotaFor(userId);
+  if (quota.exceeded) {
+    return Response.json(
+      {
+        error:
+          "Vous avez atteint la limite incluse dans votre forfait pour ce mois-ci. Elle se remet à zéro le 1er du mois prochain.",
+        code: "QUOTA_EXCEEDED",
+      },
+      { status: 402 }
+    );
+  }
 
   // ─── Conversation ────────────────────────────────────────────────────────
   let conversation = parsed.data.conversationId
@@ -124,6 +140,10 @@ export async function POST(request: Request) {
           reasoning: deepThink,
           signal: request.signal,
         })) {
+          if (chunk.type === "usage") {
+            await recordUsage(userId, "CHAT", DEFAULT_MODEL, chunk.usage);
+            continue; // le décompte ne descend pas jusqu'au navigateur
+          }
           if (chunk.type === "reasoning") {
             reasoning += chunk.value;
           } else {
@@ -152,7 +172,7 @@ export async function POST(request: Request) {
         // Titrage et mémoire : après la réponse, jamais bloquants pour elle.
         let title: string | null = null;
         if (needsTitle) {
-          title = await autoTitle(content);
+          title = await autoTitle(userId, content);
           if (title) {
             await prisma.conversation.update({
               where: { id: conversationId },
@@ -208,9 +228,12 @@ export async function POST(request: Request) {
 }
 
 /** Titre court dérivé du premier message. */
-async function autoTitle(firstMessage: string): Promise<string | null> {
+async function autoTitle(
+  userId: string,
+  firstMessage: string
+): Promise<string | null> {
   try {
-    const raw = await complete({
+    const { text: raw, usage } = await complete({
       model: UTILITY_MODEL,
       temperature: 0.3,
       maxTokens: 30,
@@ -219,6 +242,7 @@ async function autoTitle(firstMessage: string): Promise<string | null> {
         { role: "user", content: firstMessage.slice(0, 1000) },
       ],
     });
+    await recordUsage(userId, "TITLE", UTILITY_MODEL, usage);
     const title = raw.trim().replace(/^["'«»\s]+|["'«»\s.]+$/g, "");
     return title ? title.slice(0, 120) : null;
   } catch (error) {

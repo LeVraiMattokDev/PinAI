@@ -20,14 +20,17 @@ type Kpis = {
   newUsers: number;
   conversationCount: number;
   memoryCount: number;
-  messages30: number;
-  deep30: number;
+  /** Tokens consommés sur 30 jours, tâches internes comprises. */
+  tokens30: number;
+  tokensChat30: number;
+  /** Appels dont le décompte a dû être estimé faute de retour du fournisseur. */
+  estimated30: number;
 };
 
 type Props = {
   admin: { name: string | null; email: string };
   kpis: Kpis;
-  chart: { label: string; deep: number; fast: number }[];
+  chart: { label: string; chat: number; internal: number }[];
   plans: AdminPlan[];
   withoutPlan: number;
   users: AdminUser[];
@@ -64,10 +67,14 @@ export function AdminView(props: Props) {
   const [error, setError] = useState<string | null>(null);
 
   const current = NAV.find((n) => n.key === page) ?? NAV[0];
-  const maxBar = Math.max(1, ...props.chart.map((d) => d.deep + d.fast));
-  const perDay = Math.round(props.kpis.messages30 / 30);
-  const deepShare = props.kpis.messages30
-    ? Math.round((props.kpis.deep30 / props.kpis.messages30) * 100)
+  const maxBar = Math.max(1, ...props.chart.map((d) => d.chat + d.internal));
+  const perDay = Math.round(props.kpis.tokens30 / 30);
+  const internalShare = props.kpis.tokens30
+    ? Math.round(
+        ((props.kpis.tokens30 - props.kpis.tokensChat30) /
+          props.kpis.tokens30) *
+          100
+      )
     : 0;
 
   const kpiCards = [
@@ -78,16 +85,19 @@ export function AdminView(props: Props) {
       color: c.greenText,
     },
     {
-      label: "Messages / jour",
+      label: "Tokens / jour",
       value: perDay.toLocaleString("fr-CH"),
-      delta: `${props.kpis.messages30.toLocaleString("fr-CH")} sur 30 j`,
+      delta: `${props.kpis.tokens30.toLocaleString("fr-CH")} sur 30 j`,
       color: c.muted,
     },
     {
-      label: "Réflexion approfondie",
-      value: `${deepShare} %`,
-      delta: `${props.kpis.deep30.toLocaleString("fr-CH")} messages`,
-      color: c.muted,
+      label: "Part des tâches internes",
+      value: `${internalShare} %`,
+      delta:
+        props.kpis.estimated30 > 0
+          ? `${props.kpis.estimated30} appel(s) estimé(s)`
+          : "décompte fourni par OpenRouter",
+      color: props.kpis.estimated30 > 0 ? "#9C6B22" : c.muted,
     },
     {
       label: "Notes en mémoire",
@@ -441,7 +451,7 @@ export function AdminView(props: Props) {
                     }}
                   >
                     <span style={{ fontFamily: f.serif, fontSize: 20 }}>
-                      Messages envoyés par jour
+                      Tokens consommés par jour
                     </span>
                     <span
                       style={{
@@ -463,13 +473,13 @@ export function AdminView(props: Props) {
                   >
                     {props.chart.map((d, i) => {
                       const total = Math.round(
-                        ((d.deep + d.fast) / maxBar) * 100
+                        ((d.chat + d.internal) / maxBar) * 100
                       );
-                      const deep = Math.round((d.deep / maxBar) * 100);
+                      const chat = Math.round((d.chat / maxBar) * 100);
                       return (
                         <div
                           key={i}
-                          title={`${d.label} — ${d.deep + d.fast} message(s)`}
+                          title={`${d.label} — ${(d.chat + d.internal).toLocaleString("fr-CH")} tokens`}
                           style={{
                             flex: 1,
                             display: "flex",
@@ -481,21 +491,21 @@ export function AdminView(props: Props) {
                         >
                           <div
                             style={{
-                              height: `${deep}%`,
-                              background: c.accent,
-                              border: deep > 0 ? `1.5px solid ${c.ink}` : "none",
+                              height: `${total - chat}%`,
+                              background: c.blush,
+                              border:
+                                total - chat > 0
+                                  ? `1.5px solid ${c.ink}`
+                                  : "none",
                               borderBottom: "none",
                               borderRadius: "4px 4px 0 0",
                             }}
                           />
                           <div
                             style={{
-                              height: `${total - deep}%`,
-                              background: c.blush,
-                              border:
-                                total - deep > 0
-                                  ? `1.5px solid ${c.ink}`
-                                  : "none",
+                              height: `${chat}%`,
+                              background: c.accent,
+                              border: chat > 0 ? `1.5px solid ${c.ink}` : "none",
                               borderRadius: "0 0 4px 4px",
                             }}
                           />
@@ -514,8 +524,8 @@ export function AdminView(props: Props) {
                     }}
                   >
                     {[
-                      { label: "Réflexion approfondie", bg: c.accent },
-                      { label: "Réponses rapides", bg: c.blush },
+                      { label: "Conversations", bg: c.accent },
+                      { label: "Mémoire et titrage", bg: c.blush },
                     ].map((l) => (
                       <span
                         key={l.label}

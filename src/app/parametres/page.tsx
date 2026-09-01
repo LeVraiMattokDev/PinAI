@@ -41,6 +41,7 @@ export default async function ParametresPage() {
             ? `Ajouté par PinAI · ${dayFormat.format(m.createdAt)}`
             : `Ajouté par vous · ${dayFormat.format(m.createdAt)}`,
       }))}
+      isAdmin={session.user.role === "ADMIN"}
       memoryEnabled={settings.memoryEnabled}
       historyEnabled={settings.historyEnabled}
     />

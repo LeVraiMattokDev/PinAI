@@ -32,6 +32,7 @@ model User {
   sessions      Session[]
   conversations Conversation[]
   memories      UserMemory[]
+  usage         TokenUsage[]
 
   @@index([planId])
   @@map("users")
@@ -52,8 +53,10 @@ model Plan {
   perLabel          String  @default("/ mois")
   perLabelYearly    String?
 
-  /// Messages inclus par mois. 0 = illimité.
-  messageQuota Int      @default(0)
+  /// Tokens inclus par mois, entrée et sortie confondues. 0 = illimité.
+  /// Jamais montré tel quel à l'utilisateur : l'app n'affiche qu'un
+  /// pourcentage de consommation.
+  tokenQuota   Int      @default(0)
   features     String[] @default([])
   /// Étiquette affichée sur la carte, par exemple « Populaire ».
   badge        String?
@@ -157,6 +160,37 @@ model Message {
   @@map("messages")
 }
 
+// ─── Consommation ───────────────────────────────────────────────────────────
+
+enum UsageKind {
+  /// Génération d'une réponse dans une conversation.
+  CHAT
+  /// Extraction ou consolidation de la mémoire.
+  MEMORY
+  /// Titrage automatique d'une conversation.
+  TITLE
+}
+
+/// Une ligne par appel au modèle. Sert au quota et au suivi des coûts.
+model TokenUsage {
+  id               String    @id @default(cuid())
+  userId           String
+  kind             UsageKind
+  model            String
+  promptTokens     Int       @default(0)
+  completionTokens Int       @default(0)
+  totalTokens      Int       @default(0)
+  /// true si les compteurs sont une estimation, le fournisseur n'ayant rien
+  /// renvoyé pour cet appel.
+  estimated        Boolean   @default(false)
+  createdAt        DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@map("token_usage")
+}
+
 // ─── Mémoire ────────────────────────────────────────────────────────────────
 
 enum MemorySource {
@@ -182,6 +216,115 @@ model UserMemory {
 
   @@index([userId, updatedAt(sort: Desc)])
   @@map("user_memories")
+}
+
+// ─── Contenu éditorial ──────────────────────────────────────────────────────
+
+/// Textes d'une page du site, sous forme d'objet JSON. La forme de chaque
+/// document est décrite dans src/lib/cms/schema.ts, qui pilote aussi le
+/// formulaire d'édition de la console.
+model SiteDocument {
+  key       String   @id
+  data      Json
+  updatedAt DateTime @updatedAt
+
+  @@map("site_documents")
+}
+
+model BlogPost {
+  id      String  @id @default(cuid())
+  slug    String  @unique
+  tag     String
+  title   String
+  excerpt String
+  author  String  @default("PinAI")
+  /// Chapô affiché en gros sous l'image d'ouverture.
+  lead    String?
+  /// Corps de l'article : [{ "kind": "h" | "p" | "quote", "text": "…" }]
+  body    Json    @default("[]")
+  toc     String[] @default([])
+  readingTime String?
+
+  publishedAt DateTime?
+  featured    Boolean  @default(false)
+  isPublic    Boolean  @default(true)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([isPublic, publishedAt(sort: Desc)])
+  @@map("blog_posts")
+}
+
+// ─── Page de statut ─────────────────────────────────────────────────────────
+
+enum ServiceState {
+  OPERATIONAL
+  DEGRADED
+  OUTAGE
+  MAINTENANCE
+}
+
+/// Une brique du service, telle qu'affichée sur la page de statut.
+model Service {
+  id       String       @id @default(cuid())
+  slug     String       @unique
+  name     String
+  state    ServiceState @default(OPERATIONAL)
+  /// Texte libre, par exemple « 99,98 % ». Vide si vous ne publiez rien.
+  uptime   String?
+  position Int          @default(0)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([position])
+  @@map("services")
+}
+
+enum IncidentSeverity {
+  DEGRADED
+  OUTAGE
+  MAINTENANCE
+}
+
+enum IncidentStatus {
+  INVESTIGATING
+  IDENTIFIED
+  MONITORING
+  RESOLVED
+}
+
+model Incident {
+  id         String           @id @default(cuid())
+  title      String
+  severity   IncidentSeverity @default(DEGRADED)
+  status     IncidentStatus   @default(INVESTIGATING)
+  startedAt  DateTime         @default(now())
+  resolvedAt DateTime?
+  /// Masquer sans supprimer, le temps de rédiger.
+  isPublic   Boolean          @default(true)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  updates IncidentUpdate[]
+
+  @@index([isPublic, startedAt(sort: Desc)])
+  @@map("incidents")
+}
+
+/// Une communication horodatée à l'intérieur d'un incident.
+model IncidentUpdate {
+  id         String   @id @default(cuid())
+  incidentId String
+  body       String
+  postedAt   DateTime @default(now())
+
+  incident Incident @relation(fields: [incidentId], references: [id], onDelete: Cascade)
+
+  @@index([incidentId, postedAt(sort: Desc)])
+  @@map("incident_updates")
 }
 
 /// Préférences utilisateur qui pilotent le comportement de PinAI.

@@ -43,13 +43,18 @@ type Props = {
   messages: ChatMessage[];
   memories: ChatMemory[];
   memoryEnabled: boolean;
-  /** `limit` à 0 signifie « illimité ». */
+  /**
+   * Consommation du mois. On n'expose jamais de nombre de tokens : seulement
+   * un pourcentage, et l'information « c'est atteint ».
+   */
   quota: {
-    used: number;
-    limit: number;
+    percent: number;
+    unlimited: boolean;
+    exceeded: boolean;
     planName: string | null;
     renewal: string;
   };
+  isAdmin: boolean;
 };
 
 const MAX_IMAGES = 4;
@@ -174,7 +179,7 @@ export function ChatView(props: Props) {
 
   async function send() {
     const text = draft.trim();
-    if (!text || busy) return;
+    if (!text || busy || props.quota.exceeded) return;
 
     const images = attachments.map((a) => a.dataUrl);
     setMessages((prev) => [
@@ -378,13 +383,8 @@ export function ChatView(props: Props) {
     router.refresh();
   }
 
-  const unlimited = props.quota.limit === 0;
-  const quotaPct = unlimited
-    ? 0
-    : Math.min(
-        100,
-        Math.round((props.quota.used / Math.max(1, props.quota.limit)) * 100)
-      );
+  const unlimited = props.quota.unlimited;
+  const quotaPct = props.quota.percent;
 
   return (
     <div
@@ -604,10 +604,33 @@ export function ChatView(props: Props) {
           ) : null}
           <div style={{ fontSize: 11.5, color: c.faint }}>
             {unlimited
-              ? `${props.quota.used} message${props.quota.used > 1 ? "s" : ""} ce mois-ci`
-              : `${props.quota.used} / ${props.quota.limit} · remise à zéro le ${props.quota.renewal}`}
+              ? "Sans limite mensuelle"
+              : props.quota.exceeded
+                ? `Limite atteinte · remise à zéro le ${props.quota.renewal}`
+                : `Remise à zéro le ${props.quota.renewal}`}
           </div>
         </div>
+
+        {props.isAdmin ? (
+          <Link
+            href="/admin"
+            style={{
+              display: "flex",
+              alignItems: "center",
+              gap: 8,
+              padding: "8px 12px",
+              background: c.blush,
+              border: `1.5px solid ${c.ink}`,
+              borderRadius: 10,
+              fontSize: 13.5,
+              fontWeight: 600,
+              color: c.ink,
+            }}
+          >
+            <span style={{ fontSize: 13 }}>⚙</span>
+            Console d&apos;administration
+          </Link>
+        ) : null}
 
         <Link
           href="/parametres"
@@ -982,6 +1005,42 @@ export function ChatView(props: Props) {
         </div>
 
         <div style={{ padding: "8px 28px 26px" }}>
+          {props.quota.exceeded ? (
+            <div
+              style={{
+                maxWidth: 760,
+                margin: "0 auto 10px",
+                display: "flex",
+                alignItems: "center",
+                gap: 14,
+                padding: "14px 16px",
+                background: c.blush,
+                border: `2px solid ${c.ink}`,
+                borderRadius: 14,
+                fontSize: 14,
+              }}
+            >
+              <span style={{ flex: 1, textWrap: "pretty" }}>
+                Vous avez atteint la limite incluse dans votre forfait pour ce
+                mois-ci. Elle se remet à zéro le {props.quota.renewal}.
+              </span>
+              <Link
+                href="/tarifs"
+                style={{
+                  flex: "none",
+                  padding: "8px 14px",
+                  background: c.accent,
+                  color: c.card,
+                  border: `2px solid ${c.ink}`,
+                  borderRadius: 10,
+                  fontSize: 13.5,
+                  fontWeight: 600,
+                }}
+              >
+                Changer de forfait
+              </Link>
+            </div>
+          ) : null}
           <div
             style={{
               maxWidth: 760,
@@ -994,6 +1053,7 @@ export function ChatView(props: Props) {
               border: `2px solid ${c.ink}`,
               borderRadius: 18,
               boxShadow: `4px 4px 0 ${c.ink}`,
+              opacity: props.quota.exceeded ? 0.55 : 1,
             }}
           >
             {attachments.length > 0 ? (
@@ -1048,7 +1108,12 @@ export function ChatView(props: Props) {
                 }
               }}
               rows={2}
-              placeholder="Écrivez à PinAI…"
+              disabled={props.quota.exceeded}
+              placeholder={
+                props.quota.exceeded
+                  ? "Limite du forfait atteinte pour ce mois-ci."
+                  : "Écrivez à PinAI…"
+              }
               aria-label="Message à PinAI"
               style={{
                 width: "100%",
@@ -1149,6 +1214,7 @@ export function ChatView(props: Props) {
               <HButton
                 onClick={() => (busy ? abort.current?.abort() : void send())}
                 aria-label={busy ? "Arrêter" : "Envoyer"}
+                disabled={props.quota.exceeded}
                 style={{
                   width: 38,
                   height: 38,
@@ -1159,7 +1225,7 @@ export function ChatView(props: Props) {
                   color: c.card,
                   border: `2px solid ${c.ink}`,
                   borderRadius: 11,
-                  cursor: "pointer",
+                  cursor: props.quota.exceeded ? "not-allowed" : "pointer",
                   fontSize: 16,
                   lineHeight: 1,
                 }}

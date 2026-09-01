@@ -8,7 +8,7 @@ export type AdminPlan = {
   currency: string;
   perLabel: string;
   perLabelYearly: string | null;
-  messageQuota: number;
+  tokenQuota: number;
   features: string[];
   badge: string | null;
   highlighted: boolean;
@@ -28,6 +28,11 @@ export type AdminUser = {
   createdAt: string;
   conversationCount: number;
   memoryCount: number;
+  /** Tokens consommés depuis le début du mois. Réservé à l'administration. */
+  tokensUsed: number;
+  /** Quota du forfait, ou quota de repli si le compte n'en a pas. 0 = illimité. */
+  tokenQuota: number;
+  quotaPercent: number;
 };
 
 /** Champs éditables d'un forfait, tels qu'attendus par l'API. */
@@ -42,7 +47,7 @@ export const emptyPlan: PlanDraft = {
   currency: "EUR",
   perLabel: "/ mois",
   perLabelYearly: null,
-  messageQuota: 0,
+  tokenQuota: 0,
   features: [],
   badge: null,
   highlighted: false,

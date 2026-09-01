@@ -51,7 +51,7 @@ export const planInputSchema = z.object({
   currency: z.string().trim().length(3).default("EUR"),
   perLabel: z.string().trim().min(1).max(40).default("/ mois"),
   perLabelYearly: z.string().trim().max(40).nullable().optional(),
-  messageQuota: z.number().int().min(0).max(10_000_000).default(0),
+  tokenQuota: z.number().int().min(0).max(10_000_000_000).default(0),
   features: z.array(z.string().trim().min(1).max(120)).max(20).default([]),
   badge: z.string().trim().max(30).nullable().optional(),
   highlighted: z.boolean().default(false),

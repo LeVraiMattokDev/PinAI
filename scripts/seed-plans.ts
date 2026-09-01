@@ -22,7 +22,7 @@ const PLANS = [
     priceYearlyCents: null,
     perLabel: "/ mois",
     perLabelYearly: null,
-    messageQuota: 50,
+    tokenQuota: 250_000,
     features: [
       "50 messages par mois",
       "Mémoire persistante incluse",
@@ -40,7 +40,7 @@ const PLANS = [
     priceYearlyCents: 960,
     perLabel: "/ mois",
     perLabelYearly: "/ mois, à l'année",
-    messageQuota: 1500,
+    tokenQuota: 8_000_000,
     features: [
       "Environ 1 500 messages par mois",
       "Réflexion approfondie incluse",
@@ -59,7 +59,7 @@ const PLANS = [
     priceYearlyCents: 2720,
     perLabel: "/ mois / siège",
     perLabelYearly: "/ mois / siège, à l'année",
-    messageQuota: 0,
+    tokenQuota: 0,
     features: [
       "Messages illimités",
       "Espaces partagés",

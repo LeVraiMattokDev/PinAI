@@ -214,6 +214,9 @@ export function UsersPanel({
                 >
                   {u.email} · {u.conversationCount} conv. · {u.memoryCount} notes
                   · {u.createdAt}
+                  {u.tokenQuota === 0
+                    ? " · tokens illimités"
+                    : ` · ${u.tokensUsed.toLocaleString("fr-CH")} / ${u.tokenQuota.toLocaleString("fr-CH")} tokens (${u.quotaPercent} %)`}
                 </span>
               </div>
             </div>
