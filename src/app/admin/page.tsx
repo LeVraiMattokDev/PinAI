@@ -177,6 +177,8 @@ export default async function AdminPage() {
         perLabel: p.perLabel,
         perLabelYearly: p.perLabelYearly,
         tokenQuota: p.tokenQuota,
+        stripePriceMonthly: p.stripePriceMonthly,
+        stripePriceYearly: p.stripePriceYearly,
         features: p.features,
         badge: p.badge,
         highlighted: p.highlighted,

@@ -65,13 +65,6 @@ type ToggleKey =
   | "weekly"
   | "incidents";
 
-const INVOICES = [
-  { date: "14 septembre 2026", ref: "PIN-2026-0914", amount: "12,00 €" },
-  { date: "14 août 2026", ref: "PIN-2026-0814", amount: "12,00 €" },
-  { date: "14 juillet 2026", ref: "PIN-2026-0714", amount: "12,00 €" },
-  { date: "14 juin 2026", ref: "PIN-2026-0614", amount: "12,00 €" },
-];
-
 const BLOCKS: Record<TabKey, Block[]> = {
   account: [
     {
@@ -159,12 +152,24 @@ const BLOCKS: Record<TabKey, Block[]> = {
   ],
 };
 
+export type BillingState = {
+  planName: string | null;
+  priceLabel: string | null;
+  statusLabel: string;
+  hasCustomer: boolean;
+  quotaPercent: number;
+  unlimited: boolean;
+  renewal: string;
+};
+
 type Props = {
   user: { name: string | null; email: string };
   memories: SettingsMemory[];
   memoryEnabled: boolean;
   historyEnabled: boolean;
   isAdmin: boolean;
+  emailVerified: boolean;
+  billing: BillingState;
 };
 
 export function ParametresView(props: Props) {
@@ -186,6 +191,36 @@ export function ParametresView(props: Props) {
   });
   const [memoryOn, setMemoryOn] = useState(props.memoryEnabled);
   const [memories, setMemories] = useState(props.memories);
+  const [portalBusy, setPortalBusy] = useState(false);
+  const [verifySent, setVerifySent] = useState<string | null>(null);
+
+  /** Ouvre le portail Stripe : factures, moyen de paiement, résiliation. */
+  const openPortal = async () => {
+    setPortalBusy(true);
+    try {
+      const res = await fetch("/api/billing/portal", { method: "POST" });
+      const detail = await res.json().catch(() => null);
+      if (!res.ok) {
+        window.alert(detail?.error ?? "Le portail est indisponible.");
+        return;
+      }
+      window.location.assign(detail.url);
+    } finally {
+      setPortalBusy(false);
+    }
+  };
+
+  const resendVerification = async () => {
+    const res = await fetch("/api/auth/verify", { method: "PUT" });
+    const detail = await res.json().catch(() => null);
+    setVerifySent(
+      res.ok
+        ? detail?.sent
+          ? "Lien envoyé. Regardez vos courriers indésirables si besoin."
+          : "L'envoi d'e-mails n'est pas configuré sur ce serveur."
+        : (detail?.error ?? "L'envoi a échoué.")
+    );
+  };
 
   const current = TABS.find((t) => t.key === tab) ?? TABS[0];
 
@@ -703,6 +738,55 @@ export function ParametresView(props: Props) {
               </>
             ) : null}
 
+            {tab === "account" && !props.emailVerified ? (
+              <div
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  gap: 16,
+                  padding: "16px 20px",
+                  background: c.amberBg,
+                  border: `2px solid ${c.ink}`,
+                  borderRadius: 14,
+                }}
+              >
+                <div
+                  style={{ display: "flex", flexDirection: "column", flex: 1 }}
+                >
+                  <span style={{ fontSize: 14.5, fontWeight: 600 }}>
+                    Adresse non confirmée
+                  </span>
+                  <span
+                    style={{
+                      fontSize: 13,
+                      color: c.muted,
+                      textWrap: "pretty",
+                    }}
+                  >
+                    {verifySent ??
+                      "Sans adresse confirmée, vous ne pourrez pas récupérer votre mot de passe en cas d'oubli."}
+                  </span>
+                </div>
+                <HButton
+                  onClick={resendVerification}
+                  style={{
+                    flex: "none",
+                    padding: "8px 14px",
+                    fontSize: 13.5,
+                    fontWeight: 600,
+                    background: c.card,
+                    border: `1.5px solid ${c.ink}`,
+                    borderRadius: 9,
+                    cursor: "pointer",
+                    color: c.ink,
+                  }}
+                  hover={{ background: c.blush }}
+                >
+                  Renvoyer le lien
+                </HButton>
+              </div>
+            ) : null}
+
             {tab === "billing" ? (
               <>
                 <div
@@ -727,11 +811,7 @@ export function ParametresView(props: Props) {
                     }}
                   >
                     <div
-                      style={{
-                        display: "flex",
-                        flexDirection: "column",
-                        gap: 2,
-                      }}
+                      style={{ display: "flex", flexDirection: "column", gap: 2 }}
                     >
                       <span style={{ fontSize: 12.5, color: c.muted }}>
                         Forfait actuel
@@ -743,10 +823,13 @@ export function ParametresView(props: Props) {
                           lineHeight: 1.1,
                         }}
                       >
-                        Atelier · 12 € / mois
+                        {props.billing.planName ?? "Aucun forfait"}
+                        {props.billing.priceLabel
+                          ? ` · ${props.billing.priceLabel}`
+                          : ""}
                       </span>
                       <span style={{ fontSize: 13.5, color: c.muted }}>
-                        Prochaine facture le 14 octobre 2026
+                        {props.billing.statusLabel}
                       </span>
                     </div>
                     <div style={{ display: "flex", gap: 9 }}>
@@ -764,22 +847,27 @@ export function ParametresView(props: Props) {
                       >
                         Changer de forfait
                       </HLink>
-                      <HButton
-                        style={{
-                          padding: "9px 16px",
-                          background: "transparent",
-                          border: `1.5px solid ${line(0.4)}`,
-                          borderRadius: 10,
-                          fontSize: 14,
-                          cursor: "pointer",
-                          color: c.muted,
-                        }}
-                        hover={{ borderColor: c.ink, color: c.ink }}
-                      >
-                        Résilier
-                      </HButton>
+                      {props.billing.hasCustomer ? (
+                        <HButton
+                          onClick={openPortal}
+                          style={{
+                            padding: "9px 16px",
+                            background: c.accent,
+                            color: c.card,
+                            border: `2px solid ${c.ink}`,
+                            borderRadius: 10,
+                            fontSize: 14,
+                            fontWeight: 600,
+                            cursor: portalBusy ? "wait" : "pointer",
+                          }}
+                          hover={{ background: c.accentHover }}
+                        >
+                          {portalBusy ? "Redirection…" : "Gérer l'abonnement"}
+                        </HButton>
+                      ) : null}
                     </div>
                   </div>
+
                   <div
                     style={{
                       display: "flex",
@@ -796,91 +884,53 @@ export function ParametresView(props: Props) {
                         fontSize: 13.5,
                       }}
                     >
-                      <span>Quota du mois</span>
-                      <span style={{ fontFamily: f.mono }}>64 % utilisés</span>
+                      <span>Consommation du mois</span>
+                      <span style={{ fontFamily: f.mono }}>
+                        {props.billing.unlimited
+                          ? "sans limite"
+                          : `${props.billing.quotaPercent} % utilisés`}
+                      </span>
                     </div>
-                    <div
-                      style={{
-                        height: 10,
-                        border: `2px solid ${c.ink}`,
-                        borderRadius: 99,
-                        background: c.card,
-                        overflow: "hidden",
-                      }}
-                    >
+                    {!props.billing.unlimited ? (
                       <div
                         style={{
-                          height: "100%",
-                          width: "64%",
-                          background: c.accent,
+                          height: 10,
+                          border: `2px solid ${c.ink}`,
+                          borderRadius: 99,
+                          background: c.card,
+                          overflow: "hidden",
                         }}
-                      />
-                    </div>
+                      >
+                        <div
+                          style={{
+                            height: "100%",
+                            width: `${props.billing.quotaPercent}%`,
+                            background:
+                              props.billing.quotaPercent >= 90
+                                ? c.red
+                                : c.accent,
+                          }}
+                        />
+                      </div>
+                    ) : null}
                     <span style={{ fontSize: 12.5, color: c.muted }}>
-                      Remise à zéro le 14 octobre. Un message en réflexion
-                      approfondie compte pour trois.
+                      Remise à zéro le {props.billing.renewal}.
                     </span>
                   </div>
                 </div>
 
-                <div
+                <p
                   style={{
-                    display: "flex",
-                    flexDirection: "column",
-                    background: c.card,
-                    border: `2px solid ${c.ink}`,
-                    borderRadius: 16,
-                    overflow: "hidden",
+                    margin: 0,
+                    fontSize: 13.5,
+                    color: c.faint,
+                    textWrap: "pretty",
                   }}
                 >
-                  <div
-                    style={{
-                      padding: "14px 20px",
-                      borderBottom: `2px solid ${c.ink}`,
-                      background: c.sand,
-                      fontFamily: f.serif,
-                      fontSize: 19,
-                    }}
-                  >
-                    Factures
-                  </div>
-                  {INVOICES.map((i) => (
-                    <div
-                      key={i.ref}
-                      style={{
-                        display: "grid",
-                        gridTemplateColumns: "1.2fr 1fr 1fr auto",
-                        gap: 12,
-                        alignItems: "center",
-                        padding: "12px 20px",
-                        borderBottom: `1.5px solid ${line(0.14)}`,
-                        fontSize: 14,
-                      }}
-                    >
-                      <span>{i.date}</span>
-                      <span
-                        style={{
-                          fontFamily: f.mono,
-                          fontSize: 13,
-                          color: c.muted,
-                        }}
-                      >
-                        {i.ref}
-                      </span>
-                      <span>{i.amount}</span>
-                      <a
-                        href="#"
-                        style={{
-                          fontSize: 13.5,
-                          color: c.accent,
-                          fontWeight: 600,
-                        }}
-                      >
-                        PDF
-                      </a>
-                    </div>
-                  ))}
-                </div>
+                  {props.billing.hasCustomer
+                    ? "Vos factures, votre moyen de paiement et la résiliation se trouvent dans le portail Stripe."
+                    : "Aucun paiement n'a encore été effectué depuis ce compte."}
+                </p>
               </>
             ) : null}
 

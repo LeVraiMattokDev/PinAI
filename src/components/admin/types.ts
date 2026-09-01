@@ -15,6 +15,8 @@ export type AdminPlan = {
   perLabel: string;
   perLabelYearly: string | null;
   tokenQuota: number;
+  stripePriceMonthly: string | null;
+  stripePriceYearly: string | null;
   features: string[];
   badge: string | null;
   highlighted: boolean;
@@ -54,6 +56,8 @@ export const emptyPlan: PlanDraft = {
   perLabel: "/ mois",
   perLabelYearly: null,
   tokenQuota: 0,
+  stripePriceMonthly: null,
+  stripePriceYearly: null,
   features: [],
   badge: null,
   highlighted: false,

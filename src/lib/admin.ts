@@ -52,6 +52,9 @@ export const planInputSchema = z.object({
   perLabel: z.string().trim().min(1).max(40).default("/ mois"),
   perLabelYearly: z.string().trim().max(40).nullable().optional(),
   tokenQuota: z.number().int().min(0).max(10_000_000_000).default(0),
+  /// Identifiants de prix Stripe. Sans eux, le forfait n'est pas achetable.
+  stripePriceMonthly: z.string().trim().max(120).nullable().optional(),
+  stripePriceYearly: z.string().trim().max(120).nullable().optional(),
   features: z.array(z.string().trim().min(1).max(120)).max(20).default([]),
   badge: z.string().trim().max(30).nullable().optional(),
   highlighted: z.boolean().default(false),

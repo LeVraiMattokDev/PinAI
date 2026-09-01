@@ -44,6 +44,8 @@ function toDraft(plan: AdminPlan): PlanDraft {
     perLabel: plan.perLabel,
     perLabelYearly: plan.perLabelYearly,
     tokenQuota: plan.tokenQuota,
+    stripePriceMonthly: plan.stripePriceMonthly,
+    stripePriceYearly: plan.stripePriceYearly,
     features: plan.features,
     badge: plan.badge,
     highlighted: plan.highlighted,
@@ -217,6 +219,37 @@ function PlanForm({
             }
             placeholder="Populaire"
             style={field}
+          />
+        </Field>
+      </div>
+
+      <div
+        style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 14 }}
+      >
+        <Field title="Prix Stripe mensuel">
+          <input
+            value={draft.stripePriceMonthly ?? ""}
+            onChange={(e) =>
+              set(
+                "stripePriceMonthly",
+                e.target.value.trim() === "" ? null : e.target.value.trim()
+              )
+            }
+            placeholder="price_1AbC…"
+            style={{ ...field, fontFamily: f.mono }}
+          />
+        </Field>
+        <Field title="Prix Stripe annuel">
+          <input
+            value={draft.stripePriceYearly ?? ""}
+            onChange={(e) =>
+              set(
+                "stripePriceYearly",
+                e.target.value.trim() === "" ? null : e.target.value.trim()
+              )
+            }
+            placeholder="price_1XyZ…"
+            style={{ ...field, fontFamily: f.mono }}
           />
         </Field>
       </div>
@@ -497,6 +530,9 @@ export function PlansPanel({
                 {plan.tokenQuota === 0
                   ? "sans limite"
                   : `${plan.tokenQuota.toLocaleString("fr-CH")} tokens / mois`}
+                {plan.priceMonthlyCents > 0 && !plan.stripePriceMonthly
+                  ? " · ⚠ sans prix Stripe, non achetable"
+                  : ""}
                 {" · "}
                 {plan.userCount} compte{plan.userCount > 1 ? "s" : ""}
               </span>

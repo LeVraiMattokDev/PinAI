@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { HLink } from "@/components/ui/interactive";
+import { useRouter } from "next/navigation";
+import { HButton, HLink } from "@/components/ui/interactive";
 import { c, f, line } from "@/lib/theme";
 
 /** Forfait tel que rendu par la page, dérivé de la base. */
@@ -17,6 +18,9 @@ export type PublicPlan = {
   features: string[];
   badge: string | null;
   highlighted: boolean;
+  /** Un forfait sans prix Stripe ne peut pas être souscrit en ligne. */
+  purchasable: boolean;
+  free: boolean;
 };
 
 export type TarifsContent = {
@@ -33,11 +37,46 @@ export type TarifsContent = {
 export function TarifsView({
   plans,
   content,
+  isAuthenticated,
+  currentPlanId,
 }: {
   plans: PublicPlan[];
   content: TarifsContent;
+  isAuthenticated: boolean;
+  currentPlanId: string | null;
 }) {
+  const router = useRouter();
   const [yearly, setYearly] = useState(false);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  async function subscribe(planId: string) {
+    setBusy(planId);
+    setError(null);
+    try {
+      const res = await fetch("/api/billing/checkout", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ planId, interval: yearly ? "year" : "month" }),
+      });
+      const detail = await res.json().catch(() => null);
+      if (!res.ok) {
+        setError(detail?.error ?? "La souscription a échoué.");
+        return;
+      }
+      if (detail?.free) {
+        router.push("/chat");
+        router.refresh();
+        return;
+      }
+      // Stripe héberge la page de paiement : on quitte l'application.
+      window.location.assign(detail.url);
+    } catch {
+      setError("Le serveur n'a pas répondu.");
+    } finally {
+      setBusy(null);
+    }
+  }
   const hasYearly = plans.some((p) => p.priceYearly !== null);
 
   const rows = content.tableRows.map((r) => [r.label, ...r.values]);
@@ -142,6 +181,20 @@ export function TarifsView({
       <section
         style={{ maxWidth: 1120, margin: "0 auto", padding: "0 40px 76px" }}
       >
+        {error ? (
+          <p
+            style={{
+              margin: "0 0 18px",
+              padding: "12px 16px",
+              background: c.redBg,
+              border: `1.5px solid ${c.red}`,
+              borderRadius: 12,
+              fontSize: 14,
+            }}
+          >
+            {error}
+          </p>
+        ) : null}
         {plans.length === 0 ? (
           <p
             style={{
@@ -254,22 +307,77 @@ export function TarifsView({
                       ))}
                     </div>
                   ) : null}
-                  <HLink
-                    href="/connexion?mode=signup"
-                    style={{
-                      marginTop: "auto",
-                      textAlign: "center",
-                      padding: "11px 18px",
-                      background: p.highlighted ? c.accent : c.card,
-                      color: p.highlighted ? c.card : c.ink,
-                      border: `2px solid ${c.ink}`,
-                      borderRadius: 11,
-                      fontWeight: 600,
-                    }}
-                    hover={{ background: c.accentHover, color: c.card }}
-                  >
-                    Choisir {p.name}
-                  </HLink>
+                  {p.id === currentPlanId ? (
+                    <div
+                      style={{
+                        marginTop: "auto",
+                        textAlign: "center",
+                        padding: "11px 18px",
+                        background: c.sand,
+                        color: c.muted,
+                        border: `2px solid ${line(0.35)}`,
+                        borderRadius: 11,
+                        fontWeight: 600,
+                      }}
+                    >
+                      Votre forfait actuel
+                    </div>
+                  ) : !isAuthenticated ? (
+                    <HLink
+                      href={`/connexion?mode=signup&next=${encodeURIComponent("/tarifs")}`}
+                      style={{
+                        marginTop: "auto",
+                        textAlign: "center",
+                        padding: "11px 18px",
+                        background: p.highlighted ? c.accent : c.card,
+                        color: p.highlighted ? c.card : c.ink,
+                        border: `2px solid ${c.ink}`,
+                        borderRadius: 11,
+                        fontWeight: 600,
+                      }}
+                      hover={{ background: c.accentHover, color: c.card }}
+                    >
+                      Choisir {p.name}
+                    </HLink>
+                  ) : p.purchasable || p.free ? (
+                    <HButton
+                      onClick={() => subscribe(p.id)}
+                      style={{
+                        marginTop: "auto",
+                        padding: "11px 18px",
+                        background: p.highlighted ? c.accent : c.card,
+                        color: p.highlighted ? c.card : c.ink,
+                        border: `2px solid ${c.ink}`,
+                        borderRadius: 11,
+                        fontWeight: 600,
+                        cursor: busy ? "wait" : "pointer",
+                      }}
+                      hover={{ background: c.accentHover, color: c.card }}
+                    >
+                      {busy === p.id
+                        ? "Redirection…"
+                        : p.free
+                          ? `Passer à ${p.name}`
+                          : `Choisir ${p.name}`}
+                    </HButton>
+                  ) : (
+                    <HLink
+                      href="/contact"
+                      style={{
+                        marginTop: "auto",
+                        textAlign: "center",
+                        padding: "11px 18px",
+                        background: c.card,
+                        color: c.ink,
+                        border: `2px solid ${c.ink}`,
+                        borderRadius: 11,
+                        fontWeight: 600,
+                      }}
+                      hover={{ background: c.blush }}
+                    >
+                      Nous écrire
+                    </HLink>
+                  )}
                 </div>
               );
             })}

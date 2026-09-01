@@ -1,8 +1,10 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { auth } from "@/lib/auth";
+import { formatPrice } from "@/lib/format";
 import { listMemories } from "@/lib/memory";
 import { prisma } from "@/lib/prisma";
+import { quotaFor } from "@/lib/usage";
 import { ParametresView } from "@/components/views/ParametresView";
 
 export const metadata: Metadata = { title: "Paramètres" };
@@ -11,20 +13,88 @@ const dayFormat = new Intl.DateTimeFormat("fr-CH", {
   day: "numeric",
   month: "long",
 });
+const fullDate = new Intl.DateTimeFormat("fr-CH", {
+  day: "numeric",
+  month: "long",
+  year: "numeric",
+});
+
+/** Phrase d'état de l'abonnement, en français et sans jargon Stripe. */
+function statusLabel(
+  status: string | undefined,
+  periodEnd: Date | null,
+  cancelAtPeriodEnd: boolean,
+  hasPlan: boolean
+) {
+  if (!status) {
+    return hasPlan
+      ? "Forfait attribué manuellement, sans abonnement payant."
+      : "Aucun forfait. Les limites par défaut s'appliquent.";
+  }
+  const end = periodEnd ? fullDate.format(periodEnd) : null;
+
+  switch (status) {
+    case "active":
+    case "trialing":
+      return cancelAtPeriodEnd
+        ? `Résilié — actif jusqu'au ${end ?? "terme en cours"}.`
+        : end
+          ? `Prochain renouvellement le ${end}.`
+          : "Abonnement actif.";
+    case "past_due":
+      return "Dernier paiement en échec. Mettez à jour votre moyen de paiement.";
+    case "canceled":
+      return "Abonnement résilié.";
+    case "incomplete":
+    case "incomplete_expired":
+      return "Paiement inachevé.";
+    default:
+      return `État de l'abonnement : ${status}.`;
+  }
+}
 
 export default async function ParametresPage() {
   const session = await auth();
   if (!session?.user?.id) redirect("/connexion?next=/parametres");
   const userId = session.user.id;
 
-  const [memories, settings] = await Promise.all([
+  const nextMonth = new Date();
+  nextMonth.setDate(1);
+  nextMonth.setHours(0, 0, 0, 0);
+  nextMonth.setMonth(nextMonth.getMonth() + 1);
+
+  const [memories, settings, quota, account] = await Promise.all([
     listMemories(userId),
     prisma.userSettings.upsert({
       where: { userId },
       create: { userId },
       update: {},
     }),
+    quotaFor(userId),
+    prisma.user.findUnique({
+      where: { id: userId },
+      select: {
+        stripeCustomerId: true,
+        plan: {
+          select: {
+            name: true,
+            priceMonthlyCents: true,
+            currency: true,
+            perLabel: true,
+          },
+        },
+        subscription: {
+          select: {
+            status: true,
+            currentPeriodEnd: true,
+            cancelAtPeriodEnd: true,
+          },
+        },
+      },
+    }),
   ]);
+
+  const plan = account?.plan ?? null;
 
   return (
     <ParametresView
@@ -42,8 +112,26 @@ export default async function ParametresPage() {
             : `Ajouté par vous · ${dayFormat.format(m.createdAt)}`,
       }))}
       isAdmin={session.user.role === "ADMIN"}
+      emailVerified={settings.emailVerified}
       memoryEnabled={settings.memoryEnabled}
       historyEnabled={settings.historyEnabled}
+      billing={{
+        planName: plan?.name ?? null,
+        priceLabel:
+          plan && plan.priceMonthlyCents > 0
+            ? `${formatPrice(plan.priceMonthlyCents, plan.currency)} ${plan.perLabel}`
+            : null,
+        statusLabel: statusLabel(
+          account?.subscription?.status,
+          account?.subscription?.currentPeriodEnd ?? null,
+          account?.subscription?.cancelAtPeriodEnd ?? false,
+          Boolean(plan)
+        ),
+        hasCustomer: Boolean(account?.stripeCustomerId),
+        quotaPercent: quota.percent,
+        unlimited: quota.unlimited,
+        renewal: dayFormat.format(nextMonth),
+      }}
     />
   );
 }

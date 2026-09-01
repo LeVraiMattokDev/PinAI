@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { SiteShell } from "@/components/site/SiteShell";
+import { auth } from "@/lib/auth";
 import { formatPrice } from "@/lib/format";
 import { getDoc } from "@/lib/cms/content";
 import { prisma } from "@/lib/prisma";
@@ -14,16 +15,28 @@ export const metadata: Metadata = { title: "Tarifs" };
 export const dynamic = "force-dynamic";
 
 export default async function TarifsPage() {
-  const content = await getDoc<TarifsContent>("tarifs");
-  const plans = await prisma.plan.findMany({
-    where: { isPublic: true },
-    orderBy: [{ position: "asc" }, { createdAt: "asc" }],
-  });
+  const session = await auth();
+
+  const [content, plans, account] = await Promise.all([
+    getDoc<TarifsContent>("tarifs"),
+    prisma.plan.findMany({
+      where: { isPublic: true },
+      orderBy: [{ position: "asc" }, { createdAt: "asc" }],
+    }),
+    session?.user?.id
+      ? prisma.user.findUnique({
+          where: { id: session.user.id },
+          select: { planId: true },
+        })
+      : null,
+  ]);
 
   return (
     <SiteShell active="tarifs">
       <TarifsView
         content={content}
+        isAuthenticated={Boolean(session?.user?.id)}
+        currentPlanId={account?.planId ?? null}
         plans={plans.map((p) => ({
           id: p.id,
           slug: p.slug,
@@ -39,6 +52,8 @@ export default async function TarifsPage() {
           features: p.features,
           badge: p.badge,
           highlighted: p.highlighted,
+          free: p.priceMonthlyCents === 0 && !p.stripePriceMonthly,
+          purchasable: Boolean(p.stripePriceMonthly || p.stripePriceYearly),
         }))}
       />
     </SiteShell>
