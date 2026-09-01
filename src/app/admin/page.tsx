@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { startOfMonth } from "@/lib/usage";
+import { getAllDocs } from "@/lib/cms/content";
 import { AdminView } from "@/components/views/AdminView";
 
 export const metadata: Metadata = { title: "Admin" };
@@ -83,6 +84,7 @@ export default async function AdminPage() {
     services,
     incidents,
     usageByUser,
+    docs,
   ] = await Promise.all([
     prisma.user.count(),
     prisma.user.count({ where: { createdAt: { gte: since30 } } }),
@@ -135,6 +137,7 @@ export default async function AdminPage() {
       where: { createdAt: { gte: monthStart } },
       _sum: { totalTokens: true },
     }),
+    getAllDocs(),
   ]);
 
   const usedByUser = new Map(
@@ -219,6 +222,12 @@ export default async function AdminPage() {
           postedAt: stampFormat.format(u.postedAt),
         })),
       }))}
+      content={Object.fromEntries(
+        [...docs.stored.entries()].map(([k, v]) => [
+          k,
+          (v ?? undefined) as Record<string, unknown> | undefined,
+        ])
+      )}
       currentAdminId={session.user.id}
     />
   );

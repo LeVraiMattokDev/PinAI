@@ -2,71 +2,29 @@ import type { Metadata } from "next";
 import { SiteShell } from "@/components/site/SiteShell";
 import { HLink } from "@/components/ui/interactive";
 import { Hatch } from "@/components/ui/Placeholder";
+import { getDoc } from "@/lib/cms/content";
 import { c, f, line } from "@/lib/theme";
 
 export const metadata: Metadata = { title: "Produit" };
 
-const BLOCKS = [
-  {
-    n: "01",
-    title: "Une mémoire que vous contrôlez",
-    textOrder: 1,
-    mediaOrder: 2,
-    body: "Au fil des échanges, PinAI note ce qui reste vrai : votre langue, votre métier, vos outils, la longueur de réponse que vous préférez. Il s'en sert sans jamais vous le rappeler.",
-    items: [
-      "Panneau « Mémoire » : ce qu'il retient, en toutes lettres",
-      "Chaque note se corrige ou se supprime",
-      "Un interrupteur pour tout couper",
-    ],
-    media: "aperçu — le panneau Mémoire",
-  },
-  {
-    n: "02",
-    title: "Deux vitesses de réponse",
-    textOrder: 2,
-    mediaOrder: 1,
-    body: "Par défaut, la réponse arrive au fil de l'écriture. La réflexion approfondie prend quelques secondes de plus pour reprendre la question dans son ensemble, et montre son raisonnement.",
-    items: [
-      "Réponse streamée, lisible dès le premier mot",
-      "Raisonnement affiché au-dessus de la réponse",
-      "Bascule dans la zone de saisie, message par message",
-    ],
-    media: "aperçu — réflexion approfondie",
-  },
-  {
-    n: "03",
-    title: "Images et code",
-    textOrder: 1,
-    mediaOrder: 2,
-    body: "Joignez une capture d'écran, une photo, un schéma : PinAI les lit et en parle. Pour les questions techniques, il répond en blocs de code colorés.",
-    items: [
-      "Jusqu'à quatre images par message",
-      "Coloration syntaxique et copie en un clic",
-      "Historique conservé, conversation par conversation",
-    ],
-    media: "aperçu — une image commentée dans le fil",
-  },
-];
+export const dynamic = "force-dynamic";
 
-const STEPS = [
-  {
-    n: "01",
-    title: "Créez un compte",
-    body: "Une adresse et un mot de passe. Pas de carte bancaire, et les cinquante premiers messages sont offerts.",
-  },
-  {
-    n: "02",
-    title: "Posez votre question",
-    body: "En langage courant. Activez la réflexion approfondie quand la demande le mérite, joignez une image si elle aide.",
-  },
-  {
-    n: "03",
-    title: "Revenez plus tard",
-    body: "C'est là que ça se joue : PinAI a retenu ce qui comptait, vous reprenez la conversation sans réexpliquer votre contexte.",
-  },
-];
+type Produit = {
+  eyebrow: string;
+  title: string;
+  intro: string;
+  blocks: { n: string; title: string; body: string; items: string[]; media: string }[];
+  stepsTitle: string;
+  stepsIntro: string;
+  steps: { n: string; title: string; body: string }[];
+  closingTitle: string;
+  closingPrimary: string;
+  closingSecondary: string;
+};
 
-export default function ProduitPage() {
+export default async function ProduitPage() {
+  const d = await getDoc<Produit>("produit");
+
   return (
     <SiteShell active="produit">
       <section
@@ -80,7 +38,7 @@ export default function ProduitPage() {
         }}
       >
         <span style={{ fontFamily: f.mono, fontSize: 12.5, color: c.faint }}>
-          Produit
+          {d.eyebrow}
         </span>
         <h1
           style={{
@@ -94,7 +52,7 @@ export default function ProduitPage() {
             textWrap: "balance",
           }}
         >
-          Une conversation qui vous connaît
+          {d.title}
         </h1>
         <p
           style={{
@@ -105,9 +63,7 @@ export default function ProduitPage() {
             textWrap: "pretty",
           }}
         >
-          Un assistant de conversation ordinaire oublie tout entre deux
-          sessions. PinAI retient ce qui reste vrai de vous, et vous laisse
-          décider de ce qu&apos;il garde. Voici ce que ça donne concrètement.
+          {d.intro}
         </p>
       </section>
 
@@ -121,9 +77,9 @@ export default function ProduitPage() {
           gap: 64,
         }}
       >
-        {BLOCKS.map((b) => (
+        {d.blocks.map((b, bi) => (
           <div
-            key={b.n}
+            key={bi}
             style={{
               display: "grid",
               gridTemplateColumns: "1fr 1fr",
@@ -136,7 +92,7 @@ export default function ProduitPage() {
                 display: "flex",
                 flexDirection: "column",
                 gap: 14,
-                order: b.textOrder,
+                order: bi % 2 === 0 ? 1 : 2,
               }}
             >
               <span
@@ -179,7 +135,7 @@ export default function ProduitPage() {
               label={b.media}
               height={300}
               shadow={`5px 5px 0 ${c.ink}`}
-              style={{ order: b.mediaOrder }}
+              style={{ order: bi % 2 === 0 ? 2 : 1 }}
             />
           </div>
         ))}
@@ -215,16 +171,16 @@ export default function ProduitPage() {
                 lineHeight: 1.15,
               }}
             >
-              Comment ça marche
+              {d.stepsTitle}
             </h2>
             <p style={{ margin: 0, color: c.muted, textWrap: "pretty" }}>
-              Trois étapes, dont une qui se joue la semaine suivante.
+              {d.stepsIntro}
             </p>
           </div>
           <div style={{ display: "flex", flexDirection: "column" }}>
-            {STEPS.map((s) => (
+            {d.steps.map((s, si) => (
               <div
-                key={s.n}
+                key={si}
                 style={{
                   display: "flex",
                   gap: 22,
@@ -296,7 +252,7 @@ export default function ProduitPage() {
             textWrap: "balance",
           }}
         >
-          Posez-lui une question, ça prend deux minutes
+          {d.closingTitle}
         </h2>
         <div style={{ display: "flex", gap: 12, marginTop: 6 }}>
           <HLink
@@ -312,7 +268,7 @@ export default function ProduitPage() {
             }}
             hover={{ background: c.accentHover, color: c.card }}
           >
-            Ouvrir l&apos;app
+            {d.closingPrimary}
           </HLink>
           <HLink
             href="/tarifs"
@@ -325,7 +281,7 @@ export default function ProduitPage() {
             }}
             hover={{ background: c.blush }}
           >
-            Voir les tarifs
+            {d.closingSecondary}
           </HLink>
         </div>
       </section>

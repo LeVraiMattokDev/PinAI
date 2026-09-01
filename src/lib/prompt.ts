@@ -49,15 +49,25 @@ Règles d'usage, à respecter strictement :
 /** Notes de mémoire telles que stockées, réduites au strict nécessaire. */
 export type MemoryLine = { content: string; key?: string | null };
 
-/** Assemble le prompt système complet envoyé au modèle. */
-export function buildSystemPrompt(memories: MemoryLine[]): string {
-  if (memories.length === 0) return IDENTITY_PROMPT;
+/**
+ * Assemble le prompt système complet envoyé au modèle.
+ *
+ * L'identité et les consignes de mémoire sont passées en paramètre : elles
+ * sont modifiables depuis la console d'administration, et ne sont donc plus
+ * forcément celles définies ci-dessus.
+ */
+export function buildSystemPrompt(
+  memories: MemoryLine[],
+  identity: string = IDENTITY_PROMPT,
+  memoryInstructions: string = MEMORY_INSTRUCTIONS
+): string {
+  if (memories.length === 0) return identity;
 
   const lines = memories
     .map((m) => (m.key ? `- ${m.key} : ${m.content}` : `- ${m.content}`))
     .join("\n");
 
-  return `${IDENTITY_PROMPT}\n\n${MEMORY_INSTRUCTIONS}\n\n${lines}`;
+  return `${identity}\n\n${memoryInstructions}\n\n${lines}`;
 }
 
 /**

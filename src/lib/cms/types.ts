@@ -1,0 +1,52 @@
+/**
+ * Description des documents éditables.
+ *
+ * Chaque page du site correspond à un document JSON dont la forme est décrite
+ * ici. La même description sert à deux choses : fournir le contenu par défaut
+ * quand la base est vide, et générer le formulaire d'édition de la console.
+ * Ajouter un champ éditable, c'est ajouter une ligne ici et la lire dans la
+ * page — il n'y a pas de formulaire à écrire.
+ */
+
+export type FieldSpec =
+  /** Une ligne de texte. */
+  | { kind: "text"; key: string; label: string; hint?: string }
+  /** Un paragraphe. */
+  | { kind: "textarea"; key: string; label: string; rows?: number; hint?: string }
+  /** Une liste de chaînes, saisie une par ligne. */
+  | { kind: "lines"; key: string; label: string; hint?: string }
+  /** Une liste d'objets, ajoutables et supprimables. */
+  | {
+      kind: "list";
+      key: string;
+      label: string;
+      /** Nom au singulier, pour le bouton d'ajout. */
+      itemLabel: string;
+      fields: FieldSpec[];
+      hint?: string;
+    };
+
+export type DocSpec = {
+  key: string;
+  title: string;
+  description: string;
+  fields: FieldSpec[];
+  /** Contenu servi tant que rien n'a été enregistré en base. */
+  defaults: Record<string, unknown>;
+};
+
+/** Valeur vide correspondant à un champ, pour les ajouts dans une liste. */
+export function emptyValue(spec: FieldSpec): unknown {
+  switch (spec.kind) {
+    case "lines":
+      return [];
+    case "list":
+      return [];
+    default:
+      return "";
+  }
+}
+
+export function emptyItem(fields: FieldSpec[]): Record<string, unknown> {
+  return Object.fromEntries(fields.map((f) => [f.key, emptyValue(f)]));
+}

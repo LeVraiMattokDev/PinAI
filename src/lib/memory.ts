@@ -1,12 +1,10 @@
 import "server-only";
 
 import { prisma } from "@/lib/prisma";
-import { UTILITY_MODEL, complete, parseJsonObject } from "@/lib/openrouter";
+import { complete, parseJsonObject } from "@/lib/openrouter";
 import { recordUsage } from "@/lib/usage";
-import {
-  MEMORY_CONSOLIDATION_PROMPT,
-  MEMORY_EXTRACTION_PROMPT,
-} from "@/lib/prompt";
+import { modelSettings } from "@/lib/cms/model";
+import { MEMORY_CONSOLIDATION_PROMPT } from "@/lib/prompt";
 
 /**
  * Mémoire persistante de l'utilisateur.
@@ -139,12 +137,13 @@ export async function extractMemories(
   });
   const existingContents = existing.map((e) => e.content);
 
+  const model = await modelSettings();
   const { text: raw, usage } = await complete({
-    model: UTILITY_MODEL,
+    model: model.utilityModel,
     temperature: 0,
     maxTokens: 500,
     messages: [
-      { role: "system", content: MEMORY_EXTRACTION_PROMPT },
+      { role: "system", content: model.memoryExtraction },
       {
         role: "user",
         content: [
@@ -163,7 +162,7 @@ export async function extractMemories(
     ],
   });
 
-  await recordUsage(userId, "MEMORY", UTILITY_MODEL, usage);
+  await recordUsage(userId, "MEMORY", model.utilityModel, usage);
 
   const parsed = parseJsonObject<ExtractionResult>(raw);
   const candidates = (parsed?.memories ?? [])
@@ -213,8 +212,9 @@ export async function consolidateIfNeeded(userId: string): Promise<boolean> {
   const auto = notes.filter((n) => n.source === "AI");
   if (auto.length < 2) return false;
 
+  const model = await modelSettings();
   const { text: raw, usage } = await complete({
-    model: UTILITY_MODEL,
+    model: model.utilityModel,
     temperature: 0,
     maxTokens: 1500,
     messages: [
@@ -228,7 +228,7 @@ export async function consolidateIfNeeded(userId: string): Promise<boolean> {
     ],
   });
 
-  await recordUsage(userId, "MEMORY", UTILITY_MODEL, usage);
+  await recordUsage(userId, "MEMORY", model.utilityModel, usage);
 
   const parsed = parseJsonObject<ExtractionResult>(raw);
   const rewritten = (parsed?.memories ?? [])

@@ -1,0 +1,439 @@
+"use client";
+
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { HButton } from "@/components/ui/interactive";
+import { c, f, line } from "@/lib/theme";
+import { DOCUMENTS } from "@/lib/cms/documents";
+import { emptyItem, type FieldSpec } from "@/lib/cms/types";
+
+/**
+ * Formulaire construit à partir de la description d'un document. Aucun écran
+ * n'est écrit à la main : ajouter un champ éditable se fait dans
+ * src/lib/cms/documents.ts.
+ */
+
+const field = {
+  padding: "9px 12px",
+  background: c.paper,
+  border: `1.5px solid ${c.ink}`,
+  borderRadius: 9,
+  fontSize: 14,
+  color: c.ink,
+  outline: "none",
+  width: "100%",
+  fontFamily: "inherit",
+} as const;
+
+type Value = Record<string, unknown>;
+
+function FieldEditor({
+  spec,
+  value,
+  onChange,
+  depth = 0,
+}: {
+  spec: FieldSpec;
+  value: unknown;
+  onChange: (next: unknown) => void;
+  depth?: number;
+}) {
+  const labelBlock = (
+    <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
+      <span
+        style={{
+          fontSize: 12,
+          fontWeight: 600,
+          letterSpacing: "0.04em",
+          color: c.muted,
+        }}
+      >
+        {spec.label}
+      </span>
+      {spec.hint ? (
+        <span style={{ fontSize: 11.5, color: c.faint }}>{spec.hint}</span>
+      ) : null}
+    </div>
+  );
+
+  if (spec.kind === "text") {
+    return (
+      <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+        {labelBlock}
+        <input
+          value={typeof value === "string" ? value : ""}
+          onChange={(e) => onChange(e.target.value)}
+          style={field}
+        />
+      </div>
+    );
+  }
+
+  if (spec.kind === "textarea") {
+    return (
+      <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+        {labelBlock}
+        <textarea
+          value={typeof value === "string" ? value : ""}
+          onChange={(e) => onChange(e.target.value)}
+          rows={spec.rows ?? 3}
+          style={{ ...field, lineHeight: 1.6, resize: "vertical" }}
+        />
+      </div>
+    );
+  }
+
+  if (spec.kind === "lines") {
+    const lines = Array.isArray(value) ? (value as string[]) : [];
+    return (
+      <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+        {labelBlock}
+        <textarea
+          value={lines.join("\n")}
+          onChange={(e) =>
+            onChange(
+              e.target.value
+                .split("\n")
+                .map((l) => l.trimEnd())
+                .filter((l, i, all) => l !== "" || i < all.length - 1)
+            )
+          }
+          rows={Math.max(3, Math.min(12, lines.length + 1))}
+          style={{ ...field, lineHeight: 1.6, resize: "vertical" }}
+        />
+      </div>
+    );
+  }
+
+  // Liste d'objets
+  const items = Array.isArray(value) ? (value as Value[]) : [];
+  const replace = (i: number, next: Value) =>
+    onChange(items.map((it, j) => (j === i ? next : it)));
+
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+      {labelBlock}
+      {items.map((item, i) => (
+        <div
+          key={i}
+          style={{
+            display: "flex",
+            flexDirection: "column",
+            gap: 12,
+            padding: "16px 18px",
+            background: depth % 2 === 0 ? c.paper : c.card,
+            border: `1.5px solid ${line(0.3)}`,
+            borderRadius: 12,
+          }}
+        >
+          <div
+            style={{
+              display: "flex",
+              alignItems: "center",
+              gap: 10,
+              fontSize: 12,
+              color: c.faint,
+            }}
+          >
+            <span style={{ fontFamily: f.mono }}>
+              {spec.itemLabel} {i + 1}
+            </span>
+            <div style={{ flex: 1 }} />
+            {i > 0 ? (
+              <HButton
+                onClick={() => {
+                  const next = [...items];
+                  [next[i - 1], next[i]] = [next[i], next[i - 1]];
+                  onChange(next);
+                }}
+                aria-label="Monter"
+                style={{
+                  padding: "2px 8px",
+                  fontSize: 12,
+                  background: "transparent",
+                  border: `1.5px solid ${line(0.3)}`,
+                  borderRadius: 7,
+                  cursor: "pointer",
+                  color: c.muted,
+                }}
+                hover={{ borderColor: c.ink, color: c.ink }}
+              >
+                ↑
+              </HButton>
+            ) : null}
+            {i < items.length - 1 ? (
+              <HButton
+                onClick={() => {
+                  const next = [...items];
+                  [next[i], next[i + 1]] = [next[i + 1], next[i]];
+                  onChange(next);
+                }}
+                aria-label="Descendre"
+                style={{
+                  padding: "2px 8px",
+                  fontSize: 12,
+                  background: "transparent",
+                  border: `1.5px solid ${line(0.3)}`,
+                  borderRadius: 7,
+                  cursor: "pointer",
+                  color: c.muted,
+                }}
+                hover={{ borderColor: c.ink, color: c.ink }}
+              >
+                ↓
+              </HButton>
+            ) : null}
+            <HButton
+              onClick={() => onChange(items.filter((_, j) => j !== i))}
+              style={{
+                padding: "2px 9px",
+                fontSize: 12,
+                background: "transparent",
+                border: `1.5px solid ${line(0.3)}`,
+                borderRadius: 7,
+                cursor: "pointer",
+                color: c.muted,
+              }}
+              hover={{ borderColor: c.red, color: c.ink, background: c.redBg }}
+            >
+              Retirer
+            </HButton>
+          </div>
+
+          {spec.fields.map((sub) => (
+            <FieldEditor
+              key={sub.key}
+              spec={sub}
+              value={item[sub.key]}
+              depth={depth + 1}
+              onChange={(next) => replace(i, { ...item, [sub.key]: next })}
+            />
+          ))}
+        </div>
+      ))}
+
+      <HButton
+        onClick={() => onChange([...items, emptyItem(spec.fields)])}
+        style={{
+          alignSelf: "flex-start",
+          padding: "7px 14px",
+          fontSize: 13.5,
+          fontWeight: 600,
+          background: c.card,
+          border: `1.5px solid ${c.ink}`,
+          borderRadius: 9,
+          cursor: "pointer",
+          color: c.ink,
+        }}
+        hover={{ background: c.blush }}
+      >
+        + Ajouter {spec.itemLabel}
+      </HButton>
+    </div>
+  );
+}
+
+export function ContentPanel({
+  stored,
+  onError,
+}: {
+  /** Ce qui est enregistré en base, par clé de document. */
+  stored: Record<string, Value | undefined>;
+  onError: (message: string | null) => void;
+}) {
+  const router = useRouter();
+  const [active, setActive] = useState(DOCUMENTS[0].key);
+  const [drafts, setDrafts] = useState<Record<string, Value>>(() =>
+    Object.fromEntries(
+      DOCUMENTS.map((d) => [
+        d.key,
+        { ...(d.defaults as Value), ...(stored[d.key] ?? {}) },
+      ])
+    )
+  );
+  const [busy, setBusy] = useState(false);
+  const [saved, setSaved] = useState<string | null>(null);
+
+  const spec = DOCUMENTS.find((d) => d.key === active) ?? DOCUMENTS[0];
+  const draft = drafts[active] ?? {};
+
+  async function save() {
+    setBusy(true);
+    onError(null);
+    try {
+      const res = await fetch(`/api/admin/content/${active}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(draft),
+      });
+      if (!res.ok) {
+        const detail = await res.json().catch(() => null);
+        onError(detail?.error ?? `L'enregistrement a échoué (${res.status}).`);
+        return;
+      }
+      setSaved(active);
+      setTimeout(() => setSaved(null), 2000);
+      router.refresh();
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function reset() {
+    if (
+      !window.confirm(
+        `Revenir au texte d'origine pour « ${spec.title} » ? Vos modifications sur ce document seront perdues.`
+      )
+    ) {
+      return;
+    }
+    setBusy(true);
+    onError(null);
+    try {
+      const res = await fetch(`/api/admin/content/${active}`, {
+        method: "DELETE",
+      });
+      if (!res.ok) {
+        onError("La réinitialisation a échoué.");
+        return;
+      }
+      setDrafts((prev) => ({ ...prev, [active]: { ...(spec.defaults as Value) } }));
+      router.refresh();
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div
+      style={{
+        display: "grid",
+        gridTemplateColumns: "220px 1fr",
+        gap: 20,
+        alignItems: "start",
+      }}
+    >
+      <div
+        style={{
+          display: "flex",
+          flexDirection: "column",
+          gap: 4,
+          position: "sticky",
+          top: 0,
+        }}
+      >
+        {DOCUMENTS.map((d) => (
+          <button
+            key={d.key}
+            type="button"
+            onClick={() => setActive(d.key)}
+            style={{
+              textAlign: "left",
+              padding: "9px 12px",
+              borderRadius: 9,
+              cursor: "pointer",
+              fontSize: 14,
+              fontWeight: d.key === active ? 600 : 400,
+              background: d.key === active ? c.blush : "transparent",
+              border: `1.5px solid ${d.key === active ? c.ink : "transparent"}`,
+              color: c.ink,
+            }}
+          >
+            {d.title}
+            {stored[d.key] ? (
+              <span
+                style={{ color: c.accent, marginLeft: 6, fontSize: 12 }}
+                title="Modifié"
+              >
+                ●
+              </span>
+            ) : null}
+          </button>
+        ))}
+      </div>
+
+      <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+        <div
+          style={{
+            display: "flex",
+            alignItems: "flex-start",
+            gap: 16,
+            padding: "16px 20px",
+            background: c.sand,
+            border: `2px solid ${c.ink}`,
+            borderRadius: 14,
+          }}
+        >
+          <div style={{ display: "flex", flexDirection: "column", flex: 1 }}>
+            <span style={{ fontFamily: f.serif, fontSize: 20 }}>
+              {spec.title}
+            </span>
+            <span style={{ fontSize: 13, color: c.muted, textWrap: "pretty" }}>
+              {spec.description}
+            </span>
+          </div>
+          <HButton
+            onClick={reset}
+            style={{
+              flex: "none",
+              padding: "8px 14px",
+              fontSize: 13.5,
+              background: "transparent",
+              border: `1.5px solid ${line(0.4)}`,
+              borderRadius: 9,
+              cursor: "pointer",
+              color: c.muted,
+            }}
+            hover={{ borderColor: c.ink, color: c.ink }}
+          >
+            Texte d&apos;origine
+          </HButton>
+          <HButton
+            onClick={save}
+            style={{
+              flex: "none",
+              padding: "8px 18px",
+              background: c.accent,
+              color: c.card,
+              border: `2px solid ${c.ink}`,
+              borderRadius: 10,
+              boxShadow: `3px 3px 0 ${c.ink}`,
+              fontSize: 14,
+              fontWeight: 600,
+              cursor: busy ? "wait" : "pointer",
+            }}
+            hover={{ background: c.accentHover }}
+          >
+            {saved === active ? "Enregistré ✓" : "Enregistrer"}
+          </HButton>
+        </div>
+
+        <div
+          style={{
+            display: "flex",
+            flexDirection: "column",
+            gap: 18,
+            padding: "22px 24px",
+            background: c.card,
+            border: `2px solid ${c.ink}`,
+            borderRadius: 16,
+          }}
+        >
+          {spec.fields.map((fieldSpec) => (
+            <FieldEditor
+              key={fieldSpec.key}
+              spec={fieldSpec}
+              value={draft[fieldSpec.key]}
+              onChange={(next) =>
+                setDrafts((prev) => ({
+                  ...prev,
+                  [active]: { ...prev[active], [fieldSpec.key]: next },
+                }))
+              }
+            />
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}

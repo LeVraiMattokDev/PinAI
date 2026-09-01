@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { JetBrains_Mono, Newsreader, Work_Sans } from "next/font/google";
+import { getDoc } from "@/lib/cms/content";
 import "./globals.css";
 
 const workSans = Work_Sans({
@@ -24,14 +25,15 @@ const jetbrainsMono = JetBrains_Mono({
   display: "swap",
 });
 
-export const metadata: Metadata = {
-  title: {
-    default: "PinAI — L'assistant qui se souvient de vous",
-    template: "%s · PinAI",
-  },
-  description:
-    "PinAI retient ce que vous lui dites d'une conversation à l'autre : vos préférences, votre métier, vos contraintes. Vous ne réexpliquez pas votre contexte à chaque fois.",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const site = await getDoc<{ metaTitle: string; metaDescription: string }>(
+    "site"
+  );
+  return {
+    title: { default: site.metaTitle, template: "%s · PinAI" },
+    description: site.metaDescription,
+  };
+}
 
 export default function RootLayout({
   children,

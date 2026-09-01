@@ -4,36 +4,6 @@ import { useState } from "react";
 import { HLink } from "@/components/ui/interactive";
 import { c, f, line } from "@/lib/theme";
 
-const HEAD = ["", "Découverte", "Atelier", "Studio"];
-
-const ROWS = [
-  ["Messages / mois", "50", "≈ 1 500", "Illimités"],
-  ["Réflexion approfondie", "—", "Incluse", "Incluse"],
-  ["Mémoire persistante", "Oui", "Oui", "Oui"],
-  ["Lecture d'images", "—", "Oui", "Oui"],
-  ["Historique des conversations", "7 jours", "Illimité", "Illimité"],
-  ["Accès API", "—", "—", "Oui"],
-];
-
-const FAQ = [
-  {
-    q: "Que se passe-t-il quand j'atteins 100 % ?",
-    a: "L'envoi de nouveaux messages est suspendu jusqu'au renouvellement, le 1er du mois. Rien n'est facturé en plus sans que vous l'ayez demandé, et vos conversations restent accessibles.",
-  },
-  {
-    q: "Mes conversations servent-elles à entraîner un modèle ?",
-    a: "Non. Elles servent uniquement à vous répondre, et disparaissent avec votre compte si vous le supprimez.",
-  },
-  {
-    q: "Que retient exactement PinAI de moi ?",
-    a: "Des notes courtes sur ce qui reste vrai : votre langue, votre métier, vos préférences de réponse. La liste est consultable dans le panneau « Mémoire », chaque note se corrige ou se supprime, et l'ensemble se coupe d'un interrupteur.",
-  },
-  {
-    q: "Puis-je changer de forfait en cours de mois ?",
-    a: "Oui, dans les deux sens. La différence est calculée au prorata sur la période restante.",
-  },
-];
-
 /** Forfait tel que rendu par la page, dérivé de la base. */
 export type PublicPlan = {
   id: string;
@@ -49,11 +19,29 @@ export type PublicPlan = {
   highlighted: boolean;
 };
 
-export function TarifsView({ plans }: { plans: PublicPlan[] }) {
+export type TarifsContent = {
+  title: string;
+  intro: string;
+  tableTitle: string;
+  tableHead: string[];
+  tableRows: { label: string; values: string[] }[];
+  tableNote: string;
+  faqTitle: string;
+  faq: { q: string; a: string }[];
+};
+
+export function TarifsView({
+  plans,
+  content,
+}: {
+  plans: PublicPlan[];
+  content: TarifsContent;
+}) {
   const [yearly, setYearly] = useState(false);
   const hasYearly = plans.some((p) => p.priceYearly !== null);
 
-  const cells = [HEAD, ...ROWS].flatMap((row, ri) =>
+  const rows = content.tableRows.map((r) => [r.label, ...r.values]);
+  const cells = [content.tableHead, ...rows].flatMap((row, ri) =>
     row.map((v, ci) => ({
       key: `${ri}-${ci}`,
       v: v || " ",
@@ -89,7 +77,7 @@ export function TarifsView({ plans }: { plans: PublicPlan[] }) {
             letterSpacing: "-0.02em",
           }}
         >
-          Tarifs
+          {content.title}
         </h1>
         <p
           style={{
@@ -100,9 +88,7 @@ export function TarifsView({ plans }: { plans: PublicPlan[] }) {
             textWrap: "pretty",
           }}
         >
-          Le quota s&apos;exprime en pourcentage d&apos;usage mensuel, visible en
-          permanence dans l&apos;app. La mémoire est incluse partout, y compris
-          sur l&apos;offre gratuite.
+          {content.intro}
         </p>
         {hasYearly ? (
           <div
@@ -311,12 +297,12 @@ export function TarifsView({ plans }: { plans: PublicPlan[] }) {
               letterSpacing: "-0.015em",
             }}
           >
-            Ce que couvre le quota
+            {content.tableTitle}
           </h2>
           <div
             style={{
               display: "grid",
-              gridTemplateColumns: "repeat(4,1fr)",
+              gridTemplateColumns: `repeat(${Math.max(content.tableHead.length, 1)},1fr)`,
               gap: 0,
               border: `2px solid ${c.ink}`,
               borderRadius: 14,
@@ -349,9 +335,7 @@ export function TarifsView({ plans }: { plans: PublicPlan[] }) {
               maxWidth: "60ch",
             }}
           >
-            Un message en réflexion approfondie consomme environ trois fois un
-            message rapide. Le pourcentage se remet à zéro à la date
-            d&apos;anniversaire de l&apos;abonnement.
+            {content.tableNote}
           </p>
         </div>
       </section>
@@ -376,11 +360,11 @@ export function TarifsView({ plans }: { plans: PublicPlan[] }) {
               letterSpacing: "-0.015em",
             }}
           >
-            Questions fréquentes
+            {content.faqTitle}
           </h2>
-          {FAQ.map((item) => (
+          {content.faq.map((item, i) => (
             <div
-              key={item.q}
+              key={i}
               style={{
                 display: "flex",
                 flexDirection: "column",

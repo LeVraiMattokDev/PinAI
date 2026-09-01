@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { LogoMark } from "@/components/ui/Logo";
+import { getDoc } from "@/lib/cms/content";
 import { prisma } from "@/lib/prisma";
 import { SERVICE_STATES, overallLabel, overallState } from "@/lib/status";
 import { c, f, line } from "@/lib/theme";
@@ -36,7 +37,10 @@ const COLUMNS = [
 
 export async function Footer() {
   // La pastille suit l'état réel des services, réglé depuis la console.
-  const services = await prisma.service.findMany({ select: { state: true } });
+  const [services, site] = await Promise.all([
+    prisma.service.findMany({ select: { state: true } }),
+    getDoc<{ footerTagline: string; copyright: string; version: string }>("site"),
+  ]);
   const overall = overallState(services.map((s) => s.state));
 
   return (
@@ -79,8 +83,7 @@ export async function Footer() {
               maxWidth: "30ch",
             }}
           >
-            L&apos;assistant de conversation qui se souvient de vous. Fait à
-            Lausanne.
+            {site.footerTagline}
           </p>
           <Link
             href="/statut"
@@ -154,8 +157,8 @@ export async function Footer() {
           color: c.faint,
         }}
       >
-        <span>© 2026 PinAI Sàrl</span>
-        <span style={{ fontFamily: f.mono }}>v2.4.1</span>
+        <span>{site.copyright}</span>
+        <span style={{ fontFamily: f.mono }}>{site.version}</span>
       </div>
     </footer>
   );

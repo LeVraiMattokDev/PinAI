@@ -5,46 +5,6 @@ import Link from "next/link";
 import { HButton } from "@/components/ui/interactive";
 import { c, f, line } from "@/lib/theme";
 
-const SUBJECTS = [
-  {
-    key: "support",
-    label: "Aide à l'utilisation",
-    ph: "Décrivez ce que vous tentez de faire et ce qui bloque. La date et l'heure de la conversation concernée nous aident beaucoup.",
-  },
-  {
-    key: "billing",
-    label: "Facturation",
-    ph: "Numéro de facture ou adresse e-mail du compte concerné.",
-  },
-  {
-    key: "studio",
-    label: "Forfait Studio",
-    ph: "Combien de personnes dans l'équipe, et pour quel usage ?",
-  },
-  { key: "press", label: "Presse", ph: "Votre média, votre sujet et votre échéance." },
-];
-
-const CARDS = [
-  {
-    title: "Un incident en cours ?",
-    body: "L'état des services est publié en temps réel, incidents passés compris.",
-    cta: "Voir la page de statut →",
-    href: "/statut",
-  },
-  {
-    title: "Question fréquente",
-    body: "Quota, résiliation, confidentialité : la réponse est peut-être déjà en ligne.",
-    cta: "Lire la FAQ →",
-    href: "/tarifs",
-  },
-  {
-    title: "Équipes et écoles",
-    body: "Tarif réduit pour les associations et les établissements scolaires, sur demande.",
-    cta: "Voir le forfait Studio →",
-    href: "/tarifs",
-  },
-];
-
 const labelStyle = {
   fontSize: 13,
   fontWeight: 600,
@@ -61,11 +21,20 @@ const fieldStyle = {
   outline: "none",
 } as const;
 
-export function ContactView() {
-  const [subject, setSubject] = useState("support");
+export type ContactContent = {
+  title: string;
+  intro: string;
+  email: string;
+  subjects: { label: string; ph: string }[];
+  cards: { title: string; body: string; cta: string; href: string }[];
+  address: string[];
+};
+
+export function ContactView({ content }: { content: ContactContent }) {
+  const [subject, setSubject] = useState(0);
   const [sent, setSent] = useState(false);
 
-  const current = SUBJECTS.find((s) => s.key === subject) ?? SUBJECTS[0];
+  const current = content.subjects[subject] ?? content.subjects[0];
 
   // Le formulaire n'est pas encore relié à un backend : on rejoue le retour
   // visuel de la maquette.
@@ -106,7 +75,7 @@ export function ContactView() {
                 letterSpacing: "-0.02em",
               }}
             >
-              Écrivez-nous
+              {content.title}
             </h1>
             <p
               style={{
@@ -117,8 +86,7 @@ export function ContactView() {
                 textWrap: "pretty",
               }}
             >
-              Deux personnes lisent cette boîte. Réponse sous un jour ouvré en
-              moyenne, deux au plus fort de la semaine.
+              {content.intro}
             </p>
           </div>
 
@@ -137,19 +105,19 @@ export function ContactView() {
             <div style={{ display: "flex", flexDirection: "column", gap: 7 }}>
               <span style={labelStyle}>Sujet</span>
               <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-                {SUBJECTS.map((s) => (
+                {content.subjects.map((s, i) => (
                   <button
-                    key={s.key}
+                    key={i}
                     type="button"
-                    onClick={() => setSubject(s.key)}
+                    onClick={() => setSubject(i)}
                     style={{
                       padding: "7px 14px",
                       fontSize: 13.5,
-                      fontWeight: s.key === subject ? 600 : 400,
+                      fontWeight: i === subject ? 600 : 400,
                       border: `1.5px solid ${c.ink}`,
                       borderRadius: 99,
                       cursor: "pointer",
-                      background: s.key === subject ? c.blush : "transparent",
+                      background: i === subject ? c.blush : "transparent",
                       color: c.ink,
                     }}
                   >
@@ -196,7 +164,7 @@ export function ContactView() {
               <textarea
                 id="contact-message"
                 rows={7}
-                placeholder={current.ph}
+                placeholder={current?.ph ?? ""}
                 style={{
                   ...fieldStyle,
                   padding: "12px 13px",
@@ -232,8 +200,11 @@ export function ContactView() {
               </HButton>
               <span style={{ fontSize: 13.5, color: c.faint }}>
                 Ou directement :{" "}
-                <a href="mailto:bonjour@pinai.ch" style={{ color: c.accent }}>
-                  bonjour@pinai.ch
+                <a
+                  href={`mailto:${content.email}`}
+                  style={{ color: c.accent }}
+                >
+                  {content.email}
                 </a>
               </span>
             </div>
@@ -241,9 +212,9 @@ export function ContactView() {
         </div>
 
         <aside style={{ display: "flex", flexDirection: "column", gap: 16 }}>
-          {CARDS.map((card) => (
+          {content.cards.map((card, i) => (
             <div
-              key={card.title}
+              key={i}
               style={{
                 display: "flex",
                 flexDirection: "column",
@@ -296,9 +267,9 @@ export function ContactView() {
             <span style={{ fontFamily: f.serif, fontSize: 20, color: c.ink }}>
               Adresse
             </span>
-            <span>PinAI Sàrl</span>
-            <span>Avenue de la Gare 12</span>
-            <span>1003 Lausanne, Suisse</span>
+            {content.address.map((l) => (
+              <span key={l}>{l}</span>
+            ))}
           </div>
         </aside>
       </section>

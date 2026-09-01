@@ -2,27 +2,30 @@ import Link from "next/link";
 import { SiteShell } from "@/components/site/SiteShell";
 import { HLink } from "@/components/ui/interactive";
 import { Hatch } from "@/components/ui/Placeholder";
+import { getDoc } from "@/lib/cms/content";
 import { c, f } from "@/lib/theme";
 
-const FEATURES = [
-  {
-    n: "01",
-    title: "Une mémoire qui tient",
-    body: "PinAI retient vos préférences, votre métier, vos contraintes. Vous ne réexpliquez pas votre contexte à chaque nouvelle conversation.",
-  },
-  {
-    n: "02",
-    title: "Deux vitesses",
-    body: "Une réponse immédiate par défaut. La réflexion approfondie prend quelques secondes de plus quand la question le mérite.",
-  },
-  {
-    n: "03",
-    title: "Images et code",
-    body: "Joignez une capture, il la lit et en parle. Les réponses techniques arrivent en blocs de code prêts à copier.",
-  },
-];
+export const dynamic = "force-dynamic";
 
-export default function LandingPage() {
+type Landing = {
+  badge: string;
+  title: string;
+  subtitle: string;
+  ctaPrimary: string;
+  ctaSecondary: string;
+  note: string;
+  captionLabel: string;
+  featuresTitle: string;
+  features: { n: string; title: string; body: string }[];
+  featuresLink: string;
+  closingTitle: string;
+  closingBody: string;
+  closingCta: string;
+};
+
+export default async function LandingPage() {
+  const d = await getDoc<Landing>("landing");
+
   return (
     <SiteShell active="">
       <section
@@ -47,7 +50,7 @@ export default function LandingPage() {
             borderRadius: 99,
           }}
         >
-          Assistant de conversation, avec mémoire
+          {d.badge}
         </span>
         <h1
           style={{
@@ -61,7 +64,7 @@ export default function LandingPage() {
             textWrap: "balance",
           }}
         >
-          L&apos;assistant qui se souvient de vous
+          {d.title}
         </h1>
         <p
           style={{
@@ -72,10 +75,7 @@ export default function LandingPage() {
             textWrap: "pretty",
           }}
         >
-          PinAI retient ce que vous lui dites d&apos;une conversation à
-          l&apos;autre, et s&apos;en sert pour mieux vous répondre. Vous gardez
-          la main : la liste de ce qu&apos;il retient est consultable, et
-          modifiable, à tout moment.
+          {d.subtitle}
         </p>
         <div style={{ display: "flex", gap: 12, marginTop: 6 }}>
           <HLink
@@ -91,7 +91,7 @@ export default function LandingPage() {
             }}
             hover={{ background: c.accentHover, color: c.card }}
           >
-            Commencer gratuitement
+            {d.ctaPrimary}
           </HLink>
           <HLink
             href="#produit"
@@ -104,11 +104,11 @@ export default function LandingPage() {
             }}
             hover={{ background: c.blush }}
           >
-            Voir une démo
+            {d.ctaSecondary}
           </HLink>
         </div>
         <span style={{ fontSize: 13, color: c.faint, fontFamily: f.mono }}>
-          Sans carte bancaire · 50 messages offerts
+          {d.note}
         </span>
       </section>
 
@@ -117,7 +117,7 @@ export default function LandingPage() {
         style={{ maxWidth: 1120, margin: "0 auto", padding: "0 40px 84px" }}
       >
         <Hatch
-          label="capture — une conversation avec PinAI"
+          label={d.captionLabel}
           height={440}
           step={11}
           radius={18}
@@ -153,18 +153,21 @@ export default function LandingPage() {
               maxWidth: "20ch",
             }}
           >
-            Trois choses que PinAI fait bien
+            {d.featuresTitle}
           </h2>
           <div
             style={{
               display: "grid",
-              gridTemplateColumns: "repeat(3,1fr)",
+              gridTemplateColumns: `repeat(${Math.min(
+                Math.max(d.features.length, 1),
+                3
+              )},1fr)`,
               gap: 22,
             }}
           >
-            {FEATURES.map((feat) => (
+            {d.features.map((feat, i) => (
               <div
-                key={feat.n}
+                key={i}
                 style={{
                   display: "flex",
                   flexDirection: "column",
@@ -224,7 +227,7 @@ export default function LandingPage() {
               paddingBottom: 2,
             }}
           >
-            Voir le produit en détail →
+            {d.featuresLink}
           </Link>
         </div>
       </section>
@@ -253,11 +256,10 @@ export default function LandingPage() {
               textWrap: "balance",
             }}
           >
-            Arrêtez de vous répéter
+            {d.closingTitle}
           </h2>
           <p style={{ margin: 0, color: c.muted, maxWidth: "50ch" }}>
-            Posez une question, dites-lui deux mots sur vous. À la conversation
-            suivante, il s&apos;en souviendra.
+            {d.closingBody}
           </p>
           <HLink
             href="/connexion?mode=signup"
@@ -273,7 +275,7 @@ export default function LandingPage() {
             }}
             hover={{ background: c.accentHover, color: c.card }}
           >
-            Essayer gratuitement
+            {d.closingCta}
           </HLink>
         </div>
       </section>

@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { signOut } from "next-auth/react";
+import { ContentPanel } from "@/components/admin/ContentPanel";
 import { PlansPanel } from "@/components/admin/PlansPanel";
 import { StatusPanel } from "@/components/admin/StatusPanel";
 import { UsersPanel } from "@/components/admin/UsersPanel";
@@ -42,6 +43,7 @@ type Props = {
   users: AdminUser[];
   services: AdminService[];
   incidents: AdminIncident[];
+  content: Record<string, Record<string, unknown> | undefined>;
   currentAdminId: string;
 };
 
@@ -69,6 +71,12 @@ const NAV = [
     label: "Statut",
     title: "État des services",
     sub: "Ce que voit la page de statut, incidents compris",
+  },
+  {
+    key: "content",
+    label: "Contenu",
+    title: "Contenu du site",
+    sub: "Les textes des pages publiques, et les prompts du modèle",
   },
 ] as const;
 
@@ -661,6 +669,10 @@ export function AdminView(props: Props) {
               incidents={props.incidents}
               onError={setError}
             />
+          ) : null}
+
+          {page === "content" ? (
+            <ContentPanel stored={props.content} onError={setError} />
           ) : null}
         </div>
       </main>

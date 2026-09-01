@@ -1,8 +1,12 @@
 import type { Metadata } from "next";
 import { SiteShell } from "@/components/site/SiteShell";
 import { formatPrice } from "@/lib/format";
+import { getDoc } from "@/lib/cms/content";
 import { prisma } from "@/lib/prisma";
-import { TarifsView } from "@/components/views/TarifsView";
+import {
+  TarifsView,
+  type TarifsContent,
+} from "@/components/views/TarifsView";
 
 export const metadata: Metadata = { title: "Tarifs" };
 
@@ -10,6 +14,7 @@ export const metadata: Metadata = { title: "Tarifs" };
 export const dynamic = "force-dynamic";
 
 export default async function TarifsPage() {
+  const content = await getDoc<TarifsContent>("tarifs");
   const plans = await prisma.plan.findMany({
     where: { isPublic: true },
     orderBy: [{ position: "asc" }, { createdAt: "asc" }],
@@ -18,6 +23,7 @@ export default async function TarifsPage() {
   return (
     <SiteShell active="tarifs">
       <TarifsView
+        content={content}
         plans={plans.map((p) => ({
           id: p.id,
           slug: p.slug,

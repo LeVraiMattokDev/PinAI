@@ -2,16 +2,15 @@ import { z } from "zod";
 import { currentUserId } from "@/lib/auth";
 import { extractMemories, memoriesForPrompt } from "@/lib/memory";
 import {
-  DEFAULT_MODEL,
-  UTILITY_MODEL,
   type ChatMessage,
   type ContentPart,
   complete,
   streamChat,
 } from "@/lib/openrouter";
 import { prisma } from "@/lib/prisma";
-import { DEEP_THINK_PROMPT, TITLE_PROMPT, buildSystemPrompt } from "@/lib/prompt";
+import { TITLE_PROMPT, buildSystemPrompt } from "@/lib/prompt";
 import { quotaFor, recordUsage } from "@/lib/usage";
+import { modelSettings } from "@/lib/cms/model";
 
 /** Nombre de messages d'historique renvoyés au modèle. */
 const HISTORY_LIMIT = 40;
@@ -109,13 +108,20 @@ export async function POST(request: Request) {
   });
   history.reverse();
 
-  const memories = await memoriesForPrompt(userId);
-  const system = buildSystemPrompt(memories);
+  const [memories, model] = await Promise.all([
+    memoriesForPrompt(userId),
+    modelSettings(),
+  ]);
+  const system = buildSystemPrompt(
+    memories,
+    model.identity,
+    model.memoryInstructions
+  );
 
   const messages: ChatMessage[] = [
     { role: "system", content: system },
     ...(deepThink
-      ? [{ role: "system" as const, content: DEEP_THINK_PROMPT }]
+      ? [{ role: "system" as const, content: model.deepThink }]
       : []),
     ...history.map(toChatMessage),
   ];
@@ -137,11 +143,13 @@ export async function POST(request: Request) {
 
         for await (const chunk of streamChat({
           messages,
+          model: model.chatModel,
+          temperature: model.temperature,
           reasoning: deepThink,
           signal: request.signal,
         })) {
           if (chunk.type === "usage") {
-            await recordUsage(userId, "CHAT", DEFAULT_MODEL, chunk.usage);
+            await recordUsage(userId, "CHAT", model.chatModel, chunk.usage);
             continue; // le décompte ne descend pas jusqu'au navigateur
           }
           if (chunk.type === "reasoning") {
@@ -172,7 +180,7 @@ export async function POST(request: Request) {
         // Titrage et mémoire : après la réponse, jamais bloquants pour elle.
         let title: string | null = null;
         if (needsTitle) {
-          title = await autoTitle(userId, content);
+          title = await autoTitle(userId, content, model.utilityModel);
           if (title) {
             await prisma.conversation.update({
               where: { id: conversationId },
@@ -230,11 +238,12 @@ export async function POST(request: Request) {
 /** Titre court dérivé du premier message. */
 async function autoTitle(
   userId: string,
-  firstMessage: string
+  firstMessage: string,
+  utilityModel: string
 ): Promise<string | null> {
   try {
     const { text: raw, usage } = await complete({
-      model: UTILITY_MODEL,
+      model: utilityModel,
       temperature: 0.3,
       maxTokens: 30,
       messages: [
@@ -242,7 +251,7 @@ async function autoTitle(
         { role: "user", content: firstMessage.slice(0, 1000) },
       ],
     });
-    await recordUsage(userId, "TITLE", UTILITY_MODEL, usage);
+    await recordUsage(userId, "TITLE", utilityModel, usage);
     const title = raw.trim().replace(/^["'«»\s]+|["'«»\s.]+$/g, "");
     return title ? title.slice(0, 120) : null;
   } catch (error) {

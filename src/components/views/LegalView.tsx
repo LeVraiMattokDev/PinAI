@@ -3,13 +3,37 @@
 import { useState } from "react";
 import Link from "next/link";
 import { c, f, line } from "@/lib/theme";
-import { DOCS, DOC_KEYS } from "@/lib/legal";
 
-export function LegalView({ initialDoc = "privacy" }: { initialDoc?: string }) {
+
+export type LegalContent = {
+  docs: {
+    key: string;
+    label: string;
+    title: string;
+    updated: string;
+    sections: { h: string; paras: string[]; list: string[] }[];
+  }[];
+};
+
+export function LegalView({
+  docs,
+  initialDoc = "privacy",
+}: {
+  docs: LegalContent["docs"];
+  initialDoc?: string;
+}) {
   const [doc, setDoc] = useState(
-    DOC_KEYS.includes(initialDoc) ? initialDoc : "privacy"
+    docs.some((x) => x.key === initialDoc) ? initialDoc : (docs[0]?.key ?? "")
   );
-  const d = DOCS[doc];
+  const d = docs.find((x) => x.key === doc) ?? docs[0];
+
+  if (!d) {
+    return (
+      <section style={{ maxWidth: 1060, margin: "0 auto", padding: "56px 40px" }}>
+        <p style={{ margin: 0, color: c.faint }}>Aucun document publié.</p>
+      </section>
+    );
+  }
 
   return (
     <>
@@ -44,23 +68,23 @@ export function LegalView({ initialDoc = "privacy" }: { initialDoc?: string }) {
         <div
           style={{ display: "flex", gap: 9, flexWrap: "wrap", marginTop: 6 }}
         >
-          {DOC_KEYS.map((k) => (
+          {docs.map((x) => (
             <button
-              key={k}
+              key={x.key}
               type="button"
-              onClick={() => setDoc(k)}
+              onClick={() => setDoc(x.key)}
               style={{
                 padding: "8px 16px",
                 fontSize: 14,
-                fontWeight: k === doc ? 600 : 400,
+                fontWeight: x.key === doc ? 600 : 400,
                 border: `1.5px solid ${c.ink}`,
                 borderRadius: 10,
                 cursor: "pointer",
-                background: k === doc ? c.blush : c.card,
+                background: x.key === doc ? c.blush : c.card,
                 color: c.ink,
               }}
             >
-              {DOCS[k].label}
+              {x.label}
             </button>
           ))}
         </div>
@@ -115,7 +139,7 @@ export function LegalView({ initialDoc = "privacy" }: { initialDoc?: string }) {
                   {p}
                 </p>
               ))}
-              {s.list ? (
+              {s.list && s.list.length > 0 ? (
                 <div
                   style={{
                     display: "flex",

@@ -1,9 +1,36 @@
 import type { Metadata } from "next";
 import { SiteShell } from "@/components/site/SiteShell";
 import { Hatch } from "@/components/ui/Placeholder";
+import { getDoc } from "@/lib/cms/content";
 import { c, f, line } from "@/lib/theme";
 
 export const metadata: Metadata = { title: "Mises à jour" };
+
+export const dynamic = "force-dynamic";
+
+type Changelog = {
+  title: string;
+  intro: string;
+  releases: {
+    version: string;
+    date: string;
+    title: string;
+    intro: string;
+    media: string;
+    /** « ÉTIQUETTE : texte ». Sans étiquette reconnue, la ligne passe en AMÉLIORÉ. */
+    items: string[];
+  }[];
+};
+
+/** Sépare « NOUVEAU : texte » en étiquette et texte. */
+function splitItem(raw: string): { kind: string; text: string } {
+  const at = raw.indexOf(":");
+  if (at > 0) {
+    const kind = raw.slice(0, at).trim().toUpperCase();
+    if (kind in KINDS) return { kind, text: raw.slice(at + 1).trim() };
+  }
+  return { kind: "AMÉLIORÉ", text: raw.trim() };
+}
 
 const KINDS: Record<string, { bg: string; fg: string }> = {
   NOUVEAU: { bg: c.accent, fg: c.card },
@@ -11,90 +38,9 @@ const KINDS: Record<string, { bg: string; fg: string }> = {
   CORRIGÉ: { bg: c.clay, fg: c.ink },
 };
 
-type Release = {
-  version: string;
-  date: string;
-  title: string;
-  intro: string;
-  media: string | null;
-  items: [keyof typeof KINDS | string, string][];
-};
-
-const RELEASES: Release[] = [
-  {
-    version: "v2.4.1",
-    date: "26 août 2026",
-    title: "Quota en pourcentage",
-    intro:
-      "Le compteur de messages a été remplacé par un pourcentage d'usage mensuel, plus lisible d'un coup d'œil dans la barre latérale.",
-    media: "aperçu — barre de quota dans la sidebar",
-    items: [
-      [
-        "AMÉLIORÉ",
-        "Le quota s'affiche désormais en % et non plus en nombre de messages.",
-      ],
-      [
-        "AMÉLIORÉ",
-        "Alerte à 80 % et à 95 %, désactivable dans les paramètres.",
-      ],
-      [
-        "CORRIGÉ",
-        "Le quota ne se remettait pas à zéro pour les abonnements annuels souscrits un 31.",
-      ],
-    ],
-  },
-  {
-    version: "v2.4.0",
-    date: "12 août 2026",
-    title: "Réflexion approfondie",
-    intro:
-      "Un second mode de réponse qui reprend la question dans son ensemble avant d'écrire. Plus lent de quelques secondes, nettement plus utile sur les demandes ambiguës.",
-    media: "aperçu — bascule dans la zone de saisie",
-    items: [
-      ["NOUVEAU", "Bascule « réflexion approfondie » dans la zone de saisie."],
-      ["NOUVEAU", "Le raisonnement est affiché au-dessus de la réponse, repliable."],
-      [
-        "AMÉLIORÉ",
-        "Le raisonnement s'affiche au fil de l'écriture, sans attendre la fin.",
-      ],
-    ],
-  },
-  {
-    version: "v2.3.2",
-    date: "29 juillet 2026",
-    title: "Blocs de code",
-    intro:
-      "Les réponses techniques sont désormais formatées avec coloration syntaxique, et chaque bloc se copie en un clic.",
-    media: null,
-    items: [
-      ["NOUVEAU", "Bouton « Copier » sur chaque bloc de code."],
-      [
-        "AMÉLIORÉ",
-        "Coloration syntaxique pour JavaScript, Python, JSON et SQL.",
-      ],
-      ["CORRIGÉ", "Le bouton copier renvoyait parfois le bloc précédent."],
-    ],
-  },
-  {
-    version: "v2.3.0",
-    date: "8 juillet 2026",
-    title: "Images dans le fil",
-    intro:
-      "Vous pouvez joindre jusqu'à quatre images à un message, et PinAI les lit pour en parler avec vous.",
-    media: null,
-    items: [
-      [
-        "NOUVEAU",
-        "Upload d'images par glisser-déposer ou par le bouton dédié.",
-      ],
-      ["AMÉLIORÉ", "Les images générées s'affichent en pleine largeur dans le fil."],
-      ["CORRIGÉ", "Les fichiers HEIC étaient refusés sans message d'erreur."],
-    ],
-  },
-];
-
-export default function ChangelogPage() {
-  const index = RELEASES.map(
+export default async function ChangelogPage() {
+  const d = await getDoc<Changelog>("changelog");
+  const index = d.releases.map(
     (r) => `${r.version} · ${r.date.slice(0, r.date.lastIndexOf(" "))}`
   );
 
@@ -123,7 +69,7 @@ export default function ChangelogPage() {
             letterSpacing: "-0.02em",
           }}
         >
-          Ce qui a changé
+          {d.title}
         </h1>
         <p
           style={{
@@ -134,8 +80,7 @@ export default function ChangelogPage() {
             textWrap: "pretty",
           }}
         >
-          Une livraison toutes les deux semaines environ. Les corrections
-          mineures ne sont pas listées.
+          {d.intro}
         </p>
       </section>
 
@@ -209,7 +154,7 @@ export default function ChangelogPage() {
             minWidth: 0,
           }}
         >
-          {RELEASES.map((r) => (
+          {d.releases.map((r) => (
             <div
               key={r.version}
               style={{
@@ -278,7 +223,7 @@ export default function ChangelogPage() {
                   borderTop: `1.5px solid ${line(0.2)}`,
                 }}
               >
-                {r.items.map(([kind, text]) => (
+                {r.items.map(splitItem).map(({ kind, text }) => (
                   <div
                     key={text}
                     style={{
