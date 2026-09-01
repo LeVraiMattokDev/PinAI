@@ -265,7 +265,7 @@ function PlanForm({
           }
           rows={5}
           placeholder={
-            "Environ 1 500 messages par mois\nRéflexion approfondie incluse"
+            "Usage quotidien confortable\nRéflexion approfondie incluse"
           }
           style={{ ...field, lineHeight: 1.6, resize: "vertical" }}
         />

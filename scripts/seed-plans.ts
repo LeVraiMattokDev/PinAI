@@ -32,7 +32,7 @@ const PLANS = [
     perLabelYearly: null,
     tokenQuota: 250_000,
     features: [
-      "50 messages par mois",
+      "De quoi essayer sans se presser",
       "Mémoire persistante incluse",
       "Historique sur 7 jours",
     ],
@@ -50,7 +50,7 @@ const PLANS = [
     perLabelYearly: "/ mois, à l'année",
     tokenQuota: 8_000_000,
     features: [
-      "Environ 1 500 messages par mois",
+      "Usage quotidien confortable",
       "Réflexion approfondie incluse",
       "Lecture d'images",
       "Historique illimité",
@@ -69,7 +69,7 @@ const PLANS = [
     perLabelYearly: "/ mois / siège, à l'année",
     tokenQuota: 0,
     features: [
-      "Messages illimités",
+      "Usage sans limite",
       "Espaces partagés",
       "Accès API",
       "Support sous 24 h",

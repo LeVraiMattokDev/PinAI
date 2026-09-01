@@ -148,7 +148,7 @@ export function ConnexionView({
             </h1>
             <p style={{ margin: 0, fontSize: 15.5, color: c.muted }}>
               {signup
-                ? "50 messages offerts, sans carte bancaire."
+                ? "Gratuit pour commencer, sans carte bancaire."
                 : "Connectez-vous pour retrouver vos conversations."}
             </p>
           </div>

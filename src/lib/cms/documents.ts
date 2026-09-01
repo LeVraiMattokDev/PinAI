@@ -49,7 +49,7 @@ const landing: DocSpec = {
       "PinAI retient ce que vous lui dites d'une conversation à l'autre, et s'en sert pour mieux vous répondre. Vous gardez la main : la liste de ce qu'il retient est consultable, et modifiable, à tout moment.",
     ctaPrimary: "Commencer gratuitement",
     ctaSecondary: "Voir une démo",
-    note: "Sans carte bancaire · 50 messages offerts",
+    note: "Sans carte bancaire · Sans engagement",
     captionLabel: "capture — une conversation avec PinAI",
     featuresTitle: "Trois choses que PinAI fait bien",
     features: [
@@ -161,7 +161,7 @@ const produit: DocSpec = {
       {
         n: "01",
         title: "Créez un compte",
-        body: "Une adresse et un mot de passe. Pas de carte bancaire, et les cinquante premiers messages sont offerts.",
+        body: "Une adresse et un mot de passe. Pas de carte bancaire : le forfait Découverte est gratuit, et la mémoire y est déjà incluse.",
       },
       {
         n: "02",
@@ -229,7 +229,10 @@ const tarifs: DocSpec = {
     tableTitle: "Ce que couvre le quota",
     tableHead: ["", "Découverte", "Atelier", "Studio"],
     tableRows: [
-      { label: "Messages / mois", values: ["50", "≈ 1 500", "Illimités"] },
+      {
+        label: "Volume d'usage mensuel",
+        values: ["Pour essayer", "Usage quotidien", "Sans limite"],
+      },
       { label: "Réflexion approfondie", values: ["—", "Incluse", "Incluse"] },
       { label: "Mémoire persistante", values: ["Oui", "Oui", "Oui"] },
       { label: "Lecture d'images", values: ["—", "Oui", "Oui"] },
@@ -240,7 +243,7 @@ const tarifs: DocSpec = {
       { label: "Accès API", values: ["—", "—", "Oui"] },
     ],
     tableNote:
-      "Un message en réflexion approfondie consomme plus qu'un message ordinaire. Le pourcentage se remet à zéro le 1er du mois.",
+      "Une réponse longue, une image jointe ou la réflexion approfondie pèsent plus lourd qu'une question courte. Le pourcentage se remet à zéro le 1er du mois.",
     faqTitle: "Questions fréquentes",
     faq: [
       {
@@ -284,8 +287,8 @@ const site: DocSpec = {
     metaDescription:
       "PinAI retient ce que vous lui dites d'une conversation à l'autre : vos préférences, votre métier, vos contraintes. Vous ne réexpliquez pas votre contexte à chaque fois.",
     footerTagline:
-      "L'assistant de conversation qui se souvient de vous. Fait à Lausanne.",
-    copyright: "© 2026 PinAI Sàrl",
+      "L'assistant de conversation qui se souvient de vous. Fait en Suisse.",
+    copyright: "© 2026 PinAI by PinStudio",
     version: "v2.4.1",
   },
 };
@@ -331,7 +334,7 @@ const contact: DocSpec = {
     title: "Écrivez-nous",
     intro:
       "Deux personnes lisent cette boîte. Réponse sous un jour ouvré en moyenne, deux au plus fort de la semaine.",
-    email: "bonjour@pinai.ch",
+    email: "bonjour@pinstudio.ch",
     subjects: [
       {
         label: "Aide à l'utilisation",
@@ -367,7 +370,11 @@ const contact: DocSpec = {
         href: "/tarifs",
       },
     ],
-    address: ["PinAI Sàrl", "Avenue de la Gare 12", "1003 Lausanne, Suisse"],
+    address: [
+      "PinAI by PinStudio",
+      "[À COMPLÉTER : adresse de l'association]",
+      "Suisse",
+    ],
   },
 };
 
