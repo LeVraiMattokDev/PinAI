@@ -1,3 +1,5 @@
+import { revalidateTag } from "next/cache";
+import { TAGS } from "@/lib/cache";
 import { requireAdmin } from "@/lib/admin";
 import { docSpec } from "@/lib/cms/documents";
 import { prisma } from "@/lib/prisma";
@@ -25,6 +27,9 @@ export async function PUT(request: Request, { params }: Params) {
     update: { data },
   });
 
+  // L\'éditeur doit voir sa modification tout de suite : pas de contenu
+  // périmé servi en attendant.
+  revalidateTag(TAGS.cms, { expire: 0 });
   return Response.json({ ok: true });
 }
 
@@ -35,5 +40,8 @@ export async function DELETE(_request: Request, { params }: Params) {
 
   const { key } = await params;
   await prisma.siteDocument.deleteMany({ where: { key } });
+  // L\'éditeur doit voir sa modification tout de suite : pas de contenu
+  // périmé servi en attendant.
+  revalidateTag(TAGS.cms, { expire: 0 });
   return Response.json({ ok: true });
 }

@@ -1,3 +1,5 @@
+import { revalidateTag } from "next/cache";
+import { TAGS } from "@/lib/cache";
 import { z } from "zod";
 import { requireAdmin } from "@/lib/admin";
 import { prisma } from "@/lib/prisma";
@@ -42,6 +44,9 @@ export async function PATCH(request: Request, { params }: Params) {
   if (updated.count === 0) {
     return Response.json({ error: "Incident introuvable." }, { status: 404 });
   }
+  // L\'éditeur doit voir sa modification tout de suite : pas de contenu
+  // périmé servi en attendant.
+  revalidateTag(TAGS.status, { expire: 0 });
   return Response.json({ ok: true });
 }
 
@@ -54,6 +59,9 @@ export async function DELETE(_request: Request, { params }: Params) {
   if (deleted.count === 0) {
     return Response.json({ error: "Incident introuvable." }, { status: 404 });
   }
+  // L\'éditeur doit voir sa modification tout de suite : pas de contenu
+  // périmé servi en attendant.
+  revalidateTag(TAGS.status, { expire: 0 });
   return Response.json({ ok: true });
 }
 
@@ -81,5 +89,8 @@ export async function POST(request: Request, { params }: Params) {
   const update = await prisma.incidentUpdate.create({
     data: { incidentId: id, body: parsed.data.body },
   });
+  // L\'éditeur doit voir sa modification tout de suite : pas de contenu
+  // périmé servi en attendant.
+  revalidateTag(TAGS.status, { expire: 0 });
   return Response.json({ update }, { status: 201 });
 }

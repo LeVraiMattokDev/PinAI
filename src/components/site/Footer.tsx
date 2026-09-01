@@ -19,6 +19,7 @@ const COLUMNS = [
     title: "Ressources",
     links: [
       { label: "Blog", href: "/blog" },
+      { label: "Flux RSS", href: "/blog/rss.xml" },
       { label: "Statut des services", href: "/statut" },
       { label: "Contact", href: "/contact" },
       { label: "Se connecter", href: "/connexion" },

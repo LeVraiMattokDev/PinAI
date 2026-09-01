@@ -1,0 +1,89 @@
+import { currentUserId } from "@/lib/auth";
+import { prisma } from "@/lib/prisma";
+import { rateLimit, tooManyRequests } from "@/lib/ratelimit";
+
+/**
+ * Export des données personnelles, en JSON, téléchargé directement.
+ *
+ * Les images jointes sont incluses telles qu'elles sont stockées : c'est ce
+ * que nous détenons, donc c'est ce que l'export doit contenir.
+ */
+export async function GET() {
+  const userId = await currentUserId();
+  if (!userId) return Response.json({ error: "Non connecté." }, { status: 401 });
+
+  // Un export peut être volumineux : trois par heure suffisent.
+  const verdict = rateLimit(`export:${userId}`, 3, 60 * 60 * 1000);
+  if (!verdict.ok) {
+    return tooManyRequests(
+      verdict,
+      "Vous avez déjà demandé plusieurs exports récemment."
+    );
+  }
+
+  const user = await prisma.user.findUnique({
+    where: { id: userId },
+    select: {
+      id: true,
+      name: true,
+      email: true,
+      createdAt: true,
+      plan: { select: { name: true, slug: true } },
+      memories: {
+        orderBy: { createdAt: "asc" },
+        select: {
+          key: true,
+          content: true,
+          source: true,
+          createdAt: true,
+          updatedAt: true,
+        },
+      },
+      conversations: {
+        orderBy: { createdAt: "asc" },
+        select: {
+          title: true,
+          createdAt: true,
+          updatedAt: true,
+          messages: {
+            orderBy: { createdAt: "asc" },
+            select: {
+              role: true,
+              content: true,
+              images: true,
+              reasoning: true,
+              deepThink: true,
+              createdAt: true,
+            },
+          },
+        },
+      },
+    },
+  });
+
+  if (!user) {
+    return Response.json({ error: "Compte introuvable." }, { status: 404 });
+  }
+
+  const payload = {
+    exportedAt: new Date().toISOString(),
+    service: "PinAI — ai.pinstudio.ch",
+    account: {
+      name: user.name,
+      email: user.email,
+      createdAt: user.createdAt,
+      plan: user.plan?.name ?? null,
+    },
+    memories: user.memories,
+    conversations: user.conversations,
+  };
+
+  const stamp = new Date().toISOString().slice(0, 10);
+  return new Response(JSON.stringify(payload, null, 2), {
+    headers: {
+      "Content-Type": "application/json; charset=utf-8",
+      "Content-Disposition": `attachment; filename="pinai-donnees-${stamp}.json"`,
+      "Cache-Control": "no-store",
+    },
+  });
+}

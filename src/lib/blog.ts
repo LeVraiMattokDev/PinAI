@@ -1,5 +1,7 @@
 import "server-only";
 
+import { unstable_cache } from "next/cache";
+import { TAGS } from "@/lib/cache";
 import { prisma } from "@/lib/prisma";
 
 /** Bloc de contenu d'un article, tel que stocké en JSON. */
@@ -26,35 +28,51 @@ const dayFormat = new Intl.DateTimeFormat("fr-CH", {
   year: "numeric",
 });
 
+/**
+ * Les lectures passent par `unstable_cache`, qui sérialise en JSON : au
+ * deuxième appel, une date revient sous forme de chaîne. Tout ce qui manipule
+ * une date issue du cache doit donc la reconstruire.
+ */
+export type MaybeDate = Date | string | null;
+
+export function toDate(value: MaybeDate): Date | null {
+  if (!value) return null;
+  const d = value instanceof Date ? value : new Date(value);
+  return Number.isNaN(d.getTime()) ? null : d;
+}
+
 /** Ligne de métadonnées affichée sous un titre d'article. */
 export function metaLine(post: {
-  publishedAt: Date | null;
+  publishedAt: MaybeDate;
   author: string;
   readingTime: string | null;
 }) {
-  return [
-    post.publishedAt ? dayFormat.format(post.publishedAt) : "Brouillon",
-    post.author,
-    post.readingTime,
-  ]
+  return [formatDate(post.publishedAt), post.author, post.readingTime]
     .filter(Boolean)
     .join(" · ");
 }
 
-export function formatDate(date: Date | null) {
-  return date ? dayFormat.format(date) : "Brouillon";
+export function formatDate(date: MaybeDate) {
+  const d = toDate(date);
+  return d ? dayFormat.format(d) : "Brouillon";
 }
 
 /** Articles publiés, l'article à la une en tête. */
-export async function publishedPosts() {
-  return prisma.blogPost.findMany({
-    where: { isPublic: true, publishedAt: { not: null } },
-    orderBy: [{ featured: "desc" }, { publishedAt: "desc" }],
-  });
-}
+export const publishedPosts = unstable_cache(
+  async () =>
+    prisma.blogPost.findMany({
+      where: { isPublic: true, publishedAt: { not: null } },
+      orderBy: [{ featured: "desc" }, { publishedAt: "desc" }],
+    }),
+  ["blog-published"],
+  { tags: [TAGS.blog] }
+);
 
-export async function postBySlug(slug: string) {
-  return prisma.blogPost.findFirst({
-    where: { slug, isPublic: true, publishedAt: { not: null } },
-  });
-}
+export const postBySlug = unstable_cache(
+  async (slug: string) =>
+    prisma.blogPost.findFirst({
+      where: { slug, isPublic: true, publishedAt: { not: null } },
+    }),
+  ["blog-post"],
+  { tags: [TAGS.blog] }
+);

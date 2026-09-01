@@ -218,20 +218,6 @@ export function LegalView({
               {s.h}
             </a>
           ))}
-          <a
-            href="#"
-            style={{
-              marginTop: 10,
-              padding: "8px 12px",
-              fontSize: 13,
-              textAlign: "center",
-              background: c.card,
-              border: `1.5px solid ${c.ink}`,
-              borderRadius: 9,
-            }}
-          >
-            Télécharger en PDF
-          </a>
         </aside>
       </section>
     </>

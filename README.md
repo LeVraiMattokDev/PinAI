@@ -33,6 +33,9 @@ L'application écoute sur http://localhost:3000.
 | `AUTH_GOOGLE_ID` / `_SECRET` | non       | Active le bouton « Continuer avec Google ».               |
 | `MONTHLY_TOKEN_QUOTA`      | non         | Quota de repli, en tokens, pour un compte sans forfait. Défaut : 2 000 000. |
 | `DATABASE_POOL_*`          | non         | Taille du pool et délais. Voir `.env.example`.            |
+| `SMTP_*`                   | en prod     | SMTP2GO. Sans eux, pas de confirmation d'adresse ni de réinitialisation. |
+| `STRIPE_SECRET_KEY`        | si paiement | Clé secrète Stripe. Commencez en mode test.               |
+| `STRIPE_WEBHOOK_SECRET`    | si paiement | Secret du webhook, donné par Stripe.                      |
 
 ### Base de données
 
@@ -40,11 +43,13 @@ Un vrai Postgres, en développement comme en production : Neon, Supabase, ou un
 serveur local. Collez la chaîne de connexion dans `DATABASE_URL`, puis :
 
 ```bash
-npm run db:push
+npm run db:deploy   # applique les migrations versionnées
+npm run db:seed     # forfaits, services de la page de statut, articles
 ```
 
-En production, `npm run db:push` également — ou `npx prisma migrate deploy` si
-vous passez aux migrations versionnées.
+En développement, `npm run db:migrate` crée une migration après une
+modification du schéma. `npm run db:push` reste disponible pour bricoler, mais
+n'a pas sa place en production.
 
 > **Évitez `npx prisma dev`** pour ce projet. Ce Postgres local émulé (adossé à
 > SQLite) casse dès que plusieurs requêtes arrivent en parallèle : erreurs
@@ -65,10 +70,15 @@ npm run admin:grant -- vous@exemple.ch           # promeut un compte existant
 `db:seed` est idempotent : relancé, il ne duplique rien et n'écrase pas les
 forfaits modifiés depuis la console. `admin:grant -- … --revoke` retire le rôle.
 
-## Déploiement avec PM2
+## Déploiement
+
+Cible : un VPS Linux, l'application derrière un reverse proxy, sur
+`ai.pinstudio.ch`.
 
 ```bash
-npm ci && npm run build
+npm ci
+npm run db:deploy
+npm run build
 pm2 start ecosystem.config.cjs
 pm2 save && pm2 startup
 ```
@@ -76,8 +86,56 @@ pm2 save && pm2 startup
 L'application tourne en mode `fork`, une seule instance : chaque instance ouvre
 son propre pool Postgres, donc passer en cluster multiplie les connexions. Pour
 monter en charge, augmentez `instances` dans `ecosystem.config.cjs` et divisez
-`DATABASE_POOL_MAX` d'autant. Les secrets restent dans `.env`, lu par Next au
-démarrage.
+`DATABASE_POOL_MAX` d'autant. La limitation de débit est en mémoire du
+processus : en cluster, il faudra la déplacer dans Redis
+(`src/lib/ratelimit.ts`, un seul fichier à changer).
+
+### Reverse proxy
+
+Il faut du HTTPS devant : PM2 sert du HTTP en clair sur le port 3000. Le proxy
+doit transmettre `X-Forwarded-For`, sans quoi la limitation de débit verra tout
+le trafic venir d'une seule adresse.
+
+```nginx
+server {
+  server_name ai.pinstudio.ch;
+  location / {
+    proxy_pass http://127.0.0.1:3000;
+    proxy_set_header Host $host;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    # Les réponses du chat sont streamées : pas de mise en tampon.
+    proxy_buffering off;
+    proxy_read_timeout 300s;
+  }
+}
+```
+
+### Webhook Stripe
+
+Déclarez `https://ai.pinstudio.ch/api/stripe/webhook` dans le tableau de bord
+Stripe, sur les événements `checkout.session.completed` et
+`customer.subscription.*`, puis reportez le secret dans `STRIPE_WEBHOOK_SECRET`.
+En local :
+
+```bash
+stripe listen --forward-to localhost:3000/api/stripe/webhook
+```
+
+Chaque forfait payant a besoin de ses identifiants de prix Stripe, saisis dans
+la console (volet Forfaits). Un forfait payant sans prix est signalé comme non
+achetable.
+
+## Avant d'ouvrir au public
+
+- [ ] Remplacer toutes les mentions `[À COMPLÉTER : …]` des documents légaux —
+      adresse de l'association, IDE, responsable de publication, hébergeur,
+      adresses de contact. Elles s'éditent depuis la console.
+- [ ] Vérifier le domaine d'envoi chez SMTP2GO (SPF et DKIM sur pinstudio.ch),
+      sinon les e-mails partiront en indésirables.
+- [ ] Passer les clés Stripe en mode live et refaire un achat de bout en bout.
+- [ ] Mettre en place les sauvegardes de la base.
+- [ ] Ajouter une supervision et un suivi d'erreurs.
 
 ## Scripts
 
@@ -218,6 +276,14 @@ Quelques règles appliquées côté serveur :
 | `/api/admin/users`               | GET                 | Comptes : liste, recherche, pagination  |
 | `/api/admin/users/[id]`          | PATCH, DELETE       | Rôle, forfait, suspension, suppression  |
 | `/api/admin/users/[id]/password` | POST                | Définit un nouveau mot de passe         |
+| `/api/auth/forgot`               | POST                | Demande de réinitialisation             |
+| `/api/auth/reset`                | POST                | Nouveau mot de passe depuis un lien     |
+| `/api/auth/verify`               | POST, PUT           | Confirme une adresse, renvoie le lien   |
+| `/api/account/export`            | GET                 | Export JSON des données personnelles    |
+| `/api/billing/checkout`          | POST                | Ouvre une session Stripe Checkout       |
+| `/api/billing/portal`            | POST                | Ouvre le portail client Stripe          |
+| `/api/stripe/webhook`            | POST                | Webhooks Stripe (signature vérifiée)    |
+| `/blog/rss.xml`                  | GET                 | Flux RSS des articles publiés           |
 | `/api/admin/services`            | GET, POST           | Services de la page de statut           |
 | `/api/admin/services/[id]`       | PATCH, DELETE       | État, disponibilité, suppression        |
 | `/api/admin/incidents`           | GET, POST           | Incidents : liste, déclaration          |
@@ -307,12 +373,13 @@ fichiers).
 
 ## Ce qui reste à faire
 
-- Migrations Prisma versionnées plutôt que `db:push`.
-- Réinitialisation du mot de passe par l'utilisateur lui-même (nécessite l'envoi
-  d'e-mails).
-- Paiement, et quotas réellement appliqués.
-- Honorer `historyEnabled` (aujourd'hui enregistré mais sans effet).
-- Pagination de la liste des comptes dans la console (l'API la gère, l'écran
-  affiche les cinquante plus récents).
-- Mesure réelle de la disponibilité des services.
-- Images d'illustration des articles, aujourd'hui remplacées par des aplats.
+- Les images des messages sont stockées en base, compressées à deux fichiers
+  d'un mégaoctet par message. Au-delà de quelques centaines d'utilisateurs, les
+  déplacer vers du stockage objet.
+- Mesure réelle de la disponibilité des services : le champ est aujourd'hui un
+  texte libre saisi à la main.
+- Images d'illustration des articles et des pages, aujourd'hui remplacées par
+  des aplats rayés.
+- Aucun test automatisé.
+- Les onglets *Notifications* des paramètres restent des interrupteurs sans
+  effet.

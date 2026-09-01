@@ -1,5 +1,7 @@
 import "server-only";
 
+import { unstable_cache } from "next/cache";
+import { TAGS } from "@/lib/cache";
 import { docSpec } from "@/lib/cms/documents";
 import { prisma } from "@/lib/prisma";
 
@@ -11,13 +13,19 @@ import { prisma } from "@/lib/prisma";
  * n'est jamais vide, même sur une base fraîche, et modifier un seul champ
  * depuis la console ne fait pas disparaître les autres.
  */
+const readDocument = unstable_cache(
+  async (key: string) => prisma.siteDocument.findUnique({ where: { key } }),
+  ["site-document"],
+  { tags: [TAGS.cms] }
+);
+
 export async function getDoc<T = Record<string, unknown>>(
   key: string
 ): Promise<T> {
   const spec = docSpec(key);
   const defaults = (spec?.defaults ?? {}) as Record<string, unknown>;
 
-  const row = await prisma.siteDocument.findUnique({ where: { key } });
+  const row = await readDocument(key);
   const stored =
     row && typeof row.data === "object" && row.data !== null && !Array.isArray(row.data)
       ? (row.data as Record<string, unknown>)

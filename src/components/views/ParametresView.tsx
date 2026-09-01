@@ -52,14 +52,14 @@ type Row =
     }
   | { kind: "toggle"; toggle: ToggleKey; label: string; hint?: string }
   | { kind: "action"; label: string; hint?: string; action: string; primary?: boolean }
-  | { kind: "signout"; label: string; hint?: string };
+  | { kind: "signout"; label: string; hint?: string }
+  | { kind: "export"; label: string; hint?: string };
 
 type Block = { title: string; note?: string; rows: Row[] };
 
 type FieldKey = "name" | "email" | "lang";
 type ToggleKey =
   | "history"
-  | "improve"
   | "quota80"
   | "quota95"
   | "weekly"
@@ -102,25 +102,12 @@ const BLOCKS: Record<TabKey, Block[]> = {
           kind: "toggle",
           toggle: "history",
           label: "Conserver l'historique des conversations",
-          hint: "Sans cela, chaque conversation est effacée à la fermeture",
+          hint: "Désactivé, vos conversations sont supprimées après 30 jours",
         },
         {
-          kind: "toggle",
-          toggle: "improve",
-          label: "Autoriser l'analyse anonyme des usages",
-          hint: "Statistiques agrégées, jamais le contenu des conversations",
-        },
-        {
-          kind: "action",
+          kind: "export",
           label: "Exporter mes données",
-          hint: "Archive JSON envoyée par e-mail",
-          action: "Demander",
-        },
-        {
-          kind: "action",
-          label: "Journal des accès",
-          hint: "Qui a consulté quoi, sur 90 jours",
-          action: "Consulter",
+          hint: "Télécharge un fichier JSON avec vos conversations et votre mémoire",
         },
       ],
     },
@@ -183,7 +170,6 @@ export function ParametresView(props: Props) {
   });
   const [toggles, setToggles] = useState<Record<ToggleKey, boolean>>({
     history: props.historyEnabled,
-    improve: false,
     quota80: true,
     quota95: true,
     weekly: false,
@@ -1023,6 +1009,25 @@ export function ParametresView(props: Props) {
                           outline: "none",
                         }}
                       />
+                    ) : null}
+
+                    {r.kind === "export" ? (
+                      <HLink
+                        href="/api/account/export"
+                        style={{
+                          flex: "none",
+                          padding: "8px 14px",
+                          fontSize: 13.5,
+                          fontWeight: 600,
+                          background: c.card,
+                          border: `1.5px solid ${c.ink}`,
+                          borderRadius: 9,
+                          color: c.ink,
+                        }}
+                        hover={{ background: c.blush }}
+                      >
+                        Télécharger
+                      </HLink>
                     ) : null}
 
                     {r.kind === "signout" ? (

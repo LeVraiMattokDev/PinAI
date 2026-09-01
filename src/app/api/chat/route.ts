@@ -15,9 +15,14 @@ import { modelSettings } from "@/lib/cms/model";
 
 /** Nombre de messages d'historique renvoyés au modèle. */
 const HISTORY_LIMIT = 40;
-/** Garde-fous sur les images jointes (data URL ou URL distante). */
-const MAX_IMAGES = 4;
-const MAX_IMAGE_CHARS = 7_000_000; // ~5 Mo en base64
+/**
+ * Garde-fous sur les images jointes. Elles sont stockées en base : deux
+ * images d'un mégaoctet par message suffisent largement pour la vision, et
+ * gardent la table `messages` d'une taille raisonnable. Le navigateur
+ * compresse avant l'envoi, ces bornes ne sont qu'un filet de sécurité.
+ */
+const MAX_IMAGES = 2;
+const MAX_IMAGE_CHARS = 1_400_000; // ~1 Mo une fois encodé en base64
 
 const schema = z.object({
   conversationId: z.string().min(1).optional(),

@@ -1,3 +1,5 @@
+import { revalidateTag } from "next/cache";
+import { TAGS } from "@/lib/cache";
 import { z } from "zod";
 import { requireAdmin } from "@/lib/admin";
 import { prisma } from "@/lib/prisma";
@@ -72,5 +74,8 @@ export async function POST(request: Request) {
     },
   });
 
+  // L\'éditeur doit voir sa modification tout de suite : pas de contenu
+  // périmé servi en attendant.
+  revalidateTag(TAGS.blog, { expire: 0 });
   return Response.json({ post }, { status: 201 });
 }

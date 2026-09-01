@@ -66,6 +66,16 @@ export default async function ChatPage({
     quotaFor(userId),
   ]);
 
+  // Historique désactivé : on purge ce qui dépasse trente jours. Fait ici
+  // plutôt que par une tâche planifiée, pour ne dépendre d'aucun ordonnanceur.
+  if (!settings.historyEnabled) {
+    const cutoff = new Date();
+    cutoff.setDate(cutoff.getDate() - 30);
+    await prisma.conversation.deleteMany({
+      where: { userId, updatedAt: { lt: cutoff } },
+    });
+  }
+
   // Un identifiant inconnu (conversation supprimée, lien périmé) renvoie sur
   // une conversation vierge plutôt que sur une erreur.
   if (requestedId && !active) redirect("/chat");

@@ -1,3 +1,5 @@
+import { revalidateTag } from "next/cache";
+import { TAGS } from "@/lib/cache";
 import { planInputSchema, requireAdmin } from "@/lib/admin";
 import { prisma } from "@/lib/prisma";
 
@@ -40,5 +42,8 @@ export async function POST(request: Request) {
   }
 
   const plan = await prisma.plan.create({ data: parsed.data });
+  // L\'éditeur doit voir sa modification tout de suite : pas de contenu
+  // périmé servi en attendant.
+  revalidateTag(TAGS.plans, { expire: 0 });
   return Response.json({ plan }, { status: 201 });
 }

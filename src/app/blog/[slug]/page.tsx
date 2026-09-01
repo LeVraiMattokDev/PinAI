@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { SiteShell } from "@/components/site/SiteShell";
 import { HLink } from "@/components/ui/interactive";
 import { Hatch } from "@/components/ui/Placeholder";
+import { CopyLink } from "@/components/chat/CopyLink";
 import { formatDate, postBySlug, publishedPosts, readBody } from "@/lib/blog";
 import { c, f, line } from "@/lib/theme";
 
@@ -22,6 +23,18 @@ export default async function ArticlePage({ params }: Params) {
   if (!post) notFound();
 
   const body = readBody(post.body);
+
+  /** Ancre stable dérivée du titre, pour que le sommaire pointe vraiment. */
+  const anchor = (text: string) =>
+    text
+      .toLowerCase()
+      .normalize("NFD")
+      .replace(/[̀-ͯ]/g, "")
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-|-$/g, "")
+      .slice(0, 60);
+
+  const headings = body.filter((b) => b.kind === "h").map((b) => b.text);
   const next = (await publishedPosts())
     .filter((p) => p.slug !== post.slug)
     .slice(0, 3);
@@ -138,7 +151,9 @@ export default async function ArticlePage({ params }: Params) {
               return (
                 <h2
                   key={i}
+                  id={anchor(block.text)}
                   style={{
+                    scrollMarginTop: 90,
                     margin: "18px 0 0",
                     fontFamily: f.serif,
                     fontWeight: 500,
@@ -197,30 +212,7 @@ export default async function ArticlePage({ params }: Params) {
             <span style={{ fontSize: 14, color: c.faint, marginRight: "auto" }}>
               Partager
             </span>
-            <a
-              href="#"
-              style={{
-                padding: "6px 13px",
-                fontSize: 13.5,
-                background: c.card,
-                border: `1.5px solid ${c.ink}`,
-                borderRadius: 8,
-              }}
-            >
-              Copier le lien
-            </a>
-            <a
-              href="#"
-              style={{
-                padding: "6px 13px",
-                fontSize: 13.5,
-                background: c.card,
-                border: `1.5px solid ${c.ink}`,
-                borderRadius: 8,
-              }}
-            >
-              LinkedIn
-            </a>
+            <CopyLink />
           </div>
         </div>
 
@@ -233,7 +225,7 @@ export default async function ArticlePage({ params }: Params) {
             gap: 10,
           }}
         >
-          {post.toc.length > 0 ? (
+          {headings.length > 0 ? (
             <>
               <span
                 style={{
@@ -246,10 +238,10 @@ export default async function ArticlePage({ params }: Params) {
               >
                 Sommaire
               </span>
-              {post.toc.map((t) => (
+              {headings.map((t) => (
                 <a
                   key={t}
-                  href="#"
+                  href={`#${anchor(t)}`}
                   style={{
                     fontSize: 14,
                     color: c.muted,

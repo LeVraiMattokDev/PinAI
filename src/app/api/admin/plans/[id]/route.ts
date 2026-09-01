@@ -1,3 +1,5 @@
+import { revalidateTag } from "next/cache";
+import { TAGS } from "@/lib/cache";
 import { planInputSchema, requireAdmin } from "@/lib/admin";
 import { prisma } from "@/lib/prisma";
 
@@ -40,6 +42,9 @@ export async function PATCH(request: Request, { params }: Params) {
   }
 
   const plan = await prisma.plan.findUnique({ where: { id } });
+  // L\'éditeur doit voir sa modification tout de suite : pas de contenu
+  // périmé servi en attendant.
+  revalidateTag(TAGS.plans, { expire: 0 });
   return Response.json({ plan });
 }
 
@@ -54,5 +59,8 @@ export async function DELETE(_request: Request, { params }: Params) {
   if (deleted.count === 0) {
     return Response.json({ error: "Forfait introuvable." }, { status: 404 });
   }
+  // L\'éditeur doit voir sa modification tout de suite : pas de contenu
+  // périmé servi en attendant.
+  revalidateTag(TAGS.plans, { expire: 0 });
   return Response.json({ ok: true });
 }

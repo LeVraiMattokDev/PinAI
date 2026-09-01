@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { HButton } from "@/components/ui/interactive";
 import { c, f, line } from "@/lib/theme";
@@ -38,14 +38,46 @@ export function UsersPanel({
   const [query, setQuery] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
 
-  const visible = users.filter((u) => {
-    const q = query.trim().toLowerCase();
-    if (!q) return true;
-    return (
-      u.email.toLowerCase().includes(q) ||
-      (u.name ?? "").toLowerCase().includes(q)
-    );
-  });
+  // La recherche et la pagination passent par l'API : la console reste
+  // utilisable avec des milliers de comptes, là où la première page seule ne
+  // suffirait plus.
+  const [rows, setRows] = useState<AdminUser[]>(users);
+  const [total, setTotal] = useState(users.length);
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(50);
+  const [loading, setLoading] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    const handle = setTimeout(async () => {
+      setLoading(true);
+      try {
+        const params = new URLSearchParams({ page: String(page) });
+        if (query.trim()) params.set("q", query.trim());
+        const res = await fetch(`/api/admin/users?${params}`, {
+          signal: controller.signal,
+        });
+        if (!res.ok) return;
+        const data = await res.json();
+        setRows(data.users);
+        setTotal(data.total);
+        setPageSize(data.pageSize);
+      } catch {
+        // Requête annulée par une frappe suivante : rien à signaler.
+      } finally {
+        setLoading(false);
+      }
+    }, 250);
+
+    return () => {
+      controller.abort();
+      clearTimeout(handle);
+    };
+  }, [query, page, reloadKey]);
+
+  const visible = rows;
+  const pages = Math.max(1, Math.ceil(total / pageSize));
 
   async function call(id: string, init: RequestInit, path = "") {
     setBusy(id);
@@ -60,6 +92,7 @@ export function UsersPanel({
         onError(detail?.error ?? `L'opération a échoué (${res.status}).`);
         return false;
       }
+      setReloadKey((k) => k + 1);
       router.refresh();
       return true;
     } finally {
@@ -96,14 +129,61 @@ export function UsersPanel({
       <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
         <input
           value={query}
-          onChange={(e) => setQuery(e.target.value)}
+          onChange={(e) => {
+            setQuery(e.target.value);
+            setPage(1);
+          }}
           placeholder="Filtrer par nom ou adresse…"
           aria-label="Filtrer les comptes"
           style={{ ...inputStyle, minWidth: 280 }}
         />
         <span style={{ fontSize: 13, color: c.faint, fontFamily: f.mono }}>
-          {visible.length} / {users.length}
+          {loading ? "…" : `${visible.length} affichés sur ${total}`}
         </span>
+        <div style={{ flex: 1 }} />
+        {pages > 1 ? (
+          <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+            <HButton
+              onClick={() => setPage((p) => Math.max(1, p - 1))}
+              disabled={page <= 1}
+              style={{
+                padding: "6px 12px",
+                fontSize: 13,
+                background: c.card,
+                border: `1.5px solid ${c.ink}`,
+                borderRadius: 8,
+                cursor: page <= 1 ? "not-allowed" : "pointer",
+                opacity: page <= 1 ? 0.45 : 1,
+                color: c.ink,
+              }}
+              hover={page > 1 ? { background: c.blush } : undefined}
+            >
+              Précédent
+            </HButton>
+            <span
+              style={{ fontSize: 13, color: c.faint, fontFamily: f.mono }}
+            >
+              {page} / {pages}
+            </span>
+            <HButton
+              onClick={() => setPage((p) => Math.min(pages, p + 1))}
+              disabled={page >= pages}
+              style={{
+                padding: "6px 12px",
+                fontSize: 13,
+                background: c.card,
+                border: `1.5px solid ${c.ink}`,
+                borderRadius: 8,
+                cursor: page >= pages ? "not-allowed" : "pointer",
+                opacity: page >= pages ? 0.45 : 1,
+                color: c.ink,
+              }}
+              hover={page < pages ? { background: c.blush } : undefined}
+            >
+              Suivant
+            </HButton>
+          </div>
+        ) : null}
       </div>
 
       <div

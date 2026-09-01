@@ -57,8 +57,36 @@ type Props = {
   isAdmin: boolean;
 };
 
-const MAX_IMAGES = 4;
-const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
+const MAX_IMAGES = 2;
+/** Taille acceptée en entrée ; la compression ramène bien en dessous. */
+const MAX_IMAGE_BYTES = 12 * 1024 * 1024;
+/** Côté le plus long après compression : au-delà, le modèle n'y gagne rien. */
+const MAX_EDGE = 1568;
+
+/**
+ * Redimensionne et recompresse une image dans le navigateur avant l'envoi.
+ * Sans cela, une photo de téléphone part en plusieurs mégaoctets et finit
+ * telle quelle dans la base.
+ */
+async function compress(file: File): Promise<string> {
+  const bitmap = await createImageBitmap(file);
+  const scale = Math.min(1, MAX_EDGE / Math.max(bitmap.width, bitmap.height));
+  const width = Math.max(1, Math.round(bitmap.width * scale));
+  const height = Math.max(1, Math.round(bitmap.height * scale));
+
+  const canvas = document.createElement("canvas");
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) throw new Error("Canvas indisponible");
+  ctx.drawImage(bitmap, 0, 0, width, height);
+  bitmap.close();
+
+  // Le PNG conserve la transparence mais pèse lourd : on garde le JPEG sauf
+  // pour les images qui en ont besoin.
+  const type = file.type === "image/png" ? "image/png" : "image/jpeg";
+  return canvas.toDataURL(type, 0.82);
+}
 
 type StreamEvent =
   | { type: "meta"; conversationId: string }
@@ -294,17 +322,18 @@ export function ChatView(props: Props) {
 
     for (const file of accepted) {
       if (file.size > MAX_IMAGE_BYTES) {
-        setError(`« ${file.name} » dépasse 5 Mo.`);
+        setError(`« ${file.name} » dépasse 12 Mo.`);
         continue;
       }
-      const reader = new FileReader();
-      reader.onload = () =>
-        setAttachments((prev) =>
-          prev.length >= MAX_IMAGES
-            ? prev
-            : [...prev, { name: file.name, dataUrl: String(reader.result) }]
-        );
-      reader.readAsDataURL(file);
+      void compress(file)
+        .then((dataUrl) =>
+          setAttachments((prev) =>
+            prev.length >= MAX_IMAGES
+              ? prev
+              : [...prev, { name: file.name, dataUrl }]
+          )
+        )
+        .catch(() => setError(`« ${file.name} » n'a pas pu être lu.`));
     }
   }
 

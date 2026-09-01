@@ -40,9 +40,12 @@ const KINDS: Record<string, { bg: string; fg: string }> = {
 
 export default async function ChangelogPage() {
   const d = await getDoc<Changelog>("changelog");
-  const index = d.releases.map(
-    (r) => `${r.version} · ${r.date.slice(0, r.date.lastIndexOf(" "))}`
-  );
+  const slug = (version: string) =>
+    version.toLowerCase().replace(/[^a-z0-9]+/g, "-");
+  const index = d.releases.map((r) => ({
+    id: slug(r.version),
+    label: `${r.version} · ${r.date.slice(0, r.date.lastIndexOf(" "))}`,
+  }));
 
   return (
     <SiteShell active="changelog">
@@ -117,8 +120,8 @@ export default async function ChangelogPage() {
           </span>
           {index.map((i) => (
             <a
-              key={i}
-              href="#"
+              key={i.id}
+              href={`#${i.id}`}
               style={{
                 fontFamily: f.mono,
                 fontSize: 13,
@@ -127,23 +130,9 @@ export default async function ChangelogPage() {
                 borderTop: `1.5px solid ${line(0.18)}`,
               }}
             >
-              {i}
+              {i.label}
             </a>
           ))}
-          <a
-            href="#"
-            style={{
-              marginTop: 10,
-              padding: "7px 12px",
-              fontSize: 13,
-              textAlign: "center",
-              background: c.card,
-              border: `1.5px solid ${c.ink}`,
-              borderRadius: 9,
-            }}
-          >
-            Flux RSS
-          </a>
         </div>
 
         <div
@@ -157,7 +146,9 @@ export default async function ChangelogPage() {
           {d.releases.map((r) => (
             <div
               key={r.version}
+              id={slug(r.version)}
               style={{
+                scrollMarginTop: 90,
                 display: "flex",
                 flexDirection: "column",
                 gap: 16,

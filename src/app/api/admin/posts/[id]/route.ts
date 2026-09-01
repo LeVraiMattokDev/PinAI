@@ -1,3 +1,5 @@
+import { revalidateTag } from "next/cache";
+import { TAGS } from "@/lib/cache";
 import { requireAdmin } from "@/lib/admin";
 import { postSchema } from "@/app/api/admin/posts/route";
 import { prisma } from "@/lib/prisma";
@@ -46,6 +48,9 @@ export async function PATCH(request: Request, { params }: Params) {
   if (updated.count === 0) {
     return Response.json({ error: "Article introuvable." }, { status: 404 });
   }
+  // L\'éditeur doit voir sa modification tout de suite : pas de contenu
+  // périmé servi en attendant.
+  revalidateTag(TAGS.blog, { expire: 0 });
   return Response.json({ ok: true });
 }
 
@@ -58,5 +63,8 @@ export async function DELETE(_request: Request, { params }: Params) {
   if (deleted.count === 0) {
     return Response.json({ error: "Article introuvable." }, { status: 404 });
   }
+  // L\'éditeur doit voir sa modification tout de suite : pas de contenu
+  // périmé servi en attendant.
+  revalidateTag(TAGS.blog, { expire: 0 });
   return Response.json({ ok: true });
 }
