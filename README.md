@@ -90,12 +90,30 @@ Postgres, `.env`, build, PM2, nginx, certificat et sauvegarde quotidienne. Il
 demande au passage les clés qu'il ne peut pas deviner — on peut toutes les
 laisser vides et les ajouter plus tard.
 
-À lancer **avec votre compte, pas en root** : l'application tournera sous ce
-compte, et le script appelle `sudo` uniquement pour ce qui l'exige. Il est
-réentrant — relancé, il ne recrée pas ce qui existe et ne touche pas au `.env`.
+Avec votre compte ou en root, les deux marchent. Ce qui change, c'est le
+compte sous lequel l'application tournera :
+
+| Lancement | Compte d'exécution |
+| --------- | ------------------ |
+| `./scripts/install-debian.sh` | le vôtre |
+| `sudo ./scripts/install-debian.sh` | celui qui a appelé `sudo` |
+| depuis un shell root | `root` |
+
+Faire tourner Next en root fonctionne ; le script le signale sans vous en
+empêcher, parce qu'une faille de l'application donnerait alors la machine
+entière. Pour l'éviter sans quitter root :
+
+```bash
+adduser --system --group --home /home/pinai pinai
+COMPTE=pinai ./scripts/install-debian.sh
+```
+
+Le dépôt et le `.env` passent alors à ce compte. Le script est réentrant :
+relancé, il ne recrée pas ce qui existe et ne touche pas au `.env`.
 
 | Réglage | Effet |
 | ------- | ----- |
+| `COMPTE=…` | Compte d'exécution, quel que soit le lancement |
 | `DOMAINE=…` | Nom servi, `ai.pinstudio.ch` par défaut |
 | `ADMIN=…` | Adresse donnée à Let's Encrypt |
 | `PORT=…` | Port de l'application, répercuté dans nginx et PM2 |
