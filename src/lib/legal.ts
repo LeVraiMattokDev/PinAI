@@ -160,7 +160,6 @@ export const DOCS: Record<string, LegalDoc> = {
         paras: [
           `PinStudio, association de droit suisse au sens des articles 60 et suivants du Code civil.`,
           `Adresse : Route de la Crête Blanche 28A, 3977 Granges, Suisse`,
-          `Numéro IDE : ${TODO("CHE-… si l'association en possède un, sinon supprimer cette ligne")}`,
         ],
         list: null,
       },
@@ -168,7 +167,7 @@ export const DOCS: Record<string, LegalDoc> = {
         h: "Contact",
         paras: [
           `Site de l'association : pinstudio.ch — Service : ai.pinstudio.ch`,
-          `Responsable de la publication : ${TODO("nom")}`,
+          `Responsable de la publication : Mathys Cerdeira, président de PinStudio`,
           `Contact : contact@pinstudio.ch — Les messages automatiques du service sont envoyés depuis noreply@pinstudio.ch, adresse qui ne reçoit pas de réponse.`,
         ],
         list: null,
@@ -176,7 +175,7 @@ export const DOCS: Record<string, LegalDoc> = {
       {
         h: "Hébergement",
         paras: [
-          `L'application est hébergée sur un serveur privé virtuel. ${TODO("fournisseur, adresse et pays du centre de données")}`,
+          `L'application est hébergée par l'association elle-même, sur ses propres serveurs, dans ses locaux à Granges (Suisse). Aucun hébergeur tiers n'intervient.`,
         ],
         list: null,
       },
@@ -201,7 +200,7 @@ export const DOCS: Record<string, LegalDoc> = {
           "Ces prestataires hébergent ou traitent des données nécessaires au fonctionnement du service.",
         ],
         list: [
-          `Hébergement applicatif : ${TODO("fournisseur du serveur et pays")}`,
+          "Hébergement applicatif : aucun prestataire. L'application tourne sur les serveurs de l'association, dans ses locaux à Granges (Suisse).",
           "Base de données : Neon (Postgres géré). Les conversations, la mémoire et les comptes y sont stockés.",
         ],
       },
