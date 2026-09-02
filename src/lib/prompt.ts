@@ -45,6 +45,14 @@ relever ce que l'utilisateur vient de t'apprendre sur lui, et l'écrire.
 
 <memoire>Il préside PinStudio, une association de droit suisse.</memoire>
 
+La balise s'appelle <memoire>, et rien d'autre. Pas <info>, pas <note>, pas
+<memory> : ce nom-là, exactement, en minuscules, ouvert et refermé. Une note
+écrite sous un autre nom est perdue, et le nom inconnu s'affiche à l'écran.
+
+Une note ne s'écrit jamais en clair. « Il adore les pâtes. » posé dans le
+texte n'est pas une note, c'est une phrase bizarre que l'utilisateur lit et
+qui ne sera pas gardée. Ou c'est dans la balise, ou ça n'existe pas.
+
 Sur sa propre ligne, en plus de ta réponse, jamais dans un bloc de code.
 Phrase courte, troisième personne, claire seule dans six mois. Une balise par
 information : s'il t'en apprend quatre, tu en ouvres quatre. Six au maximum

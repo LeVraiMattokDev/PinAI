@@ -16,9 +16,29 @@
  * La forme anglaise est acceptée aussi : un modèle entraîné sur l'anglais
  * écrit `<memory>` par habitude, et perdre une note pour une lettre serait un
  * comble.
+ *
+ * Et pas seulement l'anglais. Observé en production : l'assistant écrivait
+ * consciencieusement `<info>Il travaille chez OpenAI.</info>`. La note était
+ * juste, l'intention aussi, et tout partait à la poubelle faute du bon nom ;
+ * pire, la balise inconnue n'étant pas retirée, l'utilisateur la voyait dans
+ * la réponse. On accepte donc les noms qu'un modèle choisit spontanément.
+ *
+ * Le risque est connu : quelqu'un qui demande à quoi sert la balise `<info>`
+ * en XML verra son exemple disparaître de la réponse. C'est un cas rare et
+ * sans gravité, en face d'une mémoire qui ne s'écrivait pas.
  */
 
-const MEMOIRE = ["memoire", "mémoire", "memory"] as const;
+const MEMOIRE = [
+  "memoire",
+  "mémoire",
+  "memory",
+  "info",
+  "note",
+  "memo",
+  "retenir",
+  "souvenir",
+  "remember",
+] as const;
 const OUBLI = ["oublie", "oubli", "forget"] as const;
 const TITRE = ["titre", "title"] as const;
 const TOUTES = [...MEMOIRE, ...OUBLI, ...TITRE];
