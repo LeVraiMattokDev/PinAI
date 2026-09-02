@@ -116,6 +116,35 @@ export function UsersPanel({
     if (done) window.alert(`Mot de passe modifié pour ${user.email}.`);
   }
 
+  /**
+   * Corrige l'usage du mois. Rien n'est efface : une ligne d'ajustement vient
+   * s'ajouter, et l'historique de consommation reste entier.
+   */
+  async function ajusterUsage(user: AdminUser) {
+    const reponse = window.prompt(
+      `Usage du mois de ${user.email} : ${user.quotaPercent} % (${user.tokensUsed.toLocaleString("fr-CH")} tokens).
+
+` +
+        "Laissez vide pour remettre le compteur à zéro, ou entrez un nombre " +
+        "de tokens à retrancher (par exemple 50000) ou à ajouter (-50000).",
+      ""
+    );
+    if (reponse === null) return;
+
+    const brut = reponse.trim().replace(/\s/g, "");
+    if (brut === "") {
+      await call(user.id, { method: "POST", body: JSON.stringify({ action: "zero" }) }, "/usage");
+      return;
+    }
+    const n = Number(brut);
+    if (!Number.isFinite(n) || !Number.isInteger(n)) {
+      onError("Entrez un nombre entier de tokens, ou rien pour remettre à zéro.");
+      return;
+    }
+    // Retrancher de l'usage se dit en positif : on envoie donc l'oppose.
+    await call(user.id, { method: "POST", body: JSON.stringify({ tokens: -n }) }, "/usage");
+  }
+
   async function remove(user: AdminUser) {
     const typed = window.prompt(
       `Supprimer définitivement ${user.email} ?\n\nConversations, messages et mémoire partent avec.\nTapez l'adresse pour confirmer.`
@@ -328,6 +357,22 @@ export function UsersPanel({
             </select>
 
             <div style={{ display: "flex", gap: 7, flexWrap: "wrap" }}>
+              <HButton
+                onClick={() => ajusterUsage(u)}
+                title="Remettre le compteur du mois à zéro, ou le corriger"
+                style={{
+                  padding: "5px 10px",
+                  fontSize: 12.5,
+                  background: c.card,
+                  border: `1.5px solid ${c.ink}`,
+                  borderRadius: 8,
+                  cursor: "pointer",
+                  color: c.ink,
+                }}
+                hover={{ background: c.blush }}
+              >
+                Usage
+              </HButton>
               <HButton
                 onClick={() => setPassword(u)}
                 style={{

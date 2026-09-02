@@ -468,6 +468,12 @@ du chat et dans les paramètres pour les comptes administrateurs.
   d'un côté, tâches internes de l'autre), notes en mémoire, répartition des
   forfaits.
 - **Comptes** — recherche, forfait, rôle, consommation de tokens, définition
+
+  Le bouton **Usage** corrige la consommation du mois : vide pour remettre le
+  compteur à zéro, ou un nombre de tokens à retrancher. Rien n'est effacé, une
+  ligne d'ajustement vient s'ajouter — l'historique dit toujours ce que le mois
+  a réellement coûté, pendant que le quota tient compte de la correction. Ces
+  ajustements sont exclus des statistiques de consommation.
   d'un mot de passe, suspension, suppression.
 - **Forfaits** — création, modification, masquage et suppression. Ce volet est
   exactement ce qu'affiche la page Tarifs.

@@ -1,0 +1,80 @@
+import { z } from "zod";
+
+import { requireAdmin } from "@/lib/admin";
+import { prisma } from "@/lib/prisma";
+import { quotaFor, startOfMonth } from "@/lib/usage";
+
+/**
+ * Correction de l'usage du mois d'un compte.
+ *
+ * Rien n'est effacé : on ajoute une ligne d'ajustement, éventuellement
+ * négative. L'historique de consommation reste donc entier — c'est lui qui
+ * dit ce que le mois a réellement coûté — pendant que le quota, lui, tient
+ * compte de la correction.
+ *
+ * Deux gestes possibles : remettre le compteur à zéro, ou rendre (ou
+ * reprendre) un nombre précis de tokens.
+ */
+
+const schema = z.union([
+  z.object({ action: z.literal("zero") }),
+  z.object({
+    /** Négatif pour rendre du quota, positif pour en consommer. */
+    tokens: z.number().int().min(-1_000_000_000).max(1_000_000_000),
+  }),
+]);
+
+type Params = { params: Promise<{ id: string }> };
+
+export async function POST(request: Request, { params }: Params) {
+  const guard = await requireAdmin();
+  if (guard.error) return guard.error;
+
+  const parsed = schema.safeParse(await request.json().catch(() => null));
+  if (!parsed.success) {
+    return Response.json({ error: "Ajustement invalide." }, { status: 400 });
+  }
+
+  const { id } = await params;
+  const compte = await prisma.user.findUnique({
+    where: { id },
+    select: { id: true },
+  });
+  if (!compte) {
+    return Response.json({ error: "Compte introuvable." }, { status: 404 });
+  }
+
+  let delta: number;
+  if ("action" in parsed.data) {
+    // Remettre à zéro, c'est retrancher exactement ce qui a été consommé
+    // depuis le 1er du mois.
+    const consomme = await prisma.tokenUsage
+      .aggregate({
+        where: { userId: id, createdAt: { gte: startOfMonth() } },
+        _sum: { totalTokens: true },
+      })
+      .then((r) => r._sum.totalTokens ?? 0);
+    if (consomme === 0) {
+      return Response.json({ quota: await quotaFor(id), applique: 0 });
+    }
+    delta = -consomme;
+  } else {
+    delta = parsed.data.tokens;
+  }
+
+  if (delta !== 0) {
+    await prisma.tokenUsage.create({
+      data: {
+        userId: id,
+        kind: "AJUSTEMENT",
+        model: "console",
+        promptTokens: 0,
+        completionTokens: 0,
+        totalTokens: delta,
+        estimated: false,
+      },
+    });
+  }
+
+  return Response.json({ quota: await quotaFor(id), applique: delta });
+}

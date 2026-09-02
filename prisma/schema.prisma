@@ -238,6 +238,10 @@ enum UsageKind {
   MEMORY
   /// Titrage automatique d'une conversation.
   TITLE
+  /// Correction passée à la main depuis la console. Le total peut être
+  /// négatif : c'est ainsi qu'on rend du quota sans effacer l'historique de
+  /// consommation, qui reste utile pour comprendre les coûts.
+  AJUSTEMENT
 }
 
 /// Une ligne par appel au modèle. Sert au quota et au suivi des coûts.

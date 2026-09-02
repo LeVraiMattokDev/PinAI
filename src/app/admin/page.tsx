@@ -38,9 +38,10 @@ async function tokensPerDay() {
   >`
     SELECT date_trunc('day', "createdAt") AS day,
            coalesce(sum("totalTokens") FILTER (WHERE kind = 'CHAT'), 0) AS chat,
-           coalesce(sum("totalTokens") FILTER (WHERE kind <> 'CHAT'), 0) AS internal
+           coalesce(sum("totalTokens") FILTER (WHERE kind IN ('MEMORY', 'TITLE')), 0) AS internal
       FROM token_usage
      WHERE "createdAt" >= now() - make_interval(days => ${DAYS})
+       AND kind <> 'AJUSTEMENT'
      GROUP BY 1
      ORDER BY 1
   `;
@@ -102,7 +103,7 @@ export default async function AdminPage() {
     prisma.userMemory.count(),
     prisma.tokenUsage
       .aggregate({
-        where: { createdAt: { gte: since30 } },
+        where: { createdAt: { gte: since30 }, kind: { not: "AJUSTEMENT" } },
         _sum: { totalTokens: true },
       })
       .then((r) => r._sum.totalTokens ?? 0),
@@ -113,7 +114,11 @@ export default async function AdminPage() {
       })
       .then((r) => r._sum.totalTokens ?? 0),
     prisma.tokenUsage.count({
-      where: { estimated: true, createdAt: { gte: since30 } },
+      where: {
+        estimated: true,
+        createdAt: { gte: since30 },
+        kind: { not: "AJUSTEMENT" },
+      },
     }),
     prisma.plan.findMany({
       orderBy: [{ position: "asc" }, { createdAt: "asc" }],
