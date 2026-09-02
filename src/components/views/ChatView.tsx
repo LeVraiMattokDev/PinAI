@@ -769,82 +769,50 @@ export function ChatView(props: Props) {
           ) : null}
         </div>
 
-        <Link
-          href="/"
+        {/* Une seule rangée en bas : le compte à gauche, les deux sorties à
+            droite. Empilés, ces trois éléments prenaient la place de quatre
+            conversations pour trois liens. */}
+        <div
           style={{
             display: "flex",
             alignItems: "center",
-            gap: 7,
-            padding: "6px 2px",
-            fontSize: 12.5,
-            color: c.muted,
-          }}
-        >
-          ← Retour au site
-        </Link>
-
-        {props.isAdmin ? (
-          <Link
-            href="/admin"
-            style={{
-              display: "flex",
-              alignItems: "center",
-              gap: 8,
-              padding: "8px 12px",
-              background: c.blush,
-              border: `1.5px solid ${c.ink}`,
-              borderRadius: 10,
-              fontSize: 13.5,
-              fontWeight: 600,
-              color: c.ink,
-            }}
-          >
-            <span style={{ fontSize: 13 }}>⚙</span>
-            Console d&apos;administration
-          </Link>
-        ) : null}
-
-        <Link
-          href="/parametres"
-          style={{
-            display: "flex",
-            alignItems: "center",
-            gap: 10,
-            width: "100%",
-            padding: "8px 6px",
+            gap: 8,
+            paddingTop: 12,
             borderTop: `1.5px solid ${line(0.18)}`,
-            paddingTop: 14,
-            color: c.ink,
           }}
         >
-          <div
+          <Link
+            href="/parametres"
+            title="Paramètres du compte"
             style={{
-              width: 30,
-              height: 30,
-              flex: "none",
               display: "flex",
               alignItems: "center",
-              justifyContent: "center",
-              background: c.clay,
-              border: `1.5px solid ${c.ink}`,
-              borderRadius: "50%",
-              fontSize: 12.5,
-              fontWeight: 600,
-            }}
-          >
-            {initials(props.user.name, props.user.email)}
-          </div>
-          <div
-            style={{
-              display: "flex",
-              flexDirection: "column",
-              lineHeight: 1.3,
+              gap: 9,
+              flex: 1,
               minWidth: 0,
+              color: c.ink,
             }}
           >
             <span
               style={{
-                fontSize: 13.5,
+                width: 28,
+                height: 28,
+                flex: "none",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                background: c.clay,
+                border: `1.5px solid ${c.ink}`,
+                borderRadius: "50%",
+                fontSize: 11.5,
+                fontWeight: 600,
+              }}
+            >
+              {initials(props.user.name, props.user.email)}
+            </span>
+            <span
+              style={{
+                fontSize: 13,
                 fontWeight: 500,
                 whiteSpace: "nowrap",
                 overflow: "hidden",
@@ -853,11 +821,51 @@ export function ChatView(props: Props) {
             >
               {props.user.name ?? props.user.email}
             </span>
-            <span style={{ fontSize: 11.5, color: c.faint }}>
-              Paramètres du compte
-            </span>
-          </div>
-        </Link>
+          </Link>
+
+          <Link
+            href="/"
+            title="Retour au site"
+            aria-label="Retour au site"
+            style={{
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              width: 28,
+              height: 28,
+              flex: "none",
+              border: `1.5px solid ${line(0.3)}`,
+              borderRadius: 8,
+              color: c.muted,
+              fontSize: 13,
+            }}
+          >
+            ←
+          </Link>
+
+          {props.isAdmin ? (
+            <Link
+              href="/admin"
+              title="Console d'administration"
+              aria-label="Console d'administration"
+              style={{
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                width: 28,
+                height: 28,
+                flex: "none",
+                background: c.blush,
+                border: `1.5px solid ${c.ink}`,
+                borderRadius: 8,
+                color: c.ink,
+                fontSize: 13,
+              }}
+            >
+              ⚙
+            </Link>
+          ) : null}
+        </div>
       </aside>
 
       {tiroirOuvert ? (
