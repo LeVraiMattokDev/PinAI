@@ -10,6 +10,7 @@ const COLUMNS = [
     title: "Produit",
     links: [
       { label: "Fonctionnalités", href: "/produit" },
+      { label: "Assistants", href: "/assistants" },
       { label: "Tarifs", href: "/tarifs" },
       { label: "Mises à jour", href: "/changelog" },
       { label: "Ouvrir l'app", href: "/chat" },

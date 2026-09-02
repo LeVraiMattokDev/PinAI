@@ -290,6 +290,34 @@ const site: DocSpec = {
   },
 };
 
+const assistants: DocSpec = {
+  key: "assistants",
+  title: "Page Assistants",
+  description: "Le catalogue public. Les noms et les descriptions viennent de l'onglet Assistants ; ce document en règle l'habillage.",
+  fields: [
+    { kind: "text", key: "eyebrow", label: "Surtitre" },
+    { kind: "text", key: "title", label: "Titre" },
+    { kind: "textarea", key: "intro", label: "Introduction", rows: 3 },
+    { kind: "text", key: "listTitle", label: "Titre de la liste" },
+    { kind: "textarea", key: "note", label: "Note sous la liste", rows: 3 },
+    { kind: "text", key: "closingTitle", label: "Titre de clôture" },
+    { kind: "textarea", key: "closingBody", label: "Texte de clôture", rows: 2 },
+    { kind: "text", key: "closingCta", label: "Bouton de clôture" },
+  ],
+  defaults: {
+    eyebrow: "Assistants",
+    title: "Un assistant par usage",
+    intro:
+      "Tous répondent dans la même app et partagent la même mémoire. Ce qui change, c'est la façon de répondre : la longueur, le ton, la quantité de détail. On en choisit un au début d'une conversation.",
+    listTitle: "Ceux que vous pouvez choisir",
+    note: "Cette liste bouge : un assistant peut être ajouté, renommé ou retiré. Une conversation garde celui avec lequel elle a commencé, même s'il disparaît de la liste entre-temps.",
+    closingTitle: "Le choix se fait dans la conversation",
+    closingBody:
+      "Le sélecteur est sous la zone de saisie, au premier message. Rien à régler ailleurs.",
+    closingCta: "Ouvrir l'app",
+  },
+};
+
 const contact: DocSpec = {
   key: "contact",
   title: "Page Contact",
@@ -558,6 +586,7 @@ export const DOCUMENTS: DocSpec[] = [
   landing,
   produit,
   tarifs,
+  assistants,
   contact,
   changelog,
   legal,

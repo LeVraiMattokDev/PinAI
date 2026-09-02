@@ -60,6 +60,26 @@ type Props = {
 };
 
 const MAX_IMAGES = 2;
+
+/** Trombone, dessiné pour rester lisible à seize pixels. */
+function Trombone() {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      width={15}
+      height={15}
+      fill="none"
+      stroke={c.ink}
+      strokeWidth={2}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden
+      style={{ flex: "none" }}
+    >
+      <path d="M20 11 11.5 19.5a4.6 4.6 0 0 1-6.5-6.5L13.5 4.5a3 3 0 0 1 4.3 4.3L9.4 17.2a1.5 1.5 0 0 1-2.1-2.1L15 7.4" />
+    </svg>
+  );
+}
 /** Taille acceptée en entrée ; la compression ramène bien en dessous. */
 const MAX_IMAGE_BYTES = 12 * 1024 * 1024;
 /** Côté le plus long après compression : au-delà, le modèle n'y gagne rien. */
@@ -154,6 +174,9 @@ export function ChatView(props: Props) {
   // ne laissait qu'une centaine de pixels à la conversation, soit un ou deux
   // mots par ligne.
   const [tiroirOuvert, setTiroirOuvert] = useState(false);
+  // Vrai pendant qu'un fichier survole la zone de saisie.
+  const [survol, setSurvol] = useState(false);
+  const [listeAssistants, setListeAssistants] = useState(false);
   // Le choix n'est possible qu'au premier message : ensuite le fil garde son
   // assistant, pour ne pas changer d'interlocuteur en cours de route.
   const [personaId, setPersonaId] = useState<string | null>(
@@ -1112,6 +1135,18 @@ export function ChatView(props: Props) {
             </div>
           ) : null}
           <div
+            onDragOver={(e) => {
+              e.preventDefault();
+              setSurvol(true);
+            }}
+            onDragLeave={() => setSurvol(false)}
+            onDrop={(e) => {
+              // Déposer une capture d'écran est le geste naturel. Sans cela le
+              // navigateur ouvre l'image et quitte la conversation.
+              e.preventDefault();
+              setSurvol(false);
+              onFiles(e.dataTransfer.files);
+            }}
             style={{
               maxWidth: 760,
               margin: "0 auto",
@@ -1119,51 +1154,68 @@ export function ChatView(props: Props) {
               flexDirection: "column",
               gap: 10,
               padding: "14px 15px",
-              background: c.card,
-              border: `2px solid ${c.ink}`,
+              background: survol ? c.blush : c.card,
+              border: `2px ${survol ? "dashed" : "solid"} ${c.ink}`,
               borderRadius: 18,
               boxShadow: `4px 4px 0 ${c.ink}`,
               opacity: props.quota.exceeded ? 0.55 : 1,
+              transition: "background 120ms ease",
             }}
           >
             {attachments.length > 0 ? (
-              <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+              <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
                 {attachments.map((a, i) => (
-                  <span
+                  <div
                     key={`${a.name}-${i}`}
+                    title={a.name}
                     style={{
-                      display: "flex",
-                      alignItems: "center",
-                      gap: 8,
-                      padding: "4px 8px",
-                      fontFamily: f.mono,
-                      fontSize: 11.5,
-                      background: c.sand,
+                      position: "relative",
+                      width: 66,
+                      height: 66,
+                      flex: "none",
                       border: `1.5px solid ${c.ink}`,
-                      borderRadius: 7,
+                      borderRadius: 9,
+                      overflow: "hidden",
+                      background: c.sand,
                     }}
                   >
-                    {a.name}
+                    {/* Une vignette dit en un coup d'oeil si on a joint la
+                        bonne image ; un nom de fichier, non. La source est une
+                        data URL locale : next/image n'a rien à optimiser. */}
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={a.dataUrl}
+                      alt={a.name}
+                      style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }}
+                    />
                     <button
                       type="button"
                       aria-label={`Retirer ${a.name}`}
                       onClick={() =>
-                        setAttachments((prev) =>
-                          prev.filter((_, j) => j !== i)
-                        )
+                        setAttachments((prev) => prev.filter((_, j) => j !== i))
                       }
                       style={{
-                        background: "none",
-                        border: "none",
+                        position: "absolute",
+                        top: 3,
+                        right: 3,
+                        width: 20,
+                        height: 20,
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "center",
+                        background: c.card,
+                        border: `1.5px solid ${c.ink}`,
+                        borderRadius: "50%",
                         cursor: "pointer",
                         padding: 0,
-                        fontSize: 13,
-                        color: c.muted,
+                        fontSize: 12,
+                        lineHeight: 1,
+                        color: c.ink,
                       }}
                     >
                       ×
                     </button>
-                  </span>
+                  </div>
                 ))}
               </div>
             ) : null}
@@ -1171,6 +1223,18 @@ export function ChatView(props: Props) {
             <textarea
               value={draft}
               onChange={(e) => setDraft(e.target.value)}
+              onPaste={(e) => {
+                // Une capture d'écran vit dans le presse-papiers, pas sur le
+                // disque : sans ceci il faudrait l'enregistrer d'abord.
+                const fichiers = e.clipboardData?.files;
+                const images = fichiers
+                  ? Array.from(fichiers).filter((f) => f.type.startsWith("image/"))
+                  : [];
+                if (images.length > 0) {
+                  e.preventDefault();
+                  onFiles(fichiers);
+                }
+              }}
               onKeyDown={(e) => {
                 if (e.key === "Enter" && !e.shiftKey) {
                   e.preventDefault();
@@ -1210,61 +1274,52 @@ export function ChatView(props: Props) {
                 }}
               />
               <HButton
-                title="Joindre une image"
+                title={
+                  attachments.length >= MAX_IMAGES
+                    ? `Deux images au maximum`
+                    : "Joindre une image"
+                }
                 aria-label="Joindre une image"
+                disabled={attachments.length >= MAX_IMAGES}
                 onClick={() => fileInput.current?.click()}
                 style={{
-                  width: 34,
-                  height: 34,
                   display: "flex",
                   alignItems: "center",
-                  justifyContent: "center",
+                  gap: 7,
+                  height: 34,
+                  padding: "0 12px 0 10px",
                   background: c.sand,
                   border: `1.5px solid ${c.ink}`,
                   borderRadius: 9,
-                  cursor: "pointer",
-                  fontSize: 15,
+                  cursor:
+                    attachments.length >= MAX_IMAGES ? "not-allowed" : "pointer",
+                  opacity: attachments.length >= MAX_IMAGES ? 0.45 : 1,
+                  fontSize: 13,
                   color: c.ink,
                 }}
-                hover={{ background: c.blush }}
+                hover={
+                  attachments.length >= MAX_IMAGES ? {} : { background: c.blush }
+                }
               >
-                ▣
+                <Trombone />
+                <span>
+                  {attachments.length > 0
+                    ? `${attachments.length}/${MAX_IMAGES}`
+                    : "Image"}
+                </span>
               </HButton>
 
               {props.personas.length > 1 && messages.length === 0 ? (
-                <div
-                  style={{
-                    display: "flex",
-                    alignItems: "center",
-                    gap: 5,
-                    padding: 3,
-                    background: c.sand,
-                    border: `1.5px solid ${c.ink}`,
-                    borderRadius: 99,
+                <SelecteurAssistant
+                  assistants={props.personas}
+                  choisi={personaId}
+                  ouvert={listeAssistants}
+                  setOuvert={setListeAssistants}
+                  onChoisir={(id) => {
+                    setPersonaId(id);
+                    setListeAssistants(false);
                   }}
-                >
-                  {props.personas.map((p) => (
-                    <button
-                      key={p.id}
-                      type="button"
-                      onClick={() => setPersonaId(p.id)}
-                      title={p.tagline ?? p.name}
-                      aria-pressed={p.id === personaId}
-                      style={{
-                        padding: "4px 11px",
-                        borderRadius: 99,
-                        border: "none",
-                        cursor: "pointer",
-                        fontSize: 12.5,
-                        fontWeight: p.id === personaId ? 600 : 400,
-                        background: p.id === personaId ? c.card : "transparent",
-                        color: c.ink,
-                      }}
-                    >
-                      {p.name}
-                    </button>
-                  ))}
-                </div>
+                />
               ) : null}
 
 
@@ -1632,6 +1687,143 @@ function MemoryDrawer({
           </button>
         </div>
       </div>
+    </div>
+  );
+}
+
+/**
+ * Choix de l'assistant, en liste déroulante.
+ *
+ * La rangée de pastilles ne tenait plus dès trois assistants, et n'avait la
+ * place d'afficher que leur nom. Ici, chaque ligne montre aussi ce à quoi
+ * l'assistant sert, ce qui est le seul critère de choix : le modèle qui tourne
+ * derrière ne regarde pas l'utilisateur.
+ */
+function SelecteurAssistant({
+  assistants,
+  choisi,
+  ouvert,
+  setOuvert,
+  onChoisir,
+}: {
+  assistants: { id: string; name: string; tagline: string | null }[];
+  choisi: string | null;
+  ouvert: boolean;
+  setOuvert: (v: boolean) => void;
+  onChoisir: (id: string) => void;
+}) {
+  const actuel = assistants.find((a) => a.id === choisi) ?? assistants[0];
+
+  return (
+    <div style={{ position: "relative" }}>
+      <HButton
+        onClick={() => setOuvert(!ouvert)}
+        aria-haspopup="listbox"
+        aria-expanded={ouvert}
+        title={actuel?.tagline ?? actuel?.name}
+        style={{
+          display: "flex",
+          alignItems: "center",
+          gap: 7,
+          height: 34,
+          padding: "0 10px 0 12px",
+          background: ouvert ? c.blush : c.sand,
+          border: `1.5px solid ${c.ink}`,
+          borderRadius: 9,
+          cursor: "pointer",
+          fontSize: 13,
+          color: c.ink,
+        }}
+        hover={{ background: c.blush }}
+      >
+        <span style={{ fontWeight: 500 }}>{actuel?.name}</span>
+        <svg
+          viewBox="0 0 24 24"
+          width={13}
+          height={13}
+          fill="none"
+          stroke={c.ink}
+          strokeWidth={2.4}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          aria-hidden
+          style={{
+            flex: "none",
+            transform: ouvert ? "rotate(180deg)" : undefined,
+            transition: "transform 140ms ease",
+          }}
+        >
+          <path d="m6 9 6 6 6-6" />
+        </svg>
+      </HButton>
+
+      {ouvert ? (
+        <>
+          {/* Un clic n'importe où ailleurs referme la liste. */}
+          <button
+            type="button"
+            aria-label="Fermer la liste"
+            onClick={() => setOuvert(false)}
+            style={{
+              position: "fixed",
+              inset: 0,
+              zIndex: 30,
+              background: "transparent",
+              border: "none",
+              cursor: "default",
+            }}
+          />
+          <div
+            role="listbox"
+            style={{
+              position: "absolute",
+              bottom: "calc(100% + 8px)",
+              left: 0,
+              zIndex: 31,
+              minWidth: 250,
+              maxWidth: 320,
+              display: "flex",
+              flexDirection: "column",
+              padding: 5,
+              gap: 2,
+              background: c.card,
+              border: `2px solid ${c.ink}`,
+              borderRadius: 13,
+              boxShadow: `4px 4px 0 ${c.ink}`,
+            }}
+          >
+            {assistants.map((a) => (
+              <HButton
+                key={a.id}
+                role="option"
+                aria-selected={a.id === choisi}
+                onClick={() => onChoisir(a.id)}
+                style={{
+                  display: "flex",
+                  flexDirection: "column",
+                  alignItems: "flex-start",
+                  gap: 2,
+                  padding: "8px 10px",
+                  borderRadius: 9,
+                  border: "none",
+                  cursor: "pointer",
+                  textAlign: "left",
+                  background: a.id === choisi ? c.blush : "transparent",
+                  color: c.ink,
+                }}
+                hover={{ background: a.id === choisi ? c.blush : c.sand }}
+              >
+                <span style={{ fontSize: 13.5, fontWeight: 600 }}>{a.name}</span>
+                {a.tagline ? (
+                  <span style={{ fontSize: 12, color: c.muted, lineHeight: 1.35 }}>
+                    {a.tagline}
+                  </span>
+                ) : null}
+              </HButton>
+            ))}
+          </div>
+        </>
+      ) : null}
     </div>
   );
 }
