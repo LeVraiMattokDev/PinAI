@@ -31,6 +31,9 @@
 #   PORT=3001  HOTE=0.0.0.0  COMPTE=pinai
 #   AVEC_NGINX=1   installe et configure nginx + certbot sur cette machine,
 #                  pour une installation sans NPMplus
+#   SAUVEGARDE_DESTINATION=pinai@nas:/sauvegardes/
+#                  où envoyer la copie quotidienne de la base, hors machine
+#   ALERTE_WEBHOOK_URL=https://…  où pousser erreurs et sauvegardes manquées
 
 set -euo pipefail
 
@@ -321,6 +324,10 @@ SMTP_FROM="PinAI <noreply@pinstudio.ch>"
 
 STRIPE_SECRET_KEY="$STRIPE_K"
 STRIPE_WEBHOOK_SECRET="$STRIPE_W"
+
+# Adresse à laquelle pousser les erreurs du serveur et les sauvegardes
+# manquées. Slack, Discord et ntfy comprennent tous ce qu'on y envoie.
+ALERTE_WEBHOOK_URL="${ALERTE_WEBHOOK_URL:-}"
 EOF
   umask 022
   chmod 600 "$ENV"
@@ -462,14 +469,42 @@ fi
 # ─── Sauvegardes ────────────────────────────────────────────────────────────
 
 titre "Sauvegarde quotidienne"
-en_root install -d -m 700 -o postgres -g postgres /var/backups/pinai
-en_root tee /etc/cron.d/pinai-sauvegarde >/dev/null <<EOF
-# Copie de la base à 3 h 20, quatorze jours d'historique.
-20 3 * * * postgres pg_dump $BASE | gzip > /var/backups/pinai/$BASE-\$(date +\%F).sql.gz
-40 3 * * * root find /var/backups/pinai -name '*.sql.gz' -mtime +14 -delete
+en_root install -d -m 700 /var/backups/pinai
+en_root install -m 755 "$RACINE/scripts/sauvegarde.sh" /usr/local/bin/pinai-sauvegarde
+
+# Le réglage vit à part du script : une mise à jour du dépôt réécrit
+# /usr/local/bin, jamais /etc/default.
+if [[ ! -f /etc/default/pinai-sauvegarde ]]; then
+  en_root tee /etc/default/pinai-sauvegarde >/dev/null <<EOF
+# Réglages de pinai-sauvegarde. Voir scripts/sauvegarde.sh.
+BASE=$BASE
+DOSSIER=/var/backups/pinai
+JOURS=14
+# Où envoyer la copie, hors de cette machine. Tout ce que comprend rsync :
+# « pinai@nas:/sauvegardes/ », ou un disque monté ailleurs.
+DESTINATION=${SAUVEGARDE_DESTINATION:-}
+# Pour être prévenu quand une sauvegarde échoue.
+ALERTE_WEBHOOK_URL=${ALERTE_WEBHOOK_URL:-}
 EOF
-info "vers /var/backups/pinai, 14 jours conservés"
-souci "ces copies sont sur le disque qu'elles protègent. Ajoutez un envoi vers une autre machine."
+  en_root chmod 600 /etc/default/pinai-sauvegarde
+fi
+
+en_root tee /etc/cron.d/pinai-sauvegarde >/dev/null <<'EOF'
+# Copie de la base à 3 h 20 : vidage, purge, et envoi hors machine.
+20 3 * * * root /usr/local/bin/pinai-sauvegarde
+EOF
+info "/usr/local/bin/pinai-sauvegarde, tous les jours à 3 h 20"
+
+if [[ -n "${SAUVEGARDE_DESTINATION:-}" ]]; then
+  info "copie envoyée vers $SAUVEGARDE_DESTINATION"
+  info "vérifiez que la clé ssh de root y accède sans phrase de passe"
+else
+  souci "ces copies restent sur le disque qu'elles protègent : elles ne protègent donc de rien."
+  souci "Donnez une destination — une autre machine, un disque externe :"
+  souci "  SAUVEGARDE_DESTINATION=pinai@nas:/sauvegardes/ $0"
+  souci "ou renseignez DESTINATION dans /etc/default/pinai-sauvegarde."
+fi
+info "restauration à tester une fois : ./scripts/restaure.sh <archive> pinai_essai"
 
 # ─── Fin ────────────────────────────────────────────────────────────────────
 
@@ -496,6 +531,11 @@ cat <<EOF
    Il reste à faire, une fois votre compte créé sur le site :
 
      npm run admin:grant -- votre@adresse.ch      # ouvre /admin
+
+   Et à brancher sur une surveillance extérieure à la maison — depuis
+   l'intérieur, une coupure de ligne passe pour un serveur en bonne santé :
+
+     https://$DOMAINE/api/sante      200 tant que la base répond
 
    Utile au quotidien, sous « $COMPTE » :
 
