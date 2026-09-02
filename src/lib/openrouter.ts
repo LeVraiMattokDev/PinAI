@@ -72,7 +72,11 @@ function body(opts: ChatOptions, stream: boolean) {
     // Demande à OpenRouter de joindre le décompte de tokens, y compris en
     // streaming (dernier événement avant [DONE]).
     usage: { include: true },
-    ...(opts.reasoning ? { reasoning: { enabled: true } } : {}),
+    // Toujours explicite. Sans ce champ, le modèle applique son propre défaut,
+    // et celui de GLM 5.3 Flash est de réfléchir : les jetons partent alors
+    // dans un brouillon qu'on jette, et le contenu revient vide. C'est ce qui
+    // vidait les titres, plafonnés à quelques dizaines de jetons.
+    reasoning: { enabled: Boolean(opts.reasoning) },
   });
 }
 

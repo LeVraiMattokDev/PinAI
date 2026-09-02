@@ -275,6 +275,16 @@ export async function POST(request: Request) {
 }
 
 /** Titre court dérivé du premier message. */
+/** Titre de repli quand le modèle ne rend rien d'exploitable. */
+function secours(message: string): string | null {
+  const propre = message.trim().replace(/\s+/g, " ");
+  if (propre.length < 3) return null;
+  if (propre.length <= 48) return propre;
+  const coupe = propre.slice(0, 48);
+  const espace = coupe.lastIndexOf(" ");
+  return (espace > 20 ? coupe.slice(0, espace) : coupe) + "…";
+}
+
 async function autoTitle(
   userId: string,
   firstMessage: string,
@@ -284,7 +294,7 @@ async function autoTitle(
     const { text: raw, usage } = await complete({
       model: utilityModel,
       temperature: 0.3,
-      maxTokens: 30,
+      maxTokens: 60,
       messages: [
         { role: "system", content: TITLE_PROMPT },
         { role: "user", content: firstMessage.slice(0, 1000) },
@@ -292,7 +302,9 @@ async function autoTitle(
     });
     await recordUsage(userId, "TITLE", utilityModel, usage);
     const title = raw.trim().replace(/^["'«»\s]+|["'«»\s.]+$/g, "");
-    return title ? title.slice(0, 120) : null;
+    // Un modèle qui ne rend rien laisserait la conversation sur « Nouvelle
+    // conversation » pour toujours. Le début du message vaut mieux que ça.
+    return title ? title.slice(0, 120) : secours(firstMessage);
   } catch (error) {
     console.error("Titrage impossible :", error);
     return null;

@@ -165,6 +165,14 @@ export async function extractMemories(
   await recordUsage(userId, "MEMORY", model.utilityModel, usage);
 
   const parsed = parseJsonObject<ExtractionResult>(raw);
+  // Une extraction qui échoue ne dit rien : l'assistant affirme pourtant avoir
+  // retenu, et rien n'est enregistré. On veut voir ce que le modèle a rendu.
+  if (!parsed) {
+    console.error(
+      "Extraction de mémoire : réponse illisible du modèle —",
+      raw.slice(0, 300) || "(vide)"
+    );
+  }
   const candidates = (parsed?.memories ?? [])
     .map((m) => ({
       key: typeof m.key === "string" ? m.key : null,

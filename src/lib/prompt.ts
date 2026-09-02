@@ -87,6 +87,8 @@ export const DEEP_THINK_PROMPT = `L'utilisateur a activé la réflexion approfon
 export const MEMORY_EXTRACTION_PROMPT = `Tu analyses un échange entre un utilisateur et un assistant, et tu en extrais uniquement les informations *durables* sur l'utilisateur : celles qui resteront vraies dans un mois et qui aideront à mieux lui répondre plus tard.
 
 À retenir :
+- ce que l'utilisateur demande explicitement de retenir — cette règle prime sur toutes les autres, y compris sur « le plus souvent, rien » ;
+- son identité de base : prénom, nom, façon dont il veut être appelé ;
 - préférences de forme (langue, tutoiement, longueur des réponses, style attendu) ;
 - contexte personnel ou professionnel (métier, outils, technologies, ville, situation) ;
 - projets de long cours et objectifs ;
