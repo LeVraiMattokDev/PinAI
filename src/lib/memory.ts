@@ -5,6 +5,12 @@ import { complete, parseJsonObject } from "@/lib/openrouter";
 import { recordUsage } from "@/lib/usage";
 import { modelSettings } from "@/lib/cms/model";
 import { MEMORY_CONSOLIDATION_PROMPT } from "@/lib/prompt";
+import {
+  SEUIL_OUBLI,
+  estDoublon,
+  normaliser,
+  recouvrement,
+} from "@/lib/similarite";
 
 /**
  * Mémoire persistante de l'utilisateur.
@@ -67,17 +73,6 @@ export async function addMemory(
   });
 }
 
-/** Normalisation commune : accents, ponctuation et casse ne comptent pas. */
-function normaliser(texte: string) {
-  return texte
-    .toLowerCase()
-    .normalize("NFD")
-    .replace(/[̀-ͯ]/g, "")
-    .replace(/[^a-z0-9 ]/g, " ")
-    .replace(/\s+/g, " ")
-    .trim();
-}
-
 /**
  * Retire la note que le modèle désigne, en la reconnaissant sur le fond.
  *
@@ -100,20 +95,10 @@ export async function oublierMemoire(
   });
   if (notes.length === 0) return null;
 
-  const mots = new Set(cible.split(" ").filter((m) => m.length > 3));
   let meilleure: { id: string; content: string; score: number } | null = null;
 
   for (const note of notes) {
-    const n = normaliser(note.content);
-    let score = 0;
-    if (n === cible) {
-      score = 1;
-    } else if (mots.size > 0) {
-      const siens = new Set(n.split(" ").filter((m) => m.length > 3));
-      let communs = 0;
-      for (const m of mots) if (siens.has(m)) communs += 1;
-      score = communs / mots.size;
-    }
+    const score = recouvrement(texte, note.content);
     if (!meilleure || score > meilleure.score) {
       meilleure = { id: note.id, content: note.content, score };
     }
@@ -121,7 +106,7 @@ export async function oublierMemoire(
 
   // En dessous de ce seuil, on ne sait pas de quelle note il parle : ne rien
   // effacer vaut mieux qu'effacer la mauvaise.
-  if (!meilleure || meilleure.score < 0.6) return null;
+  if (!meilleure || meilleure.score < SEUIL_OUBLI) return null;
 
   await prisma.userMemory.delete({ where: { id: meilleure.id } });
   return meilleure.content;
@@ -146,7 +131,7 @@ export async function addMemoryIfNew(
     where: { userId },
     select: { content: true },
   });
-  if (isDuplicate(propre, existantes.map((e) => e.content))) return false;
+  if (estDoublon(propre, existantes.map((e) => e.content))) return false;
 
   await addMemory(userId, propre, { key: key ?? null, source: "AI" });
   return true;
@@ -175,33 +160,6 @@ export async function clearMemories(userId: string) {
   const res = await prisma.userMemory.deleteMany({ where: { userId } });
   return res.count;
 }
-
-/** Deux notes se ressemblent-elles au point d'être redondantes ? */
-function isDuplicate(candidate: string, existing: string[]) {
-  const norm = (s: string) =>
-    s
-      .toLowerCase()
-      .normalize("NFD")
-      .replace(/[̀-ͯ]/g, "")
-      .replace(/[^a-z0-9 ]/g, "")
-      .trim();
-
-  const c = norm(candidate);
-  if (!c) return true;
-
-  return existing.some((e) => {
-    const n = norm(e);
-    if (n === c) return true;
-    // Recouvrement lexical : évite d'empiler dix reformulations du même fait.
-    const cw = new Set(c.split(/\s+/).filter((w) => w.length > 3));
-    const nw = new Set(n.split(/\s+/).filter((w) => w.length > 3));
-    if (cw.size === 0) return false;
-    let shared = 0;
-    for (const w of cw) if (nw.has(w)) shared += 1;
-    return shared / cw.size > 0.7;
-  });
-}
-
 
 /**
  * Réécrit la mémoire en une liste plus courte quand elle dépasse les seuils.

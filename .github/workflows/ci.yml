@@ -1,0 +1,38 @@
+# Lint, types et tests à chaque poussée. Rien n'est déployé d'ici : la mise en
+# ligne se fait sur la machine de l'association, par `npm run deploy`.
+#
+# Le build n'y figure pas volontairement : les pages lisent la base au rendu,
+# et il faudrait donc un Postgres et des clés pour un résultat qui ne dirait
+# rien de plus que ce que disent déjà les types.
+
+name: Contrôles
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  controles:
+    runs-on: ubuntu-latest
+    env:
+      # `prisma generate` refuse de tourner sans chaîne de connexion, alors
+      # qu'il ne s'y connecte pas. Celle-ci ne mène nulle part, et c'est bien.
+      DATABASE_URL: postgresql://ci:ci@127.0.0.1:5432/ci
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+
+      # `npm ci` déclenche `prisma generate` : le client généré est nécessaire
+      # aux types, et sa génération ne demande aucune base.
+      - run: npm ci
+
+      - run: npm run lint
+
+      - run: npm run typecheck
+
+      - run: npm test
