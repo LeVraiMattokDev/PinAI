@@ -1,6 +1,7 @@
 import { requireAdmin } from "@/lib/admin";
+import { DEBUT_DE_PERIODE } from "@/lib/cycle-sql";
 import { prisma } from "@/lib/prisma";
-import { startOfMonth } from "@/lib/usage";
+import { debutDuCycle } from "@/lib/usage";
 import { FUSEAU } from "@/lib/dates";
 
 const dayFormat = new Intl.DateTimeFormat("fr-CH", {
@@ -34,8 +35,6 @@ export async function GET(request: Request) {
     ...(planId ? (planId === "none" ? { planId: null } : { planId }) : {}),
   };
 
-  const monthStart = startOfMonth();
-
   // Trier par consommation ne se fait pas avec `orderBy` : la somme vit dans
   // une autre table, et il faut l'avoir calculée avant de découper les pages.
   // On demande donc l'ordre des identifiants en SQL, puis on charge ces
@@ -45,8 +44,9 @@ export async function GET(request: Request) {
       ? await prisma.$queryRaw<{ id: string }[]>`
           SELECT u.id
             FROM users u
+            LEFT JOIN subscriptions s ON s."userId" = u.id
             LEFT JOIN token_usage t
-              ON t."userId" = u.id AND t."createdAt" >= ${monthStart}
+              ON t."userId" = u.id AND t."createdAt" >= ${DEBUT_DE_PERIODE}
            WHERE (${q} = '' OR u.email ILIKE ${"%" + q + "%"} OR coalesce(u.name, '') ILIKE ${"%" + q + "%"})
              AND (${planId} = ''
                   OR (${planId} = 'none' AND u."planId" IS NULL)
@@ -56,7 +56,7 @@ export async function GET(request: Request) {
            LIMIT ${PAGE_SIZE} OFFSET ${(page - 1) * PAGE_SIZE}`
       : null;
 
-  const [users, total, usage] = await Promise.all([
+  const [users, total] = await Promise.all([
     prisma.user.findMany({
       where: ordreParUsage
         ? { id: { in: ordreParUsage.map((r) => r.id) } }
@@ -73,18 +73,28 @@ export async function GET(request: Request) {
         createdAt: true,
         passwordHash: true,
         plan: { select: { id: true, name: true, tokenQuota: true } },
+        subscription: { select: { createdAt: true } },
         _count: { select: { conversations: true, memories: true } },
       },
     }),
     prisma.user.count({ where }),
-    prisma.tokenUsage.groupBy({
-      by: ["userId"],
-      where: { createdAt: { gte: monthStart } },
-      _sum: { totalTokens: true },
-    }),
   ]);
 
-  const usedBy = new Map(usage.map((r) => [r.userId, r._sum.totalTokens ?? 0]));
+  // Chaque compte a sa propre période : on somme par compte plutôt qu'en une
+  // seule passe. Le calcul se fait ici, et non en SQL, pour que la console
+  // affiche exactement le chiffre que l'intéressé voit dans son quota.
+  const usedBy = new Map(
+    await Promise.all(
+      users.map(async (u) => {
+        const debut = debutDuCycle(u.subscription?.createdAt ?? u.createdAt);
+        const somme = await prisma.tokenUsage.aggregate({
+          where: { userId: u.id, createdAt: { gte: debut } },
+          _sum: { totalTokens: true },
+        });
+        return [u.id, somme._sum.totalTokens ?? 0] as const;
+      }),
+    ),
+  );
 
   // La requête d'ordre a fixé la suite : on la restitue, `findMany` ayant
   // rendu les comptes dans le sien.
@@ -99,23 +109,25 @@ export async function GET(request: Request) {
     total,
     page,
     pageSize: PAGE_SIZE,
-    users: ordonnes.map(({ passwordHash, _count, plan, createdAt, ...u }) => {
-      const used = usedBy.get(u.id) ?? 0;
-      const limit = plan?.tokenQuota ?? fallbackQuota;
-      return {
-        ...u,
-        // On expose l'existence d'un mot de passe, jamais son empreinte.
-        hasPassword: passwordHash !== null,
-        planId: plan?.id ?? null,
-        planName: plan?.name ?? null,
-        createdAt: dayFormat.format(createdAt),
-        conversationCount: _count.conversations,
-        memoryCount: _count.memories,
-        tokensUsed: used,
-        tokenQuota: limit,
-        quotaPercent:
-          limit === 0 ? 0 : Math.min(100, Math.round((used / limit) * 100)),
-      };
-    }),
+    users: ordonnes.map(
+      ({ passwordHash, _count, plan, createdAt, subscription: _abo, ...u }) => {
+        const used = usedBy.get(u.id) ?? 0;
+        const limit = plan?.tokenQuota ?? fallbackQuota;
+        return {
+          ...u,
+          // On expose l'existence d'un mot de passe, jamais son empreinte.
+          hasPassword: passwordHash !== null,
+          planId: plan?.id ?? null,
+          planName: plan?.name ?? null,
+          createdAt: dayFormat.format(createdAt),
+          conversationCount: _count.conversations,
+          memoryCount: _count.memories,
+          tokensUsed: used,
+          tokenQuota: limit,
+          quotaPercent:
+            limit === 0 ? 0 : Math.min(100, Math.round((used / limit) * 100)),
+        };
+      },
+    ),
   });
 }

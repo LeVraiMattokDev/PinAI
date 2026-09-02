@@ -17,6 +17,8 @@ export async function GET() {
 const patchSchema = z.object({
   memoryEnabled: z.boolean().optional(),
   historyEnabled: z.boolean().optional(),
+  quotaWarn80: z.boolean().optional(),
+  quotaWarn95: z.boolean().optional(),
   locale: z.string().trim().min(2).max(8).optional(),
 });
 

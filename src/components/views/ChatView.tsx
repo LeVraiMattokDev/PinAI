@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Answer } from "@/components/chat/Answer";
+import { AlerteQuota } from "@/components/chat/AlerteQuota";
 import { HButton } from "@/components/ui/interactive";
 import { LogoMark } from "@/components/ui/Logo";
 import { c, f, line } from "@/lib/theme";
@@ -56,6 +57,8 @@ type Props = {
     planName: string | null;
     renewal: string;
   };
+  /** Seuils dont l'utilisateur veut être averti, réglés dans ses paramètres. */
+  quotaAlerts: { at80: boolean; at95: boolean };
   isAdmin: boolean;
   /** Assistants proposés à ce compte. Le modèle sous-jacent n'y figure pas. */
   personas: { id: string; name: string; tagline: string | null }[];
@@ -145,7 +148,14 @@ type StreamEvent =
   | { type: "meta"; conversationId: string }
   | { type: "text"; value: string }
   | { type: "saved"; messageId: string }
-  | { type: "done"; conversationId: string; title: string | null; memoryAdded: number }
+  | {
+      type: "done";
+      conversationId: string;
+      title: string | null;
+      memoryAdded: number;
+      /** Consommation du mois après cette réponse. Nul si le forfait est illimité. */
+      quotaPercent: number | null;
+    }
   | { type: "error"; message: string };
 
 /** Lit le flux NDJSON de /api/chat et rend chaque événement. */
@@ -340,6 +350,7 @@ export function ChatView(props: Props) {
               });
               break;
             case "done":
+              verifierSeuil(event.quotaPercent);
               // Remet la barre latérale, le titre et le quota à jour.
               if (createdId && createdId !== props.activeId) {
                 router.replace(`/chat?c=${createdId}`, { scroll: false });
@@ -537,6 +548,49 @@ export function ChatView(props: Props) {
 
   const unlimited = props.quota.unlimited;
   const quotaPct = props.quota.percent;
+
+  const [alerteQuota, setAlerteQuota] = useState<80 | 95 | null>(null);
+  const seuilsVus = useRef<Set<number>>(new Set());
+
+  /**
+   * Avertit au franchissement d'un seuil, une fois par seuil et par mois.
+   *
+   * L'appel se fait à la fin d'une réponse, sur le pourcentage que le serveur
+   * vient de recalculer : c'est là, et pas au chargement de la page, que le
+   * seuil est franchi.
+   *
+   * Le stockage local garde la trace d'un rechargement à l'autre ; le Set prend
+   * le relais quand le navigateur refuse d'écrire, sinon l'avertissement
+   * reviendrait à chaque réponse.
+   */
+  function verifierSeuil(pourcentage: number | null) {
+    if (pourcentage === null) return;
+    const mois = new Date().toISOString().slice(0, 7);
+    let aMontrer: 80 | 95 | null = null;
+
+    for (const seuil of [80, 95] as const) {
+      if (pourcentage < seuil || seuilsVus.current.has(seuil)) continue;
+      const cle = `pinai:quota:${seuil}:${mois}`;
+      try {
+        if (window.localStorage.getItem(cle) === "1") {
+          seuilsVus.current.add(seuil);
+          continue;
+        }
+        window.localStorage.setItem(cle, "1");
+      } catch {
+        // Stockage indisponible : le Set suffit pour la session.
+      }
+      seuilsVus.current.add(seuil);
+      const voulu = seuil === 95 ? props.quotaAlerts.at95 : props.quotaAlerts.at80;
+      // 95 vient en second : c'est lui qui l'emporte si les deux tombent
+      // dans la même réponse.
+      if (voulu) aMontrer = seuil;
+    }
+
+    // À 100 % le composeur affiche déjà son bandeau ; une popup par-dessus ne
+    // ferait que gêner.
+    if (aMontrer !== null && pourcentage < 100) setAlerteQuota(aMontrer);
+  }
 
   return (
     <div
@@ -1548,6 +1602,15 @@ export function ChatView(props: Props) {
           onSave={saveMemory}
           onRemove={removeMemory}
           onClear={clearMemory}
+        />
+      ) : null}
+
+      {alerteQuota !== null ? (
+        <AlerteQuota
+          seuil={alerteQuota}
+          pourcentage={quotaPct}
+          renouvellement={props.quota.renewal}
+          onFermer={() => setAlerteQuota(null)}
         />
       ) : null}
     </div>

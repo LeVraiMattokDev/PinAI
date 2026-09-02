@@ -62,7 +62,6 @@ type ToggleKey =
   | "history"
   | "quota80"
   | "quota95"
-  | "weekly"
   | "incidents";
 
 const BLOCKS: Record<TabKey, Block[]> = {
@@ -116,18 +115,23 @@ const BLOCKS: Record<TabKey, Block[]> = {
     {
       title: "Alertes de quota",
       rows: [
-        { kind: "toggle", toggle: "quota80", label: "Prévenir à 80 % du quota" },
-        { kind: "toggle", toggle: "quota95", label: "Prévenir à 95 % du quota" },
+        {
+          kind: "toggle",
+          toggle: "quota80",
+          label: "Prévenir à 80 % du quota",
+          hint: "Un message dans le chat, une fois par mois",
+        },
+        {
+          kind: "toggle",
+          toggle: "quota95",
+          label: "Prévenir à 95 % du quota",
+          hint: "Un message dans le chat, une fois par mois",
+        },
       ],
     },
     {
       title: "E-mails",
       rows: [
-        {
-          kind: "toggle",
-          toggle: "weekly",
-          label: "Résumé hebdomadaire de l'activité",
-        },
         {
           kind: "toggle",
           toggle: "incidents",
@@ -153,6 +157,8 @@ type Props = {
   memories: SettingsMemory[];
   memoryEnabled: boolean;
   historyEnabled: boolean;
+  quotaWarn80: boolean;
+  quotaWarn95: boolean;
   isAdmin: boolean;
   emailVerified: boolean;
   billing: BillingState;
@@ -169,9 +175,8 @@ export function ParametresView(props: Props) {
   });
   const [toggles, setToggles] = useState<Record<ToggleKey, boolean>>({
     history: props.historyEnabled,
-    quota80: true,
-    quota95: true,
-    weekly: false,
+    quota80: props.quotaWarn80,
+    quota95: props.quotaWarn95,
     incidents: true,
   });
   const [memoryOn, setMemoryOn] = useState(props.memoryEnabled);
@@ -209,7 +214,7 @@ export function ParametresView(props: Props) {
 
   const current = TABS.find((t) => t.key === tab) ?? TABS[0];
 
-  /** Seuls le nom affiché et l'historique sont persistés pour l'instant. */
+  /** Le nom affiché, l'historique et les deux seuils d'alerte. */
   const onSave = async () => {
     await Promise.all([
       fetch("/api/profile", {
@@ -220,7 +225,11 @@ export function ParametresView(props: Props) {
       fetch("/api/settings", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ historyEnabled: toggles.history }),
+        body: JSON.stringify({
+          historyEnabled: toggles.history,
+          quotaWarn80: toggles.quota80,
+          quotaWarn95: toggles.quota95,
+        }),
       }),
     ]);
     setSaved(true);

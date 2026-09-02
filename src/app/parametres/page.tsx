@@ -61,11 +61,6 @@ export default async function ParametresPage() {
   if (!session?.user?.id) redirect("/connexion?next=/parametres");
   const userId = session.user.id;
 
-  const nextMonth = new Date();
-  nextMonth.setDate(1);
-  nextMonth.setHours(0, 0, 0, 0);
-  nextMonth.setMonth(nextMonth.getMonth() + 1);
-
   const [memories, settings, quota, account] = await Promise.all([
     listMemories(userId),
     prisma.userSettings.upsert({
@@ -118,6 +113,8 @@ export default async function ParametresPage() {
       emailVerified={settings.emailVerified}
       memoryEnabled={settings.memoryEnabled}
       historyEnabled={settings.historyEnabled}
+      quotaWarn80={settings.quotaWarn80}
+      quotaWarn95={settings.quotaWarn95}
       billing={{
         planName: plan?.name ?? null,
         priceLabel:
@@ -133,7 +130,7 @@ export default async function ParametresPage() {
         hasCustomer: Boolean(account?.stripeCustomerId),
         quotaPercent: quota.percent,
         unlimited: quota.unlimited,
-        renewal: dayFormat.format(nextMonth),
+        renewal: dayFormat.format(quota.resetAt),
       }}
     />
   );

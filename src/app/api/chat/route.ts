@@ -329,7 +329,17 @@ export async function POST(request: Request) {
           data: { updatedAt: new Date() },
         });
 
-        send({ type: "done", conversationId, title, memoryAdded });
+        // Le pourcentage du mois, recalculé après coup : c'est lui qui déclenche
+        // l'avertissement de seuil, au moment où il vient d'être franchi. Un
+        // pourcentage, jamais un nombre de jetons.
+        const apres = await quotaFor(userId);
+        send({
+          type: "done",
+          conversationId,
+          title,
+          memoryAdded,
+          quotaPercent: apres.unlimited ? null : apres.percent,
+        });
       } catch (error) {
         console.error("Erreur pendant la réponse :", error);
         // Ce qui a déjà été streamé n'est pas perdu : on l'enregistre.

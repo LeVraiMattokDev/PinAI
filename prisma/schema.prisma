@@ -455,6 +455,10 @@ model UserSettings {
   emailVerified   Boolean @default(false)
   /// Conserver l'historique des conversations.
   historyEnabled  Boolean @default(true)
+  /// Avertissement dans le chat au franchissement du seuil de
+  /// consommation. Coupe, la barre de quota reste la seule indication.
+  quotaWarn80     Boolean @default(true)
+  quotaWarn95     Boolean @default(true)
   locale          String  @default("fr")
 
   @@map("user_settings")

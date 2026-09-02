@@ -369,7 +369,7 @@ export function ConnexionView({
           padding: "56px 60px",
         }}
       >
-        <blockquote
+        <p
           style={{
             margin: 0,
             fontFamily: f.serif,
@@ -379,35 +379,8 @@ export function ConnexionView({
             textWrap: "pretty",
           }}
         >
-          « J&apos;ai retrouvé en une minute une référence que je cherchais
-          depuis trois semaines. »
-        </blockquote>
-        <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-          <div
-            style={{
-              width: 38,
-              height: 38,
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-              background: c.clay,
-              border: `1.5px solid ${c.ink}`,
-              borderRadius: "50%",
-              fontSize: 13,
-              fontWeight: 600,
-            }}
-          >
-            LR
-          </div>
-          <div
-            style={{ display: "flex", flexDirection: "column", lineHeight: 1.3 }}
-          >
-            <span style={{ fontSize: 14.5, fontWeight: 500 }}>Léa Ruffieux</span>
-            <span style={{ fontSize: 13, color: c.faint }}>
-              Architecte d&apos;intérieur, Fribourg
-            </span>
-          </div>
-        </div>
+          L&apos;assistant qui se souvient de vous.
+        </p>
         <div
           style={{
             border: `2px solid ${c.ink}`,

@@ -102,6 +102,7 @@ export default function ApercuPage() {
         planName: "Atelier",
         renewal: "1er avril",
       }}
+      quotaAlerts={{ at80: false, at95: false }}
       isAdmin={false}
       personas={[
         {

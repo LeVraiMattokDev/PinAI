@@ -56,10 +56,6 @@ export default async function ChatPage({
 
   const { c: requestedId } = await searchParams;
 
-  const startOfMonth = new Date();
-  startOfMonth.setDate(1);
-  startOfMonth.setHours(0, 0, 0, 0);
-
   const [conversations, active, memories, settings, quota, account] =
     await Promise.all([
     prisma.conversation.findMany({
@@ -107,9 +103,6 @@ export default async function ChatPage({
   // une conversation vierge plutôt que sur une erreur.
   if (requestedId && !active) redirect("/chat");
 
-  const nextMonth = new Date(startOfMonth);
-  nextMonth.setMonth(nextMonth.getMonth() + 1);
-
   return (
     <ChatView
       user={{
@@ -156,12 +149,16 @@ export default async function ChatPage({
       personas={personas}
       activePersonaId={active?.personaId ?? null}
       memoryEnabled={settings.memoryEnabled}
+      quotaAlerts={{
+        at80: settings.quotaWarn80,
+        at95: settings.quotaWarn95,
+      }}
       quota={{
         percent: quota.percent,
         unlimited: quota.unlimited,
         exceeded: quota.exceeded,
         planName: quota.planName,
-        renewal: dayFormat.format(nextMonth),
+        renewal: dayFormat.format(quota.resetAt),
       }}
     />
   );

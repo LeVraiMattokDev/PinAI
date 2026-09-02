@@ -10,6 +10,7 @@
  * réservée aux administrateurs.
  */
 
+import { DEBUT_DE_PERIODE } from "@/lib/cycle-sql";
 import { prisma } from "@/lib/prisma";
 import { FUSEAU } from "@/lib/dates";
 
@@ -257,8 +258,10 @@ export async function siteStats(): Promise<SiteStats> {
        GROUP BY 1
        ORDER BY 3 DESC`,
 
-    // L'usage du mois, ajustements compris cette fois : c'est ce que
-    // l'utilisateur voit dans sa barre de quota.
+    // L'usage de la période en cours, ajustements compris cette fois : c'est ce
+    // que l'utilisateur voit dans sa barre de quota. Cette période suit sa date
+    // anniversaire — souscription, ou création du compte — et non le calendrier,
+    // donc chaque compte a la sienne.
     prisma.$queryRaw<
       {
         id: string;
@@ -274,8 +277,10 @@ export async function siteStats(): Promise<SiteStats> {
              p."tokenQuota" AS quota
         FROM users u
         LEFT JOIN plans p ON p.id = u."planId"
+        LEFT JOIN subscriptions s ON s."userId" = u.id
         LEFT JOIN token_usage t
-          ON t."userId" = u.id AND t."createdAt" >= date_trunc('month', now())
+          ON t."userId" = u.id
+         AND t."createdAt" >= ${DEBUT_DE_PERIODE}
        GROUP BY u.id, u.name, u.email, p.name, p."tokenQuota"
       HAVING coalesce(sum(t."totalTokens"), 0) > 0
        ORDER BY 5 DESC

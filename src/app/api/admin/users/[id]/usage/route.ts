@@ -2,7 +2,7 @@ import { z } from "zod";
 
 import { requireAdmin } from "@/lib/admin";
 import { prisma } from "@/lib/prisma";
-import { quotaFor, startOfMonth } from "@/lib/usage";
+import { ancreDuCycle, debutDuCycle, quotaFor } from "@/lib/usage";
 
 /**
  * Correction de l'usage du mois d'un compte.
@@ -47,10 +47,12 @@ export async function POST(request: Request, { params }: Params) {
   let delta: number;
   if ("action" in parsed.data) {
     // Remettre à zéro, c'est retrancher exactement ce qui a été consommé
-    // depuis le 1er du mois.
+    // depuis le début de la période du compte, qui suit sa date anniversaire
+    // et non le calendrier.
+    const debut = debutDuCycle(await ancreDuCycle(id));
     const consomme = await prisma.tokenUsage
       .aggregate({
-        where: { userId: id, createdAt: { gte: startOfMonth() } },
+        where: { userId: id, createdAt: { gte: debut } },
         _sum: { totalTokens: true },
       })
       .then((r) => r._sum.totalTokens ?? 0);
