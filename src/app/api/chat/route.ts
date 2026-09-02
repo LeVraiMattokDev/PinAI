@@ -14,10 +14,11 @@ import {
   messagePourUtilisateur,
   streamChat,
 } from "@/lib/openrouter";
+import { mailEnabled } from "@/lib/mail";
 import { prisma } from "@/lib/prisma";
 import { buildSystemPrompt } from "@/lib/prompt";
 import { quotaFor, recordUsage } from "@/lib/usage";
-import { rateLimit, tooManyRequests } from "@/lib/ratelimit";
+import { clientIp, rateLimit, tooManyRequests } from "@/lib/ratelimit";
 import { resolvePersona } from "@/lib/personas";
 
 /** Nombre de messages d'historique renvoyés au modèle. */
@@ -114,14 +115,48 @@ export async function POST(request: Request) {
   if (!userId)
     return Response.json({ error: "Non connecté." }, { status: 401 });
 
-  // Garde-fou court : le quota mensuel protège le budget, celui-ci protège
-  // le serveur d'une boucle emballée.
+  // Garde-fou court : le quota hebdomadaire protège le budget, celui-ci
+  // protège le serveur d'une boucle emballée.
+  //
+  // Deux bornes, deux menaces. Par compte, contre un client qui s'emballe.
+  // Par adresse, contre quelqu'un qui ouvrirait dix comptes pour multiplier
+  // d'autant sa part : la limite par compte, seule, ne le gêne pas.
   const verdict = rateLimit(`chat:${userId}`, 20, 60 * 1000);
   if (!verdict.ok) {
     return tooManyRequests(
       verdict,
       "Vous envoyez des messages trop vite. Patientez quelques secondes.",
     );
+  }
+
+  const parIp = rateLimit(`chat-ip:${clientIp(request)}`, 60, 60 * 1000);
+  if (!parIp.ok) {
+    return tooManyRequests(
+      parIp,
+      "Trop de messages depuis cette connexion. Patientez un instant.",
+    );
+  }
+
+  // ─── Adresse confirmée ───────────────────────────────────────────────────
+  // Tant que l'adresse n'est pas confirmée, le compte ne prouve rien : c'est
+  // par là qu'on ouvre des comptes en série. La borne ne s'applique que si le
+  // serveur sait envoyer des e-mails, sinon personne ne pourrait confirmer et
+  // l'application serait fermée à tous.
+  if (mailEnabled) {
+    const reglages = await prisma.userSettings.findUnique({
+      where: { userId },
+      select: { emailVerified: true },
+    });
+    if (!reglages?.emailVerified) {
+      return Response.json(
+        {
+          error:
+            "Confirmez votre adresse e-mail pour commencer à écrire. Le lien est dans votre boîte, et se redemande depuis vos paramètres.",
+          code: "EMAIL_NON_CONFIRME",
+        },
+        { status: 403 },
+      );
+    }
   }
 
   const parsed = schema.safeParse(await request.json().catch(() => null));

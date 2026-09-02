@@ -1,5 +1,5 @@
 import { auth } from "@/lib/auth";
-import { rateLimit } from "@/lib/ratelimit";
+import { clientIp, rateLimit, tooManyRequests } from "@/lib/ratelimit";
 import {
   MAX_OCTETS,
   extraireTexte,
@@ -30,6 +30,16 @@ export async function POST(request: Request) {
     return Response.json(
       { error: "Trop de fichiers d'affilée. Réessayez dans une minute." },
       { status: 429 }
+    );
+  }
+
+  // Seconde borne, par adresse : ouvrir plusieurs comptes contourne la
+  // premiere, et extraire un PDF coute autrement plus cher qu'une requete.
+  const parIp = rateLimit(`files-ip:${clientIp(request)}`, 60, 60_000);
+  if (!parIp.ok) {
+    return tooManyRequests(
+      parIp,
+      "Trop de fichiers depuis cette connexion. Patientez un instant."
     );
   }
 
