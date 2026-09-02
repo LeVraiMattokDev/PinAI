@@ -14,6 +14,7 @@ export const personaSchema = z.object({
   name: z.string().trim().min(1).max(60),
   tagline: z.string().trim().max(160).nullable().optional(),
   model: z.string().trim().min(3).max(120),
+  provider: z.string().trim().max(40).nullable().optional(),
   temperature: z.number().min(0).max(2).nullable().optional(),
   systemPrompt: z.string().trim().max(20_000).nullable().optional(),
   memoryInstructions: z.string().trim().max(20_000).nullable().optional(),

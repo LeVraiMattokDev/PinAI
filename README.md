@@ -381,7 +381,15 @@ On peut donc changer de modèle sans que personne ne le voie, ou proposer deux
 assistants sur le même modèle avec des prompts différents.
 
 Un champ vide retombe sur le document « Modèle et prompts », qui retombe
-lui-même sur les valeurs livrées. Un assistant peut être réservé à certains
+lui-même sur les valeurs livrées.
+
+Le champ **Fournisseur** impose qui sert le modèle : « Groq », « Together »,
+« DeepInfra »… Laissé vide, OpenRouter choisit et bascule tout seul quand l'un
+tombe, ce qui est presque toujours le bon réflexe. Rempli, la contrainte est
+stricte — `allow_fallbacks: false` — parce qu'un fournisseur imposé qui se fait
+remplacer en silence ne veut plus rien dire. Le modèle doit donc être servi par
+ce fournisseur : la page du modèle sur openrouter.ai en donne la liste, et
+l'appel échoue s'il n'y figure pas. Un assistant peut être réservé à certains
 forfaits. Une conversation garde l'assistant avec lequel elle a commencé, et un
 assistant supprimé ne casse rien : le fil retombe sur le défaut.
 

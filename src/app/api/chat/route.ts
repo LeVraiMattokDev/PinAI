@@ -234,6 +234,7 @@ export async function POST(request: Request) {
         for await (const chunk of streamChat({
           messages,
           model: persona.model,
+          provider: persona.provider,
           temperature: persona.temperature,
           signal: request.signal,
         })) {

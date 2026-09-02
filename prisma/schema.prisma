@@ -303,6 +303,9 @@ model Persona {
   /// Une ligne d'explication, affichée en infobulle dans le sélecteur.
   tagline String?
 
+  /// Fournisseur imposé chez OpenRouter (« Groq », « Together »…). Vide,
+  /// OpenRouter choisit et bascule tout seul si l'un tombe.
+  provider    String?
   /// Identifiant OpenRouter. Jamais exposé côté navigateur.
   model       String
   temperature Float?

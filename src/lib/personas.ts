@@ -56,6 +56,8 @@ export type ResolvedPersona = {
   id: string | null;
   name: string;
   model: string;
+  /** Fournisseur imposé, ou null pour laisser OpenRouter choisir. */
+  provider: string | null;
   temperature: number;
   identity: string;
   memoryInstructions: string;
@@ -88,6 +90,7 @@ export async function resolvePersona(
       id: null,
       name: "PinAI",
       model: settings.chatModel,
+      provider: null,
       temperature: settings.temperature,
       identity: settings.identity,
       memoryInstructions: settings.memoryInstructions,
@@ -98,6 +101,7 @@ export async function resolvePersona(
     id: chosen.id,
     name: chosen.name,
     model: chosen.model,
+    provider: chosen.provider?.trim() || null,
     temperature: chosen.temperature ?? settings.temperature,
     identity: chosen.systemPrompt?.trim() || settings.identity,
     memoryInstructions:

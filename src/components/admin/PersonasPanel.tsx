@@ -13,6 +13,7 @@ export type AdminPersona = {
   name: string;
   tagline: string | null;
   model: string;
+  provider: string | null;
   temperature: number | null;
   systemPrompt: string | null;
   memoryInstructions: string | null;
@@ -48,6 +49,7 @@ const blank: Draft = {
   name: "",
   tagline: "",
   model: "",
+  provider: null,
   temperature: null,
   systemPrompt: "",
   memoryInstructions: "",
@@ -177,6 +179,19 @@ function PersonaForm({
             value={draft.model}
             onChange={(e) => set("model", e.target.value.trim())}
             placeholder="z-ai/glm-5.3-flash"
+            style={{ ...field, fontFamily: f.mono }}
+          />
+        </Field>
+        <Field
+          title="Fournisseur"
+          hint="Vide, OpenRouter choisit et bascule si l'un tombe. Rempli, il n'ira nulle part ailleurs : le modèle doit être servi par ce fournisseur, sinon l'appel échoue."
+        >
+          <input
+            value={draft.provider ?? ""}
+            onChange={(e) =>
+              set("provider", e.target.value.trim() === "" ? null : e.target.value)
+            }
+            placeholder="Groq"
             style={{ ...field, fontFamily: f.mono }}
           />
         </Field>
@@ -534,6 +549,7 @@ export function PersonasPanel({
                 style={{ fontFamily: f.mono, fontSize: 12, color: c.muted }}
               >
                 {persona.model}
+                {persona.provider ? ` via ${persona.provider}` : ""}
                 {persona.temperature !== null
                   ? ` · température ${persona.temperature}`
                   : ""}

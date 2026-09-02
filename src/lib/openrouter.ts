@@ -34,6 +34,12 @@ export type ChatOptions = {
   messages: ChatMessage[];
   temperature?: number;
   maxTokens?: number;
+  /**
+   * Fournisseur imposé, tel qu'OpenRouter le nomme : « Groq », « Together »,
+   * « DeepInfra »… Laissé vide, OpenRouter choisit lui-même, ce qui est en
+   * général le bon réflexe : il bascule tout seul quand l'un tombe.
+   */
+  provider?: string | null;
   signal?: AbortSignal;
 };
 
@@ -76,6 +82,14 @@ function body(opts: ChatOptions, stream: boolean) {
     // réflexion consomme le budget de `max_tokens` : les tâches internes
     // doivent le prévoir. Ce brouillon est écarté à la lecture du flux et
     // n'atteint jamais l'utilisateur.
+
+    // Un fournisseur imposé l'est vraiment : sans `allow_fallbacks: false`,
+    // OpenRouter irait ailleurs dès que celui-ci refuse, et la contrainte ne
+    // voudrait plus rien dire. Une erreur est préférable à un basculement
+    // silencieux vers un fournisseur qu'on n'a pas choisi.
+    ...(opts.provider
+      ? { provider: { only: [opts.provider], allow_fallbacks: false } }
+      : {}),
   });
 }
 
