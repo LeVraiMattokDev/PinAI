@@ -41,6 +41,39 @@ function allowed(
 }
 
 /** Assistants proposés à un compte, selon son forfait. */
+/**
+ * Le catalogue public, restrictions comprises.
+ *
+ * `availablePersonas` sert le chat : elle ne rend que ce que le compte peut
+ * choisir. La page Assistants, elle, montre tout, y compris ce qui demande un
+ * forfait — un assistant qu'on ne peut pas encore prendre reste une raison de
+ * changer d'offre, alors que le cacher n'en donne aucune.
+ *
+ * Les forfaits sont nommés, jamais désignés par leur identifiant : c'est un
+ * texte destiné à être lu.
+ */
+export async function catalogueDesAssistants(): Promise<
+  (PublicPersona & { plans: string[] })[]
+> {
+  const [personas, plans] = await Promise.all([
+    readPersonas(),
+    prisma.plan.findMany({ select: { id: true, name: true } }),
+  ]);
+  const nom = new Map(plans.map((p) => [p.id, p.name]));
+
+  return personas.map((p) => ({
+    id: p.id,
+    name: p.name,
+    tagline: p.tagline,
+    description: p.description,
+    // Un forfait supprimé depuis laisserait un identifiant sans nom : on
+    // l'écarte plutôt que d'afficher une chaîne technique.
+    plans: p.allowedPlanIds
+      .map((id) => nom.get(id))
+      .filter((n): n is string => Boolean(n)),
+  }));
+}
+
 export async function availablePersonas(
   planId: string | null
 ): Promise<PublicPersona[]> {

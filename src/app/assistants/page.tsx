@@ -3,7 +3,7 @@ import { SiteShell } from "@/components/site/SiteShell";
 import { HLink } from "@/components/ui/interactive";
 import { ChatIllustration } from "@/components/ui/illustrations";
 import { getDoc } from "@/lib/cms/content";
-import { availablePersonas } from "@/lib/personas";
+import { catalogueDesAssistants } from "@/lib/personas";
 import { c, f, line } from "@/lib/theme";
 
 /**
@@ -14,8 +14,10 @@ import { c, f, line } from "@/lib/theme";
  * tourne derrière chacun n'apparaît jamais : c'est toute la raison d'être de
  * cette indirection, et la page ne doit pas la trahir.
  *
- * La liste montrée ici est celle d'un visiteur sans forfait. Un assistant
- * réservé à un forfait payant n'y figure donc pas, comme dans l'app.
+ * La liste montrée ici est complète, restrictions comprises : un assistant
+ * qu'on ne peut pas encore prendre reste une raison de changer d'offre, alors
+ * que le cacher n'en donne aucune. Le sélecteur du chat, lui, continue de ne
+ * proposer que ce que le forfait autorise.
  */
 
 type Assistants = {
@@ -38,7 +40,7 @@ export const metadata: Metadata = {
 export default async function AssistantsPage() {
   const [d, assistants] = await Promise.all([
     getDoc<Assistants>("assistants"),
-    availablePersonas(null),
+    catalogueDesAssistants(),
   ]);
 
   return (
@@ -151,6 +153,22 @@ export default async function AssistantsPage() {
                     a.tagline?.trim() ||
                     "Assistant de conversation."}
                 </p>
+                {a.plans.length > 0 ? (
+                  <span
+                    style={{
+                      alignSelf: "flex-start",
+                      marginTop: 2,
+                      padding: "5px 10px",
+                      background: c.blush,
+                      border: `1.5px solid ${c.ink}`,
+                      borderRadius: 999,
+                      fontSize: 13,
+                      textWrap: "pretty",
+                    }}
+                  >
+                    Uniquement pour les forfaits : {a.plans.join(", ")}
+                  </span>
+                ) : null}
               </div>
             ))}
           </div>
