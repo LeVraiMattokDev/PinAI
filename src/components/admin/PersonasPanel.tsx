@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { HButton } from "@/components/ui/interactive";
-import { ChampNombre } from "@/components/admin/champs";
+import { ChampDecimal, ChampNombre } from "@/components/admin/champs";
 import { c, f, line } from "@/lib/theme";
 import type { AdminPlan } from "@/components/admin/types";
 
@@ -213,17 +213,12 @@ function PersonaForm({
           />
         </Field>
         <Field title="Température" hint="Vide = celle du document global.">
-          <input
-            value={draft.temperature === null ? "" : String(draft.temperature)}
-            onChange={(e) => {
-              const raw = e.target.value.replace(",", ".").trim();
-              const n = Number(raw);
-              set(
-                "temperature",
-                raw === "" || !Number.isFinite(n) ? null : Math.min(2, Math.max(0, n))
-              );
-            }}
-            placeholder="0.7"
+          <ChampDecimal
+            value={draft.temperature}
+            onChange={(n) => set("temperature", n)}
+            vide={null}
+            max={2}
+            placeholder="0,7"
             style={field}
           />
         </Field>
@@ -231,16 +226,11 @@ function PersonaForm({
           title="Poids dans le quota"
           hint="1 = normal. 4 = consomme quatre fois plus vite."
         >
-          <input
-            value={String(draft.coefficient)}
-            onChange={(e) => {
-              const raw = e.target.value.replace(",", ".").trim();
-              const n = Number(raw);
-              set(
-                "coefficient",
-                raw === "" || !Number.isFinite(n) ? 1 : Math.min(50, Math.max(0, n))
-              );
-            }}
+          <ChampDecimal
+            value={draft.coefficient}
+            onChange={(n) => set("coefficient", n ?? 1)}
+            vide={1}
+            max={50}
             placeholder="1"
             style={field}
           />

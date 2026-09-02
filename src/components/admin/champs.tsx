@@ -102,3 +102,65 @@ export function ChampNombre({
     />
   );
 }
+
+/**
+ * Nombre à virgule. Même règle que `ChampNombre`, mais il faut en plus laisser
+ * vivre les états intermédiaires : « 3, » et « 3. » ne sont pas encore des
+ * nombres, et les reconstruire depuis la valeur enregistrée effacerait la
+ * virgule à l'instant où on la tape.
+ *
+ * La virgule est acceptée à l'écran et convertie en point pour le calcul :
+ * personne ne tape « 3.5 » sur un clavier suisse.
+ *
+ * `vide` dit ce que vaut un champ effacé. Un poids de quota repart à 1, une
+ * température à `null` pour retomber sur le réglage global.
+ */
+export function ChampDecimal({
+  value,
+  onChange,
+  vide,
+  min = 0,
+  max = 1000,
+  placeholder,
+  style,
+}: {
+  value: number | null;
+  onChange: (n: number | null) => void;
+  vide: number | null;
+  min?: number;
+  max?: number;
+  placeholder?: string;
+  style?: React.CSSProperties;
+}) {
+  const afficher = (v: number | null) => (v === null ? "" : String(v));
+  const [texte, setTexte] = useState(() => afficher(value));
+  const [vue, setVue] = useState(value);
+
+  if (value !== vue) {
+    setVue(value);
+    setTexte(afficher(value));
+  }
+
+  return (
+    <input
+      value={texte}
+      placeholder={placeholder}
+      inputMode="decimal"
+      onChange={(e) => {
+        // On garde chiffres, virgule et point, et on laisse le texte tel quel :
+        // c'est ce qui permet de taper « 3, » puis « 3,5 ».
+        const brut = e.target.value.replace(/[^0-9.,]/g, "");
+        setTexte(brut);
+
+        const n = Number(brut.replace(",", "."));
+        const valeur =
+          brut === "" || !Number.isFinite(n)
+            ? vide
+            : Math.min(max, Math.max(min, n));
+        setVue(valeur);
+        onChange(valeur);
+      }}
+      style={style}
+    />
+  );
+}
