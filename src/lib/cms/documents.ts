@@ -61,7 +61,7 @@ const landing: DocSpec = {
       {
         n: "02",
         title: "Données confidentielles",
-        body: "Les données qui doivent quitter nos locaux (hébergement du modèle, notamment) sont anonymisées à 100 %, et vos conversations ne servent pas à entraîner Rabbit ni ses futurs modèles.",
+        body: "Vos messages partent chez notre prestataire sans votre nom ni votre adresse e-mail, et vos conversations ne servent pas à entraîner Rabbit ni ses futurs modèles.",
       },
       {
         n: "03",
@@ -278,7 +278,7 @@ const tarifs: DocSpec = {
       },
       {
         q: "Où sont mes données ?",
-        a: "Sur les serveurs de PinStudio, en Valais. Vos messages partent en revanche chez le prestataire qui rédige les réponses, de manière totalement anonymisée.",
+        a: "Sur nos serveurs, en Valais. Vos messages partent en revanche chez le prestataire qui rédige les réponses, sans votre nom ni votre adresse e-mail.",
       },
       {
         q: "Puis-je changer de forfait en cours de mois ?",
