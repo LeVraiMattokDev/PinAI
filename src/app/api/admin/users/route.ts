@@ -1,8 +1,10 @@
 import { requireAdmin } from "@/lib/admin";
 import { prisma } from "@/lib/prisma";
 import { startOfMonth } from "@/lib/usage";
+import { FUSEAU } from "@/lib/dates";
 
 const dayFormat = new Intl.DateTimeFormat("fr-CH", {
+  timeZone: FUSEAU,
   day: "numeric",
   month: "short",
 });

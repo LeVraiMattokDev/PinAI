@@ -6,14 +6,17 @@ import { listMemories } from "@/lib/memory";
 import { prisma } from "@/lib/prisma";
 import { quotaFor } from "@/lib/usage";
 import { ParametresView } from "@/components/views/ParametresView";
+import { FUSEAU } from "@/lib/dates";
 
 export const metadata: Metadata = { title: "Paramètres" };
 
 const dayFormat = new Intl.DateTimeFormat("fr-CH", {
+  timeZone: FUSEAU,
   day: "numeric",
   month: "long",
 });
 const fullDate = new Intl.DateTimeFormat("fr-CH", {
+  timeZone: FUSEAU,
   day: "numeric",
   month: "long",
   year: "numeric",

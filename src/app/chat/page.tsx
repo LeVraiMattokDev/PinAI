@@ -6,26 +6,41 @@ import { prisma } from "@/lib/prisma";
 import { quotaFor } from "@/lib/usage";
 import { availablePersonas } from "@/lib/personas";
 import { ChatView } from "@/components/views/ChatView";
+import { FUSEAU } from "@/lib/dates";
 
 export const metadata: Metadata = { title: "Conversation" };
 
 const dayFormat = new Intl.DateTimeFormat("fr-CH", {
+  timeZone: FUSEAU,
   day: "numeric",
   month: "long",
 });
 const timeFormat = new Intl.DateTimeFormat("fr-CH", {
+  timeZone: FUSEAU,
   hour: "2-digit",
   minute: "2-digit",
 });
 
-function relativeDate(date: Date): string {
-  const now = new Date();
-  const sameDay = date.toDateString() === now.toDateString();
-  if (sameDay) return `Aujourd'hui · ${timeFormat.format(date)}`;
+/** Le jour civil dans le fuseau affiché, sous la forme « 2026-09-02 ». */
+const jourCivil = new Intl.DateTimeFormat("en-CA", {
+  timeZone: FUSEAU,
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+});
 
-  const yesterday = new Date(now);
-  yesterday.setDate(now.getDate() - 1);
-  if (date.toDateString() === yesterday.toDateString()) return "Hier";
+function relativeDate(date: Date): string {
+  // La comparaison se fait dans le fuseau affiché, pas dans celui de la
+  // machine : sur un serveur en UTC, un message de 23 h passait pour être
+  // arrivé « hier ».
+  const jour = jourCivil.format(date);
+  const maintenant = new Date();
+  if (jour === jourCivil.format(maintenant)) {
+    return `Aujourd'hui · ${timeFormat.format(date)}`;
+  }
+
+  const veille = new Date(maintenant.getTime() - 24 * 60 * 60 * 1000);
+  if (jour === jourCivil.format(veille)) return "Hier";
 
   return dayFormat.format(date);
 }
@@ -55,7 +70,12 @@ export default async function ChatPage({
     requestedId
       ? prisma.conversation.findFirst({
           where: { id: requestedId, userId },
-          include: { messages: { orderBy: { createdAt: "asc" } } },
+          include: {
+            messages: {
+              orderBy: { createdAt: "asc" },
+              include: { persona: { select: { name: true } } },
+            },
+          },
         })
       : null,
     listMemories(userId),
@@ -110,6 +130,10 @@ export default async function ChatPage({
           role: m.role,
           content: m.content,
           images: m.images,
+          // Le nom de l'assistant qui a écrit la réponse. Absent pour les
+          // messages antérieurs à cette information, et pour un assistant
+          // supprimé depuis.
+          assistant: m.persona?.name ?? null,
         })) ?? []
       }
       memories={memories.map((m) => ({

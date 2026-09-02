@@ -3,6 +3,7 @@ import "server-only";
 import { unstable_cache } from "next/cache";
 import { TAGS } from "@/lib/cache";
 import { prisma } from "@/lib/prisma";
+import { FUSEAU } from "@/lib/dates";
 
 /** Bloc de contenu d'un article, tel que stocké en JSON. */
 export type BodyBlock = { kind: "h" | "p" | "quote"; text: string };
@@ -23,6 +24,7 @@ export function readBody(raw: unknown): BodyBlock[] {
 }
 
 const dayFormat = new Intl.DateTimeFormat("fr-CH", {
+  timeZone: FUSEAU,
   day: "numeric",
   month: "long",
   year: "numeric",

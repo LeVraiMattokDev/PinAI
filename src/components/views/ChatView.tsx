@@ -23,6 +23,8 @@ export type ChatMessage = {
   role: "USER" | "ASSISTANT";
   content: string;
   images: string[];
+  /** Assistant qui a écrit la réponse. Nul pour les messages de l'utilisateur. */
+  assistant?: string | null;
 };
 
 export type ChatMemory = {
@@ -838,18 +840,6 @@ export function ChatView(props: Props) {
               position: "relative",
             }}
           >
-            <span
-              style={{
-                padding: "5px 11px",
-                fontSize: 12,
-                fontWeight: 500,
-                border: `1.5px solid ${line(0.35)}`,
-                borderRadius: 99,
-                background: c.card,
-              }}
-            >
-              {props.personas.find((p) => p.id === personaId)?.name ?? "PinAI"}
-            </span>
             <HButton
               onClick={() => setMenuOpen((v) => !v)}
               aria-label="Actions sur la conversation"
@@ -963,7 +953,7 @@ export function ChatView(props: Props) {
               </div>
             ) : null}
 
-            {messages.map((m) =>
+            {messages.map((m, i) =>
               m.role === "USER" ? (
                 <div
                   key={m.id}
@@ -1020,6 +1010,21 @@ export function ChatView(props: Props) {
                     }}
                   >
                     <Answer text={m.content} />
+                    <SignatureAssistant
+                      nom={m.assistant ?? null}
+                      // Seule la dernière réponse propose de changer : au
+                      // milieu du fil, cela laisserait croire qu'on réécrit
+                      // ce qui est déjà dit.
+                      derniere={i === messages.length - 1}
+                      assistants={props.personas}
+                      choisi={personaId}
+                      ouvert={listeAssistants}
+                      setOuvert={setListeAssistants}
+                      onChoisir={(id) => {
+                        setPersonaId(id);
+                        setListeAssistants(false);
+                      }}
+                    />
                   </div>
                 </div>
               )
@@ -1808,6 +1813,164 @@ function SelecteurAssistant({
                   border: "none",
                   cursor: "pointer",
                   textAlign: "left",
+                  background: a.id === choisi ? c.blush : "transparent",
+                  color: c.ink,
+                }}
+                hover={{ background: a.id === choisi ? c.blush : c.sand }}
+              >
+                <span style={{ fontSize: 13.5, fontWeight: 600 }}>{a.name}</span>
+                {a.tagline ? (
+                  <span style={{ fontSize: 12, color: c.muted, lineHeight: 1.35 }}>
+                    {a.tagline}
+                  </span>
+                ) : null}
+              </HButton>
+            ))}
+          </div>
+        </>
+      ) : null}
+    </div>
+  );
+}
+
+/**
+ * Petite ligne sous une réponse : qui l'a écrite, et de quoi en changer.
+ *
+ * L'information était affichée en haut de l'écran, loin du texte qu'elle
+ * qualifie, et sans lien avec lui. Ici elle se lit au bon endroit — et sur la
+ * dernière réponse seulement, elle sert aussi de bouton : changer d'assistant
+ * au milieu du fil ne réécrit rien, cela désigne qui répondra ensuite.
+ */
+function SignatureAssistant({
+  nom,
+  derniere,
+  assistants,
+  choisi,
+  ouvert,
+  setOuvert,
+  onChoisir,
+}: {
+  nom: string | null;
+  derniere: boolean;
+  assistants: { id: string; name: string; tagline: string | null }[];
+  choisi: string | null;
+  ouvert: boolean;
+  setOuvert: (v: boolean) => void;
+  onChoisir: (id: string) => void;
+}) {
+  const suivant = assistants.find((a) => a.id === choisi);
+  const affiche = nom ?? suivant?.name;
+  if (!affiche) return null;
+
+  const style = {
+    fontSize: 12,
+    color: c.faint,
+    fontFamily: f.mono,
+  } as const;
+
+  if (!derniere || assistants.length < 2) {
+    return <span style={style}>{affiche}</span>;
+  }
+
+  return (
+    <div style={{ position: "relative", alignSelf: "flex-start" }}>
+      <HButton
+        onClick={() => setOuvert(!ouvert)}
+        aria-haspopup="listbox"
+        aria-expanded={ouvert}
+        title="Choisir qui répond ensuite"
+        style={{
+          display: "flex",
+          alignItems: "center",
+          gap: 5,
+          padding: "2px 7px 2px 8px",
+          marginLeft: -8,
+          background: "transparent",
+          border: `1.5px solid transparent`,
+          borderRadius: 8,
+          cursor: "pointer",
+          ...style,
+        }}
+        hover={{ background: c.sand, border: `1.5px solid ${line(0.2)}` }}
+      >
+        {affiche}
+        <svg
+          viewBox="0 0 24 24"
+          width={11}
+          height={11}
+          fill="none"
+          stroke={c.faint}
+          strokeWidth={2.6}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          aria-hidden
+          style={{ flex: "none" }}
+        >
+          <path d="m6 9 6 6 6-6" />
+        </svg>
+      </HButton>
+
+      {ouvert ? (
+        <>
+          <button
+            type="button"
+            aria-label="Fermer la liste"
+            onClick={() => setOuvert(false)}
+            style={{
+              position: "fixed",
+              inset: 0,
+              zIndex: 30,
+              background: "transparent",
+              border: "none",
+              cursor: "default",
+            }}
+          />
+          <div
+            role="listbox"
+            style={{
+              position: "absolute",
+              top: "calc(100% + 6px)",
+              left: 0,
+              zIndex: 31,
+              minWidth: 250,
+              maxWidth: 320,
+              display: "flex",
+              flexDirection: "column",
+              padding: 5,
+              gap: 2,
+              background: c.card,
+              border: `2px solid ${c.ink}`,
+              borderRadius: 13,
+              boxShadow: `4px 4px 0 ${c.ink}`,
+            }}
+          >
+            <span
+              style={{
+                padding: "6px 10px 4px",
+                fontSize: 11.5,
+                color: c.faint,
+                fontFamily: f.sans,
+              }}
+            >
+              Qui répond ensuite
+            </span>
+            {assistants.map((a) => (
+              <HButton
+                key={a.id}
+                role="option"
+                aria-selected={a.id === choisi}
+                onClick={() => onChoisir(a.id)}
+                style={{
+                  display: "flex",
+                  flexDirection: "column",
+                  alignItems: "flex-start",
+                  gap: 2,
+                  padding: "8px 10px",
+                  borderRadius: 9,
+                  border: "none",
+                  cursor: "pointer",
+                  textAlign: "left",
+                  fontFamily: f.sans,
                   background: a.id === choisi ? c.blush : "transparent",
                   color: c.ink,
                 }}

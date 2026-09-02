@@ -8,16 +8,19 @@ import { siteStats } from "@/lib/admin/stats";
 import { modelSettings } from "@/lib/cms/model";
 import { formatDate, readBody } from "@/lib/blog";
 import { AdminView } from "@/components/views/AdminView";
+import { FUSEAU } from "@/lib/dates";
 
 export const metadata: Metadata = { title: "Admin" };
 
 const DAYS = 30;
 
 const dayFormat = new Intl.DateTimeFormat("fr-CH", {
+  timeZone: FUSEAU,
   day: "numeric",
   month: "short",
 });
 const stampFormat = new Intl.DateTimeFormat("fr-CH", {
+  timeZone: FUSEAU,
   day: "numeric",
   month: "short",
   hour: "2-digit",

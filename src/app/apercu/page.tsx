@@ -57,6 +57,7 @@ export default function ApercuPage() {
           role: "ASSISTANT",
           content: REPONSE,
           images: [],
+          assistant: "PinAI",
         },
         {
           id: "m3",
@@ -69,6 +70,7 @@ export default function ApercuPage() {
           role: "ASSISTANT",
           content: SUITE,
           images: [],
+          assistant: "PinAI",
         },
       ]}
       memories={[

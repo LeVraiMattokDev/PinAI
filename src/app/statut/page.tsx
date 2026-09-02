@@ -11,6 +11,7 @@ import {
   overallState,
 } from "@/lib/status";
 import { c, f, line } from "@/lib/theme";
+import { FUSEAU } from "@/lib/dates";
 
 export const metadata: Metadata = { title: "Statut des services" };
 
@@ -18,12 +19,14 @@ export const metadata: Metadata = { title: "Statut des services" };
 export const dynamic = "force-dynamic";
 
 const stampFormat = new Intl.DateTimeFormat("fr-CH", {
+  timeZone: FUSEAU,
   day: "numeric",
   month: "long",
   hour: "2-digit",
   minute: "2-digit",
 });
 const dayFormat = new Intl.DateTimeFormat("fr-CH", {
+  timeZone: FUSEAU,
   day: "numeric",
   month: "long",
   year: "numeric",
@@ -353,6 +356,7 @@ export default async function StatutPage() {
                   }}
                 >
                   {new Intl.DateTimeFormat("fr-CH", {
+  timeZone: FUSEAU,
                     hour: "2-digit",
                     minute: "2-digit",
                   }).format(u.postedAt)}

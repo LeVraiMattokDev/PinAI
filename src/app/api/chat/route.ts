@@ -118,16 +118,24 @@ export async function POST(request: Request) {
     select: { planId: true },
   });
 
-  // Un fil garde son assistant : changer d'assistant en cours de route
-  // reviendrait à changer d'interlocuteur au milieu d'une conversation.
+  // Un choix explicite l'emporte : on peut changer d'assistant en cours de
+  // conversation, depuis la ligne sous la dernière réponse. Sans choix, le fil
+  // garde le sien.
   const persona = await resolvePersona(
-    conversation?.personaId ?? parsed.data.personaId ?? null,
+    parsed.data.personaId ?? conversation?.personaId ?? null,
     account?.planId ?? null
   );
 
   if (!conversation) {
     conversation = await prisma.conversation.create({
       data: { userId, personaId: persona.id },
+    });
+  } else if (persona.id && conversation.personaId !== persona.id) {
+    // Le fil suit le nouveau choix pour la suite ; les réponses déjà écrites
+    // gardent l'assistant qui les a produites.
+    conversation = await prisma.conversation.update({
+      where: { id: conversation.id },
+      data: { personaId: persona.id },
     });
   }
   const conversationId = conversation.id;
@@ -210,6 +218,7 @@ export async function POST(request: Request) {
             conversationId,
             role: "ASSISTANT",
             content: balises.visible,
+            personaId: persona.id,
             reasoning: null,
           },
           select: { id: true },

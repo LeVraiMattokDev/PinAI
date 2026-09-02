@@ -11,10 +11,12 @@
  */
 
 import { prisma } from "@/lib/prisma";
+import { FUSEAU } from "@/lib/dates";
 
 const JOURS = 30;
 
 const jourCourt = new Intl.DateTimeFormat("fr-CH", {
+  timeZone: FUSEAU,
   day: "numeric",
   month: "short",
 });
