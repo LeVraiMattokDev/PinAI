@@ -101,6 +101,7 @@ export default async function ChangelogPage() {
         }}
       >
         <div
+          className="r-colle"
           style={{
             position: "sticky",
             top: 100,

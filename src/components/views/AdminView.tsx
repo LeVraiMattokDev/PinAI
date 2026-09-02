@@ -516,6 +516,10 @@ export function AdminView(props: Props) {
                       display: "flex",
                       alignItems: "baseline",
                       justifyContent: "space-between",
+                      // Sur un téléphone, le titre et sa légende se touchaient
+                      // faute de place : la légende passe dessous.
+                      flexWrap: "wrap",
+                      gap: 8,
                     }}
                   >
                     <span style={{ fontFamily: f.serif, fontSize: 20 }}>

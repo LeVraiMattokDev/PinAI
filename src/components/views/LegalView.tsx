@@ -185,6 +185,7 @@ export function LegalView({
         </div>
 
         <aside
+          className="r-colle"
           style={{
             position: "sticky",
             top: 100,

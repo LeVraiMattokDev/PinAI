@@ -326,6 +326,7 @@ export function ContentPanel({
       }}
     >
       <div
+        className="r-colle"
         style={{
           display: "flex",
           flexDirection: "column",

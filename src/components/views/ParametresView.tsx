@@ -313,6 +313,7 @@ export function ParametresView(props: Props) {
 
   return (
     <div
+      className="param-shell"
       style={{
         display: "flex",
         height: "100vh",
@@ -325,6 +326,7 @@ export function ParametresView(props: Props) {
       }}
     >
       <aside
+        className="param-nav"
         style={{
           width: 250,
           flex: "none",
@@ -376,7 +378,10 @@ export function ParametresView(props: Props) {
           </Link>
         ) : null}
 
-        <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+        <div
+          className="param-liens"
+          style={{ display: "flex", flexDirection: "column", gap: 4 }}
+        >
           <span
             style={{
               fontSize: 11,
@@ -413,6 +418,7 @@ export function ParametresView(props: Props) {
         </div>
 
         <div
+          className="param-pied"
           style={{
             marginTop: "auto",
             display: "flex",
@@ -476,6 +482,7 @@ export function ParametresView(props: Props) {
       </aside>
 
       <main
+        className="param-contenu"
         style={{
           flex: 1,
           minWidth: 0,
@@ -1052,6 +1059,7 @@ export function ParametresView(props: Props) {
                 {b.rows.map((r) => (
                   <div
                     key={r.label}
+                    className="param-ligne"
                     style={{
                       display: "flex",
                       alignItems: "center",
