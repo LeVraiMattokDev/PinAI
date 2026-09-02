@@ -5,6 +5,7 @@ import {
   extraireTexte,
   genreDuFichier,
 } from "@/lib/documents";
+import { journal } from "@/lib/journal";
 
 /**
  * Lecture d'un document joint.
@@ -88,7 +89,7 @@ export async function POST(request: Request) {
       tronque,
     });
   } catch (error) {
-    console.error("Lecture de document impossible :", error);
+    journal.erreur("Lecture de document impossible", error);
     return Response.json(
       { error: `« ${fichier.name} » n'a pas pu être lu.` },
       { status: 422 }

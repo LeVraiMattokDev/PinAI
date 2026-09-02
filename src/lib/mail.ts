@@ -4,6 +4,7 @@ import nodemailer from "nodemailer";
 
 import { appUrl } from "@/lib/app-url";
 import { lienDesinscription } from "@/lib/desinscription";
+import { journal } from "@/lib/journal";
 
 /**
  * Envoi d'e-mails transactionnels via SMTP2GO.
@@ -89,12 +90,9 @@ async function send(mail: Mail) {
     // Sans SMTP, on journalise le lien pour que le développement reste
     // possible en local. En production, configurez le SMTP : sans lui,
     // personne ne peut confirmer son adresse ni retrouver son mot de passe.
-    console.warn(
-      `SMTP non configuré : e-mail « ${mail.subject} » non envoyé à ${mail.to}.` +
-        (mail.cta
-          ? `
-  Lien qui aurait été envoyé : ${mail.cta.href}`
-          : ""),
+    journal.avert(
+      `SMTP non configuré, e-mail « ${mail.subject} » non envoyé à ${mail.to}`,
+      mail.cta ? `lien qui aurait été envoyé : ${mail.cta.href}` : undefined,
     );
     return false;
   }
@@ -119,7 +117,7 @@ Ne plus recevoir ces annonces : ${mail.desinscription}`
     });
     return true;
   } catch (error) {
-    console.error("Envoi d'e-mail impossible :", error);
+    journal.erreur("Envoi d'e-mail impossible", error);
     return false;
   }
 }

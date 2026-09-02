@@ -3,6 +3,7 @@ import "server-only";
 import { appUrl } from "@/lib/app-url";
 import Stripe from "stripe";
 import { prisma } from "@/lib/prisma";
+import { journal } from "@/lib/journal";
 
 /**
  * Paiement par Stripe Checkout.
@@ -74,7 +75,7 @@ export async function applySubscription(subscription: Stripe.Subscription) {
     select: { id: true },
   });
   if (!user) {
-    console.warn(`Abonnement Stripe sans compte local : client ${customerId}.`);
+    journal.avert(`Abonnement Stripe sans compte local : client ${customerId}`);
     return;
   }
 

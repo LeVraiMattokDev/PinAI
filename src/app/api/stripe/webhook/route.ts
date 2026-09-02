@@ -1,5 +1,6 @@
 import type Stripe from "stripe";
 import { applySubscription, stripe, stripeEnabled } from "@/lib/stripe";
+import { journal } from "@/lib/journal";
 
 /**
  * Webhooks Stripe.
@@ -17,7 +18,7 @@ export async function POST(request: Request) {
 
   const secret = process.env.STRIPE_WEBHOOK_SECRET;
   if (!secret) {
-    console.error("STRIPE_WEBHOOK_SECRET manquant : webhook refusé.");
+    journal.erreur("STRIPE_WEBHOOK_SECRET manquant, webhook refusé");
     return Response.json({ error: "Webhook non configuré." }, { status: 503 });
   }
 
@@ -32,7 +33,7 @@ export async function POST(request: Request) {
   try {
     event = stripe().webhooks.constructEvent(raw, signature, secret);
   } catch (error) {
-    console.error("Signature Stripe invalide :", error);
+    journal.erreur("Signature Stripe invalide", error);
     return Response.json({ error: "Signature invalide." }, { status: 400 });
   }
 
@@ -65,7 +66,7 @@ export async function POST(request: Request) {
   } catch (error) {
     // Un 500 fait réessayer Stripe, ce qui est le bon comportement en cas
     // d'indisponibilité passagère de la base.
-    console.error(`Traitement du webhook ${event.type} impossible :`, error);
+    journal.erreur(`Traitement du webhook ${event.type} impossible`, error);
     return Response.json({ error: "Traitement impossible." }, { status: 500 });
   }
 

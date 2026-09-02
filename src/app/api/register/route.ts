@@ -5,6 +5,7 @@ import { idDuForfaitGratuit } from "@/lib/admin/forfait-gratuit";
 import { prisma } from "@/lib/prisma";
 import { clientIp, rateLimit, tooManyRequests } from "@/lib/ratelimit";
 import { issueToken } from "@/lib/tokens";
+import { journal } from "@/lib/journal";
 
 const schema = z.object({
   name: z.string().trim().min(1).max(80).optional(),
@@ -63,7 +64,7 @@ export async function POST(request: Request) {
     const token = await issueToken(user.id, "EMAIL_VERIFICATION");
     await sendEmailVerification(user.email, token);
   } catch (error) {
-    console.error("Envoi du lien de confirmation impossible :", error);
+    journal.erreur("Envoi du lien de confirmation impossible", error);
   }
 
   return Response.json({ ok: true, id: user.id }, { status: 201 });

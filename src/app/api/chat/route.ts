@@ -20,6 +20,7 @@ import { buildSystemPrompt } from "@/lib/prompt";
 import { quotaFor, recordUsage } from "@/lib/usage";
 import { clientIp, rateLimit, tooManyRequests } from "@/lib/ratelimit";
 import { resolvePersona } from "@/lib/personas";
+import { journal } from "@/lib/journal";
 
 /** Nombre de messages d'historique renvoyés au modèle. */
 const HISTORY_LIMIT = 40;
@@ -340,20 +341,20 @@ export async function POST(request: Request) {
           try {
             const retiree = await oublierMemoire(userId, note);
             if (!retiree) {
-              console.warn(
-                "Oubli demandé sans note correspondante :",
+              journal.avert(
+                "Oubli demandé sans note correspondante",
                 note.slice(0, 120),
               );
             }
           } catch (error) {
-            console.error("Oubli impossible :", error);
+            journal.erreur("Oubli impossible", error);
           }
         }
         for (const note of balises.memoires) {
           try {
             if (await addMemoryIfNew(userId, note)) memoryAdded += 1;
           } catch (error) {
-            console.error("Note de mémoire refusée :", error);
+            journal.erreur("Note de mémoire refusée", error);
           }
         }
         if (memoryAdded > 0) await consolidateIfNeeded(userId);
@@ -388,7 +389,7 @@ export async function POST(request: Request) {
           quotaPercent: apres.unlimited ? null : apres.percent,
         });
       } catch (error) {
-        console.error("Erreur pendant la réponse :", error);
+        journal.erreur("Erreur pendant la réponse", error);
         // Ce qui a déjà été streamé n'est pas perdu : on l'enregistre.
         if (sansBalises(brut).trim()) {
           await prisma.message

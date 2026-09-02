@@ -7,6 +7,7 @@ import { TAGS } from "@/lib/cache";
 import type { Usage } from "@/lib/openrouter";
 import { debutDuCycle, finDuCycle } from "@/lib/dates";
 import { prisma } from "@/lib/prisma";
+import { journal } from "@/lib/journal";
 
 /**
  * Consommation de tokens et quotas.
@@ -87,7 +88,7 @@ export async function recordUsage(
       },
     });
   } catch (error) {
-    console.error("Consommation non enregistrée :", error);
+    journal.erreur("Consommation non enregistrée", error);
   }
 }
 
