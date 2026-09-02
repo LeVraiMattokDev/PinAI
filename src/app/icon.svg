@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="PinAI">
+  <!-- La bulle de PinAI, agrandie pour remplir la vignette : dans un onglet
+       elle ne fait que 16 px, et le cadrage d'origine la laissait flotter au
+       milieu du vide. Le contour de la marque disparaît ici — à cette taille
+       il empâte le dessin au lieu de le tenir. -->
+  <g transform="translate(256 256) scale(1.16) translate(-256 -256)">
+    <path
+      d="M256 54C149 54 66 125 66 215c0 54 29 102 76 132l-30 89c-4 13 10 23 22 16l87-50c11 2 23 4 35 4 107 0 190-71 190-161S363 54 256 54Z"
+      fill="#D96845"
+    />
+    <circle cx="176" cy="220" r="42" fill="#3A281E" />
+    <circle cx="256" cy="220" r="42" fill="#3A281E" />
+    <circle cx="336" cy="220" r="42" fill="#3A281E" />
+  </g>
+</svg>
