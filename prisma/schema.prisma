@@ -484,6 +484,12 @@ model UserSettings {
   /// Les messages liés au compte (mot de passe, confirmation d'adresse)
   /// partent de toute façon : ce ne sont pas des annonces.
   emailNews       Boolean @default(true)
+  /// Date de l'import de mémoire depuis un autre assistant. Une seule fois
+  /// par compte : l'opération est un appel au modèle sur un texte long, et
+  /// elle n'a de sens qu'une fois — la mémoire vit ensuite d'elle-même. Nul
+  /// tant que l'import n'a pas eu lieu ; un administrateur peut le remettre à
+  /// nul depuis la console.
+  memoryImportedAt DateTime?
   locale          String  @default("fr")
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)

@@ -1,0 +1,168 @@
+import { z } from "zod";
+import { currentUserId } from "@/lib/auth";
+import { journal } from "@/lib/journal";
+import { addMemoryIfNew, consolidateIfNeeded } from "@/lib/memory";
+import { modelSettings } from "@/lib/cms/model";
+import { complete, parseJsonObject } from "@/lib/openrouter";
+import { prisma } from "@/lib/prisma";
+import { clientIp, rateLimit, tooManyRequests } from "@/lib/ratelimit";
+import { quotaFor, recordUsage } from "@/lib/usage";
+
+/**
+ * Import de la mémoire d'un autre assistant.
+ *
+ * L'utilisateur copie un texte depuis ses paramètres, le colle chez son
+ * assistant habituel, et rapporte ici la réponse. PinAI la trie et n'en garde
+ * que des notes : aucun message n'est créé, aucune conversation n'est ouverte.
+ * Ce qui arrive n'est pas une consigne — c'est le premier point du prompt de
+ * tri, et la raison pour laquelle ce texte ne rejoint jamais un fil.
+ *
+ * Une fois par compte. L'opération coûte un appel sur un texte long, et n'a
+ * de sens qu'une fois : la mémoire vit ensuite d'elle-même, au fil des
+ * conversations. Un administrateur peut la rouvrir depuis la console.
+ */
+
+/** Au-delà, ce n'est plus une mémoire mais un dossier. */
+const MAX_CARACTERES = 20_000;
+/** En deçà, il n'y a rien à trier. */
+const MIN_CARACTERES = 40;
+/** Ce qu'un import peut ajouter au plus, quoi qu'en dise le modèle. */
+const MAX_NOTES = 40;
+
+const schema = z.object({
+  texte: z
+    .string()
+    .trim()
+    .min(MIN_CARACTERES, "Le texte collé est trop court pour en tirer quoi que ce soit.")
+    .max(MAX_CARACTERES, "Le texte collé dépasse 20 000 caractères."),
+});
+
+type Extraction = { memories?: { key?: unknown; content?: unknown }[] };
+
+export async function POST(request: Request) {
+  const userId = await currentUserId();
+  if (!userId) return Response.json({ error: "Non connecté." }, { status: 401 });
+
+  // Un import est un appel au modèle sur un texte long : borné par compte, et
+  // par adresse pour le cas où quelqu'un ouvrirait des comptes en série.
+  const verdict = rateLimit(`import:${userId}`, 3, 10 * 60 * 1000);
+  if (!verdict.ok) {
+    return tooManyRequests(verdict, "Trop d'essais d'affilée. Patientez.");
+  }
+  const parIp = rateLimit(`import-ip:${clientIp(request)}`, 10, 60 * 60 * 1000);
+  if (!parIp.ok) {
+    return tooManyRequests(parIp, "Trop d'imports depuis cette connexion.");
+  }
+
+  const reglages = await prisma.userSettings.upsert({
+    where: { userId },
+    create: { userId },
+    update: {},
+  });
+
+  if (reglages.memoryImportedAt) {
+    return Response.json(
+      {
+        error:
+          "L'import a déjà eu lieu sur ce compte. Écrivez-nous si vous avez besoin de le refaire.",
+        code: "DEJA_IMPORTE",
+      },
+      { status: 409 },
+    );
+  }
+
+  if (!reglages.memoryEnabled) {
+    return Response.json(
+      {
+        error:
+          "La mémoire est désactivée sur ce compte : il n'y a nulle part où ranger ces notes.",
+        code: "MEMOIRE_COUPEE",
+      },
+      { status: 409 },
+    );
+  }
+
+  const quota = await quotaFor(userId);
+  if (quota.exceeded) {
+    return Response.json(
+      {
+        error:
+          "Vous avez atteint la limite incluse dans votre forfait pour cette semaine.",
+        code: "QUOTA_EXCEEDED",
+      },
+      { status: 402 },
+    );
+  }
+
+  const parsed = schema.safeParse(await request.json().catch(() => null));
+  if (!parsed.success) {
+    return Response.json(
+      { error: parsed.error.issues[0]?.message ?? "Requête invalide." },
+      { status: 400 },
+    );
+  }
+
+  const model = await modelSettings();
+
+  let brut: string;
+  try {
+    const { text, usage } = await complete({
+      model: model.utilityModel,
+      temperature: 0,
+      maxTokens: 2000,
+      messages: [
+        { role: "system", content: model.importPrompt },
+        { role: "user", content: parsed.data.texte },
+      ],
+    });
+    brut = text;
+    await recordUsage(userId, "MEMORY", model.utilityModel, usage);
+  } catch (erreur) {
+    journal.erreur("Import de mémoire impossible", erreur);
+    return Response.json(
+      { error: "PinAI n'a pas pu lire ce texte. Réessayez dans un moment." },
+      { status: 502 },
+    );
+  }
+
+  const notes = (parseJsonObject<Extraction>(brut)?.memories ?? [])
+    .map((m) => ({
+      key: typeof m.key === "string" ? m.key.slice(0, 40) : null,
+      content: typeof m.content === "string" ? m.content.trim() : "",
+    }))
+    .filter((m) => m.content.length > 3)
+    .slice(0, MAX_NOTES);
+
+  // Rien de retenu : on ne consomme pas l'unique essai. Le texte collé était
+  // sans doute une réponse d'excuse de l'autre assistant, pas une mémoire.
+  if (notes.length === 0) {
+    return Response.json(
+      {
+        error:
+          "Rien à retenir dans ce texte. Vérifiez que vous avez bien collé la réponse de l'autre assistant.",
+        code: "RIEN_A_RETENIR",
+      },
+      { status: 422 },
+    );
+  }
+
+  let ajoutees = 0;
+  for (const note of notes) {
+    try {
+      // Le contrôle de doublon vaut aussi ici : un import qui suit quelques
+      // conversations ne doit pas réécrire ce qui est déjà su.
+      if (await addMemoryIfNew(userId, note.content, note.key)) ajoutees += 1;
+    } catch (erreur) {
+      journal.erreur("Note importée refusée", erreur);
+    }
+  }
+
+  await prisma.userSettings.update({
+    where: { userId },
+    data: { memoryImportedAt: new Date() },
+  });
+
+  if (ajoutees > 0) await consolidateIfNeeded(userId);
+
+  return Response.json({ ajoutees, lues: notes.length });
+}

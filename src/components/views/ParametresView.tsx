@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { signOut } from "next-auth/react";
+import { ImportMemoire } from "@/components/parametres/ImportMemoire";
 import { HButton, HLink } from "@/components/ui/interactive";
 import { LogoMark } from "@/components/ui/Logo";
 import { c, f, line } from "@/lib/theme";
@@ -190,6 +191,10 @@ type Props = {
   isAdmin: boolean;
   emailVerified: boolean;
   billing: BillingState;
+  /** Le texte à coller dans l'autre assistant, réglé depuis la console. */
+  importInvite: string;
+  /** Date de l'import déjà effectué, ou null s'il reste disponible. */
+  importFait: string | null;
 };
 
 export function ParametresView(props: Props) {
@@ -627,6 +632,13 @@ export function ParametresView(props: Props) {
                     />
                   </button>
                 </div>
+
+                {memoryOn ? (
+                  <ImportMemoire
+                    invite={props.importInvite}
+                    dejaFait={props.importFait}
+                  />
+                ) : null}
 
                 <div
                   style={{

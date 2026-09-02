@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { auth } from "@/lib/auth";
 import { formatPrice } from "@/lib/format";
 import { listMemories } from "@/lib/memory";
+import { modelSettings } from "@/lib/cms/model";
 import { prisma } from "@/lib/prisma";
 import { quotaFor } from "@/lib/usage";
 import { ParametresView } from "@/components/views/ParametresView";
@@ -61,7 +62,7 @@ export default async function ParametresPage() {
   if (!session?.user?.id) redirect("/connexion?next=/parametres");
   const userId = session.user.id;
 
-  const [memories, settings, quota, account] = await Promise.all([
+  const [memories, settings, quota, account, model] = await Promise.all([
     listMemories(userId),
     prisma.userSettings.upsert({
       where: { userId },
@@ -90,6 +91,7 @@ export default async function ParametresPage() {
         },
       },
     }),
+    modelSettings(),
   ]);
 
   const plan = account?.plan ?? null;
@@ -116,6 +118,12 @@ export default async function ParametresPage() {
       quotaWarn80={settings.quotaWarn80}
       quotaWarn95={settings.quotaWarn95}
       emailNews={settings.emailNews}
+      importInvite={model.importInvite}
+      importFait={
+        settings.memoryImportedAt
+          ? fullDate.format(settings.memoryImportedAt)
+          : null
+      }
       billing={{
         planName: plan?.name ?? null,
         priceLabel:

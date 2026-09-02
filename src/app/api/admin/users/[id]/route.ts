@@ -9,6 +9,8 @@ const patchSchema = z.object({
   role: z.enum(["USER", "ADMIN"]).optional(),
   planId: z.string().min(1).nullable().optional(),
   blocked: z.boolean().optional(),
+  /// Rouvre l'import de mémoire, épuisé après un premier usage.
+  reouvrirImport: z.literal(true).optional(),
 });
 
 export async function PATCH(request: Request, { params }: Params) {
@@ -53,9 +55,21 @@ export async function PATCH(request: Request, { params }: Params) {
     }
   }
 
+  // L'import de mémoire vit dans les réglages, pas sur le compte : il se
+  // traite à part, et la mise à jour du compte n'en veut pas dans ses données.
+  const { reouvrirImport, ...champsDuCompte } = parsed.data;
+
+  if (reouvrirImport) {
+    await prisma.userSettings.upsert({
+      where: { userId: id },
+      create: { userId: id },
+      update: { memoryImportedAt: null },
+    });
+  }
+
   const updated = await prisma.user.updateMany({
     where: { id },
-    data: parsed.data,
+    data: champsDuCompte,
   });
   if (updated.count === 0) {
     return Response.json({ error: "Compte introuvable." }, { status: 404 });

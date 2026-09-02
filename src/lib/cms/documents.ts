@@ -1,6 +1,11 @@
 import type { DocSpec } from "@/lib/cms/types";
 import { DOCS as LEGAL_DEFAULTS } from "@/lib/legal";
-import { IDENTITY_PROMPT, MEMORY_INSTRUCTIONS } from "@/lib/prompt";
+import {
+  IDENTITY_PROMPT,
+  MEMORY_IMPORT_INVITE,
+  MEMORY_IMPORT_PROMPT,
+  MEMORY_INSTRUCTIONS,
+} from "@/lib/prompt";
 
 /**
  * Les documents éditables du site. Les valeurs par défaut reprennent le texte
@@ -594,6 +599,20 @@ const model: DocSpec = {
       label: "Prompt système, consignes d'usage de la mémoire",
       rows: 10,
     },
+    {
+      kind: "textarea",
+      key: "importInvite",
+      label: "Import de mémoire, texte à coller dans l'autre assistant",
+      hint: "Ce que l'utilisateur copie depuis ses paramètres. Il est lu par un autre modèle, pas par PinAI.",
+      rows: 10,
+    },
+    {
+      kind: "textarea",
+      key: "importPrompt",
+      label: "Import de mémoire, consignes de tri",
+      hint: "Ce qui transforme le texte collé en notes. Doit demander du JSON.",
+      rows: 12,
+    },
   ],
   defaults: {
     chatModel: "",
@@ -601,6 +620,8 @@ const model: DocSpec = {
     temperature: "",
     identity: IDENTITY_PROMPT,
     memoryInstructions: MEMORY_INSTRUCTIONS,
+    importInvite: MEMORY_IMPORT_INVITE,
+    importPrompt: MEMORY_IMPORT_PROMPT,
   },
 };
 

@@ -4,6 +4,8 @@ import { getDoc } from "@/lib/cms/content";
 import { DEFAULT_MODEL, UTILITY_MODEL } from "@/lib/openrouter";
 import {
   IDENTITY_PROMPT,
+  MEMORY_IMPORT_INVITE,
+  MEMORY_IMPORT_PROMPT,
   MEMORY_INSTRUCTIONS,
 } from "@/lib/prompt";
 
@@ -13,6 +15,8 @@ type ModelDoc = {
   temperature: string;
   identity: string;
   memoryInstructions: string;
+  importInvite: string;
+  importPrompt: string;
 };
 
 export type ModelSettings = {
@@ -21,6 +25,10 @@ export type ModelSettings = {
   temperature: number;
   identity: string;
   memoryInstructions: string;
+  /** Le texte que l'utilisateur copie pour interroger son autre assistant. */
+  importInvite: string;
+  /** Ce qui transforme le texte collé en notes de mémoire. */
+  importPrompt: string;
 };
 
 /**
@@ -42,5 +50,7 @@ export async function modelSettings(): Promise<ModelSettings> {
       : 0.7,
     identity: d.identity?.trim() || IDENTITY_PROMPT,
     memoryInstructions: d.memoryInstructions?.trim() || MEMORY_INSTRUCTIONS,
+    importInvite: d.importInvite?.trim() || MEMORY_IMPORT_INVITE,
+    importPrompt: d.importPrompt?.trim() || MEMORY_IMPORT_PROMPT,
   };
 }
