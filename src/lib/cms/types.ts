@@ -15,6 +15,8 @@ export type FieldSpec =
   | { kind: "textarea"; key: string; label: string; rows?: number; hint?: string }
   /** Une liste de chaînes, saisie une par ligne. */
   | { kind: "lines"; key: string; label: string; hint?: string }
+  /** Une image téléversée depuis la console. La valeur est son URL. */
+  | { kind: "image"; key: string; label: string; hint?: string }
   /** Une liste d'objets, ajoutables et supprimables. */
   | {
       kind: "list";

@@ -30,3 +30,7 @@ next-env.d.ts
 
 # Journaux PM2
 /logs/
+
+# Images televersees depuis la console : elles vivent sur le serveur, pas
+# dans le depot.
+/public/televerse

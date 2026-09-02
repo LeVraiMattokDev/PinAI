@@ -3,6 +3,7 @@ import { SiteShell } from "@/components/site/SiteShell";
 import { ArticleCover } from "@/components/ui/illustrations";
 import { getDoc } from "@/lib/cms/content";
 import { c, f, line } from "@/lib/theme";
+import Image from "next/image";
 
 export const metadata: Metadata = { title: "Mises à jour" };
 
@@ -17,6 +18,7 @@ type Changelog = {
     title: string;
     intro: string;
     media: string;
+    image?: string;
     /** « ÉTIQUETTE : texte ». Sans étiquette reconnue, la ligne passe en AMÉLIORÉ. */
     items: string[];
   }[];
@@ -202,15 +204,29 @@ export default async function ChangelogPage() {
               >
                 {r.intro}
               </p>
-              {r.media ? (
+              {r.image || r.media ? (
                 <div
                   style={{
                     border: `1.5px solid ${c.ink}`,
                     borderRadius: 12,
                     overflow: "hidden",
+                    lineHeight: 0,
                   }}
                 >
-                  <ArticleCover seed={r.version} ariaLabel={r.media} />
+                  {/* Une vraie image si la console en a reçu une ; sinon le
+                      dessin de repli, pour que la mise en page tienne. */}
+                  {r.image ? (
+                    <Image
+                      src={r.image}
+                      alt={r.media || `Illustration de la version ${r.version}`}
+                      width={1200}
+                      height={640}
+                      sizes="(max-width: 900px) 100vw, 760px"
+                      style={{ width: "100%", height: "auto", display: "block" }}
+                    />
+                  ) : (
+                    <ArticleCover seed={r.version} ariaLabel={r.media} />
+                  )}
                 </div>
               ) : null}
               <div

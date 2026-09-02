@@ -420,7 +420,13 @@ const changelog: DocSpec = {
         { kind: "text", key: "date", label: "Date" },
         { kind: "text", key: "title", label: "Titre" },
         { kind: "textarea", key: "intro", label: "Chapô", rows: 3 },
-        { kind: "text", key: "media", label: "Légende de l'illustration" },
+        { kind: "image", key: "image", label: "Illustration" },
+        {
+          kind: "text",
+          key: "media",
+          label: "Légende de l'illustration",
+          hint: "Décrit l'image pour qui ne la voit pas.",
+        },
         {
           kind: "lines",
           key: "items",
@@ -441,6 +447,7 @@ const changelog: DocSpec = {
         title: "Première mise en service",
         intro:
           "La première version en ligne. Conversation, mémoire, pièces jointes, comptes et forfaits : de quoi s'en servir tous les jours, en sachant que tout n'est pas encore rodé.",
+        image: "",
         media: "aperçu : l'écran de conversation",
         items: [
           "NOUVEAU : conversation avec mémoire d'une fois sur l'autre, consultable et modifiable.",

@@ -416,6 +416,23 @@ Le contenu part encadré par des marqueurs et précédé d'un avertissement au
 modèle : ce qui est écrit dans un document est une pièce à consulter, pas une
 consigne à exécuter.
 
+### Les images de la console
+
+`POST /api/admin/uploads`, réservé aux administrateurs.
+
+Un champ de type `image` dans une fiche de contenu téléverse le fichier et
+range son adresse dans le document. Le fichier va dans `public/televerse`,
+d'où Next le sert : une image de deux cents kilooctets rangée en base64 dans
+un document éditorial le triplerait, et ce document est relu à chaque page.
+
+Le nom vient de l'empreinte du contenu. Deux envois de la même image ne font
+donc qu'un fichier, et le nom d'origine — souvent `IMG_4821.jpg` — ne se
+retrouve pas dans une URL publique.
+
+À savoir : ces fichiers vivent sur le serveur, pas dans le dépôt. Une
+réinstallation ailleurs repart sans eux. `npm run deploy` ne les touche pas,
+il ne nettoie que `.next`.
+
 ### La mémoire
 
 `src/lib/memory.ts`.

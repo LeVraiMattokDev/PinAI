@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { HButton } from "@/components/ui/interactive";
 import { ChampLignes } from "@/components/admin/champs";
@@ -79,6 +79,18 @@ function FieldEditor({
           onChange={(e) => onChange(e.target.value)}
           rows={spec.rows ?? 3}
           style={{ ...field, lineHeight: 1.6, resize: "vertical" }}
+        />
+      </div>
+    );
+  }
+
+  if (spec.kind === "image") {
+    return (
+      <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+        {labelBlock}
+        <ChampImage
+          value={typeof value === "string" ? value : ""}
+          onChange={onChange}
         />
       </div>
     );
@@ -434,6 +446,143 @@ export function ContentPanel({
           ))}
         </div>
       </div>
+    </div>
+  );
+}
+
+/**
+ * Choix d'une image d'illustration.
+ *
+ * Le fichier part au serveur dès qu'il est choisi, et c'est son adresse qui
+ * est enregistrée dans le document. On voit ce qu'on a mis : un champ d'URL
+ * seul obligerait à ouvrir un autre onglet pour savoir de quoi il s'agit.
+ */
+function ChampImage({
+  value,
+  onChange,
+}: {
+  value: string;
+  onChange: (next: string) => void;
+}) {
+  const champ = useRef<HTMLInputElement>(null);
+  const [envoi, setEnvoi] = useState(false);
+  const [souci, setSouci] = useState<string | null>(null);
+
+  async function televerser(fichier: File | undefined) {
+    if (!fichier) return;
+    setEnvoi(true);
+    setSouci(null);
+    try {
+      const corps = new FormData();
+      corps.append("fichier", fichier);
+      const res = await fetch("/api/admin/uploads", {
+        method: "POST",
+        body: corps,
+      });
+      const lu = await res.json().catch(() => null);
+      if (!res.ok) {
+        setSouci(lu?.error ?? "Le téléversement a échoué.");
+        return;
+      }
+      onChange(lu.url);
+    } finally {
+      setEnvoi(false);
+    }
+  }
+
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+      <input
+        ref={champ}
+        type="file"
+        accept="image/*,.png,.jpg,.jpeg,.webp,.gif,.avif,.svg"
+        hidden
+        onChange={(e) => {
+          void televerser(e.target.files?.[0]);
+          e.target.value = "";
+        }}
+      />
+
+      {value ? (
+        <div
+          style={{
+            display: "flex",
+            alignItems: "center",
+            gap: 12,
+            padding: 8,
+            background: c.sand,
+            border: `1.5px solid ${line(0.25)}`,
+            borderRadius: 10,
+          }}
+        >
+          {/* Une image téléversée : next/image n'apporterait rien ici, et la
+              console n'a pas d'enjeu de performance. */}
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={value}
+            alt="Illustration choisie"
+            style={{
+              width: 96,
+              height: 64,
+              objectFit: "cover",
+              border: `1.5px solid ${c.ink}`,
+              borderRadius: 7,
+              flex: "none",
+              background: c.card,
+            }}
+          />
+          <span
+            style={{
+              flex: 1,
+              minWidth: 0,
+              fontSize: 12,
+              fontFamily: f.mono,
+              color: c.muted,
+              overflow: "hidden",
+              textOverflow: "ellipsis",
+              whiteSpace: "nowrap",
+            }}
+          >
+            {value}
+          </span>
+          <button
+            type="button"
+            onClick={() => onChange("")}
+            style={{
+              background: "none",
+              border: "none",
+              cursor: "pointer",
+              fontSize: 13,
+              color: c.muted,
+              textDecoration: "underline",
+              flex: "none",
+            }}
+          >
+            Retirer
+          </button>
+        </div>
+      ) : null}
+
+      <HButton
+        onClick={() => champ.current?.click()}
+        style={{
+          alignSelf: "flex-start",
+          padding: "7px 14px",
+          fontSize: 13.5,
+          background: c.card,
+          border: `1.5px solid ${c.ink}`,
+          borderRadius: 9,
+          cursor: envoi ? "wait" : "pointer",
+          color: c.ink,
+        }}
+        hover={{ background: c.blush }}
+      >
+        {envoi ? "Envoi…" : value ? "Remplacer l'image" : "Choisir une image"}
+      </HButton>
+
+      {souci ? (
+        <span style={{ fontSize: 12.5, color: c.red }}>{souci}</span>
+      ) : null}
     </div>
   );
 }
