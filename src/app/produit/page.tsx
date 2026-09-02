@@ -134,7 +134,7 @@ export default async function ProduitPage() {
               >
                 {b.items.map((it) => (
                   <div key={it} style={{ display: "flex", gap: 10, fontSize: 15 }}>
-                    <span style={{ color: c.accent }}>—</span>
+                    <span style={{ color: c.accent }}>–</span>
                     <span>{it}</span>
                   </div>
                 ))}

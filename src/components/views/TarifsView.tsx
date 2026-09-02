@@ -87,7 +87,7 @@ export function TarifsView({
       top: ri === 0 ? "none" : `1.5px solid ${line(0.2)}`,
       left: ci === 0 ? "none" : `1.5px solid ${line(0.2)}`,
       weight: ri === 0 || ci === 0 ? 600 : 400,
-      color: v === "—" ? "#A0917F" : c.ink,
+      color: v === "–" ? "#A0917F" : c.ink,
       bg: ri === 0 ? c.blush : "transparent",
     }))
   );
@@ -301,7 +301,7 @@ export function TarifsView({
                           key={it}
                           style={{ display: "flex", gap: 9, fontSize: 14.5 }}
                         >
-                          <span style={{ color: c.accent }}>—</span>
+                          <span style={{ color: c.accent }}>–</span>
                           <span>{it}</span>
                         </div>
                       ))}

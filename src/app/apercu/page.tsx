@@ -22,7 +22,7 @@ const REPONSE = `Le beige et la terracotta portent déjà la chaleur : la troisi
 
 Deux réserves, vu que vos étiquettes sont petites :
 
-- en dessous de 8 pt, l'olive vire au brun sous un éclairage chaud — passez à #5A6B41 pour le texte ;
+- en dessous de 8 pt, l'olive vire au brun sous un éclairage chaud, passez à #5A6B41 pour le texte ;
 - gardez le beige en fond d'étiquette plutôt qu'en aplat, sinon vous perdez le contraste avec la vitrine.
 `;
 

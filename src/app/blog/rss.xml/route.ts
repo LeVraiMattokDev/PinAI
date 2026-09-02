@@ -37,7 +37,7 @@ export async function GET() {
   const body = `<?xml version="1.0" encoding="UTF-8"?>
 <rss version="2.0">
   <channel>
-    <title>PinAI — le blog</title>
+    <title>PinAI, le blog</title>
     <link>${base}/blog</link>
     <description>Notes sur la conversation, la mémoire et la construction de PinAI.</description>
     <language>fr</language>

@@ -61,7 +61,7 @@ export default async function StatutPage() {
       label: "Dernier incident clos",
       value: lastResolved?.resolvedAt
         ? dayFormat.format(lastResolved.resolvedAt)
-        : "—",
+        : "–",
       note: lastResolved ? lastResolved.title.slice(0, 40) : "aucun à ce jour",
     },
   ];

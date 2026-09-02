@@ -154,7 +154,7 @@ export function LegalView({
                 >
                   {s.list.map((it) => (
                     <div key={it} style={{ display: "flex", gap: 10, fontSize: 15 }}>
-                      <span style={{ color: c.accent }}>—</span>
+                      <span style={{ color: c.accent }}>–</span>
                       <span style={{ textWrap: "pretty" }}>{it}</span>
                     </div>
                   ))}

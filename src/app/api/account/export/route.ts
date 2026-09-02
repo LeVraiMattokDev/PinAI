@@ -65,7 +65,7 @@ export async function GET() {
 
   const payload = {
     exportedAt: new Date().toISOString(),
-    service: "PinAI — ai.pinstudio.ch",
+    service: "PinAI, ai.pinstudio.ch",
     account: {
       name: user.name,
       email: user.email,

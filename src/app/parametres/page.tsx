@@ -37,7 +37,7 @@ function statusLabel(
     case "active":
     case "trialing":
       return cancelAtPeriodEnd
-        ? `Résilié — actif jusqu'au ${end ?? "terme en cours"}.`
+        ? `Résilié, actif jusqu'au ${end ?? "terme en cours"}.`
         : end
           ? `Prochain renouvellement le ${end}.`
           : "Abonnement actif.";
