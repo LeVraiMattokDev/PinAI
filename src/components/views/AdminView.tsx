@@ -198,6 +198,7 @@ export function AdminView(props: Props) {
         }}
       >
         <div
+          className="admin-marque"
           style={{
             display: "flex",
             alignItems: "center",
@@ -223,7 +224,10 @@ export function AdminView(props: Props) {
           </div>
         </div>
 
-        <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+        <div
+          className="admin-liens"
+          style={{ display: "flex", flexDirection: "column", gap: 4 }}
+        >
           {NAV.map((n) => (
             <button
               key={n.key}
@@ -269,6 +273,7 @@ export function AdminView(props: Props) {
         </div>
 
         <div
+          className="admin-pied"
           style={{
             marginTop: "auto",
             display: "flex",

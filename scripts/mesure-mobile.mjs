@@ -61,6 +61,14 @@ const script = `(() => {
     // Le badge du mode developpement est superpose a toutes les pages et
     // n'existe pas en production : il fausserait chaque mesure.
     if (el.closest("nextjs-portal, [data-nextjs-toast], [data-next-badge-root]")) continue;
+    // Une rangee qui defile horizontalement deborde par construction : ses
+    // enfants ne cassent pas la page, ils se font faire defiler.
+    let defilant = false;
+    for (let a = el.parentElement; a; a = a.parentElement) {
+      const ox = getComputedStyle(a).overflowX;
+      if (ox === "auto" || ox === "scroll") { defilant = true; break; }
+    }
+    if (defilant) continue;
     if (el.tagName.toLowerCase() === "nextjs-portal") continue;
     const trop = Math.round(r.right - L);
     if (trop > 1) {
