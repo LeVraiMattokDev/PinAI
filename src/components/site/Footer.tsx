@@ -39,11 +39,18 @@ const COLUMNS = [
 
 export async function Footer() {
   // La pastille suit l'état réel des services, réglé depuis la console.
-  const [services, site] = await Promise.all([
+  //
+  // La version n'est plus saisie : c'est celle de la dernière livraison de la
+  // page « Mises à jour ». Une seule source, donc rien à tenir à jour deux
+  // fois — et un pied de page qui ne peut plus annoncer une version que le
+  // journal contredit.
+  const [services, site, journal] = await Promise.all([
     prisma.service.findMany({ select: { state: true } }),
-    getDoc<{ footerTagline: string; copyright: string; version: string }>("site"),
+    getDoc<{ footerTagline: string; copyright: string }>("site"),
+    getDoc<{ releases: { version?: string }[] }>("changelog"),
   ]);
   const overall = overallState(services.map((s) => s.state));
+  const version = journal.releases?.[0]?.version?.trim() ?? "";
 
   return (
     <footer
@@ -160,7 +167,9 @@ export async function Footer() {
         }}
       >
         <span>{site.copyright}</span>
-        <span style={{ fontFamily: f.mono }}>{site.version}</span>
+        {version ? (
+          <span style={{ fontFamily: f.mono }}>{version}</span>
+        ) : null}
       </div>
     </footer>
   );

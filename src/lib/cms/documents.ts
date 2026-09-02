@@ -277,7 +277,6 @@ const site: DocSpec = {
     },
     { kind: "textarea", key: "footerTagline", label: "Phrase du pied de page", rows: 2 },
     { kind: "text", key: "copyright", label: "Mention de copyright" },
-    { kind: "text", key: "version", label: "Numéro de version affiché" },
   ],
   defaults: {
     metaTitle: "PinAI, L'assistant qui se souvient de vous",
@@ -286,7 +285,6 @@ const site: DocSpec = {
     footerTagline:
       "L'assistant de conversation qui se souvient de vous. Fait en Suisse.",
     copyright: "© 2026 PinAI by PinStudio",
-    version: "v0.1",
   },
 };
 
