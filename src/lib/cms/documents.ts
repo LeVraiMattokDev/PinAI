@@ -229,12 +229,12 @@ const tarifs: DocSpec = {
   defaults: {
     title: "Tarifs",
     intro:
-      "Un pourcentage d'usage s'affiche en permanence dans l'app, et repart à zéro chaque mois à la date anniversaire de votre compte. La mémoire et la lecture d'images sont comprises dans tous les forfaits : ce qui change de l'un à l'autre, c'est le volume.",
+      "Un pourcentage d'usage s'affiche en permanence dans l'app, et repart à zéro chaque semaine, le jour où vous avez ouvert votre compte. La mémoire et la lecture d'images sont comprises dans tous les forfaits : ce qui change de l'un à l'autre, c'est le volume.",
     tableTitle: "Ce que couvre chaque forfait",
     tableHead: ["", "Découverte", "Pro", "Max", "Ultra"],
     tableRows: [
       {
-        label: "Volume d'usage mensuel",
+        label: "Volume d'usage hebdomadaire",
         values: [
           "Pour essayer",
           "10 fois Découverte",

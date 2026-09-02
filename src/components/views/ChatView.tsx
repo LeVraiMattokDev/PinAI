@@ -47,7 +47,7 @@ type Props = {
   memories: ChatMemory[];
   memoryEnabled: boolean;
   /**
-   * Consommation du mois. On n'expose jamais de nombre de tokens : seulement
+   * Consommation de la semaine. On n'expose jamais de nombre de tokens :
    * un pourcentage, et l'information « c'est atteint ».
    */
   quota: {
@@ -153,7 +153,7 @@ type StreamEvent =
       conversationId: string;
       title: string | null;
       memoryAdded: number;
-      /** Consommation du mois après cette réponse. Nul si le forfait est illimité. */
+      /** Consommation de la semaine après cette réponse. Nul si illimité. */
       quotaPercent: number | null;
     }
   | { type: "error"; message: string };
@@ -553,7 +553,7 @@ export function ChatView(props: Props) {
   const seuilsVus = useRef<Set<number>>(new Set());
 
   /**
-   * Avertit au franchissement d'un seuil, une fois par seuil et par mois.
+   * Avertit au franchissement d'un seuil, une fois par seuil et par semaine.
    *
    * L'appel se fait à la fin d'une réponse, sur le pourcentage que le serveur
    * vient de recalculer : c'est là, et pas au chargement de la page, que le
@@ -771,7 +771,7 @@ export function ChatView(props: Props) {
           style={{ display: "flex", flexDirection: "column", gap: 5 }}
           title={
             unlimited
-              ? "Sans limite mensuelle"
+              ? "Sans limite"
               : `Remise à zéro le ${props.quota.renewal}`
           }
         >
@@ -792,7 +792,7 @@ export function ChatView(props: Props) {
                 whiteSpace: "nowrap",
               }}
             >
-              {props.quota.planName ?? "Usage du mois"}
+              {props.quota.planName ?? "Usage de la semaine"}
             </span>
             <span style={{ fontFamily: f.mono, flex: "none" }}>
               {unlimited ? "illimité" : `${quotaPct} %`}
@@ -1302,7 +1302,7 @@ export function ChatView(props: Props) {
             >
               <span style={{ flex: 1, textWrap: "pretty" }}>
                 Vous avez atteint la limite incluse dans votre forfait pour ce
-                mois-ci. Elle se remet à zéro le {props.quota.renewal}.
+                semaine. Elle se remet à zéro le {props.quota.renewal}.
               </span>
               <Link
                 href="/tarifs"
@@ -1464,7 +1464,7 @@ export function ChatView(props: Props) {
               disabled={props.quota.exceeded}
               placeholder={
                 props.quota.exceeded
-                  ? "Limite du forfait atteinte pour ce mois-ci."
+                  ? "Limite du forfait atteinte pour cette semaine."
                   : "Écrivez à PinAI…"
               }
               aria-label="Message à PinAI"

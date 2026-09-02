@@ -136,13 +136,13 @@ const BLOCKS: Record<TabKey, Block[]> = {
           kind: "toggle",
           toggle: "quota80",
           label: "Prévenir à 80 % du quota",
-          hint: "Un message dans le chat, une fois par mois",
+          hint: "Un message dans le chat, une fois par semaine",
         },
         {
           kind: "toggle",
           toggle: "quota95",
           label: "Prévenir à 95 % du quota",
-          hint: "Un message dans le chat, une fois par mois",
+          hint: "Un message dans le chat, une fois par semaine",
         },
       ],
     },
@@ -965,7 +965,7 @@ export function ParametresView(props: Props) {
                         fontSize: 13.5,
                       }}
                     >
-                      <span>Consommation du mois</span>
+                      <span>Consommation de la semaine</span>
                       <span style={{ fontFamily: f.mono }}>
                         {props.billing.unlimited
                           ? "sans limite"

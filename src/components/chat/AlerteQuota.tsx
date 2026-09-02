@@ -4,12 +4,12 @@ import Link from "next/link";
 import { c, f } from "@/lib/theme";
 
 /**
- * Avertissement de consommation, montré une fois par seuil et par mois.
+ * Avertissement de consommation, montré une fois par seuil et par semaine.
  *
  * Il n'y a jamais de nombre ici : l'utilisateur voit un pourcentage, comme
  * partout ailleurs dans l'application.
  *
- * Le franchissement se constate sur le pourcentage du mois, qui n'est
+ * Le franchissement se constate sur le pourcentage de la semaine, qui n'est
  * recalculé qu'après une réponse. La popup arrive donc juste après le message
  * qui a fait passer le seuil, au moment où l'information sert encore.
  */
@@ -94,7 +94,7 @@ export function AlerteQuota({
         </div>
 
         <p style={{ margin: 0, fontSize: 14.5, lineHeight: 1.55, textWrap: "pretty" }}>
-          Vous en êtes à {pourcentage} % de votre forfait pour ce mois-ci.{" "}
+          Vous en êtes à {pourcentage} % de votre forfait pour cette semaine.{" "}
           {serre
             ? `Passé 100 %, l'envoi de messages s'arrête jusqu'au ${renouvellement}.`
             : `Le compteur se remet à zéro le ${renouvellement}.`}

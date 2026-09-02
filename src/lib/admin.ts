@@ -59,6 +59,8 @@ export const planInputSchema = z.object({
   badge: z.string().trim().max(30).nullable().optional(),
   highlighted: z.boolean().default(false),
   isPublic: z.boolean().default(true),
+  /// Forfait appliqué aux comptes qui n'en ont aucun.
+  isFree: z.boolean().default(false),
   position: z.number().int().min(0).max(999).default(0),
 });
 

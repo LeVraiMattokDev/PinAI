@@ -51,6 +51,7 @@ function toDraft(plan: AdminPlan): PlanDraft {
     badge: plan.badge,
     highlighted: plan.highlighted,
     isPublic: plan.isPublic,
+    isFree: plan.isFree,
     position: plan.position,
   };
 }
@@ -196,7 +197,7 @@ function PlanForm({
             style={field}
           />
         </Field>
-        <Field title="Tokens / mois (0 = illimité)">
+        <Field title="Tokens / semaine (0 = illimité)">
           <ChampNombre
             value={draft.tokenQuota}
             onChange={(n) => set("tokenQuota", n)}
@@ -278,6 +279,7 @@ function PlanForm({
           [
             ["highlighted", "Mis en avant"],
             ["isPublic", "Visible sur la page Tarifs"],
+            ["isFree", "Forfait des comptes sans abonnement"],
           ] as const
         ).map(([key, text]) => (
           <label
@@ -581,7 +583,7 @@ export function PlansPanel({
                 {" · "}
                 {plan.tokenQuota === 0
                   ? "sans limite"
-                  : `${plan.tokenQuota.toLocaleString("fr-CH")} tokens / mois`}
+                  : `${plan.tokenQuota.toLocaleString("fr-CH")} tokens / semaine`}
                 {plan.priceMonthlyCents > 0 && !plan.stripePriceMonthly
                   ? " · ⚠ sans prix Stripe, non achetable"
                   : ""}

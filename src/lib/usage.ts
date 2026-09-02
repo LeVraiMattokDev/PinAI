@@ -1,6 +1,9 @@
 import "server-only";
 
+import { unstable_cache } from "next/cache";
+
 import type { UsageKind } from "@/generated/prisma/enums";
+import { TAGS } from "@/lib/cache";
 import type { Usage } from "@/lib/openrouter";
 import { debutDuCycle, finDuCycle } from "@/lib/dates";
 import { prisma } from "@/lib/prisma";
@@ -16,8 +19,32 @@ import { prisma } from "@/lib/prisma";
 
 export { debutDuCycle, finDuCycle };
 
-/** Quota de repli pour un compte sans forfait. */
-const FALLBACK_QUOTA = Number(process.env.MONTHLY_TOKEN_QUOTA ?? 2_000_000);
+/**
+ * Dernier recours pour un compte sans forfait, quand aucun forfait n'est
+ * marqué « gratuit » dans la console. Une variable d'environnement ne se règle
+ * pas depuis l'interface : mieux vaut déclarer un forfait gratuit.
+ */
+const FALLBACK_QUOTA = Number(
+  process.env.WEEKLY_TOKEN_QUOTA ?? process.env.MONTHLY_TOKEN_QUOTA ?? 500_000,
+);
+
+/**
+ * Forfait appliqué aux comptes qui n'en ont aucun.
+ *
+ * Il est lu à chaque calcul de quota, et non recopié sur les comptes : changer
+ * son volume dans la console vaut aussitôt pour tout le monde, sans avoir à
+ * repasser sur les inscrits.
+ */
+const forfaitGratuit = unstable_cache(
+  async () =>
+    prisma.plan.findFirst({
+      where: { isFree: true },
+      orderBy: [{ position: "asc" }, { createdAt: "asc" }],
+      select: { name: true, tokenQuota: true },
+    }),
+  ["forfait-gratuit"],
+  { tags: [TAGS.plans] },
+);
 
 /**
  * Début du mois calendaire. Sert aux statistiques générales de la console,
@@ -103,7 +130,10 @@ export async function quotaFor(userId: string): Promise<Quota> {
     })
     .then((r) => r._sum.totalTokens ?? 0);
 
-  const limit = account?.plan?.tokenQuota ?? FALLBACK_QUOTA;
+  const gratuit = account?.plan ? null : await forfaitGratuit();
+  const forfait = account?.plan ?? gratuit;
+
+  const limit = forfait?.tokenQuota ?? FALLBACK_QUOTA;
   const unlimited = limit === 0;
 
   return {
@@ -112,7 +142,7 @@ export async function quotaFor(userId: string): Promise<Quota> {
     percent: unlimited ? 0 : Math.min(100, Math.round((used / limit) * 100)),
     exceeded: !unlimited && used >= limit,
     unlimited,
-    planName: account?.plan?.name ?? null,
+    planName: forfait?.name ?? null,
     periodStart,
     resetAt: finDuCycle(ancre),
   };

@@ -64,10 +64,15 @@ model Plan {
   stripePriceMonthly String?
   stripePriceYearly  String?
 
-  /// Tokens inclus par mois, entrée et sortie confondues. 0 = illimité.
+  /// Tokens inclus par semaine, entrée et sortie confondues. 0 = illimité.
   /// Jamais montré tel quel à l'utilisateur : l'app n'affiche qu'un
   /// pourcentage de consommation.
   tokenQuota   Int      @default(0)
+  /// Forfait appliqué aux comptes qui n'en ont aucun. Un seul devrait porter
+  /// ce drapeau ; s'il y en a plusieurs, le premier par position l'emporte.
+  /// Sans lui, ces comptes retombent sur la variable d'environnement, qui ne
+  /// se règle pas depuis la console.
+  isFree       Boolean  @default(false)
   features     String[] @default([])
   /// Étiquette affichée sur la carte, par exemple « Populaire ».
   badge        String?

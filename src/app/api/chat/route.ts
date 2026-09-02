@@ -140,7 +140,7 @@ export async function POST(request: Request) {
     return Response.json(
       {
         error:
-          "Vous avez atteint la limite incluse dans votre forfait. Elle se remet à zéro à la date anniversaire de votre compte.",
+          "Vous avez atteint la limite incluse dans votre forfait pour cette semaine. Elle repart à zéro dans quelques jours.",
         code: "QUOTA_EXCEEDED",
       },
       { status: 402 },

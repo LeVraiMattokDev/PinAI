@@ -103,7 +103,18 @@ export async function GET(request: Request) {
         .map((r) => users.find((u) => u.id === r.id))
         .filter(Boolean) as typeof users)
     : users;
-  const fallbackQuota = Number(process.env.MONTHLY_TOKEN_QUOTA ?? 2_000_000);
+  // Un compte sans abonnement releve du forfait marque « gratuit ». Sans lui,
+  // la console afficherait un pourcentage que l'interesse ne voit pas.
+  const gratuit = await prisma.plan.findFirst({
+    where: { isFree: true },
+    orderBy: [{ position: "asc" }, { createdAt: "asc" }],
+    select: { name: true, tokenQuota: true },
+  });
+  const fallbackQuota = Number(
+    process.env.WEEKLY_TOKEN_QUOTA ??
+      process.env.MONTHLY_TOKEN_QUOTA ??
+      500_000,
+  );
 
   return Response.json({
     total,
@@ -112,13 +123,14 @@ export async function GET(request: Request) {
     users: ordonnes.map(
       ({ passwordHash, _count, plan, createdAt, subscription: _abo, ...u }) => {
         const used = usedBy.get(u.id) ?? 0;
-        const limit = plan?.tokenQuota ?? fallbackQuota;
+        const forfait = plan ?? gratuit;
+        const limit = forfait?.tokenQuota ?? fallbackQuota;
         return {
           ...u,
           // On expose l'existence d'un mot de passe, jamais son empreinte.
           hasPassword: passwordHash !== null,
           planId: plan?.id ?? null,
-          planName: plan?.name ?? null,
+          planName: forfait?.name ?? null,
           createdAt: dayFormat.format(createdAt),
           conversationCount: _count.conversations,
           memoryCount: _count.memories,

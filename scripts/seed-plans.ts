@@ -24,7 +24,7 @@ const PLANS = [
     priceYearlyCents: null,
     perLabel: "/ mois",
     perLabelYearly: null,
-    tokenQuota: 250_000,
+    tokenQuota: 60_000,
     features: [
       "De quoi essayer sans se presser",
       "Mémoire persistante incluse",
@@ -32,6 +32,9 @@ const PLANS = [
     ],
     badge: null,
     highlighted: false,
+    // Le forfait qui s'applique aux comptes sans abonnement. Sans lui, leur
+    // quota ne se réglerait que par variable d'environnement.
+    isFree: true,
     position: 0,
   },
   {

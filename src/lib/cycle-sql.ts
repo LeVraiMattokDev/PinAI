@@ -6,10 +6,10 @@ import { FUSEAU } from "@/lib/dates";
 /**
  * Début de la période de consommation d'un compte, calculé en base.
  *
- * Le pendant SQL de `debutDuCycle` : même règle — la date anniversaire de
- * l'abonnement, ou à défaut celle de la création du compte — pour les requêtes
- * qui doivent trancher sur tous les comptes à la fois, là où JavaScript
- * obligerait à les charger tous.
+ * Le pendant SQL de `debutDuCycle` : même règle, une semaine à partir de la
+ * date anniversaire de l'abonnement, ou à défaut de la création du compte.
+ * Il sert aux requêtes qui doivent trancher sur tous les comptes à la fois,
+ * là où JavaScript obligerait à les charger tous.
  *
  * Les horodatages sont stockés sans fuseau, en UTC. On les ramène à l'heure de
  * l'association avant de couper la journée, puis on repart en UTC pour
@@ -17,28 +17,27 @@ import { FUSEAU } from "@/lib/dates";
  * période commencer la veille, et la console afficherait un chiffre que
  * l'intéressé ne voit pas.
  *
- * `+ interval '1 month'` ramène de lui-même un ancrage au 31 sur le dernier
- * jour d'un mois plus court, et l'on repart toujours de l'ancre : un cycle
- * ancré au 31 retrouve le 31 le mois suivant plutôt que de rester au 28.
+ * Le nombre de semaines écoulées se compte sur des horodatages locaux, dont la
+ * soustraction donne des jours civils : un changement d'heure au milieu ne
+ * décale donc pas la borne.
  *
  * La requête appelante doit exposer `u` (users) et `s` (subscriptions).
  */
+const ANCRE = Prisma.sql`
+  date_trunc(
+    'day',
+    coalesce(s."createdAt", u."createdAt") AT TIME ZONE 'UTC' AT TIME ZONE ${FUSEAU}
+  )`;
+
 export const DEBUT_DE_PERIODE = Prisma.sql`
   (
-    date_trunc(
-      'day',
-      coalesce(s."createdAt", u."createdAt") AT TIME ZONE 'UTC' AT TIME ZONE ${FUSEAU}
-    )
+    ${ANCRE}
     + (
-        (
-          extract(year from age(
-            now() AT TIME ZONE ${FUSEAU},
-            coalesce(s."createdAt", u."createdAt") AT TIME ZONE 'UTC' AT TIME ZONE ${FUSEAU}
-          )) * 12
-          + extract(month from age(
-            now() AT TIME ZONE ${FUSEAU},
-            coalesce(s."createdAt", u."createdAt") AT TIME ZONE 'UTC' AT TIME ZONE ${FUSEAU}
-          ))
+        greatest(
+          0,
+          floor(
+            extract(epoch from ((now() AT TIME ZONE ${FUSEAU}) - ${ANCRE})) / 604800
+          )
         )::int
-      ) * interval '1 month'
+      ) * interval '7 days'
   ) AT TIME ZONE ${FUSEAU} AT TIME ZONE 'UTC'`;

@@ -274,7 +274,11 @@ export async function siteStats(): Promise<SiteStats> {
     >`
       SELECT u.id, u.name AS nom, u.email, p.name AS plan,
              coalesce(sum(t."totalTokens"), 0) AS total,
-             p."tokenQuota" AS quota
+             coalesce(
+               p."tokenQuota",
+               (SELECT g."tokenQuota" FROM plans g WHERE g."isFree"
+                 ORDER BY g.position ASC, g."createdAt" ASC LIMIT 1)
+             ) AS quota
         FROM users u
         LEFT JOIN plans p ON p.id = u."planId"
         LEFT JOIN subscriptions s ON s."userId" = u.id

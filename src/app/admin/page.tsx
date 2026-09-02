@@ -206,6 +206,7 @@ export default async function AdminPage() {
         badge: p.badge,
         highlighted: p.highlighted,
         isPublic: p.isPublic,
+        isFree: p.isFree,
         position: p.position,
         userCount: p._count.users,
       }))}

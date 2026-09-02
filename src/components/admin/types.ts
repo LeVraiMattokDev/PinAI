@@ -21,6 +21,7 @@ export type AdminPlan = {
   badge: string | null;
   highlighted: boolean;
   isPublic: boolean;
+  isFree: boolean;
   position: number;
   userCount: number;
 };
@@ -62,6 +63,7 @@ export const emptyPlan: PlanDraft = {
   badge: null,
   highlighted: false,
   isPublic: true,
+  isFree: false,
   position: 0,
 };
 
