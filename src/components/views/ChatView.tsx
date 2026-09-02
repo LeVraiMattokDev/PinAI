@@ -17,7 +17,13 @@ import { c, f, line } from "@/lib/theme";
  * l'envoi d'images au modèle, est implémentée.
  */
 
-export type ChatConversation = { id: string; title: string; date: string };
+export type ChatConversation = {
+  id: string;
+  title: string;
+  date: string;
+  /** Le passage qui a répondu à la recherche. Nul hors recherche. */
+  extrait?: string | null;
+};
 
 export type ChatMessage = {
   id: string;
@@ -145,7 +151,7 @@ async function compress(file: File): Promise<string> {
 }
 
 type StreamEvent =
-  | { type: "meta"; conversationId: string }
+  | { type: "meta"; conversationId: string; questionId: string }
   | { type: "text"; value: string }
   | { type: "saved"; messageId: string }
   | {
@@ -199,6 +205,32 @@ async function readStream(
   }
 }
 
+/** Ce que renvoie /api/conversations quand on lui passe une recherche. */
+type ConversationTrouvee = {
+  id: string;
+  title: string;
+  updatedAt: string;
+  extrait: string | null;
+};
+
+const jourCourt = new Intl.DateTimeFormat("fr-CH", {
+  day: "numeric",
+  month: "short",
+  year: "numeric",
+});
+
+/**
+ * Date d'un résultat de recherche.
+ *
+ * La liste ordinaire dit « Aujourd'hui » ou « Hier », calculé par le serveur.
+ * Un résultat de recherche remonte souvent loin : la date entière y est plus
+ * utile qu'une distance au présent.
+ */
+function dateCourte(iso: string) {
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? "" : jourCourt.format(d);
+}
+
 function initials(name: string | null, email: string) {
   const source = name?.trim() || email;
   const parts = source.split(/[\s@._-]+/).filter(Boolean);
@@ -238,6 +270,16 @@ export function ChatView(props: Props) {
   } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
+
+  // Recherche dans la barre latérale. `resultats` à null : on affiche la
+  // liste ordinaire, celle que le serveur a rendue.
+  const [recherche, setRecherche] = useState("");
+  const [resultats, setResultats] = useState<ChatConversation[] | null>(null);
+  const [chercheEnCours, setChercheEnCours] = useState(false);
+  // Question en cours de correction : son identifiant et le texte retouché.
+  const [edition, setEdition] = useState<{ id: string; texte: string } | null>(
+    null
+  );
 
   const [memoryOpen, setMemoryOpen] = useState(false);
   const [memoryOn, setMemoryOn] = useState(props.memoryEnabled);
@@ -280,28 +322,63 @@ export function ChatView(props: Props) {
 
   useEffect(() => () => abort.current?.abort(), []);
 
+  // ─── Recherche dans les conversations ──────────────────────────────────
+  // La recherche part au serveur : elle regarde aussi le contenu des
+  // messages, que le navigateur n'a pas. Une frappe n'envoie pas une requête
+  // — on attend un quart de seconde de silence, et la requête précédente est
+  // abandonnée, sinon deux réponses reviennent dans le désordre.
+  useEffect(() => {
+    const q = recherche.trim();
+    // Une recherche trop courte ramènerait la moitié des conversations. Le
+    // retour à la liste ordinaire se fait à la frappe, pas ici : React
+    // n'aime pas qu'un effet change l'état sans être passé par un événement.
+    if (q.length < 2) return;
+
+    const controleur = new AbortController();
+    const minuteur = setTimeout(async () => {
+      setChercheEnCours(true);
+      try {
+        const res = await fetch(
+          `/api/conversations?q=${encodeURIComponent(q)}`,
+          { signal: controleur.signal }
+        );
+        if (!res.ok) return;
+        const lu = await res.json();
+        setResultats(
+          (lu.conversations as ConversationTrouvee[]).map((conv) => ({
+            id: conv.id,
+            title: conv.title,
+            date: dateCourte(conv.updatedAt),
+            extrait: conv.extrait,
+          }))
+        );
+      } catch {
+        // Requête abandonnée ou réseau coupé : la liste précédente reste.
+      } finally {
+        setChercheEnCours(false);
+      }
+    }, 250);
+
+    return () => {
+      clearTimeout(minuteur);
+      controleur.abort();
+    };
+  }, [recherche]);
+
   const busy = pending !== null;
+  const listeConversations = resultats ?? props.conversations;
 
   // ─── Envoi d'un message ────────────────────────────────────────────────
 
-  async function send() {
-    const text = draft.trim();
-    if (!text || busy || props.quota.exceeded) return;
-
-    const images = attachments.map((a) => a.dataUrl);
-    setMessages((prev) => [
-      ...prev,
-      {
-        id: `local-${Date.now()}`,
-        role: "USER",
-        content: text,
-        images,
-        documents: documents.map((d) => ({ nom: d.nom, tronque: d.tronque })),
-      },
-    ]);
-    setDraft("");
-    setAttachments([]);
-    setDocuments([]);
+  /**
+   * Envoie une charge à /api/chat et rend la réponse au fil de l'eau.
+   *
+   * Trois gestes y passent : envoyer une question, refaire une réponse,
+   * corriger une question déjà posée. Ils ne diffèrent que par ce qu'ils
+   * mettent dans la charge — le reste, le flux, les erreurs, ce qu'on garde
+   * quand la connexion lâche, leur est commun.
+   */
+  async function flux(charge: Record<string, unknown>) {
     setError(null);
     setPending({ text: "" });
 
@@ -311,22 +388,24 @@ export function ChatView(props: Props) {
 
     try {
       await readStream(
-        {
-          conversationId: convId,
-          personaId,
-          content: text,
-          images,
-          documents: documents.map((d) => ({
-            nom: d.nom,
-            texte: d.texte,
-            tronque: d.tronque,
-          })),
-        },
+        charge,
         (event) => {
           switch (event.type) {
             case "meta":
               createdId = event.conversationId;
               setConvId(event.conversationId);
+              // La question porte enfin son identifiant de base : sans lui,
+              // on ne pourrait ni la corriger ni refaire sa réponse avant
+              // d'avoir rechargé la page.
+              setMessages((prev) =>
+                prev.map((m, i) =>
+                  i === prev.length - 1 &&
+                  m.role === "USER" &&
+                  m.id.startsWith("local-")
+                    ? { ...m, id: event.questionId }
+                    : m
+                )
+              );
               break;
             case "text":
               setPending((p) =>
@@ -390,6 +469,87 @@ export function ChatView(props: Props) {
       });
       abort.current = null;
     }
+  }
+
+  async function send() {
+    const text = draft.trim();
+    if (!text || busy || props.quota.exceeded) return;
+
+    const images = attachments.map((a) => a.dataUrl);
+    const joints = documents.map((d) => ({
+      nom: d.nom,
+      texte: d.texte,
+      tronque: d.tronque,
+    }));
+
+    setMessages((prev) => [
+      ...prev,
+      {
+        id: `local-${Date.now()}`,
+        role: "USER",
+        content: text,
+        images,
+        documents: documents.map((d) => ({ nom: d.nom, tronque: d.tronque })),
+      },
+    ]);
+    setDraft("");
+    setAttachments([]);
+    setDocuments([]);
+
+    await flux({
+      conversationId: convId,
+      personaId,
+      content: text,
+      images,
+      documents: joints,
+    });
+  }
+
+  /**
+   * Refait la dernière réponse à partir de la même question.
+   *
+   * L'ancienne réponse disparaît, ici comme en base : garder les deux ferait
+   * un fil où l'assistant répond deux fois, et la prochaine question ne
+   * saurait plus à laquelle elle fait suite.
+   */
+  async function regenerer() {
+    if (busy || props.quota.exceeded) return;
+
+    const rang = messages.map((m) => m.role).lastIndexOf("USER");
+    const question = messages[rang];
+    // Un identifiant local : la question n'a pas encore été enregistrée, il
+    // n'y a donc rien à rejouer côté serveur.
+    if (!question || question.id.startsWith("local-")) return;
+
+    setMessages(messages.slice(0, rang + 1));
+    await flux({
+      conversationId: convId,
+      personaId,
+      content: question.content,
+      reprise: question.id,
+    });
+  }
+
+  /** Corrige une question déjà posée, et refait tout ce qui la suivait. */
+  async function corriger(id: string, texte: string) {
+    const propre = texte.trim();
+    if (!propre || busy || props.quota.exceeded) return;
+
+    const rang = messages.findIndex((m) => m.id === id);
+    if (rang < 0 || id.startsWith("local-")) return;
+
+    setEdition(null);
+    setMessages(
+      messages
+        .slice(0, rang + 1)
+        .map((m) => (m.id === id ? { ...m, content: propre } : m))
+    );
+    await flux({
+      conversationId: convId,
+      personaId,
+      content: propre,
+      reprise: id,
+    });
   }
 
   // ─── Pièces jointes ────────────────────────────────────────────────────
@@ -737,12 +897,67 @@ export function ChatView(props: Props) {
           >
             Conversations
           </div>
-          {props.conversations.length === 0 ? (
+
+          <div style={{ position: "relative" }}>
+            <input
+              value={recherche}
+              onChange={(e) => {
+                setRecherche(e.target.value);
+                if (e.target.value.trim().length < 2) {
+                  setResultats(null);
+                  setChercheEnCours(false);
+                }
+              }}
+              placeholder="Rechercher…"
+              aria-label="Rechercher dans les conversations"
+              style={{
+                width: "100%",
+                padding: "7px 26px 7px 10px",
+                background: c.card,
+                border: `1.5px solid ${line(0.3)}`,
+                borderRadius: 9,
+                fontSize: 13,
+                fontFamily: f.sans,
+                color: c.ink,
+              }}
+            />
+            {recherche ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setRecherche("");
+                  setResultats(null);
+                  setChercheEnCours(false);
+                }}
+                aria-label="Effacer la recherche"
+                style={{
+                  position: "absolute",
+                  right: 6,
+                  top: "50%",
+                  transform: "translateY(-50%)",
+                  border: "none",
+                  background: "transparent",
+                  cursor: "pointer",
+                  fontSize: 14,
+                  lineHeight: 1,
+                  color: c.faint,
+                }}
+              >
+                ×
+              </button>
+            ) : null}
+          </div>
+
+          {listeConversations.length === 0 ? (
             <p style={{ margin: "4px 2px", fontSize: 13, color: c.faint }}>
-              Aucune conversation pour l&apos;instant.
+              {resultats
+                ? "Aucune conversation ne contient ces mots."
+                : chercheEnCours
+                  ? "Recherche…"
+                  : "Aucune conversation pour l'instant."}
             </p>
           ) : null}
-          {props.conversations.map((x) => (
+          {listeConversations.map((x) => (
             <button
               key={x.id}
               type="button"
@@ -774,6 +989,21 @@ export function ChatView(props: Props) {
               >
                 {x.title}
               </span>
+              {x.extrait ? (
+                <span
+                  style={{
+                    fontSize: 11.5,
+                    color: c.muted,
+                    display: "-webkit-box",
+                    WebkitLineClamp: 2,
+                    WebkitBoxOrient: "vertical",
+                    overflow: "hidden",
+                    maxWidth: "100%",
+                  }}
+                >
+                  {x.extrait}
+                </span>
+              ) : null}
               <span style={{ fontSize: 11.5, color: c.faint }}>{x.date}</span>
             </button>
           ))}
@@ -1141,11 +1371,16 @@ export function ChatView(props: Props) {
               </div>
             ) : null}
 
-            {messages.map((m) =>
+            {messages.map((m, rang) =>
               m.role === "USER" ? (
                 <div
                   key={m.id}
-                  style={{ display: "flex", justifyContent: "flex-end" }}
+                  style={{
+                    display: "flex",
+                    flexDirection: "column",
+                    alignItems: "flex-end",
+                    gap: 5,
+                  }}
                 >
                   <div
                     style={{
@@ -1189,10 +1424,124 @@ export function ChatView(props: Props) {
                         }}
                       />
                     ))}
-                    <p style={{ margin: 0, whiteSpace: "pre-wrap", textWrap: "pretty" }}>
-                      {m.content}
-                    </p>
+                    {edition?.id === m.id ? (
+                      <div
+                        style={{
+                          display: "flex",
+                          flexDirection: "column",
+                          gap: 8,
+                        }}
+                      >
+                        <textarea
+                          value={edition.texte}
+                          autoFocus
+                          rows={Math.min(
+                            10,
+                            edition.texte.split("\n").length + 1
+                          )}
+                          onChange={(e) =>
+                            setEdition({ id: m.id, texte: e.target.value })
+                          }
+                          onKeyDown={(e) => {
+                            if (e.key === "Escape") setEdition(null);
+                            if (e.key === "Enter" && !e.shiftKey) {
+                              e.preventDefault();
+                              void corriger(m.id, edition.texte);
+                            }
+                          }}
+                          style={{
+                            width: "100%",
+                            minWidth: 260,
+                            resize: "vertical",
+                            padding: "8px 10px",
+                            background: c.card,
+                            border: `1.5px solid ${c.ink}`,
+                            borderRadius: 9,
+                            fontFamily: f.sans,
+                            fontSize: 15,
+                            lineHeight: 1.5,
+                            color: c.ink,
+                          }}
+                        />
+                        <div
+                          style={{
+                            display: "flex",
+                            justifyContent: "flex-end",
+                            gap: 8,
+                            fontSize: 13,
+                          }}
+                        >
+                          <button
+                            type="button"
+                            onClick={() => setEdition(null)}
+                            style={{
+                              padding: "5px 11px",
+                              background: "transparent",
+                              border: `1.5px solid ${line(0.35)}`,
+                              borderRadius: 8,
+                              cursor: "pointer",
+                              color: c.muted,
+                            }}
+                          >
+                            Annuler
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => void corriger(m.id, edition.texte)}
+                            disabled={!edition.texte.trim()}
+                            style={{
+                              padding: "5px 11px",
+                              background: c.accent,
+                              color: c.card,
+                              border: `1.5px solid ${c.ink}`,
+                              borderRadius: 8,
+                              cursor: edition.texte.trim()
+                                ? "pointer"
+                                : "not-allowed",
+                              opacity: edition.texte.trim() ? 1 : 0.5,
+                              fontWeight: 600,
+                            }}
+                          >
+                            Renvoyer
+                          </button>
+                        </div>
+                      </div>
+                    ) : (
+                      <p
+                        style={{
+                          margin: 0,
+                          whiteSpace: "pre-wrap",
+                          textWrap: "pretty",
+                        }}
+                      >
+                        {m.content}
+                      </p>
+                    )}
                   </div>
+
+                  {/* Corriger sa question plutôt que la reposer plus bas :
+                      la suite du fil est refaite depuis ce point. */}
+                  {!busy &&
+                  edition?.id !== m.id &&
+                  !m.id.startsWith("local-") ? (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setEdition({ id: m.id, texte: m.content })
+                      }
+                      title="Modifier cette question. Ce qui suit sera refait."
+                      style={{
+                        padding: 0,
+                        border: "none",
+                        background: "transparent",
+                        cursor: "pointer",
+                        fontSize: 12,
+                        color: c.faint,
+                      }}
+                    >
+                      Modifier
+                    </button>
+                  ) : null}
                 </div>
               ) : (
                 <div
@@ -1212,13 +1561,46 @@ export function ChatView(props: Props) {
                     }}
                   >
                     <Answer text={m.content} />
-                    {m.assistant ? (
-                      <span
-                        style={{ fontSize: 12, color: c.faint, fontFamily: f.mono }}
-                      >
-                        {m.assistant}
-                      </span>
-                    ) : null}
+                    <div
+                      style={{
+                        display: "flex",
+                        alignItems: "center",
+                        gap: 12,
+                      }}
+                    >
+                      {m.assistant ? (
+                        <span
+                          style={{
+                            fontSize: 12,
+                            color: c.faint,
+                            fontFamily: f.mono,
+                          }}
+                        >
+                          {m.assistant}
+                        </span>
+                      ) : null}
+                      {/* Seulement sous la dernière réponse : plus haut, il
+                          faudrait effacer tout ce qui suit sans le dire. */}
+                      {rang === messages.length - 1 &&
+                      !busy &&
+                      !props.quota.exceeded ? (
+                        <button
+                          type="button"
+                          onClick={() => void regenerer()}
+                          title="Refaire cette réponse à partir de la même question"
+                          style={{
+                            padding: 0,
+                            border: "none",
+                            background: "transparent",
+                            cursor: "pointer",
+                            fontSize: 12,
+                            color: c.faint,
+                          }}
+                        >
+                          ↻ Régénérer
+                        </button>
+                      ) : null}
+                    </div>
                   </div>
                 </div>
               )

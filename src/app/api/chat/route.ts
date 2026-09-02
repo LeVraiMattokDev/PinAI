@@ -51,6 +51,15 @@ const schema = z.object({
     .max(MAX_IMAGES)
     .optional()
     .default([]),
+  /**
+   * Identifiant d'un message déjà envoyé, que l'on rejoue.
+   *
+   * Sert aux deux gestes qui manquaient : régénérer une réponse — on rejoue
+   * la question telle quelle — et corriger sa question — on la rejoue
+   * modifiée. Dans les deux cas la suite du fil disparaît : une conversation
+   * doit rester la trace de ce qui s'est dit, pas un embranchement.
+   */
+  reprise: z.string().min(1).optional(),
   /// Documents déjà lus par /api/files : le texte, pas le fichier.
   documents: z
     .array(
@@ -224,17 +233,58 @@ export async function POST(request: Request) {
   }
   const conversationId = conversation.id;
   const needsTitle = conversation.title === "Nouvelle conversation";
-  await prisma.message.create({
-    data: {
-      conversationId,
-      role: "USER",
-      content,
-      images,
-      // Le texte extrait reste avec le message : sans lui, une question de
-      // suite sur le même document n'aurait plus rien à quoi se référer.
-      documents: documents.length > 0 ? documents : undefined,
-    },
-  });
+
+  // L'identifiant de la question, renvoyé au navigateur : sans lui, un
+  // message tout juste envoyé ne porterait qu'un identifiant local, et ne
+  // pourrait ni être corrigé ni voir sa réponse refaite avant rechargement.
+  let idQuestion: string;
+
+  if (parsed.data.reprise) {
+    // ─── On rejoue une question déjà posée ─────────────────────────────────
+    const cible = await prisma.message.findFirst({
+      where: { id: parsed.data.reprise, conversationId, role: "USER" },
+      select: { id: true, content: true, createdAt: true },
+    });
+    if (!cible) {
+      return Response.json({ error: "Message introuvable." }, { status: 404 });
+    }
+
+    // Tout ce qui suivait tombe : la réponse à refaire, et l'échange qui en
+    // découlait. Le laisser en place donnerait un fil où l'assistant répond
+    // deux fois à la même question, dont une à une question effacée.
+    await prisma.message.deleteMany({
+      where: {
+        conversationId,
+        id: { not: cible.id },
+        createdAt: { gte: cible.createdAt },
+      },
+    });
+
+    // Seul le texte change. Les images et les documents restent ceux du
+    // message d'origine : corriger une phrase ne doit pas décrocher la pièce
+    // jointe dont elle parle.
+    if (content !== cible.content) {
+      await prisma.message.update({
+        where: { id: cible.id },
+        data: { content },
+      });
+    }
+    idQuestion = cible.id;
+  } else {
+    const question = await prisma.message.create({
+      data: {
+        conversationId,
+        role: "USER",
+        content,
+        images,
+        // Le texte extrait reste avec le message : sans lui, une question de
+        // suite sur le même document n'aurait plus rien à quoi se référer.
+        documents: documents.length > 0 ? documents : undefined,
+      },
+      select: { id: true },
+    });
+    idQuestion = question.id;
+  }
 
   // ─── Contexte envoyé au modèle ───────────────────────────────────────────
   const history = await prisma.message.findMany({
@@ -273,7 +323,7 @@ export async function POST(request: Request) {
       let diffuse = "";
 
       try {
-        send({ type: "meta", conversationId });
+        send({ type: "meta", conversationId, questionId: idQuestion });
 
         for await (const chunk of streamChat({
           messages,
