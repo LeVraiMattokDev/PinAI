@@ -161,6 +161,20 @@ pm2 start ecosystem.config.cjs
 pm2 save && pm2 startup
 ```
 
+### Mettre en ligne une nouvelle version
+
+```bash
+git pull && npm run deploy
+```
+
+`npm run deploy` enchaîne installation, migrations, nettoyage du build
+précédent, build et rechargement, et s'arrête à la première erreur sans rien
+recharger. L'ordre n'est pas décoratif : un `npm run build` lancé sans avoir
+installé une dépendance nouvellement ajoutée échoue à mi-chemin et laisse un
+`.next` incomplet. Le serveur rend alors des pages dont un morceau de
+JavaScript manque, ce qui se traduit par un écran blanc et un fichier en 500 —
+sans message qui désigne la cause.
+
 L'application tourne en mode `fork`, une seule instance : chaque instance ouvre
 son propre pool Postgres, donc passer en cluster multiplie les connexions. Pour
 monter en charge, augmentez `instances` dans `ecosystem.config.cjs` et divisez
@@ -296,6 +310,7 @@ achetable.
 | `npm run db:seed`   | Crée les trois forfaits d'origine        |
 | `npm run db:studio` | Explorateur de base Prisma              |
 | `npm run apercu`    | Refait la capture de la page d'accueil  |
+| `npm run deploy`    | Installe, migre, rebâtit et recharge     |
 | `./scripts/install-debian.sh` | Installe tout sur une Debian  |
 | `npm run admin:grant -- <e-mail>` | Donne le rôle administrateur |
 

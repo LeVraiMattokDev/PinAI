@@ -16,7 +16,8 @@
     "admin:grant": "tsx scripts/grant-admin.ts",
     "db:migrate": "prisma migrate dev",
     "db:deploy": "prisma migrate deploy",
-    "apercu": "node scripts/capture-apercu.mjs"
+    "apercu": "node scripts/capture-apercu.mjs",
+    "deploy": "node scripts/deploy.mjs"
   },
   "dependencies": {
     "@auth/prisma-adapter": "^2.11.3",
