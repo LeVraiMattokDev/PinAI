@@ -23,6 +23,18 @@ const selectStyle = {
   cursor: "pointer",
 } as const;
 
+/**
+ * Les colonnes du tableau des comptes.
+ *
+ * La consommation avait sa place dans la colonne « Compte », coincée entre le
+ * nom et le bord : il ne restait alors rien pour l'adresse, coupée au
+ * troisième caractère, ni pour les compteurs, qui disparaissaient tout à fait.
+ * Elle a désormais la sienne, et `minmax` empêche les colonnes de fondre sous
+ * la largeur de ce qu'elles portent.
+ */
+const COLONNES =
+  "minmax(240px, 2.4fr) minmax(130px, 0.9fr) minmax(110px, 1fr) minmax(120px, 1fr) minmax(200px, 1.5fr)";
+
 export function UsersPanel({
   users,
   plans,
@@ -265,13 +277,16 @@ export function UsersPanel({
           background: c.card,
           border: `2px solid ${c.ink}`,
           borderRadius: 16,
-          overflow: "hidden",
+          // Les colonnes ont une largeur minimale : sur un écran étroit, le
+          // tableau défile dans son cadre plutôt que d'écraser son contenu.
+          overflowX: "auto",
         }}
       >
         <div
           style={{
             display: "grid",
-            gridTemplateColumns: "2fr 1fr 1fr 1.4fr",
+            gridTemplateColumns: COLONNES,
+            gap: 12,
             fontSize: 11,
             fontWeight: 600,
             letterSpacing: "0.09em",
@@ -283,6 +298,7 @@ export function UsersPanel({
           }}
         >
           <span>Compte</span>
+          <span>Consommation</span>
           <span>Forfait</span>
           <span>Rôle</span>
           <span>Actions</span>
@@ -299,9 +315,9 @@ export function UsersPanel({
             key={u.id}
             style={{
               display: "grid",
-              gridTemplateColumns: "2fr 1fr 1fr 1.4fr",
+              gridTemplateColumns: COLONNES,
               alignItems: "center",
-              gap: 10,
+              gap: 12,
               padding: "12px 20px",
               borderBottom: `1.5px solid ${line(0.14)}`,
               opacity: busy === u.id ? 0.5 : 1,
@@ -355,26 +371,33 @@ export function UsersPanel({
                     <span style={{ color: c.faint, fontWeight: 400 }}> (vous)</span>
                   ) : null}
                 </span>
+                {/* L'adresse d'abord, seule sur sa ligne : entassée avec les
+                    compteurs, elle se faisait couper au troisième caractère et
+                    on ne savait plus de quel compte il s'agissait. */}
                 <span
+                  title={u.email}
                   style={{
-                    fontSize: 12.5,
-                    color: c.faint,
+                    fontSize: 13,
+                    color: c.muted,
                     whiteSpace: "nowrap",
                     overflow: "hidden",
                     textOverflow: "ellipsis",
                   }}
                 >
-                  {u.email} · {u.conversationCount} conv. · {u.memoryCount} notes
-                  · inscrit le {u.createdAt}
+                  {u.email}
+                </span>
+                <span style={{ fontSize: 12, color: c.faint }}>
+                  {u.conversationCount} conv. · {u.memoryCount} notes · inscrit
+                  le {u.createdAt}
                 </span>
               </div>
-
-              <JaugeQuota
-                utilises={u.tokensUsed}
-                quota={u.tokenQuota}
-                percent={u.quotaPercent}
-              />
             </div>
+
+            <JaugeQuota
+              utilises={u.tokensUsed}
+              quota={u.tokenQuota}
+              percent={u.quotaPercent}
+            />
 
             <select
               value={u.planId ?? ""}
@@ -501,8 +524,7 @@ function JaugeQuota({
   return (
     <div
       style={{
-        width: 150,
-        flex: "none",
+        minWidth: 0,
         display: "flex",
         flexDirection: "column",
         gap: 4,

@@ -337,6 +337,44 @@ select:focus {
     overflow-x: auto;
     white-space: nowrap;
   }
+
+  /* Un identifiant de modèle, une adresse e-mail ou une clé Stripe n'ont pas
+     d'espace où se couper : sans cela, une seule ligne élargit toute la page
+     et le reste de la console défile latéralement pour rien. */
+  .admin-contenu {
+    overflow-wrap: anywhere !important;
+  }
+
+  /* Un élément de grille ou de flex refuse de rétrécir sous la largeur de son
+     contenu tant qu'on ne l'y autorise pas : c'est la cause la plus fréquente
+     d'un débordement qu'aucune règle de largeur n'explique. */
+  .admin-contenu * {
+    min-width: 0 !important;
+  }
+
+  .admin-contenu input,
+  .admin-contenu select,
+  .admin-contenu textarea {
+    max-width: 100% !important;
+  }
+
+  /* Les histogrammes des statistiques : intitulé, barre, valeur. Les deux
+     étiquettes font 400 px à elles seules, soit plus qu'un téléphone.
+     L'intitulé passe donc sur sa propre ligne, la barre et la valeur gardent
+     la suivante. */
+  .admin-barre {
+    flex-wrap: wrap !important;
+    gap: 3px 10px !important;
+  }
+
+  .admin-barre > *:first-child {
+    width: 100% !important;
+  }
+
+  .admin-barre > *:last-child {
+    width: auto !important;
+    text-align: left !important;
+  }
 }
 
 /* ─── Paramètres sur petit écran ───────────────────────────────────────────

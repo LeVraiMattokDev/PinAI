@@ -156,7 +156,10 @@ function Ligne({
   teinte?: string;
 }) {
   return (
-    <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
+    <div
+      className="admin-barre"
+      style={{ display: "flex", alignItems: "center", gap: 14 }}
+    >
       <div style={{ width: 210, flex: "none", minWidth: 0 }}>
         <div
           style={{
@@ -453,6 +456,7 @@ export function StatsPanel({ stats }: { stats: SiteStats }) {
             {assistants.map((a) => (
               <div
                 key={a.nom}
+                className="admin-barre"
                 style={{ display: "flex", alignItems: "center", gap: 14 }}
               >
                 <span style={{ fontSize: 14, width: 190, flex: "none" }}>
