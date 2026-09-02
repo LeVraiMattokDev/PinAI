@@ -105,6 +105,21 @@ export type MemoryLine = { content: string; key?: string | null };
  * sont modifiables depuis la console d'administration, et ne sont donc plus
  * forcément celles définies ci-dessus.
  */
+/**
+ * Bloc des notes seules, sans les consignes.
+ *
+ * Ce que PinAI sait de quelqu'un n'est pas une consigne : c'est la matière de
+ * la conversation. Il part donc à chaque tour, même quand le reste du prompt
+ * est mis en veille pour économiser des jetons.
+ */
+export function memoryBlock(memories: MemoryLine[]): string {
+  if (memories.length === 0) return "";
+  const lines = memories
+    .map((m) => (m.key ? `- ${m.key} : ${m.content}` : `- ${m.content}`))
+    .join("\n");
+  return `## Ce que tu sais déjà de lui\n\n${lines}`;
+}
+
 export function buildSystemPrompt(
   memories: MemoryLine[],
   identity: string = IDENTITY_PROMPT,
@@ -114,13 +129,9 @@ export function buildSystemPrompt(
   // rappeler : c'est justement sur un compte neuf qu'on demande à l'assistant
   // s'il se souvient, et sans consigne il répond qu'il n'a pas de mémoire —
   // ce qui est faux, et contredit le produit.
-  if (memories.length === 0) return `${identity}\n\n${memoryInstructions}`;
-
-  const lines = memories
-    .map((m) => (m.key ? `- ${m.key} : ${m.content}` : `- ${m.content}`))
-    .join("\n");
-
-  return `${identity}\n\n${memoryInstructions}\n\n## Ce que tu sais déjà de lui\n\n${lines}`;
+  const notes = memoryBlock(memories);
+  if (!notes) return `${identity}\n\n${memoryInstructions}`;
+  return `${identity}\n\n${memoryInstructions}\n\n${notes}`;
 }
 
 

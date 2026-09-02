@@ -15,13 +15,25 @@ import {
   streamChat,
 } from "@/lib/openrouter";
 import { prisma } from "@/lib/prisma";
-import { buildSystemPrompt } from "@/lib/prompt";
+import { buildSystemPrompt, memoryBlock } from "@/lib/prompt";
 import { quotaFor, recordUsage } from "@/lib/usage";
 import { rateLimit, tooManyRequests } from "@/lib/ratelimit";
 import { resolvePersona } from "@/lib/personas";
 
 /** Nombre de messages d'historique renvoyés au modèle. */
 const HISTORY_LIMIT = 40;
+/**
+ * Cadence de rappel des consignes.
+ *
+ * Le prompt système complet pèse près de 1 800 jetons, facturés à chaque
+ * message : sur une longue conversation, il finit par coûter plus cher que ce
+ * qui se dit. Il repart donc au premier message, puis tous les dix.
+ *
+ * Ce qui continue de partir à chaque tour : les notes de mémoire. Elles ne
+ * coûtent que quelques dizaines de jetons, et sans elles PinAI ne saurait plus
+ * à qui il parle neuf messages sur dix.
+ */
+const RAPPEL_PROMPT: number = 10;
 /**
  * Garde-fous sur les images jointes. Elles sont stockées en base : deux
  * images d'un mégaoctet par message suffisent largement pour la vision, et
@@ -205,14 +217,20 @@ export async function POST(request: Request) {
   history.reverse();
 
   const memories = await memoriesForPrompt(userId);
-  const system = buildSystemPrompt(
-    memories,
-    persona.identity,
-    persona.memoryInstructions
-  );
+
+  // Le rang du message qu'on vient d'enregistrer : 1 au premier, 11 au
+  // onzième. Ce sont ces tours-là qui reçoivent les consignes en entier.
+  const rang = await prisma.message.count({
+    where: { conversationId, role: "USER" },
+  });
+  const rappel = rang % RAPPEL_PROMPT === 1 || RAPPEL_PROMPT === 1;
+
+  const system = rappel
+    ? buildSystemPrompt(memories, persona.identity, persona.memoryInstructions)
+    : memoryBlock(memories);
 
   const messages: ChatMessage[] = [
-    { role: "system", content: system },
+    ...(system ? [{ role: "system" as const, content: system }] : []),
     ...history.map(toChatMessage),
   ];
 
