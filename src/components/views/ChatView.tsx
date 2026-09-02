@@ -1258,7 +1258,7 @@ export function ChatView(props: Props) {
                         ))}
                       </div>
                       <span style={{ fontSize: 13, color: c.faint }}>
-                        PinAI rédige…
+                        PinAI réfléchit…
                       </span>
                     </div>
                   )}
