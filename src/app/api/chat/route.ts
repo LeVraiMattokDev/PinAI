@@ -294,7 +294,9 @@ async function autoTitle(
     const { text: raw, usage } = await complete({
       model: utilityModel,
       temperature: 0.3,
-      maxTokens: 60,
+      // Le modèle réfléchit avant de répondre, et sa réflexion se prend sur
+      // ce budget : trop serré, il ne reste rien pour le titre lui-même.
+      maxTokens: 400,
       messages: [
         { role: "system", content: TITLE_PROMPT },
         { role: "user", content: firstMessage.slice(0, 1000) },

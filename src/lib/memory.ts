@@ -141,7 +141,9 @@ export async function extractMemories(
   const { text: raw, usage } = await complete({
     model: model.utilityModel,
     temperature: 0,
-    maxTokens: 500,
+    // Large : la réflexion du modèle se prend sur ce budget avant le JSON,
+    // et un JSON tronqué est illisible — donc rien d'enregistré.
+    maxTokens: 2000,
     messages: [
       { role: "system", content: model.memoryExtraction },
       {
