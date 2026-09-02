@@ -3,7 +3,6 @@ import { DOCS as LEGAL_DEFAULTS } from "@/lib/legal";
 import {
   DEEP_THINK_PROMPT,
   IDENTITY_PROMPT,
-  MEMORY_EXTRACTION_PROMPT,
   MEMORY_INSTRUCTIONS,
 } from "@/lib/prompt";
 
@@ -554,12 +553,6 @@ const model: DocSpec = {
       label: "Consigne de réflexion approfondie",
       rows: 4,
     },
-    {
-      kind: "textarea",
-      key: "memoryExtraction",
-      label: "Prompt d'extraction de la mémoire",
-      rows: 14,
-    },
   ],
   defaults: {
     chatModel: "",
@@ -568,7 +561,6 @@ const model: DocSpec = {
     identity: IDENTITY_PROMPT,
     memoryInstructions: MEMORY_INSTRUCTIONS,
     deepThink: DEEP_THINK_PROMPT,
-    memoryExtraction: MEMORY_EXTRACTION_PROMPT,
   },
 };
 

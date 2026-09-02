@@ -377,10 +377,18 @@ assistant supprimé ne casse rien : le fil retombe sur le défaut.
 1. **Injection** — à chaque message, les notes de l'utilisateur sont relues et
    ajoutées au prompt système. Les consignes demandent au modèle de s'en servir
    naturellement, sans jamais mentionner qu'il dispose d'une mémoire.
-2. **Extraction** — après chaque échange, un appel dédié cherche les
-   informations *durables* (préférences, contexte, contraintes) et ignore le
-   ponctuel et le sensible. Un contrôle de recouvrement lexical écarte les
-   reformulations d'une note déjà connue.
+2. **Extraction** — le modèle écrit lui-même ce qu'il faut retenir, dans une
+   balise `<memoire>…</memoire>` glissée dans sa réponse (`src/lib/balises.ts`).
+   Le serveur la lit, l'enregistre et la retire du texte : elle n'atteint jamais
+   le navigateur. Un contrôle de recouvrement lexical écarte les reformulations
+   d'une note déjà connue.
+
+   Un appel séparé s'en chargeait auparavant, après coup. Il ratait sa cible :
+   la réflexion du modèle mangeait son budget de jetons, le JSON revenait
+   tronqué, et l'assistant promettait de retenir pendant que rien ne
+   s'enregistrait. La promesse et l'acte sont désormais le même geste — et un
+   échange ne coûte plus qu'un appel au lieu de trois, le titre suivant le même
+   chemin avec `<titre>…</titre>`.
 3. **Consolidation** — au-delà de 60 notes ou 4000 caractères, la liste est
    réécrite plus courte. Les notes écrites à la main par l'utilisateur ne sont
    jamais touchées, et une consolidation qui échoue laisse la mémoire intacte.

@@ -67,6 +67,31 @@ export async function addMemory(
   });
 }
 
+/**
+ * Ajoute une note venue du modèle, sauf si elle redit ce qui est déjà là.
+ *
+ * Le modèle réécrit volontiers la même chose d'un message à l'autre — « il
+ * s'appelle Mathys » reviendrait à chaque échange. Renvoie true si la note a
+ * bien été retenue.
+ */
+export async function addMemoryIfNew(
+  userId: string,
+  content: string,
+  key?: string | null
+): Promise<boolean> {
+  const propre = content.trim();
+  if (propre.length < 4) return false;
+
+  const existantes = await prisma.userMemory.findMany({
+    where: { userId },
+    select: { content: true },
+  });
+  if (isDuplicate(propre, existantes.map((e) => e.content))) return false;
+
+  await addMemory(userId, propre, { key: key ?? null, source: "AI" });
+  return true;
+}
+
 export async function updateMemory(
   userId: string,
   id: string,
@@ -117,94 +142,6 @@ function isDuplicate(candidate: string, existing: string[]) {
   });
 }
 
-/**
- * Cherche dans un échange ce qui mérite d'être retenu et l'enregistre.
- *
- * Appelée après la réponse du modèle, sans bloquer l'utilisateur : une erreur
- * ici ne doit jamais faire échouer la conversation.
- */
-export async function extractMemories(
-  userId: string,
-  userText: string,
-  assistantText: string
-): Promise<number> {
-  const settings = await prisma.userSettings.findUnique({ where: { userId } });
-  if (settings && !settings.memoryEnabled) return 0;
-
-  const existing = await prisma.userMemory.findMany({
-    where: { userId },
-    select: { content: true },
-  });
-  const existingContents = existing.map((e) => e.content);
-
-  const model = await modelSettings();
-  const { text: raw, usage } = await complete({
-    model: model.utilityModel,
-    temperature: 0,
-    // Large : la réflexion du modèle se prend sur ce budget avant le JSON,
-    // et un JSON tronqué est illisible — donc rien d'enregistré.
-    maxTokens: 2000,
-    messages: [
-      { role: "system", content: model.memoryExtraction },
-      {
-        role: "user",
-        content: [
-          "Notes déjà connues :",
-          existingContents.length
-            ? existingContents.map((c) => `- ${c}`).join("\n")
-            : "(aucune)",
-          "",
-          "Message de l'utilisateur :",
-          userText.slice(0, 4000),
-          "",
-          "Réponse de l'assistant :",
-          assistantText.slice(0, 2000),
-        ].join("\n"),
-      },
-    ],
-  });
-
-  await recordUsage(userId, "MEMORY", model.utilityModel, usage);
-
-  const parsed = parseJsonObject<ExtractionResult>(raw);
-  // Une extraction qui échoue ne dit rien : l'assistant affirme pourtant avoir
-  // retenu, et rien n'est enregistré. On veut voir ce que le modèle a rendu.
-  if (!parsed) {
-    console.error(
-      "Extraction de mémoire : réponse illisible du modèle —",
-      raw.slice(0, 300) || "(vide)"
-    );
-  }
-  const candidates = (parsed?.memories ?? [])
-    .map((m) => ({
-      key: typeof m.key === "string" ? m.key : null,
-      content: typeof m.content === "string" ? m.content.trim() : "",
-    }))
-    .filter((m) => m.content.length > 3)
-    .slice(0, 3);
-
-  const accepted: typeof candidates = [];
-  const seen = [...existingContents];
-  for (const cand of candidates) {
-    if (isDuplicate(cand.content, seen)) continue;
-    accepted.push(cand);
-    seen.push(cand.content);
-  }
-
-  if (accepted.length > 0) {
-    await prisma.userMemory.createMany({
-      data: accepted.map((m) => ({
-        userId,
-        key: m.key?.slice(0, 40) || null,
-        content: m.content.slice(0, MAX_NOTE_LENGTH),
-        source: "AI" as const,
-      })),
-    });
-  }
-
-  await consolidateIfNeeded(userId);
-  return accepted.length;
-}
 
 /**
  * Réécrit la mémoire en une liste plus courte quand elle dépasse les seuils.

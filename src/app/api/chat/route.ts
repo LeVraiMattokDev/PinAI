@@ -1,14 +1,18 @@
 import { z } from "zod";
 import { currentUserId } from "@/lib/auth";
-import { extractMemories, memoriesForPrompt } from "@/lib/memory";
+import {
+  addMemoryIfNew,
+  consolidateIfNeeded,
+  memoriesForPrompt,
+} from "@/lib/memory";
+import { lireBalises, longueurSure, sansBalises } from "@/lib/balises";
 import {
   type ChatMessage,
   type ContentPart,
-  complete,
   streamChat,
 } from "@/lib/openrouter";
 import { prisma } from "@/lib/prisma";
-import { TITLE_PROMPT, buildSystemPrompt } from "@/lib/prompt";
+import { buildSystemPrompt } from "@/lib/prompt";
 import { quotaFor, recordUsage } from "@/lib/usage";
 import { rateLimit, tooManyRequests } from "@/lib/ratelimit";
 import { modelSettings } from "@/lib/cms/model";
@@ -173,7 +177,10 @@ export async function POST(request: Request) {
         controller.enqueue(encoder.encode(`${JSON.stringify(event)}\n`));
       };
 
-      let answer = "";
+      // `brut` garde la réponse telle qu'elle arrive, balises comprises ;
+      // `diffuse` compte ce que le navigateur a déjà reçu, une fois nettoyé.
+      let brut = "";
+      let diffuse = "";
 
       try {
         send({ type: "meta", conversationId });
@@ -195,31 +202,57 @@ export async function POST(request: Request) {
           // une parole de PinAI. La réflexion approfondie change la qualité
           // de la réponse, pas ce qui s'affiche.
           if (chunk.type === "reasoning") continue;
-          answer += chunk.value;
-          send(chunk);
+
+          brut += chunk.value;
+          // Une balise arrive en plusieurs morceaux : on ne diffuse que la
+          // part du texte où plus aucune balise ne peut se cacher, sans quoi
+          // « <memo » s'afficherait un instant à l'écran.
+          const visible = sansBalises(brut.slice(0, longueurSure(brut)));
+          if (visible.length > diffuse.length) {
+            send({ type: "text", value: visible.slice(diffuse.length) });
+            diffuse = visible;
+          }
         }
 
+        const balises = lireBalises(brut);
+
+        // Ce qui va en base est ce que l'utilisateur a lu : les balises ne
+        // survivent pas à la conversation.
         const saved = await prisma.message.create({
           data: {
             conversationId,
             role: "ASSISTANT",
-            content: answer,
+            content: balises.visible,
             reasoning: null,
             deepThink,
           },
           select: { id: true },
         });
-        await prisma.conversation.update({
-          where: { id: conversationId },
-          data: { updatedAt: new Date() },
-        });
 
+        // Le dernier morceau, retenu tant qu'une balise pouvait s'y cacher.
+        if (balises.visible.length > diffuse.length) {
+          send({ type: "text", value: balises.visible.slice(diffuse.length) });
+        }
         send({ type: "saved", messageId: saved.id });
 
-        // Titrage et mémoire : après la réponse, jamais bloquants pour elle.
+        // Le modèle a écrit lui-même ce qu'il fallait retenir : plus d'appel
+        // supplémentaire pour le deviner après coup, et la promesse faite à
+        // l'utilisateur correspond enfin à ce qui est enregistré.
+        let memoryAdded = 0;
+        for (const note of balises.memoires) {
+          try {
+            if (await addMemoryIfNew(userId, note)) memoryAdded += 1;
+          } catch (error) {
+            console.error("Note de mémoire refusée :", error);
+          }
+        }
+        if (memoryAdded > 0) await consolidateIfNeeded(userId);
+
         let title: string | null = null;
         if (needsTitle) {
-          title = await autoTitle(userId, content, model.utilityModel);
+          // Le titre vient de la même réponse. À défaut, le début de la
+          // question vaut mieux qu'une conversation qui reste sans nom.
+          title = balises.titre?.trim().slice(0, 120) || secours(content);
           if (title) {
             await prisma.conversation.update({
               where: { id: conversationId },
@@ -228,24 +261,22 @@ export async function POST(request: Request) {
           }
         }
 
-        let memoryAdded = 0;
-        try {
-          memoryAdded = await extractMemories(userId, content, answer);
-        } catch (error) {
-          console.error("Extraction de mémoire impossible :", error);
-        }
+        await prisma.conversation.update({
+          where: { id: conversationId },
+          data: { updatedAt: new Date() },
+        });
 
         send({ type: "done", conversationId, title, memoryAdded });
       } catch (error) {
         console.error("Erreur pendant la réponse :", error);
         // Ce qui a déjà été streamé n'est pas perdu : on l'enregistre.
-        if (answer.trim()) {
+        if (sansBalises(brut).trim()) {
           await prisma.message
             .create({
               data: {
                 conversationId,
                 role: "ASSISTANT",
-                content: answer,
+                content: sansBalises(brut),
                 reasoning: null,
                 deepThink,
               },
@@ -274,8 +305,7 @@ export async function POST(request: Request) {
   });
 }
 
-/** Titre court dérivé du premier message. */
-/** Titre de repli quand le modèle ne rend rien d'exploitable. */
+/** Titre de repli, quand le modèle n'en propose pas dans sa réponse. */
 function secours(message: string): string | null {
   const propre = message.trim().replace(/\s+/g, " ");
   if (propre.length < 3) return null;
@@ -285,30 +315,3 @@ function secours(message: string): string | null {
   return (espace > 20 ? coupe.slice(0, espace) : coupe) + "…";
 }
 
-async function autoTitle(
-  userId: string,
-  firstMessage: string,
-  utilityModel: string
-): Promise<string | null> {
-  try {
-    const { text: raw, usage } = await complete({
-      model: utilityModel,
-      temperature: 0.3,
-      // Le modèle réfléchit avant de répondre, et sa réflexion se prend sur
-      // ce budget : trop serré, il ne reste rien pour le titre lui-même.
-      maxTokens: 400,
-      messages: [
-        { role: "system", content: TITLE_PROMPT },
-        { role: "user", content: firstMessage.slice(0, 1000) },
-      ],
-    });
-    await recordUsage(userId, "TITLE", utilityModel, usage);
-    const title = raw.trim().replace(/^["'«»\s]+|["'«»\s.]+$/g, "");
-    // Un modèle qui ne rend rien laisserait la conversation sur « Nouvelle
-    // conversation » pour toujours. Le début du message vaut mieux que ça.
-    return title ? title.slice(0, 120) : secours(firstMessage);
-  } catch (error) {
-    console.error("Titrage impossible :", error);
-    return null;
-  }
-}

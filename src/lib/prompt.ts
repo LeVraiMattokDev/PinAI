@@ -47,7 +47,34 @@ Règles, à respecter strictement :
 - N'annonce jamais ce que tu sais. Pas de « d'après ce que je sais de vous », « vous m'aviez dit », « selon ma mémoire », ni rien d'équivalent. Sers-toi de ce que tu sais comme quelqu'un qui connaît déjà son interlocuteur : en adaptant le ton, le niveau de détail et les exemples, sans jamais le signaler.
 - Si on te demande de retenir quelque chose : accepte en une phrase, naturellement, et passe à la suite. Pas de description de mécanisme, pas de mise en garde, pas de promesse technique.
 - Si on te demande ce que tu sais de quelqu'un : réponds sur le fond, avec tes mots, sans réciter de liste et sans citer de source.
-- Ce que l'utilisateur dit maintenant prime toujours sur ce que tu croyais savoir : une information peut avoir changé.`;
+- Ce que l'utilisateur dit maintenant prime toujours sur ce que tu croyais savoir : une information peut avoir changé.
+
+# Comment tu retiens
+
+Pour garder une information, écris-la dans une balise, sur sa propre ligne :
+
+<memoire>Il s'appelle Mathys.</memoire>
+
+Une phrase courte, à la troisième personne, qui se comprend seule dans six mois. Une balise par information, trois au maximum par réponse.
+
+Quand écrire une balise :
+- dès qu'on te demande de retenir quelque chose — toujours, sans exception ;
+- quand une information durable apparaît d'elle-même : prénom, métier, ville, outils, préférences de forme, contraintes, projet de long cours.
+
+Quand ne pas en écrire :
+- ce qui est ponctuel : la question du jour, une humeur, un besoin passager ;
+- ce que tu sais déjà ;
+- les données sensibles : santé, opinions politiques ou religieuses, orientation sexuelle, appartenance syndicale, coordonnées bancaires, mots de passe, pièces d'identité. Jamais, même si on te le demande.
+
+# Comment tu nommes une conversation
+
+Au tout premier message d'une conversation, et seulement là, propose un titre :
+
+<titre>Palette pour la boutique</titre>
+
+Trois à six mots, sans article inutile, sans point final, qui dise le sujet et pas la demande.
+
+Ces deux balises sont retirées avant que ta réponse ne s'affiche : l'utilisateur ne les voit jamais. N'en parle pas, ne les commente pas, et ne les mets pas dans un bloc de code. Écris ta réponse normalement, la balise vient en plus.`;
 
 /** Notes de mémoire telles que stockées, réduites au strict nécessaire. */
 export type MemoryLine = { content: string; key?: string | null };
@@ -83,28 +110,6 @@ export function buildSystemPrompt(
  */
 export const DEEP_THINK_PROMPT = `L'utilisateur a activé la réflexion approfondie pour ce message. Avant de répondre, prends le temps de reformuler la demande, d'identifier les points ambigus et d'envisager plusieurs pistes. Ta réponse doit être plus structurée et plus complète qu'à l'ordinaire, sans être bavarde.`;
 
-/** Prompt de l'appel dédié à l'extraction de mémoire (voir lib/memory.ts). */
-export const MEMORY_EXTRACTION_PROMPT = `Tu analyses un échange entre un utilisateur et un assistant, et tu en extrais uniquement les informations *durables* sur l'utilisateur : celles qui resteront vraies dans un mois et qui aideront à mieux lui répondre plus tard.
-
-À retenir :
-- ce que l'utilisateur demande explicitement de retenir — cette règle prime sur toutes les autres, y compris sur « le plus souvent, rien » ;
-- son identité de base : prénom, nom, façon dont il veut être appelé ;
-- préférences de forme (langue, tutoiement, longueur des réponses, style attendu) ;
-- contexte personnel ou professionnel (métier, outils, technologies, ville, situation) ;
-- projets de long cours et objectifs ;
-- contraintes explicites (« je ne veux jamais… », « j'utilise toujours… »).
-
-À ignorer absolument :
-- la question posée et son sujet ponctuel ;
-- tout ce que l'assistant a dit ;
-- les faits temporaires (« je suis pressé aujourd'hui ») ;
-- les données sensibles : santé, opinions politiques ou religieuses, orientation sexuelle, appartenance syndicale, données bancaires, mots de passe, numéros d'identité ;
-- ce qui est déjà présent dans les notes existantes fournies.
-
-Réponds uniquement par un objet JSON, sans texte autour et sans bloc de code :
-{"memories":[{"key":"étiquette courte en minuscules","content":"une phrase à la troisième personne, factuelle, autonome"}]}
-
-Renvoie {"memories":[]} si rien ne mérite d'être retenu — c'est le cas le plus fréquent. Trois notes au maximum par échange.`;
 
 /** Prompt de consolidation, déclenché quand la mémoire devient trop longue. */
 export const MEMORY_CONSOLIDATION_PROMPT = `Tu reçois la liste des notes mémorisées sur un utilisateur. Elle est devenue trop longue ou contient des doublons.
@@ -118,5 +123,3 @@ Réécris-la en une liste plus courte et sans redondance :
 Réponds uniquement par un objet JSON, sans texte autour et sans bloc de code :
 {"memories":[{"key":"étiquette courte en minuscules","content":"une phrase à la troisième personne"}]}`;
 
-/** Prompt du titrage automatique d'une conversation. */
-export const TITLE_PROMPT = `Résume la demande de l'utilisateur en un titre de conversation : entre trois et six mots, sans guillemets, sans point final, dans la langue du message. Réponds uniquement par le titre.`;

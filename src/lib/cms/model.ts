@@ -5,7 +5,6 @@ import { DEFAULT_MODEL, UTILITY_MODEL } from "@/lib/openrouter";
 import {
   DEEP_THINK_PROMPT,
   IDENTITY_PROMPT,
-  MEMORY_EXTRACTION_PROMPT,
   MEMORY_INSTRUCTIONS,
 } from "@/lib/prompt";
 
@@ -16,7 +15,6 @@ type ModelDoc = {
   identity: string;
   memoryInstructions: string;
   deepThink: string;
-  memoryExtraction: string;
 };
 
 export type ModelSettings = {
@@ -26,7 +24,6 @@ export type ModelSettings = {
   identity: string;
   memoryInstructions: string;
   deepThink: string;
-  memoryExtraction: string;
 };
 
 /**
@@ -49,6 +46,5 @@ export async function modelSettings(): Promise<ModelSettings> {
     identity: d.identity?.trim() || IDENTITY_PROMPT,
     memoryInstructions: d.memoryInstructions?.trim() || MEMORY_INSTRUCTIONS,
     deepThink: d.deepThink?.trim() || DEEP_THINK_PROMPT,
-    memoryExtraction: d.memoryExtraction?.trim() || MEMORY_EXTRACTION_PROMPT,
   };
 }
