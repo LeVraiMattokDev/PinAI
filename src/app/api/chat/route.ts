@@ -282,7 +282,13 @@ export async function POST(request: Request) {
           signal: request.signal,
         })) {
           if (chunk.type === "usage") {
-            await recordUsage(userId, "CHAT", persona.model, chunk.usage);
+            await recordUsage(
+              userId,
+              "CHAT",
+              persona.model,
+              chunk.usage,
+              persona.coefficient,
+            );
             continue; // le décompte ne descend pas jusqu'au navigateur
           }
           // Le raisonnement ne quitte pas le serveur. Ce modèle en produit

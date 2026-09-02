@@ -17,6 +17,8 @@ export const personaSchema = z.object({
   model: z.string().trim().min(3).max(120),
   provider: z.string().trim().max(40).nullable().optional(),
   temperature: z.number().min(0).max(2).nullable().optional(),
+  /// Poids d'un jeton de cet assistant dans le quota.
+  coefficient: z.number().min(0).max(50).default(1),
   systemPrompt: z.string().trim().max(20_000).nullable().optional(),
   memoryInstructions: z.string().trim().max(20_000).nullable().optional(),
   isDefault: z.boolean().default(false),

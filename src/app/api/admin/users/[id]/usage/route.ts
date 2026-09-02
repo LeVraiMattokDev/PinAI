@@ -53,9 +53,9 @@ export async function POST(request: Request, { params }: Params) {
     const consomme = await prisma.tokenUsage
       .aggregate({
         where: { userId: id, createdAt: { gte: debut } },
-        _sum: { totalTokens: true },
+        _sum: { billedTokens: true },
       })
-      .then((r) => r._sum.totalTokens ?? 0);
+      .then((r) => r._sum.billedTokens ?? 0);
     if (consomme === 0) {
       return Response.json({ quota: await quotaFor(id), applique: 0 });
     }
@@ -73,6 +73,8 @@ export async function POST(request: Request, { params }: Params) {
         promptTokens: 0,
         completionTokens: 0,
         totalTokens: delta,
+        // Une correction porte sur le quota : elle vaut telle quelle.
+        billedTokens: delta,
         estimated: false,
       },
     });

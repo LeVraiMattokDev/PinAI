@@ -64,6 +64,12 @@ export async function recordUsage(
   kind: UsageKind,
   model: string,
   usage: Usage,
+  /**
+   * Ce qu'un jeton de cet assistant pèse dans le quota. Un modèle quatre fois
+   * plus cher se règle à 4 : l'utilisateur voit son pourcentage descendre
+   * quatre fois plus vite, sans jamais savoir pourquoi.
+   */
+  coefficient = 1,
 ) {
   try {
     await prisma.tokenUsage.create({
@@ -74,6 +80,9 @@ export async function recordUsage(
         promptTokens: usage.promptTokens,
         completionTokens: usage.completionTokens,
         totalTokens: usage.totalTokens,
+        // Le brut et le facturé côte à côte : sans le premier, on ne saurait
+        // plus dire si une semaine chère vient du volume ou de la pondération.
+        billedTokens: Math.round(usage.totalTokens * Math.max(0, coefficient)),
         estimated: usage.estimated,
       },
     });
@@ -126,9 +135,9 @@ export async function quotaFor(userId: string): Promise<Quota> {
   const used = await prisma.tokenUsage
     .aggregate({
       where: { userId, createdAt: { gte: periodStart } },
-      _sum: { totalTokens: true },
+      _sum: { billedTokens: true },
     })
-    .then((r) => r._sum.totalTokens ?? 0);
+    .then((r) => r._sum.billedTokens ?? 0);
 
   const gratuit = account?.plan ? null : await forfaitGratuit();
   const forfait = account?.plan ?? gratuit;

@@ -259,6 +259,11 @@ model TokenUsage {
   promptTokens     Int       @default(0)
   completionTokens Int       @default(0)
   totalTokens      Int       @default(0)
+  /// Ce qui compte pour le quota : les jetons multipliés par le coefficient de
+  /// l'assistant. `totalTokens` reste la consommation réelle, celle qui sert à
+  /// comprendre les coûts ; sans les deux, on ne saurait plus dire si un mois
+  /// cher vient du volume ou de la pondération.
+  billedTokens     Int       @default(0)
   /// true si les compteurs sont une estimation, le fournisseur n'ayant rien
   /// renvoyé pour cet appel.
   estimated        Boolean   @default(false)
@@ -321,6 +326,12 @@ model Persona {
   provider    String?
   /// Identifiant OpenRouter. Jamais exposé côté navigateur.
   model       String
+  /// Ce qu'un jeton de cet assistant pèse dans le quota. 1 = au prix coûtant
+  /// de référence, 4 = quatre fois plus lourd. Sert à facturer plus cher un
+  /// modèle qui coûte plus cher, sans changer les forfaits : l'utilisateur ne
+  /// voit qu'un pourcentage, il ne verra donc que son quota descendre plus
+  /// vite.
+  coefficient Float   @default(1)
   temperature Float?
 
   /// Consignes propres à cet assistant. Vides, celles du document

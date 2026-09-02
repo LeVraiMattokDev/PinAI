@@ -273,7 +273,7 @@ export async function siteStats(): Promise<SiteStats> {
       }[]
     >`
       SELECT u.id, u.name AS nom, u.email, p.name AS plan,
-             coalesce(sum(t."totalTokens"), 0) AS total,
+             coalesce(sum(t."billedTokens"), 0) AS total,
              coalesce(
                p."tokenQuota",
                (SELECT g."tokenQuota" FROM plans g WHERE g."isFree"

@@ -52,7 +52,7 @@ export async function GET(request: Request) {
                   OR (${planId} = 'none' AND u."planId" IS NULL)
                   OR u."planId" = ${planId})
            GROUP BY u.id
-           ORDER BY coalesce(sum(t."totalTokens"), 0) DESC, u."createdAt" DESC
+           ORDER BY coalesce(sum(t."billedTokens"), 0) DESC, u."createdAt" DESC
            LIMIT ${PAGE_SIZE} OFFSET ${(page - 1) * PAGE_SIZE}`
       : null;
 
@@ -89,9 +89,9 @@ export async function GET(request: Request) {
         const debut = debutDuCycle(u.subscription?.createdAt ?? u.createdAt);
         const somme = await prisma.tokenUsage.aggregate({
           where: { userId: u.id, createdAt: { gte: debut } },
-          _sum: { totalTokens: true },
+          _sum: { billedTokens: true },
         });
-        return [u.id, somme._sum.totalTokens ?? 0] as const;
+        return [u.id, somme._sum.billedTokens ?? 0] as const;
       }),
     ),
   );

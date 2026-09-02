@@ -62,6 +62,8 @@ export type ResolvedPersona = {
   /** Fournisseur imposé, ou null pour laisser OpenRouter choisir. */
   provider: string | null;
   temperature: number;
+  /** Poids d'un jeton de cet assistant dans le quota. */
+  coefficient: number;
   identity: string;
   memoryInstructions: string;
 };
@@ -95,6 +97,7 @@ export async function resolvePersona(
       model: settings.chatModel,
       provider: null,
       temperature: settings.temperature,
+      coefficient: 1,
       identity: settings.identity,
       memoryInstructions: settings.memoryInstructions,
     };
@@ -106,6 +109,7 @@ export async function resolvePersona(
     model: chosen.model,
     provider: chosen.provider?.trim() || null,
     temperature: chosen.temperature ?? settings.temperature,
+    coefficient: chosen.coefficient,
     identity: chosen.systemPrompt?.trim() || settings.identity,
     memoryInstructions:
       chosen.memoryInstructions?.trim() || settings.memoryInstructions,

@@ -16,6 +16,7 @@ export type AdminPersona = {
   model: string;
   provider: string | null;
   temperature: number | null;
+  coefficient: number;
   systemPrompt: string | null;
   memoryInstructions: string | null;
   isDefault: boolean;
@@ -53,6 +54,7 @@ const blank: Draft = {
   model: "",
   provider: null,
   temperature: null,
+  coefficient: 1,
   systemPrompt: "",
   memoryInstructions: "",
   isDefault: false,
@@ -222,6 +224,24 @@ function PersonaForm({
               );
             }}
             placeholder="0.7"
+            style={field}
+          />
+        </Field>
+        <Field
+          title="Poids dans le quota"
+          hint="1 = normal. 4 = consomme quatre fois plus vite."
+        >
+          <input
+            value={String(draft.coefficient)}
+            onChange={(e) => {
+              const raw = e.target.value.replace(",", ".").trim();
+              const n = Number(raw);
+              set(
+                "coefficient",
+                raw === "" || !Number.isFinite(n) ? 1 : Math.min(50, Math.max(0, n))
+              );
+            }}
+            placeholder="1"
             style={field}
           />
         </Field>
@@ -404,6 +424,7 @@ export function PersonasPanel({
         body: JSON.stringify({
           ...draft,
           tagline: draft.tagline?.trim() || null,
+          coefficient: draft.coefficient,
           description: draft.description?.trim() || null,
           systemPrompt: draft.systemPrompt?.trim() || null,
           memoryInstructions: draft.memoryInstructions?.trim() || null,
@@ -566,6 +587,9 @@ export function PersonasPanel({
               >
                 {persona.model}
                 {persona.provider ? ` via ${persona.provider}` : ""}
+                {persona.coefficient !== 1
+                  ? ` · quota ×${persona.coefficient}`
+                  : ""}
                 {persona.temperature !== null
                   ? ` · température ${persona.temperature}`
                   : ""}
