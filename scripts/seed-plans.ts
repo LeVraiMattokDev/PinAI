@@ -94,7 +94,6 @@ const PERSONAS = [
     temperature: null,
     systemPrompt: null,
     memoryInstructions: null,
-    supportsReasoning: true,
     isDefault: true,
     position: 0,
   },
@@ -112,7 +111,6 @@ explicitement du détail. Pas d'introduction, pas de récapitulatif final, pas d
 liste à puces quand une phrase suffit. Si la question appelle vraiment un long
 développement, dis-le en une phrase et propose de développer.`,
     memoryInstructions: null,
-    supportsReasoning: false,
     isDefault: false,
     position: 1,
   },

@@ -23,7 +23,6 @@ export type ChatMessage = {
   role: "USER" | "ASSISTANT";
   content: string;
   images: string[];
-  deepThink: boolean;
 };
 
 export type ChatMemory = {
@@ -55,7 +54,7 @@ type Props = {
   };
   isAdmin: boolean;
   /** Assistants proposés à ce compte. Le modèle sous-jacent n'y figure pas. */
-  personas: { id: string; name: string; tagline: string | null; supportsReasoning: boolean }[];
+  personas: { id: string; name: string; tagline: string | null }[];
   /** Assistant du fil ouvert. Un fil garde le sien. */
   activePersonaId: string | null;
 };
@@ -155,7 +154,6 @@ export function ChatView(props: Props) {
   // ne laissait qu'une centaine de pixels à la conversation, soit un ou deux
   // mots par ligne.
   const [tiroirOuvert, setTiroirOuvert] = useState(false);
-  const [deep, setDeep] = useState(false);
   // Le choix n'est possible qu'au premier message : ensuite le fil garde son
   // assistant, pour ne pas changer d'interlocuteur en cours de route.
   const [personaId, setPersonaId] = useState<string | null>(
@@ -228,7 +226,6 @@ export function ChatView(props: Props) {
         role: "USER",
         content: text,
         images,
-        deepThink: deep,
       },
     ]);
     setDraft("");
@@ -247,7 +244,6 @@ export function ChatView(props: Props) {
           personaId,
           content: text,
           images,
-          deepThink: deep,
         },
         (event) => {
           switch (event.type) {
@@ -270,7 +266,6 @@ export function ChatView(props: Props) {
                       role: "ASSISTANT",
                       content: p.text,
                       images: [],
-                      deepThink: deep,
                     },
                   ]);
                 }
@@ -310,7 +305,6 @@ export function ChatView(props: Props) {
               role: "ASSISTANT",
               content: p.text,
               images: [],
-              deepThink: deep,
             },
           ]);
         }
@@ -421,8 +415,6 @@ export function ChatView(props: Props) {
     router.refresh();
   }
 
-  const selectedPersona =
-    props.personas.find((p) => p.id === personaId) ?? props.personas[0] ?? null;
   const unlimited = props.quota.unlimited;
   const quotaPct = props.quota.percent;
 
@@ -1056,9 +1048,7 @@ export function ChatView(props: Props) {
                         ))}
                       </div>
                       <span style={{ fontSize: 13, color: c.faint }}>
-                        {deep
-                          ? "PinAI réfléchit en profondeur…"
-                          : "PinAI rédige…"}
+                        PinAI rédige…
                       </span>
                     </div>
                   )}
@@ -1277,51 +1267,6 @@ export function ChatView(props: Props) {
                 </div>
               ) : null}
 
-              {selectedPersona?.supportsReasoning !== false ? (
-              <button
-                type="button"
-                onClick={() => setDeep((v) => !v)}
-                aria-pressed={deep}
-                style={{
-                  display: "flex",
-                  alignItems: "center",
-                  gap: 8,
-                  padding: "6px 12px 6px 8px",
-                  borderRadius: 99,
-                  cursor: "pointer",
-                  fontSize: 13,
-                  fontWeight: 500,
-                  background: deep ? c.blush : c.card,
-                  color: c.ink,
-                  border: `1.5px solid ${c.ink}`,
-                }}
-              >
-                <span
-                  style={{
-                    width: 26,
-                    height: 15,
-                    borderRadius: 99,
-                    border: `1.5px solid ${c.ink}`,
-                    background: deep ? c.accent : c.clay,
-                    display: "flex",
-                    alignItems: "center",
-                    padding: 1,
-                    justifyContent: deep ? "flex-end" : "flex-start",
-                  }}
-                >
-                  <span
-                    style={{
-                      width: 9,
-                      height: 9,
-                      borderRadius: "50%",
-                      background: c.ink,
-                      display: "block",
-                    }}
-                  />
-                </span>
-                Réflexion approfondie
-              </button>
-              ) : null}
 
               <div style={{ flex: 1 }} />
               <span
@@ -1385,8 +1330,6 @@ export function ChatView(props: Props) {
     </div>
   );
 }
-
-/** Bloc « réflexion approfondie » affiché au-dessus de la réponse. */
 
 function MemoryDrawer({
   memories,

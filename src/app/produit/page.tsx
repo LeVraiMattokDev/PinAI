@@ -3,14 +3,12 @@ import { SiteShell } from "@/components/site/SiteShell";
 import { HLink } from "@/components/ui/interactive";
 import {
   MemoryIllustration,
-  ReasoningIllustration,
   VisionIllustration,
 } from "@/components/ui/illustrations";
 
 /** Une illustration par bloc, dans l'ordre de la page. */
 const BLOCK_ART = [
   MemoryIllustration,
-  ReasoningIllustration,
   VisionIllustration,
 ];
 import { getDoc } from "@/lib/cms/content";

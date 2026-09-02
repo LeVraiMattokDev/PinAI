@@ -15,7 +15,6 @@ import { prisma } from "@/lib/prisma";
 import { buildSystemPrompt } from "@/lib/prompt";
 import { quotaFor, recordUsage } from "@/lib/usage";
 import { rateLimit, tooManyRequests } from "@/lib/ratelimit";
-import { modelSettings } from "@/lib/cms/model";
 import { resolvePersona } from "@/lib/personas";
 
 /** Nombre de messages d'historique renvoyés au modèle. */
@@ -45,7 +44,6 @@ const schema = z.object({
     .max(MAX_IMAGES)
     .optional()
     .default([]),
-  deepThink: z.boolean().optional().default(false),
 });
 
 /** Un message stocké devient un message OpenRouter, images comprises. */
@@ -88,7 +86,7 @@ export async function POST(request: Request) {
       { status: 400 }
     );
   }
-  const { content, images, deepThink } = parsed.data;
+  const { content, images } = parsed.data;
 
   // ─── Quota ───────────────────────────────────────────────────────────────
   // On ne dit jamais combien de tokens : seulement que le forfait est atteint.
@@ -134,11 +132,8 @@ export async function POST(request: Request) {
   }
   const conversationId = conversation.id;
   const needsTitle = conversation.title === "Nouvelle conversation";
-  // Nom distinct de la variable qui accumule le texte du raisonnement.
-  const useReasoning = deepThink && persona.supportsReasoning;
-
   await prisma.message.create({
-    data: { conversationId, role: "USER", content, images, deepThink },
+    data: { conversationId, role: "USER", content, images },
   });
 
   // ─── Contexte envoyé au modèle ───────────────────────────────────────────
@@ -150,10 +145,7 @@ export async function POST(request: Request) {
   });
   history.reverse();
 
-  const [memories, model] = await Promise.all([
-    memoriesForPrompt(userId),
-    modelSettings(),
-  ]);
+  const memories = await memoriesForPrompt(userId);
   const system = buildSystemPrompt(
     memories,
     persona.identity,
@@ -162,9 +154,6 @@ export async function POST(request: Request) {
 
   const messages: ChatMessage[] = [
     { role: "system", content: system },
-    ...(useReasoning
-      ? [{ role: "system" as const, content: model.deepThink }]
-      : []),
     ...history.map(toChatMessage),
   ];
 
@@ -189,18 +178,16 @@ export async function POST(request: Request) {
           messages,
           model: persona.model,
           temperature: persona.temperature,
-          reasoning: useReasoning,
           signal: request.signal,
         })) {
           if (chunk.type === "usage") {
             await recordUsage(userId, "CHAT", persona.model, chunk.usage);
             continue; // le décompte ne descend pas jusqu'au navigateur
           }
-          // Le raisonnement ne quitte pas le serveur. Le modèle en produit
-          // même quand on ne le demande pas, et c'est un brouillon : il dit
-          // parfois le contraire de la réponse, et n'a pas à être lu comme
-          // une parole de PinAI. La réflexion approfondie change la qualité
-          // de la réponse, pas ce qui s'affiche.
+          // Le raisonnement ne quitte pas le serveur. Ce modèle en produit
+          // toujours — il ne sait pas faire autrement — et c'est un brouillon :
+          // il dit parfois le contraire de la réponse, et n'a pas à être lu
+          // comme une parole de PinAI.
           if (chunk.type === "reasoning") continue;
 
           brut += chunk.value;
@@ -224,7 +211,6 @@ export async function POST(request: Request) {
             role: "ASSISTANT",
             content: balises.visible,
             reasoning: null,
-            deepThink,
           },
           select: { id: true },
         });
@@ -278,7 +264,6 @@ export async function POST(request: Request) {
                 role: "ASSISTANT",
                 content: sansBalises(brut),
                 reasoning: null,
-                deepThink,
               },
             })
             .catch(() => {});

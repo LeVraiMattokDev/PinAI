@@ -104,11 +104,6 @@ export function buildSystemPrompt(
   return `${identity}\n\n${memoryInstructions}\n\n## Ce que tu sais déjà de lui\n\n${lines}`;
 }
 
-/**
- * Consigne ajoutée en mode « réflexion approfondie ». Le modèle prend le temps
- * de poser le problème avant de répondre.
- */
-export const DEEP_THINK_PROMPT = `L'utilisateur a activé la réflexion approfondie pour ce message. Avant de répondre, prends le temps de reformuler la demande, d'identifier les points ambigus et d'envisager plusieurs pistes. Ta réponse doit être plus structurée et plus complète qu'à l'ordinaire, sans être bavarde.`;
 
 
 /** Prompt de consolidation, déclenché quand la mémoire devient trop longue. */

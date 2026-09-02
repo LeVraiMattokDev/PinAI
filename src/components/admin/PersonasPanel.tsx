@@ -16,7 +16,6 @@ export type AdminPersona = {
   temperature: number | null;
   systemPrompt: string | null;
   memoryInstructions: string | null;
-  supportsReasoning: boolean;
   isDefault: boolean;
   isPublic: boolean;
   position: number;
@@ -52,7 +51,6 @@ const blank: Draft = {
   temperature: null,
   systemPrompt: "",
   memoryInstructions: "",
-  supportsReasoning: true,
   isDefault: false,
   isPublic: true,
   position: 0,
@@ -85,6 +83,7 @@ function PersonaForm({
   draft,
   setDraft,
   plans,
+  promptsGeneraux,
   onSubmit,
   onCancel,
   submitLabel,
@@ -93,6 +92,7 @@ function PersonaForm({
   draft: Draft;
   setDraft: (next: Draft) => void;
   plans: AdminPlan[];
+  promptsGeneraux: { identite: string; memoire: string };
   onSubmit: () => void;
   onCancel: () => void;
   submitLabel: string;
@@ -199,14 +199,33 @@ function PersonaForm({
 
       <Field
         title="Prompt système"
-        hint="Vide, celui du document « Modèle et prompts » s'applique. Pensez à y garder l'interdiction de nommer le modèle."
+        hint="Laissé vide, c'est le texte grisé ci-dessous qui s'applique. Le bouton le recopie dans le champ pour que vous puissiez le retoucher."
       >
         <textarea
           value={draft.systemPrompt ?? ""}
           onChange={(e) => set("systemPrompt", e.target.value)}
+          placeholder={promptsGeneraux.identite}
           rows={12}
           style={{ ...field, lineHeight: 1.6, resize: "vertical" }}
         />
+        {!draft.systemPrompt ? (
+          <HButton
+            onClick={() => set("systemPrompt", promptsGeneraux.identite)}
+            style={{
+              alignSelf: "flex-start",
+              padding: "6px 12px",
+              background: c.card,
+              border: `1.5px solid ${c.ink}`,
+              borderRadius: 9,
+              fontSize: 13,
+              cursor: "pointer",
+              color: c.ink,
+            }}
+            hover={{ background: c.blush }}
+          >
+            Partir du prompt général
+          </HButton>
+        ) : null}
       </Field>
 
       <Field
@@ -264,7 +283,6 @@ function PersonaForm({
       <div style={{ display: "flex", alignItems: "center", gap: 22 }}>
         {(
           [
-            ["supportsReasoning", "Réflexion approfondie"],
             ["isDefault", "Par défaut"],
             ["isPublic", "Proposé"],
           ] as const
@@ -331,10 +349,13 @@ function PersonaForm({
 export function PersonasPanel({
   personas,
   plans,
+  promptsGeneraux,
   onError,
 }: {
   personas: AdminPersona[];
   plans: AdminPlan[];
+  /** Consignes appliquées quand l'assistant n'en a pas de propre. */
+  promptsGeneraux: { identite: string; memoire: string };
   onError: (message: string | null) => void;
 }) {
   const router = useRouter();
@@ -431,6 +452,7 @@ export function PersonasPanel({
           draft={draft}
           setDraft={setDraft}
           plans={plans}
+          promptsGeneraux={promptsGeneraux}
           onSubmit={() => save("/api/admin/personas", "POST")}
           onCancel={() => setCreating(false)}
           submitLabel="Créer l'assistant"
@@ -445,6 +467,7 @@ export function PersonasPanel({
             draft={draft}
             setDraft={setDraft}
             plans={plans}
+          promptsGeneraux={promptsGeneraux}
             onSubmit={() => save(`/api/admin/personas/${persona.id}`, "PATCH")}
             onCancel={() => setEditing(null)}
             submitLabel="Enregistrer"
@@ -514,8 +537,7 @@ export function PersonasPanel({
                 {persona.temperature !== null
                   ? ` · température ${persona.temperature}`
                   : ""}
-                {persona.supportsReasoning ? "" : " · sans réflexion approfondie"}
-              </span>
+                              </span>
               <span style={{ fontSize: 12.5, color: c.faint }}>
                 {persona.systemPrompt
                   ? "Prompt propre"

@@ -34,8 +34,6 @@ export type ChatOptions = {
   messages: ChatMessage[];
   temperature?: number;
   maxTokens?: number;
-  /** Demande au modèle d'exposer son raisonnement (réflexion approfondie). */
-  reasoning?: boolean;
   signal?: AbortSignal;
 };
 
@@ -72,16 +70,12 @@ function body(opts: ChatOptions, stream: boolean) {
     // Demande à OpenRouter de joindre le décompte de tokens, y compris en
     // streaming (dernier événement avant [DONE]).
     usage: { include: true },
-    // Le champ n'est envoyé que pour demander le raisonnement, jamais pour le
-    // refuser : GLM 5.3 Flash le rend obligatoire et répond 400 « Reasoning is
-    // mandatory for this endpoint and cannot be disabled » dès qu'on essaie.
-    //
-    // Le modèle réfléchit donc toujours, et sa réflexion consomme le budget de
-    // `max_tokens`. Les tâches internes doivent en tenir compte : un titre de
-    // trente jetons revenait vide, tout étant parti dans le brouillon. Ce que
-    // l'utilisateur voit, lui, ne dépend pas de ce champ — le raisonnement est
-    // écarté à la lecture du flux.
-    ...(opts.reasoning ? { reasoning: { enabled: true } } : {}),
+    // Aucun champ « reasoning » : GLM 5.3 Flash le rend obligatoire et répond
+    // 400 « Reasoning is mandatory for this endpoint and cannot be disabled »
+    // dès qu'on essaie de le refuser. Le modèle réfléchit donc toujours, et sa
+    // réflexion consomme le budget de `max_tokens` : les tâches internes
+    // doivent le prévoir. Ce brouillon est écarté à la lecture du flux et
+    // n'atteint jamais l'utilisateur.
   });
 }
 

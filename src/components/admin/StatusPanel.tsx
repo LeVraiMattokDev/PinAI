@@ -287,7 +287,7 @@ export function StatusPanel({
           <input
             value={draft.title}
             onChange={(e) => setDraft((p) => ({ ...p, title: e.target.value }))}
-            placeholder="Réponses ralenties en réflexion approfondie"
+            placeholder="Réponses plus lentes que d'habitude"
             aria-label="Titre de l'incident"
             style={{ ...field, flex: 1, background: c.card }}
           />

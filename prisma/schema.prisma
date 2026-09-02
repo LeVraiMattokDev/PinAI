@@ -164,8 +164,6 @@ model Message {
   images         String[]    @default([])
   /// Raisonnement renvoyé par le modèle en mode réflexion approfondie.
   reasoning      String?
-  /// true si le message a été envoyé en réflexion approfondie.
-  deepThink      Boolean     @default(false)
   createdAt      DateTime    @default(now())
 
   conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
@@ -304,8 +302,6 @@ model Persona {
   systemPrompt       String?
   memoryInstructions String?
 
-  /// Propose la bascule « réflexion approfondie » pour cet assistant.
-  supportsReasoning Boolean @default(true)
   /// Assistant retenu quand l'utilisateur n'a rien choisi.
   isDefault         Boolean @default(false)
   isPublic          Boolean @default(true)

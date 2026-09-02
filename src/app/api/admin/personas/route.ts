@@ -17,7 +17,6 @@ export const personaSchema = z.object({
   temperature: z.number().min(0).max(2).nullable().optional(),
   systemPrompt: z.string().trim().max(20_000).nullable().optional(),
   memoryInstructions: z.string().trim().max(20_000).nullable().optional(),
-  supportsReasoning: z.boolean().default(true),
   isDefault: z.boolean().default(false),
   isPublic: z.boolean().default(true),
   position: z.number().int().min(0).max(999).default(0),

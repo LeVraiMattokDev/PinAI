@@ -51,8 +51,6 @@ export async function GET() {
               role: true,
               content: true,
               images: true,
-              reasoning: true,
-              deepThink: true,
               createdAt: true,
             },
           },

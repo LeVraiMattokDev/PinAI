@@ -25,7 +25,7 @@ export const POSTS: Post[] = [
     slug: "ce-quun-assistant-devrait-retenir",
     tag: "Méthode",
     title:
-      "Ce qu'un assistant devrait retenir de vous — et tout ce qu'il ne devrait pas",
+      "Ce qu'un assistant devrait retenir de vous, et tout ce qu'il ne devrait pas",
     excerpt:
       "On a laissé douze personnes utiliser un assistant à mémoire pendant six semaines. Le problème n'est jamais qu'il oublie : c'est qu'il retient les mauvaises choses.",
     meta: "28 août 2026 · Camille Moreau · 12 min",
@@ -120,7 +120,7 @@ export const ARTICLE_BODY: [BlockKind, string][] = [
   ["h", "Retenir trop est pire que ne rien retenir"],
   [
     "p",
-    "Nos douze participants ont produit en moyenne quarante et une notes de mémoire en six semaines. Passé la trentième, la moitié d'entre eux ont trouvé les réponses « moins pertinentes qu'au début » — alors que le modèle, lui, n'avait pas changé.",
+    "Nos douze participants ont produit en moyenne quarante et une notes de mémoire en six semaines. Passé la trentième, la moitié d'entre eux ont trouvé les réponses « moins pertinentes qu'au début », alors que le modèle, lui, n'avait pas changé.",
   ],
   [
     "p",
@@ -142,7 +142,7 @@ export const ARTICLE_BODY: [BlockKind, string][] = [
   ["h", "La liste doit être lisible, et corrigeable"],
   [
     "p",
-    "Nous craignions que le panneau « Mémoire » soit une curiosité qu'on ouvre une fois. Neuf participants sur douze y sont revenus, et sept ont corrigé au moins une note eux-mêmes — le plus souvent pour préciser, rarement pour supprimer.",
+    "Nous craignions que le panneau « Mémoire » soit une curiosité qu'on ouvre une fois. Neuf participants sur douze y sont revenus, et sept ont corrigé au moins une note eux-mêmes, le plus souvent pour préciser, rarement pour supprimer.",
   ],
   [
     "p",

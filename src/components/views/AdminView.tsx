@@ -46,6 +46,8 @@ type Props = {
   kpis: Kpis;
   chart: { label: string; chat: number; internal: number }[];
   stats: SiteStats;
+  /** Consignes générales, montrées en repère dans l'éditeur d'assistant. */
+  promptsGeneraux: { identite: string; memoire: string };
   plans: AdminPlan[];
   withoutPlan: number;
   users: AdminUser[];
@@ -712,6 +714,7 @@ export function AdminView(props: Props) {
           {page === "personas" ? (
             <PersonasPanel
               personas={props.personas}
+              promptsGeneraux={props.promptsGeneraux}
               plans={props.plans}
               onError={setError}
             />

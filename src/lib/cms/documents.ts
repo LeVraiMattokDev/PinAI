@@ -1,7 +1,6 @@
 import type { DocSpec } from "@/lib/cms/types";
 import { DOCS as LEGAL_DEFAULTS } from "@/lib/legal";
 import {
-  DEEP_THINK_PROMPT,
   IDENTITY_PROMPT,
   MEMORY_INSTRUCTIONS,
 } from "@/lib/prompt";
@@ -49,7 +48,7 @@ const landing: DocSpec = {
     ctaPrimary: "Commencer gratuitement",
     ctaSecondary: "Voir une démo",
     note: "Sans carte bancaire · Sans engagement",
-    captionLabel: "capture — une conversation avec PinAI",
+    captionLabel: "capture, une conversation avec PinAI",
     featuresTitle: "Trois choses que PinAI fait bien",
     features: [
       {
@@ -60,7 +59,7 @@ const landing: DocSpec = {
       {
         n: "02",
         title: "Deux vitesses",
-        body: "Une réponse immédiate par défaut. La réflexion approfondie prend quelques secondes de plus quand la question le mérite.",
+        body: "La réponse arrive au fil de l'écriture, mot après mot. Vous lisez avant qu'il ait fini d'écrire.",
       },
       {
         n: "03",
@@ -129,18 +128,18 @@ const produit: DocSpec = {
           "Chaque note se corrige ou se supprime",
           "Un interrupteur pour tout couper",
         ],
-        media: "aperçu — le panneau Mémoire",
+        media: "aperçu, le panneau Mémoire",
       },
       {
         n: "02",
         title: "Deux vitesses de réponse",
-        body: "Par défaut, la réponse arrive au fil de l'écriture. La réflexion approfondie prend quelques secondes de plus pour reprendre la question dans son ensemble, et montre son raisonnement.",
+        body: "La réponse s'écrit sous vos yeux, mot après mot. Vous voyez tout de suite si elle part dans la bonne direction, et vous pouvez couper sans attendre la fin.",
         items: [
           "Réponse streamée, lisible dès le premier mot",
-          "Raisonnement affiché au-dessus de la réponse",
-          "Bascule dans la zone de saisie, message par message",
+          "Vous lisez la réponse, pas le brouillon qui l'a précédée",
+          "Le choix de l'assistant se fait message par message",
         ],
-        media: "aperçu — réflexion approfondie",
+        media: "aperçu : une réponse en cours d'écriture",
       },
       {
         n: "03",
@@ -151,7 +150,7 @@ const produit: DocSpec = {
           "Coloration syntaxique et copie en un clic",
           "Historique conservé, conversation par conversation",
         ],
-        media: "aperçu — une image commentée dans le fil",
+        media: "aperçu, une image commentée dans le fil",
       },
     ],
     stepsTitle: "Comment ça marche",
@@ -165,7 +164,7 @@ const produit: DocSpec = {
       {
         n: "02",
         title: "Posez votre question",
-        body: "En langage courant. Activez la réflexion approfondie quand la demande le mérite, joignez une image si elle aide.",
+        body: "En langage courant. Joignez une image quand elle explique mieux que vous.",
       },
       {
         n: "03",
@@ -232,17 +231,16 @@ const tarifs: DocSpec = {
         label: "Volume d'usage mensuel",
         values: ["Pour essayer", "Usage quotidien", "Sans limite"],
       },
-      { label: "Réflexion approfondie", values: ["—", "Incluse", "Incluse"] },
       { label: "Mémoire persistante", values: ["Oui", "Oui", "Oui"] },
-      { label: "Lecture d'images", values: ["—", "Oui", "Oui"] },
+      { label: "Lecture d'images", values: ["Oui", "Oui", "Oui"] },
       {
         label: "Historique des conversations",
         values: ["7 jours", "Illimité", "Illimité"],
       },
-      { label: "Accès API", values: ["—", "—", "Oui"] },
+      { label: "Accès API", values: ["–", "–", "Oui"] },
     ],
     tableNote:
-      "Une réponse longue, une image jointe ou la réflexion approfondie pèsent plus lourd qu'une question courte. Le pourcentage se remet à zéro le 1er du mois.",
+      "Une réponse longue ou une image jointe pèsent plus lourd qu'une question courte. Le pourcentage se remet à zéro le 1er du mois.",
     faqTitle: "Questions fréquentes",
     faq: [
       {
@@ -282,7 +280,7 @@ const site: DocSpec = {
     { kind: "text", key: "version", label: "Numéro de version affiché" },
   ],
   defaults: {
-    metaTitle: "PinAI — L'assistant qui se souvient de vous",
+    metaTitle: "PinAI, L'assistant qui se souvient de vous",
     metaDescription:
       "PinAI retient ce que vous lui dites d'une conversation à l'autre : vos préférences, votre métier, vos contraintes. Vous ne réexpliquez pas votre contexte à chaque fois.",
     footerTagline:
@@ -416,7 +414,7 @@ const changelog: DocSpec = {
         title: "Quota en pourcentage",
         intro:
           "Le compteur de messages a été remplacé par un pourcentage d'usage mensuel, plus lisible d'un coup d'œil dans la barre latérale.",
-        media: "aperçu — barre de quota dans la sidebar",
+        media: "aperçu, barre de quota dans la sidebar",
         items: [
           "AMÉLIORÉ : Le quota s'affiche désormais en % et non plus en nombre de messages.",
           "AMÉLIORÉ : Alerte à 80 % et à 95 %, désactivable dans les paramètres.",
@@ -426,14 +424,13 @@ const changelog: DocSpec = {
       {
         version: "v2.4.0",
         date: "12 août 2026",
-        title: "Réflexion approfondie",
+        title: "Une réponse qui s'écrit sous vos yeux",
         intro:
-          "Un second mode de réponse qui reprend la question dans son ensemble avant d'écrire. Plus lent de quelques secondes, nettement plus utile sur les demandes ambiguës.",
-        media: "aperçu — bascule dans la zone de saisie",
+          "La réponse ne tombe plus d'un bloc à la fin : elle s'écrit mot après mot. On voit tout de suite si elle part dans la bonne direction.",
+        media: "aperçu : une réponse en cours d'écriture",
         items: [
-          "NOUVEAU : Bascule « réflexion approfondie » dans la zone de saisie.",
-          "NOUVEAU : Le raisonnement est affiché au-dessus de la réponse, repliable.",
-          "AMÉLIORÉ : Le raisonnement s'affiche au fil de l'écriture, sans attendre la fin.",
+          "NOUVEAU : le choix de l'assistant se fait dans la zone de saisie.",
+          "AMÉLIORÉ : la réponse peut être interrompue en cours d'écriture.",
         ],
       },
       {
@@ -538,20 +535,14 @@ const model: DocSpec = {
     {
       kind: "textarea",
       key: "identity",
-      label: "Prompt système — identité et comportement",
+      label: "Prompt système, identité et comportement",
       rows: 18,
     },
     {
       kind: "textarea",
       key: "memoryInstructions",
-      label: "Prompt système — consignes d'usage de la mémoire",
+      label: "Prompt système, consignes d'usage de la mémoire",
       rows: 10,
-    },
-    {
-      kind: "textarea",
-      key: "deepThink",
-      label: "Consigne de réflexion approfondie",
-      rows: 4,
     },
   ],
   defaults: {
@@ -560,7 +551,6 @@ const model: DocSpec = {
     temperature: "",
     identity: IDENTITY_PROMPT,
     memoryInstructions: MEMORY_INSTRUCTIONS,
-    deepThink: DEEP_THINK_PROMPT,
   },
 };
 

@@ -186,12 +186,7 @@ export function StatsPanel({ stats }: { stats: SiteStats }) {
         />
       </Bloc>
 
-      <Bloc titre="Usage des fonctions" sous="ce qui sert vraiment">
-        <Carte
-          label="Réflexion approfondie"
-          valeur={nombre(messages.reflexion)}
-          note={`${part(messages.reflexion, messages.utilisateur)} des messages envoyés`}
-        />
+      <Bloc titre="Mémoire et images" sous="ce qui sert vraiment">
         <Carte
           label="Messages avec image"
           valeur={nombre(messages.avecImage)}

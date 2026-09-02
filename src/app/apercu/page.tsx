@@ -51,28 +51,24 @@ export default function ApercuPage() {
           content:
             "J'ai repris la devanture de la boutique en beige et terracotta. Tu me proposes une troisième couleur pour les étiquettes ?",
           images: [],
-          deepThink: false,
         },
         {
           id: "m2",
           role: "ASSISTANT",
           content: REPONSE,
           images: [],
-          deepThink: false,
         },
         {
           id: "m3",
           role: "USER",
           content: "L'olive passe à l'impression thermique ?",
           images: [],
-          deepThink: false,
         },
         {
           id: "m4",
           role: "ASSISTANT",
           content: SUITE,
           images: [],
-          deepThink: false,
         },
       ]}
       memories={[
@@ -110,7 +106,6 @@ export default function ApercuPage() {
           id: "p1",
           name: "PinAI",
           tagline: "L'assistant complet",
-          supportsReasoning: true,
         },
       ]}
       activePersonaId="p1"

@@ -54,7 +54,6 @@ export type SiteStats = {
     assistant: number;
     avecImage: number;
     images: number;
-    reflexion: number;
   };
   memoire: { fiches: number; parCompte: number };
   assistants: { nom: string; conversations: number }[];
@@ -169,15 +168,13 @@ export async function siteStats(): Promise<SiteStats> {
           utilisateur: bigint;
           avecImage: bigint;
           images: bigint;
-          reflexion: bigint;
         }[]
       >`
         SELECT count(*) AS total,
                count(*) FILTER (WHERE "createdAt" >= now() - interval '30 days') AS "nouveaux30",
                count(*) FILTER (WHERE role = 'USER')                             AS utilisateur,
                count(*) FILTER (WHERE cardinality(images) > 0)                   AS "avecImage",
-               coalesce(sum(cardinality(images)), 0)                             AS images,
-               count(*) FILTER (WHERE "deepThink")                               AS reflexion
+               coalesce(sum(cardinality(images)), 0)                             AS images
           FROM messages`,
 
       prisma.$queryRaw<{ fiches: bigint; comptes: bigint }[]>`
@@ -229,7 +226,6 @@ export async function siteStats(): Promise<SiteStats> {
       assistant: messagesTotal - messagesUtilisateur,
       avecImage: n(msg[0]?.avecImage),
       images: n(msg[0]?.images),
-      reflexion: n(msg[0]?.reflexion),
     },
     memoire: {
       fiches: n(mem[0]?.fiches),

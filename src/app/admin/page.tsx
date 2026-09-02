@@ -5,6 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { startOfMonth } from "@/lib/usage";
 import { getAllDocs } from "@/lib/cms/content";
 import { siteStats } from "@/lib/admin/stats";
+import { modelSettings } from "@/lib/cms/model";
 import { formatDate, readBody } from "@/lib/blog";
 import { AdminView } from "@/components/views/AdminView";
 
@@ -90,6 +91,7 @@ export default async function AdminPage() {
     posts,
     personas,
     stats,
+    reglages,
   ] = await Promise.all([
     prisma.user.count(),
     prisma.user.count({ where: { createdAt: { gte: since30 } } }),
@@ -150,6 +152,7 @@ export default async function AdminPage() {
       orderBy: [{ position: "asc" }, { createdAt: "asc" }],
     }),
     siteStats(),
+    modelSettings(),
   ]);
 
   const usedByUser = new Map(
@@ -174,6 +177,10 @@ export default async function AdminPage() {
       }}
       chart={chart}
       stats={stats}
+      promptsGeneraux={{
+        identite: reglages.identity,
+        memoire: reglages.memoryInstructions,
+      }}
       plans={plans.map((p) => ({
         id: p.id,
         slug: p.slug,

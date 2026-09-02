@@ -82,7 +82,7 @@ export const DOCS: Record<string, LegalDoc> = {
       {
         h: "Vos droits",
         paras: [
-          "Vous pouvez consulter, corriger, exporter ou faire supprimer vos données à tout moment depuis les paramètres du compte, ou en nous écrivant. Conformément à la LPD suisse et, le cas échéant, au RGPD, vous disposez également d'un droit d'opposition et d'un droit de réclamation auprès de l'autorité compétente — en Suisse, le Préposé fédéral à la protection des données et à la transparence.",
+          "Vous pouvez consulter, corriger, exporter ou faire supprimer vos données à tout moment depuis les paramètres du compte, ou en nous écrivant. Conformément à la LPD suisse et, le cas échéant, au RGPD, vous disposez également d'un droit d'opposition et d'un droit de réclamation auprès de l'autorité compétente, en Suisse, le Préposé fédéral à la protection des données et à la transparence.",
         ],
         list: null,
       },
@@ -166,9 +166,9 @@ export const DOCS: Record<string, LegalDoc> = {
       {
         h: "Contact",
         paras: [
-          `Site de l'association : pinstudio.ch — Service : ai.pinstudio.ch`,
+          `Site de l'association : pinstudio.ch, Service : ai.pinstudio.ch`,
           `Responsable de la publication : Mathys Cerdeira, président de PinStudio`,
-          `Contact : contact@pinstudio.ch — Les messages automatiques du service sont envoyés depuis noreply@pinstudio.ch, adresse qui ne reçoit pas de réponse.`,
+          `Contact : contact@pinstudio.ch, Les messages automatiques du service sont envoyés depuis noreply@pinstudio.ch, adresse qui ne reçoit pas de réponse.`,
         ],
         list: null,
       },
@@ -182,7 +182,7 @@ export const DOCS: Record<string, LegalDoc> = {
       {
         h: "Propriété intellectuelle",
         paras: [
-          "L'ensemble des éléments du site — textes, interface, identité visuelle, code — est la propriété de l'association PinStudio, à l'exception des contenus transmis par les utilisateurs, qui en conservent l'entière propriété.",
+          "L'ensemble des éléments du site, textes, interface, identité visuelle, code, est la propriété de l'association PinStudio, à l'exception des contenus transmis par les utilisateurs, qui en conservent l'entière propriété.",
         ],
         list: null,
       },
@@ -218,8 +218,8 @@ export const DOCS: Record<string, LegalDoc> = {
           "Ces prestataires accèdent uniquement aux données de compte, jamais au contenu des conversations.",
         ],
         list: [
-          "Stripe — paiements, abonnements et factures.",
-          "SMTP2GO — e-mails transactionnels : confirmation d'adresse et réinitialisation de mot de passe.",
+          "Stripe, paiements, abonnements et factures.",
+          "SMTP2GO, e-mails transactionnels : confirmation d'adresse et réinitialisation de mot de passe.",
         ],
       },
       {

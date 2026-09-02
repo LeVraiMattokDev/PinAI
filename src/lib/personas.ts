@@ -28,7 +28,6 @@ export type PublicPersona = {
   id: string;
   name: string;
   tagline: string | null;
-  supportsReasoning: boolean;
 };
 
 function allowed(
@@ -50,7 +49,6 @@ export async function availablePersonas(
       id: p.id,
       name: p.name,
       tagline: p.tagline,
-      supportsReasoning: p.supportsReasoning,
     }));
 }
 
@@ -61,7 +59,6 @@ export type ResolvedPersona = {
   temperature: number;
   identity: string;
   memoryInstructions: string;
-  supportsReasoning: boolean;
 };
 
 /**
@@ -94,7 +91,6 @@ export async function resolvePersona(
       temperature: settings.temperature,
       identity: settings.identity,
       memoryInstructions: settings.memoryInstructions,
-      supportsReasoning: true,
     };
   }
 
@@ -106,6 +102,5 @@ export async function resolvePersona(
     identity: chosen.systemPrompt?.trim() || settings.identity,
     memoryInstructions:
       chosen.memoryInstructions?.trim() || settings.memoryInstructions,
-    supportsReasoning: chosen.supportsReasoning,
   };
 }
