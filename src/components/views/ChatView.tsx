@@ -64,6 +64,31 @@ type Props = {
 };
 
 const MAX_IMAGES = 2;
+
+/**
+ * Ce que la boîte de dialogue laisse choisir.
+ *
+ * Les extensions d'images sont écrites en toutes lettres à côté du joker
+ * `image/*` : mélanger un joker MIME et des extensions fait que certaines
+ * boîtes de dialogue n'honorent plus que les secondes, et les images
+ * disparaissent alors de la liste sans que rien ne l'explique.
+ */
+const ACCEPTE = [
+  "image/*",
+  ".png",
+  ".jpg",
+  ".jpeg",
+  ".gif",
+  ".webp",
+  ".avif",
+  ".pdf",
+  ".docx",
+  ".txt",
+  ".md",
+  ".csv",
+  ".json",
+  ".log",
+].join(",");
 /** Au-delà, la question se perd dans les pièces jointes. */
 const MAX_DOCUMENTS = 3;
 
@@ -425,7 +450,13 @@ export function ChatView(props: Props) {
               : [...prev, { name: file.name, dataUrl }]
           )
         )
-        .catch(() => setError(`« ${file.name} » n'a pas pu être lu.`));
+        .catch(() =>
+          setError(
+            /\.(heic|heif)$/i.test(file.name)
+              ? `« ${file.name} » est au format HEIC, que le navigateur ne sait pas ouvrir. Exportez-la en JPEG depuis votre téléphone.`
+              : `« ${file.name} » n'a pas pu être lu.`
+          )
+        );
     }
   }
 
@@ -1383,7 +1414,7 @@ export function ChatView(props: Props) {
               <input
                 ref={fileInput}
                 type="file"
-                accept="image/*,.pdf,.docx,.txt,.md,.csv,.json,.log"
+                accept={ACCEPTE}
                 multiple
                 hidden
                 onChange={(e) => {
