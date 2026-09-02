@@ -4,6 +4,7 @@ import {
   addMemoryIfNew,
   consolidateIfNeeded,
   memoriesForPrompt,
+  oublierMemoire,
 } from "@/lib/memory";
 import { lireBalises, longueurSure, sansBalises } from "@/lib/balises";
 import { MAX_CARACTERES, blocDocument } from "@/lib/documents";
@@ -284,7 +285,23 @@ export async function POST(request: Request) {
         // Le modèle a écrit lui-même ce qu'il fallait retenir : plus d'appel
         // supplémentaire pour le deviner après coup, et la promesse faite à
         // l'utilisateur correspond enfin à ce qui est enregistré.
+        // Les retraits passent avant les ajouts : corriger une note, c'est
+        // retirer l'ancienne puis écrire la nouvelle, et dans l'autre sens le
+        // contrôle de doublon refuserait la nouvelle.
         let memoryAdded = 0;
+        for (const note of balises.oublis) {
+          try {
+            const retiree = await oublierMemoire(userId, note);
+            if (!retiree) {
+              console.warn(
+                "Oubli demandé sans note correspondante :",
+                note.slice(0, 120)
+              );
+            }
+          } catch (error) {
+            console.error("Oubli impossible :", error);
+          }
+        }
         for (const note of balises.memoires) {
           try {
             if (await addMemoryIfNew(userId, note)) memoryAdded += 1;

@@ -67,6 +67,66 @@ export async function addMemory(
   });
 }
 
+/** Normalisation commune : accents, ponctuation et casse ne comptent pas. */
+function normaliser(texte: string) {
+  return texte
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "")
+    .replace(/[^a-z0-9 ]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+/**
+ * Retire la note que le modèle désigne, en la reconnaissant sur le fond.
+ *
+ * Il ne recopie pas toujours au mot près ce qu'on lui a montré : on cherche
+ * donc la note dont les mots recouvrent le mieux la demande, et on refuse
+ * en dessous d'un recouvrement franc plutôt que d'effacer la mauvaise.
+ *
+ * Renvoie le contenu de la note retirée, ou null si aucune ne correspond.
+ */
+export async function oublierMemoire(
+  userId: string,
+  texte: string
+): Promise<string | null> {
+  const cible = normaliser(texte);
+  if (cible.length < 4) return null;
+
+  const notes = await prisma.userMemory.findMany({
+    where: { userId },
+    select: { id: true, content: true },
+  });
+  if (notes.length === 0) return null;
+
+  const mots = new Set(cible.split(" ").filter((m) => m.length > 3));
+  let meilleure: { id: string; content: string; score: number } | null = null;
+
+  for (const note of notes) {
+    const n = normaliser(note.content);
+    let score = 0;
+    if (n === cible) {
+      score = 1;
+    } else if (mots.size > 0) {
+      const siens = new Set(n.split(" ").filter((m) => m.length > 3));
+      let communs = 0;
+      for (const m of mots) if (siens.has(m)) communs += 1;
+      score = communs / mots.size;
+    }
+    if (!meilleure || score > meilleure.score) {
+      meilleure = { id: note.id, content: note.content, score };
+    }
+  }
+
+  // En dessous de ce seuil, on ne sait pas de quelle note il parle : ne rien
+  // effacer vaut mieux qu'effacer la mauvaise.
+  if (!meilleure || meilleure.score < 0.6) return null;
+
+  await prisma.userMemory.delete({ where: { id: meilleure.id } });
+  return meilleure.content;
+}
+
 /**
  * Ajoute une note venue du modèle, sauf si elle redit ce qui est déjà là.
  *

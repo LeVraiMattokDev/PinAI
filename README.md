@@ -442,6 +442,11 @@ il ne nettoie que `.next`.
    naturellement, sans jamais mentionner qu'il dispose d'une mémoire.
 2. **Extraction** — le modèle écrit lui-même ce qu'il faut retenir, dans une
    balise `<memoire>…</memoire>` glissée dans sa réponse (`src/lib/balises.ts`).
+   Une balise `<oublie>…</oublie>` retire une note devenue fausse : corriger,
+   c'est retirer puis réécrire, les deux dans la même réponse. La note visée
+   est reconnue sur le fond plutôt qu'au mot près, et en dessous d'un
+   recouvrement franc rien n'est effacé — ne pas savoir de quelle note il
+   s'agit vaut mieux qu'effacer la mauvaise.
    Le serveur la lit, l'enregistre et la retire du texte : elle n'atteint jamais
    le navigateur. Un contrôle de recouvrement lexical écarte les reformulations
    d'une note déjà connue.

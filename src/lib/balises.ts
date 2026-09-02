@@ -19,8 +19,9 @@
  */
 
 const MEMOIRE = ["memoire", "mémoire", "memory"] as const;
+const OUBLI = ["oublie", "oubli", "forget"] as const;
 const TITRE = ["titre", "title"] as const;
-const TOUTES = [...MEMOIRE, ...TITRE];
+const TOUTES = [...MEMOIRE, ...OUBLI, ...TITRE];
 
 /** Une balise complète, quel que soit le nom employé. */
 function motifComplet(noms: readonly string[]): RegExp {
@@ -50,6 +51,8 @@ export type Balises = {
   /** Le texte tel que l'utilisateur doit le voir. */
   visible: string;
   memoires: string[];
+  /** Notes que le modèle demande de retirer, désignées par leur contenu. */
+  oublis: string[];
   titre: string | null;
 };
 
@@ -68,6 +71,7 @@ export function sansBalises(texte: string): string {
   const complet = enCours >= 0 ? texte.slice(0, enCours) : texte;
   return complet
     .replace(motifComplet(MEMOIRE), "")
+    .replace(motifComplet(OUBLI), "")
     .replace(motifComplet(TITRE), "")
     // Une balise seule sur sa ligne laisse deux sauts de ligne derrière elle.
     .replace(/\n{3,}/g, "\n\n")
@@ -78,6 +82,7 @@ export function lireBalises(texte: string): Balises {
   return {
     visible: sansBalises(texte),
     memoires: contenus(texte, MEMOIRE).slice(0, 3),
+    oublis: contenus(texte, OUBLI).slice(0, 3),
     titre: contenus(texte, TITRE)[0] ?? null,
   };
 }
