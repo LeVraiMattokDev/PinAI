@@ -23,21 +23,36 @@ export type SettingsMemory = {
 };
 
 const TABS = [
-  { key: "account", label: "Compte", title: "Compte", sub: "Identité, langue et sécurité" },
+  {
+    key: "account",
+    label: "Compte",
+    title: "Compte",
+    sub: "Identité, langue et sécurité",
+  },
   {
     key: "memory",
     label: "Mémoire",
     title: "Mémoire",
     sub: "Ce que PinAI retient de vous d'une conversation à l'autre",
   },
-  { key: "billing", label: "Abonnement", title: "Abonnement", sub: "Forfait, quota et factures" },
+  {
+    key: "billing",
+    label: "Abonnement",
+    title: "Abonnement",
+    sub: "Forfait, quota et factures",
+  },
   {
     key: "privacy",
     label: "Confidentialité",
     title: "Confidentialité",
     sub: "Ce que PinAI conserve et pour combien de temps",
   },
-  { key: "notifs", label: "Notifications", title: "Notifications", sub: "E-mails et alertes de quota" },
+  {
+    key: "notifs",
+    label: "Notifications",
+    title: "Notifications",
+    sub: "E-mails et alertes de quota",
+  },
 ] as const;
 
 type TabKey = (typeof TABS)[number]["key"];
@@ -51,18 +66,20 @@ type Row =
       readOnly?: boolean;
     }
   | { kind: "toggle"; toggle: ToggleKey; label: string; hint?: string }
-  | { kind: "action"; label: string; hint?: string; action: string; primary?: boolean }
+  | {
+      kind: "action";
+      label: string;
+      hint?: string;
+      action: string;
+      primary?: boolean;
+    }
   | { kind: "signout"; label: string; hint?: string }
   | { kind: "export"; label: string; hint?: string };
 
 type Block = { title: string; note?: string; rows: Row[] };
 
 type FieldKey = "name" | "email" | "lang";
-type ToggleKey =
-  | "history"
-  | "quota80"
-  | "quota95"
-  | "incidents";
+type ToggleKey = "history" | "quota80" | "quota95" | "incidents";
 
 const BLOCKS: Record<TabKey, Block[]> = {
   account: [
@@ -182,7 +199,10 @@ export function ParametresView(props: Props) {
   const [memoryOn, setMemoryOn] = useState(props.memoryEnabled);
   const [memories, setMemories] = useState(props.memories);
   const [portalBusy, setPortalBusy] = useState(false);
-  const [verifySent, setVerifySent] = useState<string | null>(null);
+  const [verifySent, setVerifySent] = useState<{
+    ok: boolean;
+    texte: string;
+  } | null>(null);
 
   /** Ouvre le portail Stripe : factures, moyen de paiement, résiliation. */
   const openPortal = async () => {
@@ -206,9 +226,16 @@ export function ParametresView(props: Props) {
     setVerifySent(
       res.ok
         ? detail?.sent
-          ? "Lien envoyé. Regardez vos courriers indésirables si besoin."
-          : "L'envoi d'e-mails n'est pas configuré sur ce serveur."
-        : (detail?.error ?? "L'envoi a échoué.")
+          ? {
+              ok: true,
+              texte:
+                "Lien envoyé. Regardez vos courriers indésirables si besoin.",
+            }
+          : {
+              ok: false,
+              texte: "L'envoi d'e-mails n'est pas configuré sur ce serveur.",
+            }
+        : { ok: false, texte: detail?.error ?? "L'envoi a échoué." },
     );
   };
 
@@ -263,7 +290,7 @@ export function ParametresView(props: Props) {
   /** Suppression du compte : confirmée en retapant l'adresse e-mail. */
   const deleteAccount = async () => {
     const typed = window.prompt(
-      `Cette action est irréversible : conversations, messages et mémoire seront effacés.\n\nTapez « ${props.user.email} » pour confirmer.`
+      `Cette action est irréversible : conversations, messages et mémoire seront effacés.\n\nTapez « ${props.user.email} » pour confirmer.`,
     );
     if (!typed) return;
 
@@ -465,7 +492,11 @@ export function ParametresView(props: Props) {
           }}
         >
           <div
-            style={{ display: "flex", flexDirection: "column", lineHeight: 1.25 }}
+            style={{
+              display: "flex",
+              flexDirection: "column",
+              lineHeight: 1.25,
+            }}
           >
             <span style={{ fontFamily: f.serif, fontSize: 22 }}>
               {current.title}
@@ -541,10 +572,10 @@ export function ParametresView(props: Props) {
                         textWrap: "pretty",
                       }}
                     >
-                      Quand elle est activée, PinAI retient ce que vous lui dites
-                      de durable et s&apos;en sert pour mieux vous répondre.
-                      Désactivée, il n&apos;ajoute plus rien et n&apos;utilise
-                      plus les notes existantes.
+                      Quand elle est activée, PinAI retient ce que vous lui
+                      dites de durable et s&apos;en sert pour mieux vous
+                      répondre. Désactivée, il n&apos;ajoute plus rien et
+                      n&apos;utilise plus les notes existantes.
                     </span>
                   </div>
                   <button
@@ -705,8 +736,8 @@ export function ParametresView(props: Props) {
                           textWrap: "pretty",
                         }}
                       >
-                        Supprime définitivement toutes les notes. PinAI repartira
-                        de zéro à votre sujet.
+                        Supprime définitivement toutes les notes. PinAI
+                        repartira de zéro à votre sujet.
                       </span>
                     </div>
                     <HButton
@@ -733,50 +764,103 @@ export function ParametresView(props: Props) {
 
             {tab === "account" && !props.emailVerified ? (
               <div
-                style={{
-                  display: "flex",
-                  alignItems: "center",
-                  gap: 16,
-                  padding: "16px 20px",
-                  background: c.amberBg,
-                  border: `2px solid ${c.ink}`,
-                  borderRadius: 14,
-                }}
+                style={{ display: "flex", flexDirection: "column", gap: 10 }}
               >
                 <div
-                  style={{ display: "flex", flexDirection: "column", flex: 1 }}
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    gap: 16,
+                    padding: "16px 20px",
+                    background: c.amberBg,
+                    border: `2px solid ${c.ink}`,
+                    borderRadius: 14,
+                  }}
                 >
-                  <span style={{ fontSize: 14.5, fontWeight: 600 }}>
-                    Adresse non confirmée
-                  </span>
-                  <span
+                  <div
                     style={{
-                      fontSize: 13,
-                      color: c.muted,
+                      display: "flex",
+                      flexDirection: "column",
+                      flex: 1,
+                    }}
+                  >
+                    <span style={{ fontSize: 14.5, fontWeight: 600 }}>
+                      Adresse non confirmée
+                    </span>
+                    <span
+                      style={{
+                        fontSize: 13,
+                        color: c.muted,
+                        textWrap: "pretty",
+                      }}
+                    >
+                      Sans adresse confirmée, vous ne pourrez pas récupérer
+                      votre mot de passe en cas d&apos;oubli.
+                    </span>
+                  </div>
+                  <HButton
+                    onClick={resendVerification}
+                    style={{
+                      flex: "none",
+                      padding: "8px 14px",
+                      fontSize: 13.5,
+                      fontWeight: 600,
+                      background: c.card,
+                      border: `1.5px solid ${c.ink}`,
+                      borderRadius: 9,
+                      cursor: "pointer",
+                      color: c.ink,
+                    }}
+                    hover={{ background: c.blush }}
+                  >
+                    Renvoyer le lien
+                  </HButton>
+                </div>
+
+                {/*
+                Le résultat de l'envoi tient sa propre banderole : vert quand le
+                lien est parti, rouge sinon. L'encart ambre, lui, garde son
+                explication, qui reste vraie tant que l'adresse n'est pas
+                confirmée.
+              */}
+                {verifySent ? (
+                  <div
+                    role="status"
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                      gap: 10,
+                      padding: "10px 14px",
+                      background: verifySent.ok ? c.greenBg : c.redBg,
+                      border: `2px solid ${verifySent.ok ? c.green : c.red}`,
+                      borderRadius: 12,
+                      fontSize: 13.5,
+                      color: c.ink,
                       textWrap: "pretty",
                     }}
                   >
-                    {verifySent ??
-                      "Sans adresse confirmée, vous ne pourrez pas récupérer votre mot de passe en cas d'oubli."}
-                  </span>
-                </div>
-                <HButton
-                  onClick={resendVerification}
-                  style={{
-                    flex: "none",
-                    padding: "8px 14px",
-                    fontSize: 13.5,
-                    fontWeight: 600,
-                    background: c.card,
-                    border: `1.5px solid ${c.ink}`,
-                    borderRadius: 9,
-                    cursor: "pointer",
-                    color: c.ink,
-                  }}
-                  hover={{ background: c.blush }}
-                >
-                  Renvoyer le lien
-                </HButton>
+                    <span
+                      aria-hidden
+                      style={{
+                        flex: "none",
+                        width: 18,
+                        height: 18,
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "center",
+                        borderRadius: "50%",
+                        background: verifySent.ok ? c.green : c.red,
+                        color: c.card,
+                        fontSize: 11,
+                        fontWeight: 700,
+                        lineHeight: 1,
+                      }}
+                    >
+                      {verifySent.ok ? "✓" : "!"}
+                    </span>
+                    {verifySent.texte}
+                  </div>
+                ) : null}
               </div>
             ) : null}
 
@@ -804,7 +888,11 @@ export function ParametresView(props: Props) {
                     }}
                   >
                     <div
-                      style={{ display: "flex", flexDirection: "column", gap: 2 }}
+                      style={{
+                        display: "flex",
+                        flexDirection: "column",
+                        gap: 2,
+                      }}
                     >
                       <span style={{ fontSize: 12.5, color: c.muted }}>
                         Forfait actuel
