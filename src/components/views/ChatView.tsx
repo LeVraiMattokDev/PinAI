@@ -714,38 +714,42 @@ export function ChatView(props: Props) {
         </div>
 
         <div
-          style={{
-            display: "flex",
-            flexDirection: "column",
-            gap: 8,
-            padding: "12px 13px",
-            background: c.card,
-            border: `1.5px solid ${line(0.35)}`,
-            borderRadius: 12,
-          }}
+          style={{ display: "flex", flexDirection: "column", gap: 5 }}
+          title={
+            unlimited
+              ? "Sans limite mensuelle"
+              : `Remise à zéro le ${props.quota.renewal}`
+          }
         >
           <div
             style={{
               display: "flex",
               justifyContent: "space-between",
               alignItems: "baseline",
-              fontSize: 12,
+              gap: 8,
+              fontSize: 11,
+              color: c.faint,
             }}
           >
-            <span style={{ color: c.faint }}>
+            <span
+              style={{
+                overflow: "hidden",
+                textOverflow: "ellipsis",
+                whiteSpace: "nowrap",
+              }}
+            >
               {props.quota.planName ?? "Usage du mois"}
             </span>
-            <span style={{ fontFamily: f.mono, fontSize: 11.5 }}>
-              {unlimited ? "illimité" : `${quotaPct} % utilisés`}
+            <span style={{ fontFamily: f.mono, flex: "none" }}>
+              {unlimited ? "illimité" : `${quotaPct} %`}
             </span>
           </div>
           {!unlimited ? (
             <div
               style={{
-                height: 7,
-                border: `1.5px solid ${c.ink}`,
+                height: 4,
                 borderRadius: 99,
-                background: c.sand,
+                background: c.clay,
                 overflow: "hidden",
               }}
             >
@@ -758,14 +762,26 @@ export function ChatView(props: Props) {
               />
             </div>
           ) : null}
-          <div style={{ fontSize: 11.5, color: c.faint }}>
-            {unlimited
-              ? "Sans limite mensuelle"
-              : props.quota.exceeded
-                ? `Limite atteinte · remise à zéro le ${props.quota.renewal}`
-                : `Remise à zéro le ${props.quota.renewal}`}
-          </div>
+          {props.quota.exceeded ? (
+            <span style={{ fontSize: 11, color: c.red }}>
+              Limite atteinte jusqu&apos;au {props.quota.renewal}
+            </span>
+          ) : null}
         </div>
+
+        <Link
+          href="/"
+          style={{
+            display: "flex",
+            alignItems: "center",
+            gap: 7,
+            padding: "6px 2px",
+            fontSize: 12.5,
+            color: c.muted,
+          }}
+        >
+          ← Retour au site
+        </Link>
 
         {props.isAdmin ? (
           <Link
