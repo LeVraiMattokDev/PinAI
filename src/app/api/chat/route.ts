@@ -15,25 +15,13 @@ import {
   streamChat,
 } from "@/lib/openrouter";
 import { prisma } from "@/lib/prisma";
-import { buildSystemPrompt, memoryBlock } from "@/lib/prompt";
+import { buildSystemPrompt } from "@/lib/prompt";
 import { quotaFor, recordUsage } from "@/lib/usage";
 import { rateLimit, tooManyRequests } from "@/lib/ratelimit";
 import { resolvePersona } from "@/lib/personas";
 
 /** Nombre de messages d'historique renvoyés au modèle. */
 const HISTORY_LIMIT = 40;
-/**
- * Cadence de rappel des consignes.
- *
- * Le prompt système complet pèse près de 1 800 jetons, facturés à chaque
- * message : sur une longue conversation, il finit par coûter plus cher que ce
- * qui se dit. Il repart donc au premier message, puis tous les dix.
- *
- * Ce qui continue de partir à chaque tour : les notes de mémoire. Elles ne
- * coûtent que quelques dizaines de jetons, et sans elles PinAI ne saurait plus
- * à qui il parle neuf messages sur dix.
- */
-const RAPPEL_PROMPT: number = 10;
 /**
  * Garde-fous sur les images jointes. Elles sont stockées en base : deux
  * images d'un mégaoctet par message suffisent largement pour la vision, et
@@ -68,13 +56,12 @@ const schema = z.object({
         nom: z.string().min(1).max(200),
         texte: z.string().max(MAX_CARACTERES),
         tronque: z.boolean().optional().default(false),
-      })
+      }),
     )
     .max(MAX_DOCUMENTS)
     .optional()
     .default([]),
 });
-
 
 type DocumentJoint = { nom: string; texte: string; tronque?: boolean };
 
@@ -86,7 +73,7 @@ function documentsDe(valeur: unknown): DocumentJoint[] {
       typeof d === "object" &&
       d !== null &&
       typeof (d as DocumentJoint).nom === "string" &&
-      typeof (d as DocumentJoint).texte === "string"
+      typeof (d as DocumentJoint).texte === "string",
   );
 }
 
@@ -102,7 +89,9 @@ function toChatMessage(m: {
   // avant qu'on lui demande quoi que ce soit, comme on tend un dossier.
   const texte = documents.length
     ? [
-        ...documents.map((d) => blocDocument(d.nom, d.texte, d.tronque ?? false)),
+        ...documents.map((d) =>
+          blocDocument(d.nom, d.texte, d.tronque ?? false),
+        ),
         m.content,
       ].join("\n\n")
     : m.content;
@@ -122,7 +111,8 @@ function toChatMessage(m: {
 
 export async function POST(request: Request) {
   const userId = await currentUserId();
-  if (!userId) return Response.json({ error: "Non connecté." }, { status: 401 });
+  if (!userId)
+    return Response.json({ error: "Non connecté." }, { status: 401 });
 
   // Garde-fou court : le quota mensuel protège le budget, celui-ci protège
   // le serveur d'une boucle emballée.
@@ -130,7 +120,7 @@ export async function POST(request: Request) {
   if (!verdict.ok) {
     return tooManyRequests(
       verdict,
-      "Vous envoyez des messages trop vite. Patientez quelques secondes."
+      "Vous envoyez des messages trop vite. Patientez quelques secondes.",
     );
   }
 
@@ -138,7 +128,7 @@ export async function POST(request: Request) {
   if (!parsed.success) {
     return Response.json(
       { error: parsed.error.issues[0]?.message ?? "Requête invalide." },
-      { status: 400 }
+      { status: 400 },
     );
   }
   const { content, images, documents } = parsed.data;
@@ -153,7 +143,7 @@ export async function POST(request: Request) {
           "Vous avez atteint la limite incluse dans votre forfait pour ce mois-ci. Elle se remet à zéro le 1er du mois prochain.",
         code: "QUOTA_EXCEEDED",
       },
-      { status: 402 }
+      { status: 402 },
     );
   }
 
@@ -165,7 +155,10 @@ export async function POST(request: Request) {
     : null;
 
   if (parsed.data.conversationId && !conversation) {
-    return Response.json({ error: "Conversation introuvable." }, { status: 404 });
+    return Response.json(
+      { error: "Conversation introuvable." },
+      { status: 404 },
+    );
   }
   // Le forfait détermine les assistants accessibles.
   const account = await prisma.user.findUnique({
@@ -178,7 +171,7 @@ export async function POST(request: Request) {
   // garde le sien.
   const persona = await resolvePersona(
     parsed.data.personaId ?? conversation?.personaId ?? null,
-    account?.planId ?? null
+    account?.planId ?? null,
   );
 
   if (!conversation) {
@@ -218,16 +211,11 @@ export async function POST(request: Request) {
 
   const memories = await memoriesForPrompt(userId);
 
-  // Le rang du message qu'on vient d'enregistrer : 1 au premier, 11 au
-  // onzième. Ce sont ces tours-là qui reçoivent les consignes en entier.
-  const rang = await prisma.message.count({
-    where: { conversationId, role: "USER" },
-  });
-  const rappel = rang % RAPPEL_PROMPT === 1 || RAPPEL_PROMPT === 1;
-
-  const system = rappel
-    ? buildSystemPrompt(memories, persona.identity, persona.memoryInstructions)
-    : memoryBlock(memories);
+  const system = buildSystemPrompt(
+    memories,
+    persona.identity,
+    persona.memoryInstructions,
+  );
 
   const messages: ChatMessage[] = [
     ...(system ? [{ role: "system" as const, content: system }] : []),
@@ -313,7 +301,7 @@ export async function POST(request: Request) {
             if (!retiree) {
               console.warn(
                 "Oubli demandé sans note correspondante :",
-                note.slice(0, 120)
+                note.slice(0, 120),
               );
             }
           } catch (error) {
@@ -401,4 +389,3 @@ function secours(message: string): string | null {
   const espace = coupe.lastIndexOf(" ");
   return (espace > 20 ? coupe.slice(0, espace) : coupe) + "…";
 }
-
