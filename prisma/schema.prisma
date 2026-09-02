@@ -37,6 +37,7 @@ model User {
   usage         TokenUsage[]
   tokens        AuthToken[]
   subscription  Subscription?
+  settings      UserSettings?
 
   @@index([planId])
   @@map("users")
@@ -467,7 +468,52 @@ model UserSettings {
   /// consommation. Coupe, la barre de quota reste la seule indication.
   quotaWarn80     Boolean @default(true)
   quotaWarn95     Boolean @default(true)
+  /// Recevoir les annonces : nouveautés, changements de service. Se coupe
+  /// depuis les paramètres ou par le lien de désinscription des e-mails.
+  /// Les messages liés au compte (mot de passe, confirmation d'adresse)
+  /// partent de toute façon : ce ne sont pas des annonces.
+  emailNews       Boolean @default(true)
   locale          String  @default("fr")
 
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
   @@map("user_settings")
+}
+
+// ─── Annonces par e-mail ────────────────────────────────────────────────────
+
+/// Qui reçoit une annonce.
+enum EmailAudience {
+  /// Tous les comptes.
+  TOUS
+  /// Ceux qui ont un abonnement en cours.
+  ABONNES
+  /// Ceux qui n'en ont pas.
+  SANS_ABONNEMENT
+  /// Ceux qui sont sur un forfait précis.
+  FORFAIT
+}
+
+/// Trace d'un envoi groupé. Sert d'historique, et évite d'annoncer deux fois
+/// la même version sans s'en apercevoir.
+model EmailCampaign {
+  id        String        @id @default(cuid())
+  subject   String
+  heading   String
+  body      String
+  ctaLabel  String?
+  ctaHref   String?
+  audience  EmailAudience
+  /// Renseigné quand l'audience est FORFAIT.
+  planId    String?
+  /// Nombre d'adresses effectivement servies.
+  sent      Int           @default(0)
+  /// Adresses écartées : annonces coupées, ou envoi en échec.
+  skipped   Int           @default(0)
+  /// Compte administrateur à l'origine de l'envoi.
+  sentById  String?
+  createdAt DateTime      @default(now())
+
+  @@index([createdAt(sort: Desc)])
+  @@map("email_campaigns")
 }

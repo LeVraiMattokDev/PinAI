@@ -4,6 +4,7 @@ import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { startOfMonth } from "@/lib/usage";
 import { getAllDocs } from "@/lib/cms/content";
+import { etatDesAnnonces } from "@/lib/admin/annonces";
 import { siteStats } from "@/lib/admin/stats";
 import { modelSettings } from "@/lib/cms/model";
 import { formatDate, readBody } from "@/lib/blog";
@@ -95,6 +96,7 @@ export default async function AdminPage() {
     posts,
     personas,
     stats,
+    annonces,
     reglages,
   ] = await Promise.all([
     prisma.user.count(),
@@ -160,6 +162,7 @@ export default async function AdminPage() {
       orderBy: [{ position: "asc" }, { createdAt: "asc" }],
     }),
     siteStats(),
+    etatDesAnnonces(),
     modelSettings(),
   ]);
 
@@ -259,6 +262,7 @@ export default async function AdminPage() {
           (v ?? undefined) as Record<string, unknown> | undefined,
         ])
       )}
+      annonces={annonces}
       posts={posts.map((p) => ({
         id: p.id,
         slug: p.slug,

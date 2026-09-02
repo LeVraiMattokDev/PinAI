@@ -19,6 +19,7 @@ const patchSchema = z.object({
   historyEnabled: z.boolean().optional(),
   quotaWarn80: z.boolean().optional(),
   quotaWarn95: z.boolean().optional(),
+  emailNews: z.boolean().optional(),
   locale: z.string().trim().min(2).max(8).optional(),
 });
 

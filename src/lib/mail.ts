@@ -3,6 +3,7 @@ import "server-only";
 import nodemailer from "nodemailer";
 
 import { appUrl } from "@/lib/app-url";
+import { lienDesinscription } from "@/lib/desinscription";
 
 /**
  * Envoi d'e-mails transactionnels via SMTP2GO.
@@ -43,10 +44,17 @@ type Mail = {
   heading: string;
   body: string[];
   cta?: { label: string; href: string };
+  /** Lien de désinscription, sur les annonces uniquement. */
+  desinscription?: string;
 };
 
 /** Gabarit sobre, assorti à l'identité PinAI, lisible même sans styles. */
-function render({ heading, body, cta }: Omit<Mail, "to" | "subject">) {
+function render({
+  heading,
+  body,
+  cta,
+  desinscription,
+}: Omit<Mail, "to" | "subject">) {
   const paragraphs = body
     .map(
       (p) =>
@@ -67,7 +75,11 @@ function render({ heading, body, cta }: Omit<Mail, "to" | "subject">) {
       ${paragraphs}${button}
     </td></tr>
   </table>
-  <p style="max-width:520px;margin:16px auto 0;font-size:12px;color:#8A7A6D;text-align:center">PinStudio · ai.pinstudio.ch</p>
+  <p style="max-width:520px;margin:16px auto 0;font-size:12px;color:#8A7A6D;text-align:center">PinStudio · ai.pinstudio.ch${
+    desinscription
+      ? `<br><a href="${desinscription}" style="color:#8A7A6D">Ne plus recevoir ces annonces</a>`
+      : ""
+  }</p>
 </body></html>`;
 }
 
@@ -92,7 +104,18 @@ async function send(mail: Mail) {
       to: mail.to,
       subject: mail.subject,
       html: render(mail),
-      text: [mail.heading, "", ...mail.body, mail.cta?.href ?? ""].join("\n"),
+      text: [
+        mail.heading,
+        "",
+        ...mail.body,
+        mail.cta?.href ?? "",
+        mail.desinscription
+          ? `
+Ne plus recevoir ces annonces : ${mail.desinscription}`
+          : "",
+      ]
+        .filter(Boolean)
+        .join("\n"),
     });
     return true;
   } catch (error) {
@@ -127,4 +150,37 @@ export function sendEmailVerification(to: string, token: string) {
     ],
     cta: { label: "Confirmer mon adresse", href },
   });
+}
+
+/**
+ * Annonce envoyée à une liste de comptes.
+ *
+ * Les envois sont séquentiels et non parallèles : un relais SMTP coupe la
+ * connexion quand on lui ouvre trop de canaux d'un coup, et une annonce n'a
+ * aucune raison d'être pressée. Un destinataire en échec n'interrompt pas les
+ * suivants ; on rend le compte de ce qui est parti.
+ */
+export async function envoyerAnnonce(
+  destinataires: { id: string; email: string }[],
+  contenu: {
+    subject: string;
+    heading: string;
+    body: string[];
+    cta?: { label: string; href: string };
+  },
+): Promise<{ envoyes: number; echecs: number }> {
+  let envoyes = 0;
+  let echecs = 0;
+
+  for (const d of destinataires) {
+    const ok = await send({
+      to: d.email,
+      ...contenu,
+      desinscription: lienDesinscription(d.id),
+    });
+    if (ok) envoyes++;
+    else echecs++;
+  }
+
+  return { envoyes, echecs };
 }

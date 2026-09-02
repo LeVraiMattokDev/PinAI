@@ -9,8 +9,10 @@ import {
   type AdminPersona,
 } from "@/components/admin/PersonasPanel";
 import { PlansPanel } from "@/components/admin/PlansPanel";
+import { EmailsPanel } from "@/components/admin/EmailsPanel";
 import { PostsPanel, type AdminPost } from "@/components/admin/PostsPanel";
 import { StatsPanel } from "@/components/admin/StatsPanel";
+import type { EtatAnnonces } from "@/lib/admin/annonces";
 import { StatusPanel } from "@/components/admin/StatusPanel";
 import { UsersPanel } from "@/components/admin/UsersPanel";
 import type {
@@ -55,6 +57,7 @@ type Props = {
   incidents: AdminIncident[];
   content: Record<string, Record<string, unknown> | undefined>;
   posts: AdminPost[];
+  annonces: EtatAnnonces;
   personas: AdminPersona[];
   currentAdminId: string;
 };
@@ -107,6 +110,12 @@ const NAV = [
     label: "Blog",
     title: "Blog",
     sub: "Rédaction, brouillons et publication",
+  },
+  {
+    key: "emails",
+    label: "Annonces",
+    title: "Annonces par e-mail",
+    sub: "Écrire à tout le monde, aux abonnés, ou à un forfait précis",
   },
 ] as const;
 
@@ -725,6 +734,14 @@ export function AdminView(props: Props) {
 
           {page === "posts" ? (
             <PostsPanel posts={props.posts} onError={setError} />
+          ) : null}
+
+          {page === "emails" ? (
+            <EmailsPanel
+              etat={props.annonces}
+              plans={props.plans.map((p) => ({ id: p.id, name: p.name }))}
+              onError={setError}
+            />
           ) : null}
         </div>
       </main>

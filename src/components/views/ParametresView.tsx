@@ -79,7 +79,7 @@ type Row =
 type Block = { title: string; note?: string; rows: Row[] };
 
 type FieldKey = "name" | "email" | "lang";
-type ToggleKey = "history" | "quota80" | "quota95" | "incidents";
+type ToggleKey = "history" | "quota80" | "quota95" | "news";
 
 const BLOCKS: Record<TabKey, Block[]> = {
   account: [
@@ -151,8 +151,9 @@ const BLOCKS: Record<TabKey, Block[]> = {
       rows: [
         {
           kind: "toggle",
-          toggle: "incidents",
-          label: "Incidents et maintenances",
+          toggle: "news",
+          label: "Annonces et nouveautés",
+          hint: "Les messages liés à votre compte partent de toute façon",
         },
       ],
     },
@@ -176,6 +177,7 @@ type Props = {
   historyEnabled: boolean;
   quotaWarn80: boolean;
   quotaWarn95: boolean;
+  emailNews: boolean;
   isAdmin: boolean;
   emailVerified: boolean;
   billing: BillingState;
@@ -194,7 +196,7 @@ export function ParametresView(props: Props) {
     history: props.historyEnabled,
     quota80: props.quotaWarn80,
     quota95: props.quotaWarn95,
-    incidents: true,
+    news: props.emailNews,
   });
   const [memoryOn, setMemoryOn] = useState(props.memoryEnabled);
   const [memories, setMemories] = useState(props.memories);
@@ -256,6 +258,7 @@ export function ParametresView(props: Props) {
           historyEnabled: toggles.history,
           quotaWarn80: toggles.quota80,
           quotaWarn95: toggles.quota95,
+          emailNews: toggles.news,
         }),
       }),
     ]);

@@ -1,6 +1,7 @@
 import bcrypt from "bcryptjs";
 import { z } from "zod";
 import { sendEmailVerification } from "@/lib/mail";
+import { idDuForfaitGratuit } from "@/lib/admin/forfait-gratuit";
 import { prisma } from "@/lib/prisma";
 import { clientIp, rateLimit, tooManyRequests } from "@/lib/ratelimit";
 import { issueToken } from "@/lib/tokens";
@@ -48,6 +49,8 @@ export async function POST(request: Request) {
       email,
       name: parsed.data.name ?? null,
       passwordHash: await bcrypt.hash(parsed.data.password, 12),
+      // Tout le monde commence sur le forfait gratuit, quand il en existe un.
+      planId: await idDuForfaitGratuit(),
     },
     select: { id: true, email: true },
   });

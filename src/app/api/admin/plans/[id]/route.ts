@@ -1,6 +1,7 @@
 import { revalidateTag } from "next/cache";
 import { TAGS } from "@/lib/cache";
 import { planInputSchema, requireAdmin } from "@/lib/admin";
+import { appliquerForfaitGratuit } from "@/lib/admin/forfait-gratuit";
 import { prisma } from "@/lib/prisma";
 import { synchroniserForfait } from "@/lib/stripe-plans";
 
@@ -44,6 +45,8 @@ export async function PATCH(request: Request, { params }: Params) {
 
   // Un prix Stripe est immuable : changer un montant cree un nouveau prix et
   // archive l'ancien, sans toucher aux abonnements en cours.
+  if (parsed.data.isFree) await appliquerForfaitGratuit(id);
+
   const stripe = await synchroniserForfait(id);
   const plan = await prisma.plan.findUnique({ where: { id } });
   // L\'éditeur doit voir sa modification tout de suite : pas de contenu

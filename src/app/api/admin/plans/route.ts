@@ -1,6 +1,7 @@
 import { revalidateTag } from "next/cache";
 import { TAGS } from "@/lib/cache";
 import { planInputSchema, requireAdmin } from "@/lib/admin";
+import { appliquerForfaitGratuit } from "@/lib/admin/forfait-gratuit";
 import { prisma } from "@/lib/prisma";
 import { synchroniserForfait } from "@/lib/stripe-plans";
 
@@ -46,6 +47,8 @@ export async function POST(request: Request) {
 
   // Le produit et les prix Stripe suivent tout seuls. Un echec ici ne perd pas
   // le forfait : il est deja enregistre, et la console dit ce qui a manque.
+  if (parsed.data.isFree) await appliquerForfaitGratuit(plan.id);
+
   const stripe = await synchroniserForfait(plan.id);
   const enregistre = await prisma.plan.findUnique({ where: { id: plan.id } });
   // L\'éditeur doit voir sa modification tout de suite : pas de contenu

@@ -115,6 +115,7 @@ export default async function ParametresPage() {
       historyEnabled={settings.historyEnabled}
       quotaWarn80={settings.quotaWarn80}
       quotaWarn95={settings.quotaWarn95}
+      emailNews={settings.emailNews}
       billing={{
         planName: plan?.name ?? null,
         priceLabel:
