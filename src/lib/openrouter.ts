@@ -1,5 +1,7 @@
 import "server-only";
 
+import { appUrl } from "@/lib/app-url";
+
 /**
  * Client OpenRouter. Tous les appels partent du serveur : la clé n'est jamais
  * exposée au navigateur.
@@ -14,7 +16,8 @@ const ENDPOINT = `${BASE_URL.replace(/\/$/, "")}/chat/completions`;
  * Modèle par défaut : Z.ai GLM 5.3 Flash, qui accepte le texte et les images.
  * Surchargeable par variable d'environnement sans toucher au code.
  */
-export const DEFAULT_MODEL = process.env.OPENROUTER_MODEL ?? "z-ai/glm-5.3-flash";
+export const DEFAULT_MODEL =
+  process.env.OPENROUTER_MODEL ?? "z-ai/glm-5.3-flash";
 
 /** Modèle utilisé pour les tâches internes (extraction de mémoire, titrage). */
 export const UTILITY_MODEL =
@@ -47,7 +50,7 @@ function apiKey(): string {
   const key = process.env.OPENROUTER_API_KEY;
   if (!key) {
     throw new Error(
-      "OPENROUTER_API_KEY n'est pas défini. Copiez .env.example vers .env et renseignez votre clé OpenRouter."
+      "OPENROUTER_API_KEY n'est pas défini. Copiez .env.example vers .env et renseignez votre clé OpenRouter.",
     );
   }
   return key;
@@ -59,9 +62,7 @@ function headers() {
     "Content-Type": "application/json",
   };
   // Facultatif : identifie l'app dans les classements OpenRouter.
-  if (process.env.NEXT_PUBLIC_APP_URL) {
-    h["HTTP-Referer"] = process.env.NEXT_PUBLIC_APP_URL;
-  }
+  h["HTTP-Referer"] = appUrl();
   h["X-Title"] = "PinAI";
   return h;
 }
@@ -116,7 +117,7 @@ function textOf(messages: ChatMessage[]) {
         ? m.content
         : m.content
             .map((p) => (p.type === "text" ? p.text : "[image]"))
-            .join(" ")
+            .join(" "),
     )
     .join("\n");
 }
@@ -156,7 +157,9 @@ export class ErreurModele extends Error {
   readonly detail: string;
 
   constructor(statut: number, statusText: string, detail: string) {
-    super(`Le fournisseur a répondu ${statut} ${statusText} — ${detail.slice(0, 500)}`);
+    super(
+      `Le fournisseur a répondu ${statut} ${statusText} — ${detail.slice(0, 500)}`,
+    );
     this.name = "ErreurModele";
     this.statut = statut;
     this.detail = detail;
@@ -186,7 +189,11 @@ export function messagePourUtilisateur(erreur: unknown): string {
   if (erreur.statut === 429 || bas.includes("rate limit")) {
     return "Trop de demandes en ce moment. Attendez quelques secondes et renvoyez votre message.";
   }
-  if (erreur.statut === 402 || bas.includes("credit") || bas.includes("quota")) {
+  if (
+    erreur.statut === 402 ||
+    bas.includes("credit") ||
+    bas.includes("quota")
+  ) {
     return "PinAI est momentanément indisponible. L'équipe est prévenue, réessayez plus tard.";
   }
   if (bas.includes("context") && bas.includes("length")) {
@@ -206,7 +213,7 @@ export function messagePourUtilisateur(erreur: unknown): string {
 
 /** Appel simple, réponse complète. Utilisé pour les tâches internes. */
 export async function complete(
-  opts: ChatOptions
+  opts: ChatOptions,
 ): Promise<{ text: string; usage: Usage }> {
   const res = await fetch(ENDPOINT, {
     method: "POST",
@@ -221,8 +228,7 @@ export async function complete(
   const usage = readUsage(json) ?? {
     promptTokens: estimateTokens(textOf(opts.messages)),
     completionTokens: estimateTokens(text),
-    totalTokens:
-      estimateTokens(textOf(opts.messages)) + estimateTokens(text),
+    totalTokens: estimateTokens(textOf(opts.messages)) + estimateTokens(text),
     estimated: true,
   };
 
@@ -239,7 +245,7 @@ export type StreamChunk =
  * raisonnement du texte de la réponse.
  */
 export async function* streamChat(
-  opts: ChatOptions
+  opts: ChatOptions,
 ): AsyncGenerator<StreamChunk> {
   const res = await fetch(ENDPOINT, {
     method: "POST",

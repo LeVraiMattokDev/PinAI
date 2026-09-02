@@ -1,5 +1,5 @@
 import { publishedPosts, toDate } from "@/lib/blog";
-import { appUrl } from "@/lib/mail";
+import { appUrl } from "@/lib/app-url";
 
 /** Échappe les caractères interdits dans un document XML. */
 function xml(text: string) {

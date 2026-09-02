@@ -2,6 +2,8 @@ import "server-only";
 
 import nodemailer from "nodemailer";
 
+import { appUrl } from "@/lib/app-url";
+
 /**
  * Envoi d'e-mails transactionnels via SMTP2GO.
  *
@@ -35,23 +37,20 @@ function getTransporter() {
   return transporter;
 }
 
-/** URL publique de l'application, utilisée dans les liens des e-mails. */
-export function appUrl() {
-  return (
-    process.env.NEXT_PUBLIC_APP_URL ??
-    process.env.AUTH_URL ??
-    "http://localhost:3000"
-  ).replace(/\/$/, "");
-}
-
-type Mail = { to: string; subject: string; heading: string; body: string[]; cta?: { label: string; href: string } };
+type Mail = {
+  to: string;
+  subject: string;
+  heading: string;
+  body: string[];
+  cta?: { label: string; href: string };
+};
 
 /** Gabarit sobre, assorti à l'identité PinAI, lisible même sans styles. */
 function render({ heading, body, cta }: Omit<Mail, "to" | "subject">) {
   const paragraphs = body
     .map(
       (p) =>
-        `<p style="margin:0 0 14px;font-size:15px;line-height:1.6;color:#3A281E">${p}</p>`
+        `<p style="margin:0 0 14px;font-size:15px;line-height:1.6;color:#3A281E">${p}</p>`,
     )
     .join("");
 
@@ -80,8 +79,10 @@ async function send(mail: Mail) {
     // personne ne peut confirmer son adresse ni retrouver son mot de passe.
     console.warn(
       `SMTP non configuré : e-mail « ${mail.subject} » non envoyé à ${mail.to}.` +
-        (mail.cta ? `
-  Lien qui aurait été envoyé : ${mail.cta.href}` : "")
+        (mail.cta
+          ? `
+  Lien qui aurait été envoyé : ${mail.cta.href}`
+          : ""),
     );
     return false;
   }

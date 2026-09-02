@@ -1,5 +1,6 @@
 import "server-only";
 
+import { appUrl } from "@/lib/app-url";
 import Stripe from "stripe";
 import { prisma } from "@/lib/prisma";
 
@@ -20,7 +21,7 @@ export function stripe(): Stripe {
   const key = process.env.STRIPE_SECRET_KEY;
   if (!key) {
     throw new Error(
-      "STRIPE_SECRET_KEY n'est pas défini. Le paiement est indisponible."
+      "STRIPE_SECRET_KEY n'est pas défini. Le paiement est indisponible.",
     );
   }
   if (!client) client = new Stripe(key);
@@ -28,13 +29,7 @@ export function stripe(): Stripe {
 }
 
 /** URL publique, pour les redirections de retour de Stripe. */
-export function appUrl() {
-  return (
-    process.env.NEXT_PUBLIC_APP_URL ??
-    process.env.AUTH_URL ??
-    "http://localhost:3000"
-  ).replace(/\/$/, "");
-}
+export { appUrl };
 
 /**
  * Identifiant client Stripe de l'utilisateur, créé au besoin. On le conserve
@@ -115,10 +110,7 @@ export async function applySubscription(subscription: Stripe.Subscription) {
   const plan = ENTITLED.has(subscription.status)
     ? await prisma.plan.findFirst({
         where: {
-          OR: [
-            { stripePriceMonthly: priceId },
-            { stripePriceYearly: priceId },
-          ],
+          OR: [{ stripePriceMonthly: priceId }, { stripePriceYearly: priceId }],
         },
         select: { id: true },
       })
