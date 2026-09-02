@@ -25,6 +25,8 @@ export type ChatMessage = {
   images: string[];
   /** Assistant qui a écrit la réponse. Nul pour les messages de l'utilisateur. */
   assistant?: string | null;
+  /** Documents joints au message, réduits à ce qui s'affiche. */
+  documents?: { nom: string; tronque?: boolean }[];
 };
 
 export type ChatMemory = {
@@ -62,6 +64,8 @@ type Props = {
 };
 
 const MAX_IMAGES = 2;
+/** Au-delà, la question se perd dans les pièces jointes. */
+const MAX_DOCUMENTS = 3;
 
 /** Trombone, dessiné pour rester lisible à seize pixels. */
 function Trombone() {
@@ -178,6 +182,12 @@ export function ChatView(props: Props) {
   const [tiroirOuvert, setTiroirOuvert] = useState(false);
   // Vrai pendant qu'un fichier survole la zone de saisie.
   const [survol, setSurvol] = useState(false);
+  // Documents déjà lus par le serveur : on garde leur texte pour l'envoi, et
+  // leur nom pour l'affichage.
+  const [documents, setDocuments] = useState<
+    { nom: string; texte: string; tronque: boolean; octets: number }[]
+  >([]);
+  const [lecture, setLecture] = useState(0);
   const [listeAssistants, setListeAssistants] = useState(false);
   // Le choix n'est possible qu'au premier message : ensuite le fil garde son
   // assistant, pour ne pas changer d'interlocuteur en cours de route.
@@ -251,10 +261,12 @@ export function ChatView(props: Props) {
         role: "USER",
         content: text,
         images,
+        documents: documents.map((d) => ({ nom: d.nom, tronque: d.tronque })),
       },
     ]);
     setDraft("");
     setAttachments([]);
+    setDocuments([]);
     setError(null);
     setPending({ text: "" });
 
@@ -269,6 +281,11 @@ export function ChatView(props: Props) {
           personaId,
           content: text,
           images,
+          documents: documents.map((d) => ({
+            nom: d.nom,
+            texte: d.texte,
+            tronque: d.tronque,
+          })),
         },
         (event) => {
           switch (event.type) {
@@ -341,8 +358,55 @@ export function ChatView(props: Props) {
 
   // ─── Pièces jointes ────────────────────────────────────────────────────
 
+  /**
+   * Fait lire un document par le serveur. L'extraction s'y passe : le
+   * navigateur ne sait pas ouvrir un PDF, et le faire deux fois, une par
+   * navigateur, ne mènerait nulle part.
+   */
+  async function lireDocument(file: File) {
+    if (documents.length >= MAX_DOCUMENTS) {
+      setError(`Trois documents au maximum par message.`);
+      return;
+    }
+    setLecture((n) => n + 1);
+    try {
+      const corps = new FormData();
+      corps.append("fichier", file);
+      const res = await fetch("/api/files", { method: "POST", body: corps });
+      const lu = await res.json().catch(() => null);
+      if (!res.ok) {
+        setError(lu?.error ?? `« ${file.name} » n'a pas pu être lu.`);
+        return;
+      }
+      setDocuments((prev) =>
+        prev.length >= MAX_DOCUMENTS
+          ? prev
+          : [
+              ...prev,
+              {
+                nom: lu.nom,
+                texte: lu.texte,
+                tronque: Boolean(lu.tronque),
+                octets: lu.octets ?? file.size,
+              },
+            ]
+      );
+    } catch {
+      setError(`« ${file.name} » n'a pas pu être envoyé.`);
+    } finally {
+      setLecture((n) => n - 1);
+    }
+  }
+
   function onFiles(files: FileList | null) {
     if (!files) return;
+
+    // Les documents partent au serveur, les images restent ici : seules ces
+    // dernières sont envoyées telles quelles au modèle.
+    for (const file of Array.from(files)) {
+      if (!file.type.startsWith("image/")) void lireDocument(file);
+    }
+
     const room = MAX_IMAGES - attachments.length;
     const accepted = Array.from(files)
       .filter((file) => file.type.startsWith("image/"))
@@ -971,6 +1035,20 @@ export function ChatView(props: Props) {
                       borderRadius: "16px 16px 5px 16px",
                     }}
                   >
+                    {(m.documents ?? []).length > 0 ? (
+                      <div
+                        style={{ display: "flex", gap: 7, flexWrap: "wrap" }}
+                      >
+                        {(m.documents ?? []).map((d, k) => (
+                          <PastilleDocument
+                            key={`${d.nom}-${k}`}
+                            nom={d.nom}
+                            tronque={d.tronque}
+                            discret
+                          />
+                        ))}
+                      </div>
+                    ) : null}
                     {m.images.map((src, i) => (
                       // eslint-disable-next-line @next/next/no-img-element
                       <img
@@ -1167,6 +1245,38 @@ export function ChatView(props: Props) {
               transition: "background 120ms ease",
             }}
           >
+            {documents.length > 0 || lecture > 0 ? (
+              <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                {documents.map((d, i) => (
+                  <PastilleDocument
+                    key={`${d.nom}-${i}`}
+                    nom={d.nom}
+                    octets={d.octets}
+                    tronque={d.tronque}
+                    onRetirer={() =>
+                      setDocuments((prev) => prev.filter((_, j) => j !== i))
+                    }
+                  />
+                ))}
+                {lecture > 0 ? (
+                  <span
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                      padding: "6px 11px",
+                      fontSize: 12.5,
+                      color: c.muted,
+                      background: c.sand,
+                      border: `1.5px dashed ${line(0.35)}`,
+                      borderRadius: 9,
+                    }}
+                  >
+                    Lecture du document…
+                  </span>
+                ) : null}
+              </div>
+            ) : null}
+
             {attachments.length > 0 ? (
               <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
                 {attachments.map((a, i) => (
@@ -1270,7 +1380,7 @@ export function ChatView(props: Props) {
               <input
                 ref={fileInput}
                 type="file"
-                accept="image/*"
+                accept="image/*,.pdf,.docx,.txt,.md,.csv,.json,.log"
                 multiple
                 hidden
                 onChange={(e) => {
@@ -1280,12 +1390,15 @@ export function ChatView(props: Props) {
               />
               <HButton
                 title={
-                  attachments.length >= MAX_IMAGES
-                    ? `Deux images au maximum`
-                    : "Joindre une image"
+                  attachments.length >= MAX_IMAGES && documents.length >= MAX_DOCUMENTS
+                    ? "Limite atteinte"
+                    : "Joindre une image ou un document"
                 }
-                aria-label="Joindre une image"
-                disabled={attachments.length >= MAX_IMAGES}
+                aria-label="Joindre une image ou un document"
+                disabled={
+                  attachments.length >= MAX_IMAGES &&
+                  documents.length >= MAX_DOCUMENTS
+                }
                 onClick={() => fileInput.current?.click()}
                 style={{
                   display: "flex",
@@ -1308,9 +1421,9 @@ export function ChatView(props: Props) {
               >
                 <Trombone />
                 <span>
-                  {attachments.length > 0
-                    ? `${attachments.length}/${MAX_IMAGES}`
-                    : "Image"}
+                  {attachments.length + documents.length > 0
+                    ? `${attachments.length + documents.length} joint${attachments.length + documents.length > 1 ? "s" : ""}`
+                    : "Joindre"}
                 </span>
               </HButton>
 
@@ -1988,5 +2101,99 @@ function SignatureAssistant({
         </>
       ) : null}
     </div>
+  );
+}
+
+/**
+ * Un document joint, réduit à ce qui compte : son nom, son poids, et le fait
+ * qu'il ait été coupé. Le contenu, lui, est déjà parti au serveur.
+ */
+function PastilleDocument({
+  nom,
+  octets,
+  tronque,
+  discret = false,
+  onRetirer,
+}: {
+  nom: string;
+  octets?: number;
+  tronque?: boolean;
+  discret?: boolean;
+  onRetirer?: () => void;
+}) {
+  const poids =
+    octets === undefined
+      ? null
+      : octets > 1024 * 1024
+        ? `${(octets / 1024 / 1024).toFixed(1)} Mo`
+        : `${Math.max(1, Math.round(octets / 1024))} Ko`;
+
+  return (
+    <span
+      title={tronque ? `${nom} — trop long, seul le début a été lu` : nom}
+      style={{
+        display: "flex",
+        alignItems: "center",
+        gap: 8,
+        maxWidth: 260,
+        padding: discret ? "4px 9px" : "6px 10px",
+        background: discret ? "transparent" : c.sand,
+        border: `1.5px solid ${discret ? line(0.25) : c.ink}`,
+        borderRadius: 9,
+        fontSize: 12.5,
+      }}
+    >
+      <svg
+        viewBox="0 0 24 24"
+        width={13}
+        height={13}
+        fill="none"
+        stroke={c.ink}
+        strokeWidth={2}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        aria-hidden
+        style={{ flex: "none" }}
+      >
+        <path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8Z" />
+        <path d="M14 3v5h5" />
+      </svg>
+      <span
+        style={{
+          overflow: "hidden",
+          textOverflow: "ellipsis",
+          whiteSpace: "nowrap",
+        }}
+      >
+        {nom}
+      </span>
+      {tronque ? (
+        <span style={{ color: c.muted, flex: "none" }}>coupé</span>
+      ) : null}
+      {poids ? (
+        <span style={{ color: c.faint, flex: "none", fontFamily: f.mono }}>
+          {poids}
+        </span>
+      ) : null}
+      {onRetirer ? (
+        <button
+          type="button"
+          aria-label={`Retirer ${nom}`}
+          onClick={onRetirer}
+          style={{
+            background: "none",
+            border: "none",
+            cursor: "pointer",
+            padding: 0,
+            flex: "none",
+            fontSize: 14,
+            lineHeight: 1,
+            color: c.muted,
+          }}
+        >
+          ×
+        </button>
+      ) : null}
+    </span>
   );
 }

@@ -134,6 +134,13 @@ export default async function ChatPage({
           // messages antérieurs à cette information, et pour un assistant
           // supprimé depuis.
           assistant: m.persona?.name ?? null,
+          // On ne renvoie que le nom : le texte extrait pèse lourd, et il ne
+          // sert qu'au modèle.
+          documents: Array.isArray(m.documents)
+            ? (m.documents as { nom?: string; tronque?: boolean }[])
+                .filter((d) => typeof d?.nom === "string")
+                .map((d) => ({ nom: d.nom as string, tronque: d.tronque }))
+            : [],
         })) ?? []
       }
       memories={memories.map((m) => ({

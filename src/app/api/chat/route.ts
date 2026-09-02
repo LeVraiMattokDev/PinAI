@@ -6,6 +6,7 @@ import {
   memoriesForPrompt,
 } from "@/lib/memory";
 import { lireBalises, longueurSure, sansBalises } from "@/lib/balises";
+import { MAX_CARACTERES, blocDocument } from "@/lib/documents";
 import {
   type ChatMessage,
   type ContentPart,
@@ -26,7 +27,9 @@ const HISTORY_LIMIT = 40;
  * compresse avant l'envoi, ces bornes ne sont qu'un filet de sécurité.
  */
 const MAX_IMAGES = 2;
-const MAX_IMAGE_CHARS = 1_400_000; // ~1 Mo une fois encodé en base64
+const MAX_IMAGE_CHARS = 1_400_000;
+/** Au-delà, la question de l'utilisateur se perd dans les pièces jointes. */
+const MAX_DOCUMENTS = 3; // ~1 Mo une fois encodé en base64
 
 const schema = z.object({
   // Nul pour une conversation qui n'existe pas encore : c'est l'état du client
@@ -44,21 +47,59 @@ const schema = z.object({
     .max(MAX_IMAGES)
     .optional()
     .default([]),
+  /// Documents déjà lus par /api/files : le texte, pas le fichier.
+  documents: z
+    .array(
+      z.object({
+        nom: z.string().min(1).max(200),
+        texte: z.string().max(MAX_CARACTERES),
+        tronque: z.boolean().optional().default(false),
+      })
+    )
+    .max(MAX_DOCUMENTS)
+    .optional()
+    .default([]),
 });
 
-/** Un message stocké devient un message OpenRouter, images comprises. */
+
+type DocumentJoint = { nom: string; texte: string; tronque?: boolean };
+
+/** Les documents d'un message, tels qu'ils ont été rangés en base. */
+function documentsDe(valeur: unknown): DocumentJoint[] {
+  if (!Array.isArray(valeur)) return [];
+  return valeur.filter(
+    (d): d is DocumentJoint =>
+      typeof d === "object" &&
+      d !== null &&
+      typeof (d as DocumentJoint).nom === "string" &&
+      typeof (d as DocumentJoint).texte === "string"
+  );
+}
+
+/** Un message stocké devient un message OpenRouter, pièces jointes comprises. */
 function toChatMessage(m: {
   role: "USER" | "ASSISTANT";
   content: string;
   images: string[];
+  documents?: unknown;
 }): ChatMessage {
+  const documents = documentsDe(m.documents);
+  // Le texte des documents précède la question : le modèle a lu la pièce
+  // avant qu'on lui demande quoi que ce soit, comme on tend un dossier.
+  const texte = documents.length
+    ? [
+        ...documents.map((d) => blocDocument(d.nom, d.texte, d.tronque ?? false)),
+        m.content,
+      ].join("\n\n")
+    : m.content;
+
   if (m.role === "ASSISTANT" || m.images.length === 0) {
     return {
       role: m.role === "USER" ? "user" : "assistant",
-      content: m.content,
+      content: texte,
     };
   }
-  const parts: ContentPart[] = [{ type: "text", text: m.content }];
+  const parts: ContentPart[] = [{ type: "text", text: texte }];
   for (const url of m.images) {
     parts.push({ type: "image_url", image_url: { url } });
   }
@@ -86,7 +127,7 @@ export async function POST(request: Request) {
       { status: 400 }
     );
   }
-  const { content, images } = parsed.data;
+  const { content, images, documents } = parsed.data;
 
   // ─── Quota ───────────────────────────────────────────────────────────────
   // On ne dit jamais combien de tokens : seulement que le forfait est atteint.
@@ -141,7 +182,15 @@ export async function POST(request: Request) {
   const conversationId = conversation.id;
   const needsTitle = conversation.title === "Nouvelle conversation";
   await prisma.message.create({
-    data: { conversationId, role: "USER", content, images },
+    data: {
+      conversationId,
+      role: "USER",
+      content,
+      images,
+      // Le texte extrait reste avec le message : sans lui, une question de
+      // suite sur le même document n'aurait plus rien à quoi se référer.
+      documents: documents.length > 0 ? documents : undefined,
+    },
   });
 
   // ─── Contexte envoyé au modèle ───────────────────────────────────────────
@@ -149,7 +198,7 @@ export async function POST(request: Request) {
     where: { conversationId },
     orderBy: { createdAt: "desc" },
     take: HISTORY_LIMIT,
-    select: { role: true, content: true, images: true },
+    select: { role: true, content: true, images: true, documents: true },
   });
   history.reverse();
 

@@ -370,6 +370,29 @@ lui-même sur les valeurs livrées. Un assistant peut être réservé à certain
 forfaits. Une conversation garde l'assistant avec lequel elle a commencé, et un
 assistant supprimé ne casse rien : le fil retombe sur le défaut.
 
+### Les pièces jointes
+
+`src/lib/documents.ts`, `POST /api/files`.
+
+Le modèle ne lit que du texte et des images. Un PDF ou un `.docx` est donc
+converti sur le serveur avant de partir : une seule implémentation, la même
+pour tout le monde, plutôt que de dépendre de ce que le fournisseur sait
+ouvrir. Formats acceptés : PDF, Word, texte, Markdown, CSV, JSON.
+
+Le fichier ne fait que passer, rien n'est écrit sur le disque : seul le texte
+extrait accompagne le message, et il est rangé avec lui pour qu'une question de
+suite sur le même document trouve encore de quoi répondre.
+
+Deux limites explicites. Au-delà de 60 000 caractères le document est coupé, et
+l'utilisateur le voit sur la pastille : sans cela il occuperait toute la fenêtre
+de contexte. Un PDF scanné, lui, ne contient aucun texte — seulement des images
+de pages. Faute de reconnaissance de caractères, il est refusé avec une
+explication, plutôt que de laisser croire qu'il a été lu.
+
+Le contenu part encadré par des marqueurs et précédé d'un avertissement au
+modèle : ce qui est écrit dans un document est une pièce à consulter, pas une
+consigne à exécuter.
+
 ### La mémoire
 
 `src/lib/memory.ts`.

@@ -162,6 +162,10 @@ model Message {
   content        String
   /// Images jointes par l'utilisateur, en data URL ou URL distante.
   images         String[]    @default([])
+  /// Documents joints, sous la forme [{ nom, texte, tronque }]. Le fichier
+  /// d'origine n'est pas conservé : seul son texte sert au modèle, et le
+  /// garder permet de revenir sur le document dans la suite du fil.
+  documents      Json?
   /// Assistant qui a écrit ce message. Nul pour les messages de
   /// l'utilisateur, et pour les réponses écrites avant que l'on garde
   /// l'information. Sans elle, changer d'assistant en cours de conversation
