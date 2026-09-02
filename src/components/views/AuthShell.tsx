@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { c, f } from "@/lib/theme";
+import { LogoMark } from "@/components/ui/Logo";
 
 /** Cadre commun aux écrans d'authentification secondaires. */
 export function AuthShell({
@@ -27,23 +28,7 @@ export function AuthShell({
       }}
     >
       <Link href="/" style={{ display: "flex", alignItems: "center", gap: 10 }}>
-        <div
-          style={{
-            width: 34,
-            height: 34,
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            background: c.accent,
-            border: `2px solid ${c.ink}`,
-            borderRadius: 9,
-            fontFamily: f.serif,
-            fontSize: 20,
-            color: c.card,
-          }}
-        >
-          P
-        </div>
+        <LogoMark size={34} />
         <span style={{ fontFamily: f.serif, fontSize: 22 }}>PinAI</span>
       </Link>
 

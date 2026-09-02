@@ -7,6 +7,7 @@ import { signIn } from "next-auth/react";
 import { HButton, HLink } from "@/components/ui/interactive";
 import { ChatIllustration } from "@/components/ui/illustrations";
 import { c, f, line } from "@/lib/theme";
+import { LogoMark } from "@/components/ui/Logo";
 
 const fieldStyle = {
   padding: "12px 13px",
@@ -98,24 +99,7 @@ export function ConnexionView({
         }}
       >
         <Link href="/" style={{ display: "flex", alignItems: "center", gap: 10 }}>
-          <div
-            style={{
-              width: 34,
-              height: 34,
-              flex: "none",
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-              background: c.accent,
-              border: `2px solid ${c.ink}`,
-              borderRadius: 9,
-              fontFamily: f.serif,
-              fontSize: 20,
-              color: c.card,
-            }}
-          >
-            P
-          </div>
+          <LogoMark size={34} />
           <span style={{ fontFamily: f.serif, fontSize: 22 }}>PinAI</span>
         </Link>
 
@@ -148,7 +132,7 @@ export function ConnexionView({
             </h1>
             <p style={{ margin: 0, fontSize: 15.5, color: c.muted }}>
               {signup
-                ? "Gratuit pour commencer, sans carte bancaire."
+                ? "Une adresse et un mot de passe. Le forfait se choisit ensuite."
                 : "Connectez-vous pour retrouver vos conversations."}
             </p>
           </div>
