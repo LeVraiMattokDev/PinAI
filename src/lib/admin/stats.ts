@@ -60,7 +60,7 @@ export type SiteStats = {
   };
   memoire: { fiches: number; parCompte: number };
   tokens: {
-    /** Depuis le 1er du mois : c'est la période du quota. */
+    /** Depuis le 1er du mois calendaire : l'activité du service, pas un quota. */
     mois: number;
     trente: number;
     /** Part dépensée à répondre, par opposition aux tâches internes. */

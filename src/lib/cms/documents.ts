@@ -1,9 +1,6 @@
 import type { DocSpec } from "@/lib/cms/types";
 import { DOCS as LEGAL_DEFAULTS } from "@/lib/legal";
-import {
-  IDENTITY_PROMPT,
-  MEMORY_INSTRUCTIONS,
-} from "@/lib/prompt";
+import { IDENTITY_PROMPT, MEMORY_INSTRUCTIONS } from "@/lib/prompt";
 
 /**
  * Les documents éditables du site. Les valeurs par défaut reprennent le texte
@@ -37,41 +34,45 @@ const landing: DocSpec = {
     },
     { kind: "text", key: "featuresLink", label: "Lien sous les arguments" },
     { kind: "text", key: "closingTitle", label: "Titre de clôture" },
-    { kind: "textarea", key: "closingBody", label: "Texte de clôture", rows: 3 },
+    {
+      kind: "textarea",
+      key: "closingBody",
+      label: "Texte de clôture",
+      rows: 3,
+    },
     { kind: "text", key: "closingCta", label: "Bouton de clôture" },
   ],
   defaults: {
-    badge: "Assistant de conversation, avec mémoire",
-    title: "L'assistant qui se souvient de vous",
+    badge: "Un assistant, suisse et utile",
+    title: "Rabbit 1, un modèle surpuissant qui se souviendra de vous",
     subtitle:
-      "PinAI retient ce que vous lui dites d'une conversation à l'autre, et s'en sert pour mieux vous répondre. Vous gardez la main : la liste de ce qu'il retient est consultable, et modifiable, à tout moment.",
-    ctaPrimary: "Commencer gratuitement",
-    ctaSecondary: "Voir une démo",
-    note: "Sans carte bancaire · Sans engagement",
-    captionLabel: "capture, une conversation avec PinAI",
-    featuresTitle: "Trois choses que PinAI fait bien",
+      "Rabbit se souvient de vos conversations et note les informations importantes dans sa mémoire. Plus besoin de tout réexpliquer.",
+    ctaPrimary: "Créer un compte",
+    ctaSecondary: "Voir à quoi ça ressemble",
+    note: "Gratuit et sans carte bancaire.",
+    captionLabel: "capture, une conversation avec Rabbit",
+    featuresTitle: "Pourquoi PinAI ?",
     features: [
       {
         n: "01",
-        title: "Une mémoire qui tient",
-        body: "PinAI retient vos préférences, votre métier, vos contraintes. Vous ne réexpliquez pas votre contexte à chaque nouvelle conversation.",
+        title: "Son modèle Rabbit 1",
+        body: "Que vous travailliez en Rust ou que vous écriviez pour des enfants, Rabbit 1 est fait pour vous.",
       },
       {
         n: "02",
-        title: "La réponse s'écrit devant vous",
-        body: "La réponse arrive au fil de l'écriture, mot après mot. Vous lisez avant qu'il ait fini d'écrire.",
+        title: "Données confidentielles",
+        body: "Les données qui doivent quitter nos locaux (hébergement du modèle, notamment) sont anonymisées à 100 %, et vos conversations ne servent pas à entraîner Rabbit ni ses futurs modèles.",
       },
       {
         n: "03",
-        title: "Images et code",
-        body: "Joignez une capture, il la lit et en parle. Les réponses techniques arrivent en blocs de code prêts à copier.",
+        title: "Support de la vision",
+        body: "Que ce soit une capture d'écran, un rapport comptable ou un fichier Word, Rabbit sait le lire et en parler avec vous.",
       },
     ],
-    featuresLink: "Voir le produit en détail →",
-    closingTitle: "Arrêtez de vous répéter",
-    closingBody:
-      "Posez une question, dites-lui deux mots sur vous. À la conversation suivante, il s'en souviendra.",
-    closingCta: "Essayer gratuitement",
+    featuresLink: "Le produit en détail →",
+    closingTitle: "Essayez-le, c'est gratuit !",
+    closingBody: "Posez-lui une question et admirez le résultat.",
+    closingCta: "Créer un compte",
   },
 };
 
@@ -115,51 +116,51 @@ const produit: DocSpec = {
   ],
   defaults: {
     eyebrow: "Produit",
-    title: "Une conversation qui vous connaît",
+    title: "Ce que Rabbit sait faire",
     intro:
-      "Un assistant de conversation ordinaire oublie tout entre deux sessions. PinAI retient ce qui reste vrai de vous, et vous laisse décider de ce qu'il garde. Voici ce que ça donne concrètement.",
+      "La plupart des assistants oublient tout entre deux visites. Rabbit garde ce qui compte et s'en sert tout seul. Voici ce que ça change au quotidien.",
     blocks: [
       {
         n: "01",
-        title: "Une mémoire que vous contrôlez",
-        body: "Au fil des échanges, PinAI note ce qui reste vrai : votre langue, votre métier, vos outils, la longueur de réponse que vous préférez. Il s'en sert sans jamais vous le rappeler.",
+        title: "Une mémoire que vous ouvrez quand vous voulez",
+        body: "Rabbit note ce qui ne changera pas demain : votre langue, votre métier, vos outils, tout ce que vous ne voulez plus réexpliquer. Rien ne se décide dans votre dos.",
         items: [
-          "Panneau « Mémoire » : ce qu'il retient, en toutes lettres",
+          "Le panneau « Mémoire » liste tout ce qu'il a retenu",
           "Chaque note se corrige ou se supprime",
-          "Un interrupteur pour tout couper",
+          "Un interrupteur coupe tout, enregistrement compris",
         ],
         media: "aperçu, le panneau Mémoire",
       },
       {
         n: "02",
         title: "La réponse s'écrit devant vous",
-        body: "La réponse s'écrit sous vos yeux, mot après mot. Vous voyez tout de suite si elle part dans la bonne direction, et vous pouvez couper sans attendre la fin.",
+        body: "Elle ne tombe pas d'un bloc à la fin : elle arrive mot après mot. Vous voyez tout de suite si elle part dans la bonne direction, et vous pouvez couper sans attendre.",
         items: [
-          "Réponse streamée, lisible dès le premier mot",
-          "Une réponse nette, sans coulisses à faire défiler",
-          "Le choix de l'assistant se fait message par message",
+          "Lisible dès le premier mot",
+          "Interruptible en cours d'écriture",
+          "L'assistant se choisit au premier message",
         ],
         media: "aperçu : une réponse en cours d'écriture",
       },
       {
         n: "03",
-        title: "Images et code",
-        body: "Joignez une capture d'écran, une photo, un schéma : PinAI les lit et en parle. Pour les questions techniques, il répond en blocs de code colorés.",
+        title: "Images et documents",
+        body: "Que ce soit une capture d'écran, une photo ou un fichier Word, Rabbit le lit et en parle avec vous. Sur les questions techniques, le code arrive en blocs prêts à copier.",
         items: [
-          "Jusqu'à quatre images par message",
-          "Coloration syntaxique et copie en un clic",
-          "Historique conservé, conversation par conversation",
+          "Deux images par message",
+          "PDF, Word, texte, Markdown, CSV",
+          "Coloration du code et copie en un clic",
         ],
         media: "aperçu, une image commentée dans le fil",
       },
     ],
-    stepsTitle: "Comment ça marche",
-    stepsIntro: "Trois étapes, dont une qui se joue la semaine suivante.",
+    stepsTitle: "Comment on commence",
+    stepsIntro: "Trois étapes, et la dernière se joue la semaine suivante.",
     steps: [
       {
         n: "01",
         title: "Créez un compte",
-        body: "Une adresse et un mot de passe. Pas de carte bancaire : le forfait Découverte est gratuit, et la mémoire y est déjà incluse.",
+        body: "Une adresse et un mot de passe suffisent. Le forfait se choisit ensuite, et se change quand vous voulez.",
       },
       {
         n: "02",
@@ -168,12 +169,12 @@ const produit: DocSpec = {
       },
       {
         n: "03",
-        title: "Revenez plus tard",
-        body: "C'est là que ça se joue : PinAI a retenu ce qui comptait, vous reprenez la conversation sans réexpliquer votre contexte.",
+        title: "Revenez",
+        body: "C'est là que ça se voit. Rabbit sait déjà à qui il parle, vous entrez directement dans le sujet.",
       },
     ],
-    closingTitle: "Posez-lui une question, ça prend deux minutes",
-    closingPrimary: "Ouvrir l'app",
+    closingTitle: "Le plus simple est d'essayer",
+    closingPrimary: "Créer un compte",
     closingSecondary: "Voir les tarifs",
   },
 };
@@ -207,7 +208,12 @@ const tarifs: DocSpec = {
         },
       ],
     },
-    { kind: "textarea", key: "tableNote", label: "Note sous le tableau", rows: 3 },
+    {
+      kind: "textarea",
+      key: "tableNote",
+      label: "Note sous le tableau",
+      rows: 3,
+    },
     { kind: "text", key: "faqTitle", label: "Titre de la FAQ" },
     {
       kind: "list",
@@ -223,40 +229,56 @@ const tarifs: DocSpec = {
   defaults: {
     title: "Tarifs",
     intro:
-      "Le quota s'exprime en pourcentage d'usage mensuel, visible en permanence dans l'app. La mémoire est incluse partout, y compris sur l'offre gratuite.",
-    tableTitle: "Ce que couvre le quota",
-    tableHead: ["", "Découverte", "Atelier", "Studio"],
+      "Un pourcentage d'usage s'affiche en permanence dans l'app, et repart à zéro chaque mois à la date anniversaire de votre compte. La mémoire et la lecture d'images sont comprises dans tous les forfaits : ce qui change de l'un à l'autre, c'est le volume.",
+    tableTitle: "Ce que couvre chaque forfait",
+    tableHead: ["", "Découverte", "Pro", "Max", "Ultra"],
     tableRows: [
       {
         label: "Volume d'usage mensuel",
-        values: ["Pour essayer", "Usage quotidien", "Sans limite"],
+        values: [
+          "Pour essayer",
+          "10 fois Découverte",
+          "2,5 fois Pro",
+          "3 fois Max",
+        ],
       },
-      { label: "Mémoire persistante", values: ["Oui", "Oui", "Oui"] },
-      { label: "Lecture d'images", values: ["Oui", "Oui", "Oui"] },
       {
-        label: "Historique des conversations",
-        values: ["Illimité", "Illimité", "Illimité"],
+        label: "Mémoire persistante",
+        values: ["Oui", "Oui", "Oui", "Oui"],
       },
+      { label: "Lecture d'images", values: ["Oui", "Oui", "Oui", "Oui"] },
       {
         label: "Documents joints (PDF, Word)",
-        values: ["Oui", "Oui", "Oui"],
+        values: ["Oui", "Oui", "Oui", "Oui"],
+      },
+      {
+        label: "Export de vos données",
+        values: ["Oui", "Oui", "Oui", "Oui"],
       },
     ],
     tableNote:
-      "Une réponse longue ou une image jointe pèsent plus lourd qu'une question courte. Le pourcentage se remet à zéro le 1er du mois.",
+      "Une réponse plus longue ou une pièce jointe pèse plus qu'un simple message, et consomme donc le quota plus vite.",
     faqTitle: "Questions fréquentes",
     faq: [
       {
-        q: "Que se passe-t-il quand j'atteins 100 % ?",
-        a: "L'envoi de nouveaux messages est suspendu jusqu'au renouvellement, le 1er du mois. Rien n'est facturé en plus sans que vous l'ayez demandé, et vos conversations restent accessibles.",
+        q: "Que se passe-t-il quand j'arrive à 100 % ?",
+        a: "L'envoi s'arrête jusqu'au renouvellement. Rien n'est facturé en plus sans que vous l'ayez demandé, et vos conversations restent lisibles.",
+      },
+      {
+        q: "Pourquoi un pourcentage plutôt qu'un nombre de messages ?",
+        a: "Parce qu'un message n'est pas une unité fiable : une question rapide et la réécriture complète d'un site ne peuvent pas coûter la même chose.",
       },
       {
         q: "Mes conversations servent-elles à entraîner une intelligence artificielle ?",
-        a: "Non. Elles servent uniquement à vous répondre, et disparaissent avec votre compte si vous le supprimez.",
+        a: "Non, jamais. Elles servent uniquement à vous répondre, et disparaissent avec votre compte si vous le supprimez. La confidentialité passe avant.",
       },
       {
-        q: "Que retient exactement PinAI de moi ?",
-        a: "Des notes courtes sur ce qui reste vrai : votre langue, votre métier, vos préférences de réponse. La liste est consultable dans le panneau « Mémoire », chaque note se corrige ou se supprime, et l'ensemble se coupe d'un interrupteur.",
+        q: "Que retient-il exactement de moi ?",
+        a: "Ouvrez le panneau « Mémoire » : vous y voyez tout ce qu'il a retenu, en toutes lettres. Chaque note se corrige ou se supprime, et un interrupteur coupe l'ensemble.",
+      },
+      {
+        q: "Où sont mes données ?",
+        a: "Sur les serveurs de PinStudio, en Valais. Vos messages partent en revanche chez le prestataire qui rédige les réponses, de manière totalement anonymisée.",
       },
       {
         q: "Puis-je changer de forfait en cours de mois ?",
@@ -278,15 +300,20 @@ const site: DocSpec = {
       label: "Description (référencement)",
       rows: 3,
     },
-    { kind: "textarea", key: "footerTagline", label: "Phrase du pied de page", rows: 2 },
+    {
+      kind: "textarea",
+      key: "footerTagline",
+      label: "Phrase du pied de page",
+      rows: 2,
+    },
     { kind: "text", key: "copyright", label: "Mention de copyright" },
   ],
   defaults: {
-    metaTitle: "PinAI, L'assistant qui se souvient de vous",
+    metaTitle: "PinAI",
     metaDescription:
-      "PinAI retient ce que vous lui dites d'une conversation à l'autre : vos préférences, votre métier, vos contraintes. Vous ne réexpliquez pas votre contexte à chaque fois.",
+      "Votre métier, vos outils, votre façon de travailler : expliqués une fois, retenus ensuite. PinAI est édité par PinStudio, association valaisanne.",
     footerTagline:
-      "L'assistant de conversation qui se souvient de vous. Fait en Suisse.",
+      "L'assistant de conversation qui ne repart pas de zéro. Fait en Valais, hébergé chez nous.",
     copyright: "© 2026 PinAI by PinStudio",
   },
 };
@@ -294,7 +321,8 @@ const site: DocSpec = {
 const assistants: DocSpec = {
   key: "assistants",
   title: "Page Assistants",
-  description: "Le catalogue public. Les noms et les descriptions viennent de l'onglet Assistants ; ce document en règle l'habillage.",
+  description:
+    "Le catalogue public. Les noms et les descriptions viennent de l'onglet Assistants ; ce document en règle l'habillage.",
   fields: [
     { kind: "text", key: "eyebrow", label: "Surtitre" },
     { kind: "text", key: "title", label: "Titre" },
@@ -302,14 +330,19 @@ const assistants: DocSpec = {
     { kind: "text", key: "listTitle", label: "Titre de la liste" },
     { kind: "textarea", key: "note", label: "Note sous la liste", rows: 3 },
     { kind: "text", key: "closingTitle", label: "Titre de clôture" },
-    { kind: "textarea", key: "closingBody", label: "Texte de clôture", rows: 2 },
+    {
+      kind: "textarea",
+      key: "closingBody",
+      label: "Texte de clôture",
+      rows: 2,
+    },
     { kind: "text", key: "closingCta", label: "Bouton de clôture" },
   ],
   defaults: {
     eyebrow: "Assistants",
     title: "Un assistant par usage",
     intro:
-      "Tous répondent dans la même app et partagent la même mémoire. Ce qui change, c'est la façon de répondre : la longueur, le ton, la quantité de détail. On en choisit un au début d'une conversation.",
+      "Tous répondent dans la même app et partagent la même mémoire. Ce qui change, c'est la façon de répondre : la longueur, le ton, la quantité de détail. Vous en choisissez un au début d'une conversation.",
     listTitle: "Ceux que vous pouvez choisir",
     note: "Cette liste bouge : un assistant peut être ajouté, renommé ou retiré. Une conversation garde celui avec lequel elle a commencé, même s'il disparaît de la liste entre-temps.",
     closingTitle: "Le choix se fait dans la conversation",
@@ -357,43 +390,46 @@ const contact: DocSpec = {
     { kind: "lines", key: "address", label: "Adresse, une ligne par ligne" },
   ],
   defaults: {
-    title: "Écrivez-nous",
+    title: "Nous écrire",
     intro:
-      "Deux personnes lisent cette boîte. Réponse sous un jour ouvré en moyenne, deux au plus fort de la semaine.",
+      "Une question, une panne, une idée : écrivez à contact@pinstudio.ch. PinStudio est une petite association, la réponse vient d'une personne.",
     email: "contact@pinstudio.ch",
     subjects: [
       {
-        label: "Aide à l'utilisation",
-        ph: "Décrivez ce que vous tentez de faire et ce qui bloque. La date et l'heure de la conversation concernée nous aident beaucoup.",
+        label: "Une question sur le service",
+        ph: "Dites-nous ce que vous cherchez à faire, on vous répond.",
+      },
+      {
+        label: "Quelque chose ne marche pas",
+        ph: "Décrivez ce qui bloque. La date et l'heure de la conversation concernée nous aident beaucoup.",
       },
       {
         label: "Facturation",
         ph: "Numéro de facture ou adresse e-mail du compte concerné.",
       },
       {
-        label: "Forfait Studio",
-        ph: "Combien de personnes dans l'équipe, et pour quel usage ?",
+        label: "Associations et écoles",
+        ph: "Deux mots sur votre structure et sur l'usage que vous en feriez.",
       },
-      { label: "Presse", ph: "Votre média, votre sujet et votre échéance." },
     ],
     cards: [
       {
-        title: "Un incident en cours ?",
-        body: "L'état des services est publié en temps réel, incidents passés compris.",
-        cta: "Voir la page de statut →",
+        title: "Une panne en cours ?",
+        body: "La page de statut dit ce qui fonctionne et ce qui ne fonctionne pas, incidents compris. Regardez-y avant d'écrire, ça ira plus vite.",
+        cta: "Voir le statut →",
         href: "/statut",
       },
       {
-        title: "Question fréquente",
-        body: "Quota, résiliation, confidentialité : la réponse est peut-être déjà en ligne.",
-        cta: "Lire la FAQ →",
+        title: "Associations et écoles",
+        body: "Tarif réduit sur demande. Écrivez-nous en disant deux mots de votre structure.",
+        cta: "Voir les tarifs →",
         href: "/tarifs",
       },
       {
-        title: "Équipes et écoles",
-        body: "Tarif réduit pour les associations et les établissements scolaires, sur demande.",
-        cta: "Voir le forfait Studio →",
-        href: "/tarifs",
+        title: "Vos données",
+        body: "Consultation, correction, suppression : la politique de confidentialité explique quoi demander et à qui.",
+        cta: "Lire la politique →",
+        href: "/legal",
       },
     ],
     address: [
