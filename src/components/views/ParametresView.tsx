@@ -94,7 +94,16 @@ const BLOCKS: Record<TabKey, Block[]> = {
           hint: "Sert d'identifiant de connexion, non modifiable ici",
           readOnly: true,
         },
-        { kind: "input", field: "lang", label: "Langue de l'interface" },
+        {
+          kind: "input",
+          field: "lang",
+          label: "Langue de l'interface",
+          // Le champ se saisissait et ne partait nulle part : un réglage qui
+          // ne fait rien vaut moins qu'un réglage absent. Il reste affiché,
+          // en lecture seule, parce que la question se pose.
+          hint: "PinAI n'existe qu'en français pour l'instant",
+          readOnly: true,
+        },
       ],
     },
     {
