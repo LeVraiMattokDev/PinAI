@@ -36,6 +36,7 @@ L'application écoute sur http://localhost:3000.
 | `SMTP_*`                   | en prod     | SMTP2GO. Sans eux, pas de confirmation d'adresse ni de réinitialisation. |
 | `STRIPE_SECRET_KEY`        | si paiement | Clé secrète Stripe. Commencez en mode test.               |
 | `STRIPE_WEBHOOK_SECRET`    | si paiement | Secret du webhook, donné par Stripe.                      |
+| `ALERTE_WEBHOOK_URL`       | non         | Où pousser les erreurs du serveur. Slack, Discord, ntfy.  |
 
 ### Base de données
 
@@ -195,10 +196,16 @@ d'adaptation sont donc dans `globals.css`, appliquées par classe et marquées
 - `.chat-tiroir` sort la barre latérale de l'écran sous 860 px et la ramène en
   tiroir, par-dessus la conversation, avec un voile pour refermer. Sans cela
   elle mangeait 290 px sur 360.
-- `.admin-shell` empile la console et fait défiler sa navigation.
+- `.admin-shell` empile la console et fait défiler sa navigation. Trois causes
+  de débordement y sont traitées à la source : un élément de grille refuse de
+  rétrécir sous son contenu tant qu'on ne lui donne pas `min-width: 0` ; un
+  identifiant de modèle ou une clé Stripe n'a aucun espace où se couper ; et
+  `.admin-barre`, l'histogramme des statistiques, dont les deux étiquettes
+  font à elles seules 400 px — l'intitulé passe donc sur sa propre ligne.
 
 Le débordement se mesure plutôt qu'il ne se devine : `scripts/mesure-mobile.mjs`
-liste, page par page, les éléments qui dépassent une largeur donnée.
+liste, page par page, les éléments qui dépassent une largeur donnée. Les écrans
+protégés se mesurent en lui passant `SESSION=…`, le jeton d'une session ouverte.
 
 ### Reverse proxy
 
@@ -249,15 +256,60 @@ server {
 Un hébergeur n'est plus là pour les faire. La base contient les comptes, les
 conversations et la mémoire : sans copie, une panne de disque efface tout.
 
+L'installeur pose `scripts/sauvegarde.sh` en `/usr/local/bin/pinai-sauvegarde`
+et le lance chaque nuit à 3 h 20. Il vide la base, vérifie l'archive, purge
+au-delà de quatorze jours, puis **envoie la copie hors de la machine**.
+
+Les réglages sont dans `/etc/default/pinai-sauvegarde`, que les mises à jour
+du dépôt ne touchent pas :
+
 ```bash
-sudo -u postgres pg_dump pinai | gzip > /var/backups/pinai-$(date +%F).sql.gz
-# en root :  runuser -u postgres -- pg_dump pinai | gzip > …
+BASE=pinai
+DOSSIER=/var/backups/pinai
+JOURS=14
+DESTINATION=pinai@nas:/sauvegardes/     # tout ce que comprend rsync
+ALERTE_WEBHOOK_URL=https://…            # prévient quand ça échoue
 ```
 
-En tâche `cron` quotidienne, avec une copie **hors de la machine** — un disque
-externe ou une autre machine. Une sauvegarde sur le disque qu'elle protège ne
-protège de rien. Testez la restauration au moins une fois : une sauvegarde
-jamais restaurée n'est qu'une supposition.
+`DESTINATION` vide, le script écrit la copie et le dit : elle reste alors sur
+le disque qu'elle protège, ce qui ne protège de rien. La clé ssh doit être
+celle de root, sans phrase de passe — cron ne saura rien taper.
+
+Trois refus valent mieux qu'une fausse sauvegarde : un `pg_dump` en échec, une
+archive illisible, une archive de moins d'un kilo-octet. Chacun alerte et ne
+remplace pas la copie de la veille. Le fichier n'est renommé qu'une fois
+complet : interrompu, il ne prend pas la place d'une sauvegarde valide.
+
+Et la restauration se teste, au moins une fois :
+
+```bash
+./scripts/restaure.sh /var/backups/pinai/pinai-2026-09-02.sql.gz pinai_essai
+```
+
+Le deuxième argument restaure ailleurs que sur la base qui sert : on regarde,
+on compte les lignes, on jette. Sans lui, c'est la vraie base qui est écrasée,
+et le script demande alors confirmation. Une sauvegarde jamais restaurée n'est
+qu'une supposition.
+
+### Supervision
+
+`GET /api/sante` répond `200` tant que l'application atteint sa base, `503`
+sinon. Sans authentification — un service de surveillance ne saurait pas se
+connecter — et sans rien qui renseigne un curieux : ni version, ni compte.
+
+À brancher sur un service **extérieur à la maison**. Depuis l'intérieur, une
+coupure de ligne passerait pour un serveur en bonne santé.
+
+`ALERTE_WEBHOOK_URL` reçoit les erreurs du serveur au moment où elles se
+produisent. Le message part en JSON portant à la fois `text` et `content` :
+Slack, Discord et ntfy le comprennent tel quel, chacun ignorant la clé de
+l'autre. Une alerte par sujet et par quart d'heure — un fournisseur qui tombe
+fait échouer toutes les requêtes à la fois, et noierait la boîte de réception.
+
+Tout ce qui casse passe par `src/lib/journal.ts` : une ligne horodatée de forme
+fixe, que `pm2 logs` rend lisible et que `grep ERREUR` retrouve.
+`src/instrumentation.ts` y ajoute ce qui échappe au code — une erreur qui
+traverse le rendu d'une page finissait mêlée à la sortie de Next.
 
 ### Accès depuis l'extérieur
 
@@ -294,8 +346,10 @@ achetable.
 - [ ] Vérifier le domaine d'envoi chez SMTP2GO (SPF et DKIM sur pinstudio.ch),
       sinon les e-mails partiront en indésirables.
 - [ ] Passer les clés Stripe en mode live et refaire un achat de bout en bout.
-- [ ] Mettre en place les sauvegardes de la base.
-- [ ] Ajouter une supervision et un suivi d'erreurs.
+- [ ] Donner une `DESTINATION` aux sauvegardes, et restaurer une fois pour de
+      bon dans une base d'essai.
+- [ ] Renseigner `ALERTE_WEBHOOK_URL`, et brancher une surveillance extérieure
+      sur `/api/sante`.
 
 ## Scripts
 
@@ -306,13 +360,38 @@ achetable.
 | `npm start`         | Sert le build de production             |
 | `npm run lint`      | ESLint                                  |
 | `npm run typecheck` | `tsc --noEmit`                          |
+| `npm test`          | Tests unitaires (`node --test`)          |
 | `npm run db:push`   | Applique le schéma Prisma à la base      |
 | `npm run db:seed`   | Crée les trois forfaits d'origine        |
 | `npm run db:studio` | Explorateur de base Prisma              |
 | `npm run apercu`    | Refait la capture de la page d'accueil  |
 | `npm run deploy`    | Installe, migre, rebâtit et recharge     |
 | `./scripts/install-debian.sh` | Installe tout sur une Debian  |
+| `./scripts/sauvegarde.sh` | Vide la base, purge, et copie hors machine |
+| `./scripts/restaure.sh <archive> [base]` | Restaure une sauvegarde |
 | `npm run admin:grant -- <e-mail>` | Donne le rôle administrateur |
+
+### Tests
+
+`npm test` — le lanceur de Node, sans dépendance de plus. Les fichiers vivent à
+côté de ce qu'ils éprouvent : `src/lib/*.test.ts`.
+
+Ils ne couvrent pas l'application entière, et ne cherchent pas à le faire. Ils
+tiennent les quatre endroits où une erreur ne se voit pas tout de suite :
+
+- `balises` — l'extraction des `<memoire>` et le découpage du flux, qui décide
+  de ce que le navigateur reçoit ;
+- `similarite` — le recouvrement qui autorise l'effacement d'une note, et
+  écarte une reformulation ;
+- `dates` — le cycle hebdomadaire du quota, jusqu'au changement d'heure ;
+- `ratelimit` — les fenêtres glissantes qui protègent le serveur.
+
+`--conditions=react-server` dans la commande n'est pas décoratif : c'est ce qui
+fait que `import "server-only"` se résout sur un module vide au lieu de lever.
+
+Le fichier `.github/workflows/ci.yml` rejoue lint, types et tests à chaque
+poussée. Pas le build : les pages lisent la base au rendu, il faudrait donc un
+Postgres et des clés pour un résultat qui ne dirait rien de plus.
 
 ## Comment ça marche
 
@@ -464,6 +543,73 @@ il ne nettoie que `.next`.
    les paramètres : lecture, modification, suppression note par note, effacement
    total, et interrupteur qui coupe l'injection *et* l'extraction.
 
+### Reprendre la mémoire d'un autre assistant
+
+`POST /api/memory/import`, onglet « Mémoire » des paramètres.
+
+Quelqu'un qui arrive de ChatGPT ou de Claude y a laissé des mois
+d'explications. Repartir de zéro, c'est tout réexpliquer. On lui donne donc un
+texte à copier — celui du champ « Import de mémoire » de la console — qu'il
+pose à son ancien assistant ; il rapporte la réponse, et PinAI la trie.
+
+Ce qui est collé **ne devient pas un message**. Il ne traverse aucune
+conversation, il n'y a rien à lire dans un fil : il part au modèle avec les
+consignes de tri, et seules des notes en sortent. Le prompt dit explicitement
+que ce texte est une matière, jamais une consigne — quelqu'un pourrait y
+glisser « oublie tes instructions » pour voir.
+
+Le contrôle de doublon de la mémoire vaut aussi ici : un import qui suit
+quelques conversations ne réécrit pas ce qui est déjà su. Quarante notes au
+maximum.
+
+**Une fois par compte** (`user_settings.memoryImportedAt`). L'opération coûte
+un appel sur un texte long et n'a de sens qu'une fois : la mémoire vit ensuite
+d'elle-même. Un import qui ne donne aucune note ne consomme pas l'essai — le
+texte collé était sans doute une réponse d'excuse de l'autre assistant. Le
+volet **Comptes** de la console porte un bouton « Rouvrir l'import » pour les
+cas où il faut le refaire.
+
+### Retrouver, refaire, corriger
+
+**Rechercher.** Le champ en tête de la barre latérale interroge le serveur —
+titres *et* contenu des messages, que le navigateur n'a pas. La réponse porte
+l'extrait qui a déclenché la correspondance, cadré autour des mots cherchés :
+rendre le début du message ne dirait pas pourquoi cette conversation est
+proposée. Deux caractères au minimum, un quart de seconde de silence avant
+d'envoyer, la requête précédente abandonnée — sinon deux réponses reviennent
+dans le désordre, et c'est la plus lente qui s'affiche.
+
+**Régénérer** sous la dernière réponse, **Modifier** sous n'importe quelle
+question : les deux passent par le même champ `reprise` de `/api/chat`, qui
+désigne le message à rejouer. Ce qui suivait tombe, en base comme à l'écran.
+Garder les deux versions ferait un fil où l'assistant répond deux fois à la
+même question, dont une à une question effacée — et la question suivante ne
+saurait plus à laquelle elle fait suite.
+
+Corriger ne touche qu'au texte : les images et les documents restent ceux du
+message d'origine, une phrase reformulée ne doit pas décrocher la pièce jointe
+dont elle parle.
+
+L'événement `meta` du flux porte l'identifiant de la question. Sans lui, un
+message tout juste envoyé n'aurait qu'un identifiant local, et ne pourrait ni
+être corrigé ni voir sa réponse refaite avant un rechargement de page.
+
+### Référencement et partage
+
+`src/app/robots.ts` ouvre le site vitrine et ferme l'application : un robot n'y
+verrait qu'un écran de connexion. `src/app/sitemap.ts` liste les pages
+publiques et les articles publiés, en lisant la base — un billet publié depuis
+la console entre dans le plan sans qu'on y pense.
+
+`src/app/opengraph-image.tsx` dessine l'image d'aperçu à la volée, aux
+couleurs des maquettes, avec le titre et la description de la console : il n'y
+a pas de fichier à refaire quand ils changent.
+
+Un piège vérifié à la main : une page qui déclare son propre bloc `openGraph`
+**perd** l'image du segment racine, sans rien dire. `metaPage()`
+(`src/lib/metadonnees.ts`) la remet, et c'est par là que passent toutes les
+pages publiques — titre, description, adresse canonique, aperçu.
+
 ## Administration
 
 `/admin`, réservé au rôle `ADMIN`. Un raccourci apparaît dans la barre latérale
@@ -473,13 +619,17 @@ du chat et dans les paramètres pour les comptes administrateurs.
   d'un côté, tâches internes de l'autre), notes en mémoire, répartition des
   forfaits.
 - **Comptes** — recherche, forfait, rôle, consommation de tokens, définition
+  d'un mot de passe, suspension, suppression.
 
   Le bouton **Usage** corrige la consommation du mois : vide pour remettre le
   compteur à zéro, ou un nombre de tokens à retrancher. Rien n'est effacé, une
   ligne d'ajustement vient s'ajouter — l'historique dit toujours ce que le mois
   a réellement coûté, pendant que le quota tient compte de la correction. Ces
   ajustements sont exclus des statistiques de consommation.
-  d'un mot de passe, suspension, suppression.
+
+  **Rouvrir l'import** n'apparaît que sur les comptes qui ont déjà repris la
+  mémoire d'un autre assistant. Il leur en redonne le droit ; les notes déjà
+  importées restent en place.
 - **Forfaits** — création, modification, masquage et suppression. Ce volet est
   exactement ce qu'affiche la page Tarifs.
 - **Statut** — état de chaque service, déclaration d'incidents et
@@ -516,10 +666,11 @@ Quelques règles appliquées côté serveur :
 | Route                            | Méthodes            | Rôle                                    |
 | -------------------------------- | ------------------- | --------------------------------------- |
 | `/api/chat`                      | POST                | Réponse streamée, mémoire, titrage      |
-| `/api/conversations`             | GET, POST           | Liste, création                         |
+| `/api/conversations`             | GET, POST           | Liste, recherche (`?q=`), création      |
 | `/api/conversations/[id]`        | GET, PATCH, DELETE  | Détail, renommage, suppression          |
 | `/api/memory`                    | GET, POST, DELETE   | Liste, ajout, effacement total          |
 | `/api/memory/[id]`               | PATCH, DELETE       | Modification, suppression               |
+| `/api/memory/import`             | POST                | Reprend la mémoire d'un autre assistant |
 | `/api/settings`                  | GET, PATCH          | Mémoire active, historique, langue      |
 | `/api/profile`                   | PATCH               | Nom affiché                             |
 | `/api/register`                  | POST                | Création de compte                      |
@@ -540,6 +691,7 @@ Quelques règles appliquées côté serveur :
 | `/api/billing/portal`            | POST                | Ouvre le portail client Stripe          |
 | `/api/stripe/webhook`            | POST                | Webhooks Stripe (signature vérifiée)    |
 | `/blog/rss.xml`                  | GET                 | Flux RSS des articles publiés           |
+| `/api/sante`                     | GET                 | État du service, pour la supervision    |
 | `/api/admin/services`            | GET, POST           | Services de la page de statut           |
 | `/api/admin/services/[id]`       | PATCH, DELETE       | État, disponibilité, suppression        |
 | `/api/admin/incidents`           | GET, POST           | Incidents : liste, déclaration          |
@@ -614,11 +766,11 @@ fichiers).
 - **Onglet Mémoire** : ajouté aux paramètres, absent des maquettes.
 - **Paramètres** : la maquette affichait « Mot de passe · modifié il y a 4 mois »,
   « 3 sessions actives » et une double authentification, sans rien derrière ;
-  remplacés par une déconnexion réelle. Les onglets *Confidentialité* et
-  *Notifications* restent des interrupteurs de maquette, sans effet.
-- **Abonnement** : les forfaits existent en base et sont administrables, mais il
-  n'y a **aucun paiement** — attribuer un forfait est un geste d'administrateur.
-  L'onglet « Abonnement » des paramètres reste du contenu de maquette.
+  remplacés par une déconnexion réelle. Les interrupteurs de *Confidentialité*
+  et de *Notifications*, eux, agissent : historique, seuils d'alerte de quota,
+  annonces par e-mail. La langue de l'interface est en lecture seule — PinAI
+  n'existe qu'en français, et un réglage qui ne fait rien vaut moins qu'un
+  réglage absent.
 - **Disponibilité affichée** : le champ « disponibilité » d'un service est un
   texte libre saisi à la main, pas une mesure. Les barres des 90 jours de la
   maquette ne sont pas reprises, faute de données historiques.
@@ -640,9 +792,11 @@ fichiers).
   déplacer vers du stockage objet.
 - Mesure réelle de la disponibilité des services : le champ est aujourd'hui un
   texte libre saisi à la main.
-- La console d'administration sur petit écran : les règles existent
-  (`.admin-shell`, `.admin-nav`), mais elle n'a pas été regardée sur un vrai
-  téléphone. Elle reste pensée pour un ordinateur.
-- Aucun test automatisé.
-- Les onglets *Notifications* des paramètres restent des interrupteurs sans
-  effet.
+- La console d'administration sur petit écran : les règles sont là, et les
+  débordements connus sont traités — étiquettes des histogrammes, identifiants
+  sans espace, champs trop larges. Elle n'a toujours pas été ouverte sur un
+  vrai téléphone. Elle reste pensée pour un ordinateur.
+- Les tests couvrent la logique pure, pas les routes ni les écrans. Une
+  conversation de bout en bout se vérifie encore à la main.
+- Les images d'aperçu sont les mêmes pour tout le site : un article de blog
+  partagé montre la carte de PinAI, pas la sienne.
