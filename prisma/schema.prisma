@@ -306,6 +306,9 @@ model Persona {
   name    String
   /// Une ligne d'explication, affichée en infobulle dans le sélecteur.
   tagline String?
+  /// Présentation plus longue, pour la page publique « Assistants ». Vide,
+  /// c'est la ligne d'explication qui y sert.
+  description String?
 
   /// Fournisseur imposé chez OpenRouter (« Groq », « Together »…). Vide,
   /// OpenRouter choisit et bascule tout seul si l'un tombe.

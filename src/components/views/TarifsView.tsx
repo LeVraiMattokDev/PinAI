@@ -79,8 +79,31 @@ export function TarifsView({
   }
   const hasYearly = plans.some((p) => p.priceYearly !== null);
 
-  const rows = content.tableRows.map((r) => [r.label, ...r.values]);
-  const cells = [content.tableHead, ...rows].flatMap((row, ri) =>
+  /*
+   * Le tableau comparatif est une grille : si une ligne n'a pas exactement le
+   * nombre de colonnes annoncé, tout ce qui suit se décale et déborde sur la
+   * ligne d'après. C'est ce qui arrive dès qu'on ajoute un forfait, parce que
+   * l'en-tête et les lignes se saisissent séparément dans la console.
+   *
+   * On ne fait donc plus confiance à la saisie : la largeur se déduit du
+   * contenu, chaque ligne est ramenée à cette largeur, et la première cellule
+   * de l'en-tête, celle qui coiffe la colonne des intitulés, est remise si
+   * elle manque, plutot que de servir de nom de forfait.
+   */
+  const nbValeurs = Math.max(
+    1,
+    ...content.tableRows.map((r) => r.values.length),
+  );
+  const tete =
+    content.tableHead.length === nbValeurs
+      ? ["", ...content.tableHead]
+      : content.tableHead;
+  const colonnes = Math.max(nbValeurs + 1, tete.length);
+  const aLaLargeur = (cellules: string[]) =>
+    Array.from({ length: colonnes }, (_, i) => cellules[i] ?? "");
+
+  const rows = content.tableRows.map((r) => aLaLargeur([r.label, ...r.values]));
+  const cells = [aLaLargeur(tete), ...rows].flatMap((row, ri) =>
     row.map((v, ci) => ({
       key: `${ri}-${ci}`,
       v: v || " ",
@@ -89,7 +112,7 @@ export function TarifsView({
       weight: ri === 0 || ci === 0 ? 600 : 400,
       color: v === "–" ? "#A0917F" : c.ink,
       bg: ri === 0 ? c.blush : "transparent",
-    }))
+    })),
   );
 
   return (
@@ -278,7 +301,9 @@ export function TarifsView({
                       {showYearly ? p.priceYearly : p.priceMonthly}
                     </span>
                     <span style={{ fontSize: 14, color: c.muted }}>
-                      {showYearly ? p.perLabelYearly ?? p.perLabel : p.perLabel}
+                      {showYearly
+                        ? (p.perLabelYearly ?? p.perLabel)
+                        : p.perLabel}
                     </span>
                   </div>
                   {p.tagline ? (
@@ -407,33 +432,41 @@ export function TarifsView({
           >
             {content.tableTitle}
           </h2>
-          <div
-            style={{
-              display: "grid",
-              gridTemplateColumns: `repeat(${Math.max(content.tableHead.length, 1)},1fr)`,
-              gap: 0,
-              border: `2px solid ${c.ink}`,
-              borderRadius: 14,
-              overflow: "hidden",
-              background: c.card,
-            }}
-          >
-            {cells.map((cell) => (
-              <div
-                key={cell.key}
-                style={{
-                  padding: "14px 16px",
-                  fontSize: 14.5,
-                  borderTop: cell.top,
-                  borderLeft: cell.left,
-                  fontWeight: cell.weight,
-                  color: cell.color,
-                  background: cell.bg,
-                }}
-              >
-                {cell.v}
-              </div>
-            ))}
+          {/*
+            Au-delà de trois forfaits, la grille ne tient plus dans la page :
+            elle défile dans son propre cadre plutôt que d'écraser les colonnes
+            ou de pousser le corps du document vers la droite.
+          */}
+          <div style={{ width: "100%", overflowX: "auto" }}>
+            <div
+              style={{
+                display: "grid",
+                gridTemplateColumns: `repeat(${colonnes},minmax(150px,1fr))`,
+                minWidth: colonnes > 4 ? colonnes * 150 : undefined,
+                gap: 0,
+                border: `2px solid ${c.ink}`,
+                borderRadius: 14,
+                overflow: "hidden",
+                background: c.card,
+              }}
+            >
+              {cells.map((cell) => (
+                <div
+                  key={cell.key}
+                  style={{
+                    padding: "14px 16px",
+                    fontSize: 14.5,
+                    borderTop: cell.top,
+                    borderLeft: cell.left,
+                    fontWeight: cell.weight,
+                    color: cell.color,
+                    background: cell.bg,
+                  }}
+                >
+                  {cell.v}
+                </div>
+              ))}
+            </div>
           </div>
           <p
             style={{

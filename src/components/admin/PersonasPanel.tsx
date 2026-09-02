@@ -12,6 +12,7 @@ export type AdminPersona = {
   slug: string;
   name: string;
   tagline: string | null;
+  description: string | null;
   model: string;
   provider: string | null;
   temperature: number | null;
@@ -48,6 +49,7 @@ const blank: Draft = {
   slug: "",
   name: "",
   tagline: "",
+  description: "",
   model: "",
   provider: null,
   temperature: null,
@@ -159,7 +161,7 @@ function PersonaForm({
       </div>
 
       <Field
-        title="Description"
+        title="Ligne courte"
         hint="Affichée en infobulle sur le sélecteur du chat."
       >
         <input
@@ -167,6 +169,19 @@ function PersonaForm({
           onChange={(e) => set("tagline", e.target.value)}
           placeholder="Rapide et direct, pour les questions courantes"
           style={field}
+        />
+      </Field>
+
+      <Field
+        title="Présentation"
+        hint="Affichée sur la page publique Assistants. Vide, la ligne courte y sert."
+      >
+        <textarea
+          value={draft.description ?? ""}
+          onChange={(e) => set("description", e.target.value)}
+          rows={3}
+          placeholder="Ce qu'il fait bien, et quand le préférer aux autres."
+          style={{ ...field, lineHeight: 1.6, resize: "vertical" }}
         />
       </Field>
 
@@ -389,6 +404,7 @@ export function PersonasPanel({
         body: JSON.stringify({
           ...draft,
           tagline: draft.tagline?.trim() || null,
+          description: draft.description?.trim() || null,
           systemPrompt: draft.systemPrompt?.trim() || null,
           memoryInstructions: draft.memoryInstructions?.trim() || null,
         }),

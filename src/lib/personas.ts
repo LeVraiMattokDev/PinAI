@@ -28,6 +28,8 @@ export type PublicPersona = {
   id: string;
   name: string;
   tagline: string | null;
+  /** Présentation longue pour la page « Assistants ». */
+  description: string | null;
 };
 
 function allowed(
@@ -49,6 +51,7 @@ export async function availablePersonas(
       id: p.id,
       name: p.name,
       tagline: p.tagline,
+      description: p.description,
     }));
 }
 

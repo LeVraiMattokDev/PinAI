@@ -13,6 +13,7 @@ export const personaSchema = z.object({
     .regex(/^[a-z0-9-]+$/, "Le slug n'accepte que minuscules, chiffres et tirets."),
   name: z.string().trim().min(1).max(60),
   tagline: z.string().trim().max(160).nullable().optional(),
+  description: z.string().trim().max(600).nullable().optional(),
   model: z.string().trim().min(3).max(120),
   provider: z.string().trim().max(40).nullable().optional(),
   temperature: z.number().min(0).max(2).nullable().optional(),

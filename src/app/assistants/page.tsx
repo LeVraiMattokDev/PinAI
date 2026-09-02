@@ -147,7 +147,9 @@ export default async function AssistantsPage() {
                     textWrap: "pretty",
                   }}
                 >
-                  {a.tagline ?? "Assistant de conversation."}
+                  {a.description?.trim() ||
+                    a.tagline?.trim() ||
+                    "Assistant de conversation."}
                 </p>
               </div>
             ))}
