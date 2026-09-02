@@ -10,12 +10,6 @@ import "dotenv/config";
 import { Pool } from "pg";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "../src/generated/prisma/client";
-import {
-  ARTICLE_BODY,
-  ARTICLE_LEAD,
-  ARTICLE_TOC,
-  POSTS,
-} from "../src/lib/content";
 import { IDENTITY_PROMPT } from "../src/lib/prompt";
 
 const pool = new Pool({ connectionString: process.env.DATABASE_URL });
@@ -34,7 +28,7 @@ const PLANS = [
     features: [
       "De quoi essayer sans se presser",
       "Mémoire persistante incluse",
-      "Historique sur 7 jours",
+      "Historique conservé",
     ],
     badge: null,
     highlighted: false,
@@ -51,7 +45,7 @@ const PLANS = [
     tokenQuota: 8_000_000,
     features: [
       "Usage quotidien confortable",
-      "Réflexion approfondie incluse",
+      "Lecture de documents et d'images",
       "Lecture d'images",
       "Historique illimité",
     ],
@@ -70,8 +64,6 @@ const PLANS = [
     tokenQuota: 0,
     features: [
       "Usage sans limite",
-      "Espaces partagés",
-      "Accès API",
       "Support sous 24 h",
     ],
     badge: null,
@@ -118,24 +110,9 @@ développement, dis-le en une phrase et propose de développer.`,
 
 const SERVICES = [
   { slug: "application-web", name: "Application web", position: 0 },
-  { slug: "api", name: "API", position: 1 },
-  { slug: "generation", name: "Génération des réponses", position: 2 },
-  { slug: "reflexion-approfondie", name: "Réflexion approfondie", position: 3 },
-  { slug: "memoire", name: "Mémoire", position: 4 },
+  { slug: "generation", name: "Génération des réponses", position: 1 },
+  { slug: "memoire", name: "Mémoire", position: 2 },
 ];
-
-const MONTHS: Record<string, number> = {
-  janvier: 0, février: 1, mars: 2, avril: 3, mai: 4, juin: 5,
-  juillet: 6, août: 7, septembre: 8, octobre: 9, novembre: 10, décembre: 11,
-};
-
-/** « 28 août 2026 » → Date. */
-function parseFrenchDate(text: string) {
-  const [day, month, year] = text.trim().split(/\s+/);
-  const m = MONTHS[month?.toLowerCase() ?? ""];
-  if (m === undefined) return new Date();
-  return new Date(Date.UTC(Number(year), m, Number(day), 9));
-}
 
 async function main() {
   for (const persona of PERSONAS) {
@@ -148,32 +125,6 @@ async function main() {
     }
     await prisma.persona.create({ data: persona });
     console.log(`+ assistant ${persona.slug} créé`);
-  }
-
-  for (const post of POSTS) {
-    const existing = await prisma.blogPost.findUnique({
-      where: { slug: post.slug },
-    });
-    if (existing) {
-      console.log(`= article ${post.slug} existe déjà`);
-      continue;
-    }
-    await prisma.blogPost.create({
-      data: {
-        slug: post.slug,
-        tag: post.tag,
-        title: post.title,
-        excerpt: post.excerpt,
-        author: post.author,
-        lead: ARTICLE_LEAD,
-        body: ARTICLE_BODY.map(([kind, text]) => ({ kind, text })),
-        toc: ARTICLE_TOC,
-        readingTime: post.readingTime,
-        featured: post.featured ?? false,
-        publishedAt: parseFrenchDate(post.date),
-      },
-    });
-    console.log(`+ article ${post.slug} créé`);
   }
 
   for (const service of SERVICES) {

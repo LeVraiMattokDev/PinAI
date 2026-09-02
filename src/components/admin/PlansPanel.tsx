@@ -267,7 +267,7 @@ function PlanForm({
           onChange={(lignes) => set("features", lignes)}
           rows={5}
           placeholder={
-            "Usage quotidien confortable\nRéflexion approfondie incluse"
+            "Usage quotidien confortable\nMémoire persistante incluse"
           }
           style={{ ...field, lineHeight: 1.6, resize: "vertical" }}
         />

@@ -132,7 +132,6 @@ const BLOCKS: Record<TabKey, Block[]> = {
           kind: "toggle",
           toggle: "incidents",
           label: "Incidents et maintenances",
-          hint: "Recommandé si vous utilisez l'API",
         },
       ],
     },

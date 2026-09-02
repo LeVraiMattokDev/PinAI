@@ -58,7 +58,7 @@ const landing: DocSpec = {
       },
       {
         n: "02",
-        title: "Deux vitesses",
+        title: "La réponse s'écrit devant vous",
         body: "La réponse arrive au fil de l'écriture, mot après mot. Vous lisez avant qu'il ait fini d'écrire.",
       },
       {
@@ -132,11 +132,11 @@ const produit: DocSpec = {
       },
       {
         n: "02",
-        title: "Deux vitesses de réponse",
+        title: "La réponse s'écrit devant vous",
         body: "La réponse s'écrit sous vos yeux, mot après mot. Vous voyez tout de suite si elle part dans la bonne direction, et vous pouvez couper sans attendre la fin.",
         items: [
           "Réponse streamée, lisible dès le premier mot",
-          "Vous lisez la réponse, pas le brouillon qui l'a précédée",
+          "Une réponse nette, sans coulisses à faire défiler",
           "Le choix de l'assistant se fait message par message",
         ],
         media: "aperçu : une réponse en cours d'écriture",
@@ -235,9 +235,12 @@ const tarifs: DocSpec = {
       { label: "Lecture d'images", values: ["Oui", "Oui", "Oui"] },
       {
         label: "Historique des conversations",
-        values: ["7 jours", "Illimité", "Illimité"],
+        values: ["Illimité", "Illimité", "Illimité"],
       },
-      { label: "Accès API", values: ["–", "–", "Oui"] },
+      {
+        label: "Documents joints (PDF, Word)",
+        values: ["Oui", "Oui", "Oui"],
+      },
     ],
     tableNote:
       "Une réponse longue ou une image jointe pèsent plus lourd qu'une question courte. Le pourcentage se remet à zéro le 1er du mois.",
@@ -248,7 +251,7 @@ const tarifs: DocSpec = {
         a: "L'envoi de nouveaux messages est suspendu jusqu'au renouvellement, le 1er du mois. Rien n'est facturé en plus sans que vous l'ayez demandé, et vos conversations restent accessibles.",
       },
       {
-        q: "Mes conversations servent-elles à entraîner un modèle ?",
+        q: "Mes conversations servent-elles à entraîner une intelligence artificielle ?",
         a: "Non. Elles servent uniquement à vous répondre, et disparaissent avec votre compte si vous le supprimez.",
       },
       {

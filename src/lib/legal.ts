@@ -44,14 +44,14 @@ export const DOCS: Record<string, LegalDoc> = {
         list: [
           "Compte : adresse e-mail, nom affiché, mot de passe sous forme d'empreinte (jamais en clair).",
           "Contenu : vos messages, les images que vous y joignez, les réponses de l'assistant, et les notes de mémoire qu'il en tire.",
-          "Usage : volume de jetons consommé par appel, horodatage, et journaux d'erreur du serveur.",
+          "Usage : volume consommé par message, horodatage, et journaux d'erreur du serveur.",
           "Paiement : si vous souscrivez un abonnement, un identifiant client Stripe. Aucune donnée de carte bancaire ne transite par nos serveurs ni n'est stockée chez nous.",
         ],
       },
       {
         h: "La mémoire de l'assistant",
         paras: [
-          "PinAI enregistre, au fil des échanges, de courtes notes sur ce qui reste vrai de vous : préférences de forme, contexte professionnel, contraintes explicites. Ces notes sont rattachées à votre compte et injectées dans chaque requête au modèle.",
+          "PinAI enregistre, au fil des échanges, de courtes notes sur ce qui reste vrai de vous : préférences de forme, contexte professionnel, contraintes explicites. Ces notes sont rattachées à votre compte et jointes à chaque question que vous posez.",
           "Vous pouvez les consulter en toutes lettres, les corriger, les supprimer une par une ou toutes à la fois, et couper entièrement la mémoire, depuis le panneau « Mémoire » de l'application et l'onglet du même nom dans vos paramètres.",
         ],
         list: null,
@@ -59,7 +59,7 @@ export const DOCS: Record<string, LegalDoc> = {
       {
         h: "Ce que nous n'en faisons pas",
         paras: [
-          "Vos conversations ne servent pas à entraîner de modèle, ni le nôtre ni celui d'un tiers. Nous ne vendons ni ne louons aucune donnée personnelle, et nous n'affichons pas de publicité.",
+          "Vos conversations ne servent pas à entraîner d'intelligence artificielle, ni la nôtre ni celle d'un tiers. Nous ne vendons ni ne louons aucune donnée personnelle, et nous n'affichons pas de publicité.",
         ],
         list: null,
       },
@@ -67,7 +67,7 @@ export const DOCS: Record<string, LegalDoc> = {
         h: "Durée de conservation",
         paras: [
           "Une conversation supprimée l'est immédiatement et définitivement, ses messages avec. Il en va de même des notes de mémoire. La suppression de votre compte, possible depuis vos paramètres, efface l'ensemble des contenus associés, hors obligations comptables légales portant sur les factures.",
-          "Les relevés de consommation de jetons sont conservés pour la facturation et le suivi des quotas.",
+          "Les relevés de consommation sont conservés pour la facturation et le suivi des quotas.",
         ],
         list: null,
       },
@@ -75,7 +75,7 @@ export const DOCS: Record<string, LegalDoc> = {
         h: "Sous-traitants",
         paras: [
           "Le service repose sur un petit nombre de prestataires. La liste détaillée figure dans le document « Sous-traitants ».",
-          `Point important : vos messages sont transmis à OpenRouter, qui les achemine vers le fournisseur du modèle utilisé. Le traitement peut donc avoir lieu hors de Suisse et hors de l'Union européenne.`,
+          `Point important : la rédaction des réponses est confiée à un prestataire externe, à qui vos messages sont transmis. Le traitement peut donc avoir lieu hors de Suisse et hors de l'Union européenne.`,
         ],
         list: null,
       },
@@ -197,7 +197,7 @@ export const DOCS: Record<string, LegalDoc> = {
       {
         h: "Infrastructure",
         paras: [
-          "L'infrastructure est tenue par l'association elle-même. Seul le traitement des messages par le modèle de langage passe par un tiers.",
+          "L'infrastructure est tenue par l'association elle-même. Seule la rédaction des réponses passe par un prestataire externe.",
         ],
         list: [
           "Hébergement applicatif : aucun prestataire. L'application tourne sur les serveurs de l'association, dans ses locaux à Granges (Suisse).",
@@ -207,7 +207,7 @@ export const DOCS: Record<string, LegalDoc> = {
       {
         h: "Traitement des messages",
         paras: [
-          "Vos messages et les images que vous joignez sont transmis à OpenRouter, qui les achemine vers le fournisseur du modèle de langage retenu. Ce traitement peut avoir lieu hors de Suisse.",
+          "Vos messages et les images que vous joignez sont transmis au prestataire qui rédige les réponses. Ce traitement peut avoir lieu hors de Suisse.",
           "Nous ne transmettons ni votre nom ni votre adresse e-mail avec vos messages : seuls le contenu de la conversation et les notes de mémoire nécessaires à la réponse sont envoyés.",
         ],
         list: null,
