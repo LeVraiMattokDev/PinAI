@@ -199,6 +199,12 @@ select:focus {
     display: none !important;
   }
 
+  /* Un bloc qui remonte sur la bordure de sa section n'a plus de voisin à
+     gauche une fois la grille repliée : il chevaucherait la section d'avant. */
+  .r-remonte {
+    margin-top: 0 !important;
+  }
+
   /* Un sommaire collé tient parce qu'il occupe sa propre colonne. La grille
      repliée, il se retrouve au-dessus du texte et y reste épinglé pendant que
      le contenu défile dessous : on le décolle. */

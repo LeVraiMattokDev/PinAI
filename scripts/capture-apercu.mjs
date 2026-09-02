@@ -13,8 +13,8 @@
  * CHROME_PATH a le dernier mot.
  */
 
-import { spawn } from "node:child_process";
-import { existsSync, mkdirSync, rmSync } from "node:fs";
+import { spawn, spawnSync } from "node:child_process";
+import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -76,31 +76,103 @@ try {
   rmSync(SORTIE, { force: true });
 
   const profil = join(RACINE, ".next", "cache", "chrome-apercu");
-  await new Promise((resolve, reject) => {
-    const p = spawn(
-      chrome,
-      [
-        "--headless=new",
-        "--disable-gpu",
-        "--no-first-run",
-        "--hide-scrollbars",
-        "--virtual-time-budget=10000",
-        "--force-device-scale-factor=2",
-        `--window-size=${LARGEUR},${HAUTEUR}`,
-        `--user-data-dir=${profil}`,
-        `--screenshot=${SORTIE}`,
-        URL_PAGE,
-      ],
-      { stdio: "ignore" }
-    );
-    p.on("error", reject);
-    p.on("exit", (code) =>
-      code === 0 ? resolve() : reject(new Error(`Chrome a rendu ${code}`))
-    );
-  });
+  const portCdp = Number(process.env.PORT_CDP ?? 9455);
+
+  // Chrome ne sait plus prendre de capture en ligne de commande : depuis la
+  // version 151, `--screenshot` est ignore par le headless moderne et sort
+  // avec le code 0 sans rien ecrire. On pilote donc le navigateur par son
+  // protocole de debogage, qui rend l'image dans la reponse.
+  const nav = spawn(
+    chrome,
+    [
+      "--headless=new",
+      "--disable-gpu",
+      "--no-first-run",
+      "--hide-scrollbars",
+      `--remote-debugging-port=${portCdp}`,
+      `--user-data-dir=${profil}`,
+      "about:blank",
+    ],
+    { stdio: "ignore" }
+  );
+
+  try {
+    await attendre(`http://127.0.0.1:${portCdp}/json/version`);
+
+    const onglet = await (
+      await fetch(
+        `http://127.0.0.1:${portCdp}/json/new?` +
+          encodeURIComponent("about:blank"),
+        { method: "PUT" }
+      )
+    ).json();
+
+    const ws = new WebSocket(onglet.webSocketDebuggerUrl);
+    let compteur = 0;
+    const attentes = new Map();
+    ws.addEventListener("message", (e) => {
+      const m = JSON.parse(e.data);
+      if (m.id && attentes.has(m.id)) {
+        attentes.get(m.id)(m);
+        attentes.delete(m.id);
+      }
+    });
+    await new Promise((r) => ws.addEventListener("open", r));
+    const envoyer = (methode, params = {}) =>
+      new Promise((r) => {
+        const id = ++compteur;
+        attentes.set(id, r);
+        ws.send(JSON.stringify({ id, method: methode, params }));
+      });
+
+    // Deux fois la taille d'affichage : la capture reste nette sur Retina.
+    await envoyer("Emulation.setDeviceMetricsOverride", {
+      width: LARGEUR,
+      height: HAUTEUR,
+      deviceScaleFactor: 2,
+      mobile: false,
+    });
+    await envoyer("Page.navigate", { url: URL_PAGE });
+    await new Promise((r) => setTimeout(r, 9000));
+
+    const ou = await envoyer("Runtime.evaluate", {
+      expression: "location.pathname",
+      returnByValue: true,
+    });
+    if (ou.result?.result?.value !== "/apercu") {
+      throw new Error(`La page ouverte n'est pas /apercu mais ${ou.result?.result?.value}.`);
+    }
+
+    const img = await envoyer("Page.captureScreenshot", { format: "png" });
+    writeFileSync(SORTIE, Buffer.from(img.result.data, "base64"));
+    ws.close();
+  } finally {
+    nav.kill();
+  }
 
   if (!existsSync(SORTIE)) throw new Error("Chrome n'a produit aucun fichier.");
   console.log(`Capture écrite dans public/apercu-chat.png (${LARGEUR * 2}×${HAUTEUR * 2})`);
 } finally {
-  serveur.kill();
+  arreter(serveur);
+}
+
+/**
+ * Arrete le serveur, y compris ses enfants.
+ *
+ * Sur Windows, `next start` est lance a travers un shell : `kill()` ne tue que
+ * ce shell, et le serveur survit. Il repond alors aux executions suivantes
+ * avec l'ancien build, sans que rien ne le signale, et la capture parait
+ * refaite alors qu'elle montre la version d'avant.
+ */
+function arreter(proc) {
+  if (proc.pid === undefined) return;
+  if (process.platform === "win32") {
+    // `spawnSync` et non `spawn` : le script se termine dans la foulee, et un
+    // taskkill lance en arriere-plan n'aurait pas le temps d'agir.
+    spawnSync("taskkill", ["/pid", String(proc.pid), "/T", "/F"], {
+      stdio: "ignore",
+    });
+    return;
+  }
+  proc.kill();
 }

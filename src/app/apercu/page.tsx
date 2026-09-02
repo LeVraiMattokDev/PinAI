@@ -33,7 +33,7 @@ Les imprimantes thermiques directes ne font pas de couleur : il vous faut du tra
 export default function ApercuPage() {
   return (
     <ChatView
-      user={{ name: "Léa Ruffieux", email: "lea@exemple.ch" }}
+      user={{ name: "Camille Roduit", email: "camille@exemple.ch" }}
       conversations={[
         { id: "1", title: "Palette pour la boutique", date: "Aujourd'hui · 14:32" },
         { id: "2", title: "Relire mon offre de mandat", date: "Hier" },
@@ -96,11 +96,11 @@ export default function ApercuPage() {
       ]}
       memoryEnabled
       quota={{
-        percent: 34,
+        percent: 41,
         unlimited: false,
         exceeded: false,
-        planName: "Atelier",
-        renewal: "1er avril",
+        planName: "Lite",
+        renewal: "9 septembre",
       }}
       quotaAlerts={{ at80: false, at95: false }}
       isAdmin={false}

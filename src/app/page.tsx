@@ -3,7 +3,7 @@ import { SiteShell } from "@/components/site/SiteShell";
 import { HLink } from "@/components/ui/interactive";
 import Image from "next/image";
 import { getDoc } from "@/lib/cms/content";
-import { c, f } from "@/lib/theme";
+import { c, f, line } from "@/lib/theme";
 
 export const dynamic = "force-dynamic";
 
@@ -18,6 +18,8 @@ type Landing = {
   featuresTitle: string;
   features: { n: string; title: string; body: string }[];
   featuresLink: string;
+  memoryNotes: string[];
+  memoryFoot: string;
   closingTitle: string;
   closingBody: string;
   closingCta: string;
@@ -145,6 +147,13 @@ export default async function LandingPage() {
         </div>
       </section>
 
+      {/*
+        Le cœur de l'argument n'est pas une grille de trois cartes : c'est ce
+        que PinAI retient, lisible ligne à ligne. On montre donc le panneau
+        lui-même, à côté des arguments plutôt qu'au-dessus, dans deux colonnes
+        de largeurs différentes. Il remonte sur la bordure de section : c'est
+        ce qui casse l'alignement sage du reste de la page.
+      */}
       <section
         style={{
           borderTop: `2px solid ${c.ink}`,
@@ -157,97 +166,203 @@ export default async function LandingPage() {
             maxWidth: 1120,
             margin: "0 auto",
             padding: "72px 40px",
-            display: "flex",
-            flexDirection: "column",
-            gap: 40,
+            display: "grid",
+            gridTemplateColumns: "1fr 0.82fr",
+            gap: 52,
+            alignItems: "start",
           }}
         >
-          <h2
-            style={{
-              margin: 0,
-              fontFamily: f.serif,
-              fontWeight: 500,
-              fontSize: 40,
-              letterSpacing: "-0.015em",
-              maxWidth: "20ch",
-            }}
-          >
-            {d.featuresTitle}
-          </h2>
+          <div style={{ display: "flex", flexDirection: "column", gap: 30 }}>
+            <h2
+              style={{
+                margin: 0,
+                fontFamily: f.serif,
+                fontWeight: 500,
+                fontSize: 40,
+                letterSpacing: "-0.015em",
+                maxWidth: "18ch",
+              }}
+            >
+              {d.featuresTitle}
+            </h2>
+
+            {/* Les arguments s'enchaînent, séparés d'un filet. Numérotés dans
+                trois cartes égales, ils se lisaient comme un gabarit. */}
+            <div style={{ display: "flex", flexDirection: "column" }}>
+              {d.features.map((feat, i) => (
+                <div
+                  key={i}
+                  style={{
+                    display: "flex",
+                    gap: 16,
+                    padding: "18px 0",
+                    borderTop: i === 0 ? "none" : `1.5px solid ${line(0.18)}`,
+                  }}
+                >
+                  <span
+                    style={{
+                      flex: "none",
+                      width: 22,
+                      paddingTop: 4,
+                      fontFamily: f.mono,
+                      fontSize: 12.5,
+                      color: c.faint,
+                    }}
+                  >
+                    {feat.n}
+                  </span>
+                  <div
+                    style={{ display: "flex", flexDirection: "column", gap: 5 }}
+                  >
+                    <h3
+                      style={{
+                        margin: 0,
+                        fontFamily: f.serif,
+                        fontWeight: 500,
+                        fontSize: 21,
+                        lineHeight: 1.25,
+                      }}
+                    >
+                      {feat.title}
+                    </h3>
+                    <p
+                      style={{
+                        margin: 0,
+                        color: c.muted,
+                        fontSize: 15.5,
+                        textWrap: "pretty",
+                      }}
+                    >
+                      {feat.body}
+                    </p>
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            <Link
+              href="/produit"
+              style={{
+                alignSelf: "flex-start",
+                fontWeight: 600,
+                borderBottom: `2px solid ${c.accent}`,
+                paddingBottom: 2,
+              }}
+            >
+              {d.featuresLink}
+            </Link>
+          </div>
+
           <div
+            className="r-remonte"
             style={{
-              display: "grid",
-              gridTemplateColumns: `repeat(${Math.min(
-                Math.max(d.features.length, 1),
-                3
-              )},1fr)`,
-              gap: 22,
+              marginTop: -46,
+              display: "flex",
+              flexDirection: "column",
+              gap: 12,
             }}
           >
-            {d.features.map((feat, i) => (
+            <div
+              style={{
+                background: c.card,
+                border: `2px solid ${c.ink}`,
+                borderRadius: 16,
+                boxShadow: `6px 6px 0 ${c.ink}`,
+                overflow: "hidden",
+              }}
+            >
               <div
-                key={i}
                 style={{
                   display: "flex",
-                  flexDirection: "column",
+                  alignItems: "center",
+                  justifyContent: "space-between",
                   gap: 12,
-                  padding: "26px 24px",
-                  background: c.card,
-                  border: `2px solid ${c.ink}`,
-                  borderRadius: 14,
+                  padding: "14px 18px",
+                  borderBottom: `2px solid ${c.ink}`,
+                  background: c.sand,
                 }}
               >
-                <div
+                <span
                   style={{
-                    width: 38,
-                    height: 38,
+                    fontFamily: f.mono,
+                    fontSize: 12,
+                    letterSpacing: "0.1em",
+                    textTransform: "uppercase",
+                    color: c.faint,
+                  }}
+                >
+                  Mémoire
+                </span>
+                <span
+                  aria-hidden
+                  style={{
                     display: "flex",
                     alignItems: "center",
-                    justifyContent: "center",
-                    background: c.blush,
+                    justifyContent: "flex-end",
+                    width: 38,
+                    height: 21,
+                    padding: 2,
+                    background: c.accent,
                     border: `1.5px solid ${c.ink}`,
-                    borderRadius: 10,
-                    fontFamily: f.serif,
-                    fontSize: 18,
+                    borderRadius: 999,
                   }}
                 >
-                  {feat.n}
-                </div>
-                <h3
-                  style={{
-                    margin: 0,
-                    fontFamily: f.serif,
-                    fontWeight: 500,
-                    fontSize: 23,
-                    lineHeight: 1.25,
-                  }}
-                >
-                  {feat.title}
-                </h3>
-                <p
-                  style={{
-                    margin: 0,
-                    color: c.muted,
-                    fontSize: 15.5,
-                    textWrap: "pretty",
-                  }}
-                >
-                  {feat.body}
-                </p>
+                  <span
+                    style={{
+                      width: 15,
+                      height: 15,
+                      background: c.card,
+                      border: `1.5px solid ${c.ink}`,
+                      borderRadius: "50%",
+                    }}
+                  />
+                </span>
               </div>
-            ))}
+
+              <ul style={{ margin: 0, padding: 0, listStyle: "none" }}>
+                {d.memoryNotes.map((note, i) => (
+                  <li
+                    key={i}
+                    style={{
+                      display: "flex",
+                      alignItems: "baseline",
+                      gap: 12,
+                      padding: "13px 18px",
+                      borderTop: i === 0 ? "none" : `1.5px solid ${line(0.14)}`,
+                      fontSize: 14.5,
+                      textWrap: "pretty",
+                    }}
+                  >
+                    <span style={{ flex: 1 }}>{note}</span>
+                    <span
+                      aria-hidden
+                      style={{
+                        flex: "none",
+                        fontFamily: f.mono,
+                        fontSize: 12,
+                        color: c.faint,
+                        letterSpacing: "0.14em",
+                      }}
+                    >
+                      corriger · retirer
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+
+            <p
+              style={{
+                margin: 0,
+                paddingRight: 6,
+                fontSize: 13.5,
+                color: c.muted,
+                textAlign: "right",
+              }}
+            >
+              {d.memoryFoot}
+            </p>
           </div>
-          <Link
-            href="/produit"
-            style={{
-              alignSelf: "flex-start",
-              fontWeight: 600,
-              borderBottom: `2px solid ${c.accent}`,
-              paddingBottom: 2,
-            }}
-          >
-            {d.featuresLink}
-          </Link>
         </div>
       </section>
 

@@ -33,6 +33,13 @@ const landing: DocSpec = {
       ],
     },
     { kind: "text", key: "featuresLink", label: "Lien sous les arguments" },
+    {
+      kind: "lines",
+      key: "memoryNotes",
+      label: "Notes montrées dans le panneau Mémoire, une par ligne",
+      hint: "Ce que l'accueil donne en exemple de ce que PinAI retient.",
+    },
+    { kind: "text", key: "memoryFoot", label: "Phrase sous le panneau" },
     { kind: "text", key: "closingTitle", label: "Titre de clôture" },
     {
       kind: "textarea",
@@ -70,6 +77,13 @@ const landing: DocSpec = {
       },
     ],
     featuresLink: "Le produit en détail →",
+    memoryNotes: [
+      "Il préside une association valaisanne.",
+      "Il préfère des réponses courtes, quitte à demander la suite.",
+      "Il travaille surtout en TypeScript.",
+      "Il écrit aussi pour des enfants de dix ans.",
+    ],
+    memoryFoot: "Rien ne se décide dans votre dos.",
     closingTitle: "Essayez-le, c'est gratuit !",
     closingBody: "Posez-lui une question et admirez le résultat.",
     closingCta: "Créer un compte",
