@@ -623,9 +623,21 @@ export function ChatView(props: Props) {
           borderRight: `2px solid ${c.ink}`,
         }}
       >
-        <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+        {/* La marque ramene au site public : c'est ce qu'on essaie partout
+            ailleurs, et ici elle ne menait nulle part. */}
+        <Link
+          href="/"
+          title="Retour au site"
+          style={{
+            display: "flex",
+            alignItems: "center",
+            gap: 10,
+            color: c.ink,
+            width: "fit-content",
+          }}
+        >
           <LogoMark size={36} />
-          <div
+          <span
             style={{
               fontFamily: f.serif,
               fontSize: 22,
@@ -633,8 +645,8 @@ export function ChatView(props: Props) {
             }}
           >
             PinAI
-          </div>
-        </div>
+          </span>
+        </Link>
 
         <HButton
           onClick={() => router.push("/chat")}
