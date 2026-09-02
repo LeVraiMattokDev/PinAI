@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { JetBrains_Mono, Newsreader, Work_Sans } from "next/font/google";
+import { appUrl } from "@/lib/app-url";
 import { getDoc } from "@/lib/cms/content";
 import "./globals.css";
 
@@ -30,8 +31,28 @@ export async function generateMetadata(): Promise<Metadata> {
     "site"
   );
   return {
+    // Sans `metadataBase`, les adresses relatives des pages filles ne
+    // deviennent jamais absolues, et une image d'aperçu en chemin relatif
+    // n'est lue par aucun réseau social.
+    metadataBase: new URL(appUrl()),
     title: { default: site.metaTitle, template: "%s · PinAI" },
     description: site.metaDescription,
+    applicationName: "PinAI",
+    alternates: {
+      canonical: "/",
+      types: { "application/rss+xml": "/blog/rss.xml" },
+    },
+    openGraph: {
+      type: "website",
+      locale: "fr_CH",
+      siteName: "PinAI",
+      title: site.metaTitle,
+      description: site.metaDescription,
+      url: "/",
+    },
+    // L'image d'aperçu vient de `opengraph-image.tsx` ; il ne reste qu'à
+    // demander le grand format, sinon elle s'affiche en vignette.
+    twitter: { card: "summary_large_image" },
   };
 }
 

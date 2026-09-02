@@ -5,6 +5,7 @@ import { ChatIllustration } from "@/components/ui/illustrations";
 import { getDoc } from "@/lib/cms/content";
 import { catalogueDesAssistants } from "@/lib/personas";
 import { c, f, line } from "@/lib/theme";
+import { metaPage } from "@/lib/metadonnees";
 
 /**
  * Catalogue public des assistants.
@@ -31,11 +32,11 @@ type Assistants = {
   closingCta: string;
 };
 
-export const metadata: Metadata = {
-  title: "Assistants",
-  description:
-    "Les assistants proposés dans PinAI : ce que chacun fait, et comment le choisir.",
-};
+export const metadata: Metadata = metaPage(
+  "Assistants",
+  "Les assistants proposés dans PinAI : ce que chacun fait, et comment le choisir.",
+  "/assistants",
+);
 
 export default async function AssistantsPage() {
   const [d, assistants] = await Promise.all([

@@ -8,8 +8,13 @@ import {
   TarifsView,
   type TarifsContent,
 } from "@/components/views/TarifsView";
+import { metaPage } from "@/lib/metadonnees";
 
-export const metadata: Metadata = { title: "Tarifs" };
+export const metadata: Metadata = metaPage(
+  "Tarifs",
+  "Les forfaits PinAI, ce qu'ils incluent et ce qu'ils coûtent. Un compte gratuit pour essayer, sans carte bancaire.",
+  "/tarifs",
+);
 
 // Les forfaits sont administrables : la page ne peut pas être figée au build.
 export const dynamic = "force-dynamic";

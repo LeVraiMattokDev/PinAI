@@ -12,8 +12,13 @@ import {
 } from "@/lib/status";
 import { c, f, line } from "@/lib/theme";
 import { FUSEAU } from "@/lib/dates";
+import { metaPage } from "@/lib/metadonnees";
 
-export const metadata: Metadata = { title: "Statut des services" };
+export const metadata: Metadata = metaPage(
+  "Statut des services",
+  "L'état en temps réel des services de PinAI, et l'historique des incidents. Nous hébergeons nous-mêmes : nous le disons quand ça tombe.",
+  "/statut",
+);
 
 // L'état est administrable : la page ne peut pas être figée au build.
 export const dynamic = "force-dynamic";

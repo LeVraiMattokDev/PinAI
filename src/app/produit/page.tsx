@@ -13,8 +13,13 @@ const BLOCK_ART = [
 ];
 import { getDoc } from "@/lib/cms/content";
 import { c, f, line } from "@/lib/theme";
+import { metaPage } from "@/lib/metadonnees";
 
-export const metadata: Metadata = { title: "Produit" };
+export const metadata: Metadata = metaPage(
+  "Produit",
+  "Une mémoire qui tient d'une conversation à l'autre, la lecture de vos documents, et des assistants au choix. Ce que PinAI sait faire, en détail.",
+  "/produit",
+);
 
 export const dynamic = "force-dynamic";
 

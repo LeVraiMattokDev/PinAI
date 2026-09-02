@@ -5,7 +5,14 @@ import { SiteShell } from "@/components/site/SiteShell";
 import { HLink } from "@/components/ui/interactive";
 import { ArticleCover } from "@/components/ui/illustrations";
 import { CopyLink } from "@/components/chat/CopyLink";
-import { formatDate, postBySlug, publishedPosts, readBody } from "@/lib/blog";
+import {
+  formatDate,
+  postBySlug,
+  publishedPosts,
+  readBody,
+  toDate,
+} from "@/lib/blog";
+import { IMAGE_APERCU } from "@/lib/metadonnees";
 import { c, f, line } from "@/lib/theme";
 
 export const dynamic = "force-dynamic";
@@ -15,7 +22,24 @@ type Params = { params: Promise<{ slug: string }> };
 export async function generateMetadata({ params }: Params): Promise<Metadata> {
   const post = await postBySlug((await params).slug);
   if (!post) return { title: "Article introuvable" };
-  return { title: post.title, description: post.excerpt };
+  return {
+    title: post.title,
+    description: post.excerpt,
+    alternates: { canonical: `/blog/${post.slug}` },
+    // `article` plutôt que `website` : les aperçus y ajoutent la date et la
+    // signature, qu'une page ordinaire n'a pas.
+    openGraph: {
+      type: "article",
+      title: post.title,
+      description: post.excerpt,
+      url: `/blog/${post.slug}`,
+      publishedTime: toDate(post.publishedAt)?.toISOString(),
+      modifiedTime: post.updatedAt.toISOString(),
+      authors: [post.author],
+      tags: [post.tag],
+      images: [IMAGE_APERCU],
+    },
+  };
 }
 
 export default async function ArticlePage({ params }: Params) {

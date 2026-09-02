@@ -4,8 +4,13 @@ import { ArticleCover } from "@/components/ui/illustrations";
 import { getDoc } from "@/lib/cms/content";
 import { c, f, line } from "@/lib/theme";
 import Image from "next/image";
+import { metaPage } from "@/lib/metadonnees";
 
-export const metadata: Metadata = { title: "Mises à jour" };
+export const metadata: Metadata = metaPage(
+  "Mises à jour",
+  "Ce qui change dans PinAI, version après version : ce qui arrive, ce qui s'améliore, ce qui disparaît.",
+  "/changelog",
+);
 
 export const dynamic = "force-dynamic";
 
