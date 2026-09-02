@@ -143,14 +143,65 @@ function readUsage(raw: unknown): Usage | null {
   };
 }
 
+/**
+ * Erreur venue du fournisseur.
+ *
+ * Elle garde le détail brut pour le journal du serveur, et le statut pour que
+ * l'appelant sache quoi dire à l'utilisateur. Son message ne doit jamais être
+ * montré tel quel : il nomme le fournisseur, parfois le modèle, et cite des
+ * détails de facturation qui ne regardent pas celui qui pose une question.
+ */
+export class ErreurModele extends Error {
+  readonly statut: number;
+  readonly detail: string;
+
+  constructor(statut: number, statusText: string, detail: string) {
+    super(`Le fournisseur a répondu ${statut} ${statusText} — ${detail.slice(0, 500)}`);
+    this.name = "ErreurModele";
+    this.statut = statut;
+    this.detail = detail;
+  }
+}
+
 async function assertOk(res: Response) {
   if (res.ok) return;
   const detail = await res.text().catch(() => "");
-  throw new Error(
-    `OpenRouter a répondu ${res.status} ${res.statusText}${
-      detail ? ` — ${detail.slice(0, 500)}` : ""
-    }`
-  );
+  throw new ErreurModele(res.status, res.statusText, detail);
+}
+
+/**
+ * Ce qu'on dit à l'utilisateur quand le modèle refuse.
+ *
+ * Une phrase par situation, sans jamais nommer le fournisseur ni le modèle :
+ * PinAI se présente comme un service entier, pas comme un intermédiaire. Le
+ * détail réel part dans le journal du serveur, où il sert à quelque chose.
+ */
+export function messagePourUtilisateur(erreur: unknown): string {
+  if (!(erreur instanceof ErreurModele)) {
+    return "PinAI n'a pas pu répondre. Réessayez dans un instant.";
+  }
+
+  const bas = erreur.detail.toLowerCase();
+
+  if (erreur.statut === 429 || bas.includes("rate limit")) {
+    return "Trop de demandes en ce moment. Attendez quelques secondes et renvoyez votre message.";
+  }
+  if (erreur.statut === 402 || bas.includes("credit") || bas.includes("quota")) {
+    return "PinAI est momentanément indisponible. L'équipe est prévenue, réessayez plus tard.";
+  }
+  if (bas.includes("context") && bas.includes("length")) {
+    return "Cette conversation est devenue trop longue. Ouvrez-en une nouvelle pour continuer.";
+  }
+  if (erreur.statut === 400 || erreur.statut === 422) {
+    return "PinAI n'a pas pu traiter cette demande. Reformulez, ou retirez la pièce jointe.";
+  }
+  if (erreur.statut === 401 || erreur.statut === 403) {
+    return "PinAI est momentanément indisponible. L'équipe est prévenue.";
+  }
+  if (erreur.statut >= 500 || erreur.statut === 408) {
+    return "Le service ne répond pas en ce moment. Réessayez dans une minute.";
+  }
+  return "PinAI n'a pas pu répondre. Réessayez dans un instant.";
 }
 
 /** Appel simple, réponse complète. Utilisé pour les tâches internes. */

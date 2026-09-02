@@ -10,6 +10,7 @@ import { MAX_CARACTERES, blocDocument } from "@/lib/documents";
 import {
   type ChatMessage,
   type ContentPart,
+  messagePourUtilisateur,
   streamChat,
 } from "@/lib/openrouter";
 import { prisma } from "@/lib/prisma";
@@ -327,13 +328,10 @@ export async function POST(request: Request) {
             })
             .catch(() => {});
         }
-        send({
-          type: "error",
-          message:
-            error instanceof Error
-              ? error.message
-              : "PinAI n'a pas pu répondre.",
-        });
+        // Le détail part au journal, où il sert au diagnostic. L'utilisateur,
+        // lui, reçoit une phrase qui ne nomme ni le fournisseur, ni le modèle,
+        // ni l'état du compte de facturation.
+        send({ type: "error", message: messagePourUtilisateur(error) });
       } finally {
         controller.close();
       }
