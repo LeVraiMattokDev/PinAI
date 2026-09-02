@@ -480,9 +480,14 @@ du chat et dans les paramètres pour les comptes administrateurs.
 - **Statut** — état de chaque service, déclaration d'incidents et
   communications horodatées. La page publique et la pastille du pied de page
   suivent.
-- **Statistiques** — inscriptions, comptes actifs, retours un autre jour,
-  conversations, messages, usage de la réflexion approfondie, des images et de
-  la mémoire, plus trente jours d'activité et la répartition par assistant.
+- **Statistiques** — inscriptions et comptes actifs, ceux qui reviennent un
+  autre jour, conversations et messages, consommation de tokens du mois et sur
+  trente jours, répartition par modèle, les dix plus gros usages avec leur
+  quota, mémoire et images, trente jours d'activité, et la répartition par
+  assistant.
+
+  Les ajustements passés à la main sont exclus de tout ce qui compte une
+  consommation : une faveur accordée n'est pas un coût.
 - **Assistants** — les noms proposés dans le chat, leur modèle, leurs prompts
   et les forfaits qui y donnent droit.
 - **Contenu** — les textes de toutes les pages publiques, et les prompts du

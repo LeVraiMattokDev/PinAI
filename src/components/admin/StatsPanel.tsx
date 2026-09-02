@@ -134,8 +134,124 @@ function Serie({
   );
 }
 
+/** Un grand nombre se lit mieux abrégé : 1,2 M plutôt que 1 240 000. */
+function abrege(v: number) {
+  if (Math.abs(v) >= 1_000_000) return (v / 1_000_000).toFixed(1).replace(".", ",") + " M";
+  if (Math.abs(v) >= 10_000) return Math.round(v / 1000) + " k";
+  return nombre(v);
+}
+
+/** Une ligne de tableau avec sa barre de proportion. */
+function Ligne({
+  intitule,
+  detail,
+  valeur,
+  proportion,
+  teinte,
+}: {
+  intitule: string;
+  detail?: string;
+  valeur: string;
+  proportion: number;
+  teinte?: string;
+}) {
+  return (
+    <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
+      <div style={{ width: 210, flex: "none", minWidth: 0 }}>
+        <div
+          style={{
+            fontSize: 13.5,
+            overflow: "hidden",
+            textOverflow: "ellipsis",
+            whiteSpace: "nowrap",
+          }}
+        >
+          {intitule}
+        </div>
+        {detail ? (
+          <div style={{ fontSize: 11.5, color: c.faint }}>{detail}</div>
+        ) : null}
+      </div>
+      <div
+        style={{
+          flex: 1,
+          height: 14,
+          minWidth: 40,
+          background: c.sand,
+          border: `1.5px solid ${line(0.25)}`,
+          borderRadius: 99,
+          overflow: "hidden",
+        }}
+      >
+        <div
+          style={{
+            width: `${Math.max(0, Math.min(100, proportion * 100))}%`,
+            height: "100%",
+            background: teinte ?? c.accent,
+          }}
+        />
+      </div>
+      <span
+        style={{
+          width: 130,
+          flex: "none",
+          textAlign: "right",
+          fontSize: 12.5,
+          fontFamily: f.mono,
+          color: c.muted,
+        }}
+      >
+        {valeur}
+      </span>
+    </div>
+  );
+}
+
+function Tableau({
+  titre,
+  sous,
+  vide,
+  children,
+}: {
+  titre: string;
+  sous?: string;
+  vide?: boolean;
+  children: React.ReactNode;
+}) {
+  return (
+    <section
+      style={{
+        display: "flex",
+        flexDirection: "column",
+        gap: 14,
+        padding: "20px 22px",
+        background: c.card,
+        border: `2px solid ${c.ink}`,
+        borderRadius: 16,
+      }}
+    >
+      <div style={{ display: "flex", alignItems: "baseline", gap: 12 }}>
+        <span style={{ fontFamily: f.serif, fontSize: 20 }}>{titre}</span>
+        {sous ? (
+          <span style={{ fontSize: 12.5, color: c.faint }}>{sous}</span>
+        ) : null}
+      </div>
+      {vide ? (
+        <p style={{ margin: 0, fontSize: 14, color: c.muted }}>
+          Rien à montrer pour l&apos;instant.
+        </p>
+      ) : (
+        <div style={{ display: "flex", flexDirection: "column", gap: 11 }}>
+          {children}
+        </div>
+      )}
+    </section>
+  );
+}
+
 export function StatsPanel({ stats }: { stats: SiteStats }) {
   const { comptes, conversations, messages, memoire, assistants, jours } = stats;
+  const { tokens, modeles, gros } = stats;
   const totalAssistants = assistants.reduce((s, a) => s + a.conversations, 0);
 
   return (
@@ -185,6 +301,71 @@ export function StatsPanel({ stats }: { stats: SiteStats }) {
           note="sur les 30 derniers jours"
         />
       </Bloc>
+
+      <Bloc titre="Tokens" sous="ce que le service consomme">
+        <Carte
+          label="Ce mois-ci"
+          valeur={abrege(tokens.mois)}
+          note={`${nombre(tokens.parCompteActif)} par compte actif`}
+        />
+        <Carte
+          label="Sur 30 jours"
+          valeur={abrege(tokens.trente)}
+          note={`${part(tokens.chat, tokens.chat + tokens.interne)} pour répondre`}
+        />
+        <Carte
+          label="Tâches internes"
+          valeur={abrege(tokens.interne)}
+          note="mémoire et titrage"
+        />
+        <Carte
+          label="Décomptes estimés"
+          valeur={abrege(tokens.estimes)}
+          note={
+            tokens.estimes === 0
+              ? "le fournisseur compte tout"
+              : `${part(tokens.estimes, tokens.chat + tokens.interne)} du total`
+          }
+        />
+      </Bloc>
+
+      <Tableau
+        titre="Par modèle"
+        sous="appels et tokens, depuis le début"
+        vide={modeles.length === 0}
+      >
+        {modeles.map((m) => (
+          <Ligne
+            key={m.nom}
+            intitule={m.nom}
+            detail={`${nombre(m.appels)} appel${m.appels > 1 ? "s" : ""}${
+              m.estimes > 0 ? ` · ${nombre(m.estimes)} estimé${m.estimes > 1 ? "s" : ""}` : ""
+            }`}
+            valeur={`${abrege(m.tokens)} · ${Math.round(m.part * 100)} %`}
+            proportion={m.part}
+          />
+        ))}
+      </Tableau>
+
+      <Tableau
+        titre="Les plus gros usages"
+        sous="ce mois-ci, quota compris"
+        vide={gros.length === 0}
+      >
+        {gros.map((g) => (
+          <Ligne
+            key={g.id}
+            intitule={g.nom ?? g.email}
+            detail={`${g.email}${g.plan ? ` · ${g.plan}` : " · sans forfait"}`}
+            valeur={`${abrege(g.tokens)} · ${g.quota === 0 ? "illimité" : `${g.percent} %`}`}
+            // La barre compare les comptes entre eux, pas au quota : celui de
+            // tête donne l'échelle. Rapportée au quota, elle serait à zéro
+            // pour tout le monde et ne classerait plus rien.
+            proportion={g.tokens / Math.max(1, gros[0]?.tokens ?? 1)}
+            teinte={g.percent >= 90 ? c.red : g.percent >= 70 ? c.amber : c.accent}
+          />
+        ))}
+      </Tableau>
 
       <Bloc titre="Mémoire et images" sous="ce qui sert vraiment">
         <Carte
@@ -300,12 +481,12 @@ export function StatsPanel({ stats }: { stats: SiteStats }) {
                     fontSize: 13,
                     fontFamily: f.mono,
                     color: c.muted,
-                    width: 120,
+                    width: 190,
                     flex: "none",
                     textAlign: "right",
                   }}
                 >
-                  {nombre(a.conversations)} · {part(a.conversations, totalAssistants)}
+                  {nombre(a.conversations)} fils · {nombre(a.messages)} réponses
                 </span>
               </div>
             ))}

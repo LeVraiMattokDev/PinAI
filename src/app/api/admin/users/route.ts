@@ -20,6 +20,7 @@ export async function GET(request: Request) {
   const q = url.searchParams.get("q")?.trim() ?? "";
   const planId = url.searchParams.get("plan")?.trim() ?? "";
   const page = Math.max(1, Number(url.searchParams.get("page") ?? 1));
+  const tri = url.searchParams.get("tri") === "usage" ? "usage" : "recent";
 
   const where = {
     ...(q
@@ -35,11 +36,33 @@ export async function GET(request: Request) {
 
   const monthStart = startOfMonth();
 
+  // Trier par consommation ne se fait pas avec `orderBy` : la somme vit dans
+  // une autre table, et il faut l'avoir calculée avant de découper les pages.
+  // On demande donc l'ordre des identifiants en SQL, puis on charge ces
+  // comptes-là.
+  const ordreParUsage =
+    tri === "usage"
+      ? await prisma.$queryRaw<{ id: string }[]>`
+          SELECT u.id
+            FROM users u
+            LEFT JOIN token_usage t
+              ON t."userId" = u.id AND t."createdAt" >= ${monthStart}
+           WHERE (${q} = '' OR u.email ILIKE ${"%" + q + "%"} OR coalesce(u.name, '') ILIKE ${"%" + q + "%"})
+             AND (${planId} = ''
+                  OR (${planId} = 'none' AND u."planId" IS NULL)
+                  OR u."planId" = ${planId})
+           GROUP BY u.id
+           ORDER BY coalesce(sum(t."totalTokens"), 0) DESC, u."createdAt" DESC
+           LIMIT ${PAGE_SIZE} OFFSET ${(page - 1) * PAGE_SIZE}`
+      : null;
+
   const [users, total, usage] = await Promise.all([
     prisma.user.findMany({
-      where,
+      where: ordreParUsage
+        ? { id: { in: ordreParUsage.map((r) => r.id) } }
+        : where,
       orderBy: { createdAt: "desc" },
-      skip: (page - 1) * PAGE_SIZE,
+      ...(ordreParUsage ? {} : { skip: (page - 1) * PAGE_SIZE }),
       take: PAGE_SIZE,
       select: {
         id: true,
@@ -62,13 +85,21 @@ export async function GET(request: Request) {
   ]);
 
   const usedBy = new Map(usage.map((r) => [r.userId, r._sum.totalTokens ?? 0]));
+
+  // La requête d'ordre a fixé la suite : on la restitue, `findMany` ayant
+  // rendu les comptes dans le sien.
+  const ordonnes = ordreParUsage
+    ? (ordreParUsage
+        .map((r) => users.find((u) => u.id === r.id))
+        .filter(Boolean) as typeof users)
+    : users;
   const fallbackQuota = Number(process.env.MONTHLY_TOKEN_QUOTA ?? 2_000_000);
 
   return Response.json({
     total,
     page,
     pageSize: PAGE_SIZE,
-    users: users.map(({ passwordHash, _count, plan, createdAt, ...u }) => {
+    users: ordonnes.map(({ passwordHash, _count, plan, createdAt, ...u }) => {
       const used = usedBy.get(u.id) ?? 0;
       const limit = plan?.tokenQuota ?? fallbackQuota;
       return {

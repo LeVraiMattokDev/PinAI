@@ -58,7 +58,36 @@ export type SiteStats = {
     images: number;
   };
   memoire: { fiches: number; parCompte: number };
-  assistants: { nom: string; conversations: number }[];
+  tokens: {
+    /** Depuis le 1er du mois : c'est la période du quota. */
+    mois: number;
+    trente: number;
+    /** Part dépensée à répondre, par opposition aux tâches internes. */
+    chat: number;
+    interne: number;
+    /** Décomptes que le fournisseur n'a pas rendus et qu'on a estimés. */
+    estimes: number;
+    /** Moyenne sur les comptes qui ont écrit ce mois-ci. */
+    parCompteActif: number;
+  };
+  modeles: {
+    nom: string;
+    appels: number;
+    tokens: number;
+    part: number;
+    estimes: number;
+  }[];
+  /** Les comptes qui pèsent le plus ce mois-ci, quota compris. */
+  gros: {
+    id: string;
+    nom: string | null;
+    email: string;
+    plan: string | null;
+    tokens: number;
+    quota: number;
+    percent: number;
+  }[];
+  assistants: { nom: string; conversations: number; messages: number }[];
   jours: PointJour[];
 };
 
@@ -183,15 +212,75 @@ export async function siteStats(): Promise<SiteStats> {
         SELECT count(*) AS fiches, count(DISTINCT "userId") AS comptes
           FROM user_memories`,
 
-      prisma.$queryRaw<{ nom: string; total: bigint }[]>`
-        SELECT coalesce(p.name, 'Assistant supprimé') AS nom, count(*) AS total
+      prisma.$queryRaw<{ nom: string; total: bigint; messages: bigint }[]>`
+        SELECT coalesce(p.name, 'Assistant supprimé') AS nom,
+               count(DISTINCT c.id) AS total,
+               count(m.id) FILTER (WHERE m.role = 'ASSISTANT') AS messages
           FROM conversations c
           LEFT JOIN personas p ON p.id = c."personaId"
+          LEFT JOIN messages m ON m."conversationId" = c.id
          GROUP BY 1
          ORDER BY 2 DESC`,
 
       parJour(),
     ]);
+
+  // Les ajustements passés à la main ne sont pas de la consommation : les
+  // compter ferait passer une faveur pour un coût.
+  const [tokens, modeles, gros] = await Promise.all([
+    prisma.$queryRaw<
+      {
+        mois: bigint;
+        trente: bigint;
+        chat: bigint;
+        interne: bigint;
+        estimes: bigint;
+      }[]
+    >`
+      SELECT coalesce(sum("totalTokens") FILTER (WHERE "createdAt" >= date_trunc('month', now())), 0) AS mois,
+             coalesce(sum("totalTokens") FILTER (WHERE "createdAt" >= now() - interval '30 days'), 0) AS trente,
+             coalesce(sum("totalTokens") FILTER (WHERE kind = 'CHAT'), 0) AS chat,
+             coalesce(sum("totalTokens") FILTER (WHERE kind IN ('MEMORY', 'TITLE')), 0) AS interne,
+             coalesce(sum("totalTokens") FILTER (WHERE estimated), 0) AS estimes
+        FROM token_usage
+       WHERE kind <> 'AJUSTEMENT'`,
+
+    prisma.$queryRaw<
+      { nom: string; appels: bigint; total: bigint; estimes: bigint }[]
+    >`
+      SELECT model AS nom,
+             count(*) AS appels,
+             coalesce(sum("totalTokens"), 0) AS total,
+             count(*) FILTER (WHERE estimated) AS estimes
+        FROM token_usage
+       WHERE kind <> 'AJUSTEMENT'
+       GROUP BY 1
+       ORDER BY 3 DESC`,
+
+    // L'usage du mois, ajustements compris cette fois : c'est ce que
+    // l'utilisateur voit dans sa barre de quota.
+    prisma.$queryRaw<
+      {
+        id: string;
+        nom: string | null;
+        email: string;
+        plan: string | null;
+        total: bigint;
+        quota: number | null;
+      }[]
+    >`
+      SELECT u.id, u.name AS nom, u.email, p.name AS plan,
+             coalesce(sum(t."totalTokens"), 0) AS total,
+             p."tokenQuota" AS quota
+        FROM users u
+        LEFT JOIN plans p ON p.id = u."planId"
+        LEFT JOIN token_usage t
+          ON t."userId" = u.id AND t."createdAt" >= date_trunc('month', now())
+       GROUP BY u.id, u.name, u.email, p.name, p."tokenQuota"
+      HAVING coalesce(sum(t."totalTokens"), 0) > 0
+       ORDER BY 5 DESC
+       LIMIT 10`,
+  ]);
 
   const verifies = await prisma.userSettings.count({
     where: { emailVerified: true },
@@ -201,6 +290,9 @@ export async function siteStats(): Promise<SiteStats> {
   const messagesUtilisateur = n(msg[0]?.utilisateur);
   const conversationsTotal = n(conv[0]?.total);
   const actifs30 = n(activite[0]?.actifs30);
+  const totalModeles = modeles.reduce((somme, m) => somme + n(m.total), 0);
+  // Un compte sans forfait retombe sur le quota d'environnement.
+  const REPLI = Number(process.env.MONTHLY_TOKEN_QUOTA ?? 2_000_000);
 
   return {
     comptes: {
@@ -233,9 +325,39 @@ export async function siteStats(): Promise<SiteStats> {
       fiches: n(mem[0]?.fiches),
       parCompte: moyenne(n(mem[0]?.fiches), n(mem[0]?.comptes)),
     },
+    tokens: {
+      mois: n(tokens[0]?.mois),
+      trente: n(tokens[0]?.trente),
+      chat: n(tokens[0]?.chat),
+      interne: n(tokens[0]?.interne),
+      estimes: n(tokens[0]?.estimes),
+      parCompteActif: Math.round(n(tokens[0]?.mois) / Math.max(1, actifs30)),
+    },
+    modeles: modeles.map((m) => ({
+      nom: m.nom,
+      appels: n(m.appels),
+      tokens: n(m.total),
+      part: totalModeles === 0 ? 0 : n(m.total) / totalModeles,
+      estimes: n(m.estimes),
+    })),
+    gros: gros.map((g) => {
+      const quota = g.quota ?? REPLI;
+      const utilises = n(g.total);
+      return {
+        id: g.id,
+        nom: g.nom,
+        email: g.email,
+        plan: g.plan,
+        tokens: utilises,
+        quota,
+        percent:
+          quota === 0 ? 0 : Math.min(100, Math.round((utilises / quota) * 100)),
+      };
+    }),
     assistants: assistants.map((a) => ({
       nom: a.nom,
       conversations: n(a.total),
+      messages: n(a.messages),
     })),
     jours,
   };

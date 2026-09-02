@@ -44,6 +44,7 @@ export function UsersPanel({
   const [rows, setRows] = useState<AdminUser[]>(users);
   const [total, setTotal] = useState(users.length);
   const [page, setPage] = useState(1);
+  const [tri, setTri] = useState<"recent" | "usage">("recent");
   const [pageSize, setPageSize] = useState(50);
   const [loading, setLoading] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
@@ -53,7 +54,7 @@ export function UsersPanel({
     const handle = setTimeout(async () => {
       setLoading(true);
       try {
-        const params = new URLSearchParams({ page: String(page) });
+        const params = new URLSearchParams({ page: String(page), tri });
         if (query.trim()) params.set("q", query.trim());
         const res = await fetch(`/api/admin/users?${params}`, {
           signal: controller.signal,
@@ -74,7 +75,7 @@ export function UsersPanel({
       controller.abort();
       clearTimeout(handle);
     };
-  }, [query, page, reloadKey]);
+  }, [query, page, tri, reloadKey]);
 
   const visible = rows;
   const pages = Math.max(1, Math.ceil(total / pageSize));
@@ -169,6 +170,48 @@ export function UsersPanel({
         <span style={{ fontSize: 13, color: c.faint, fontFamily: f.mono }}>
           {loading ? "…" : `${visible.length} affichés sur ${total}`}
         </span>
+
+        {/* Trier par usage remonte les comptes qui coûtent, c'est-à-dire ceux
+            sur lesquels une décision se prend. */}
+        <div
+          style={{
+            display: "flex",
+            gap: 3,
+            padding: 3,
+            background: c.sand,
+            border: `1.5px solid ${c.ink}`,
+            borderRadius: 99,
+          }}
+        >
+          {(
+            [
+              ["recent", "Récents"],
+              ["usage", "Plus gros usage"],
+            ] as const
+          ).map(([cle, libelle]) => (
+            <button
+              key={cle}
+              type="button"
+              onClick={() => {
+                setTri(cle);
+                setPage(1);
+              }}
+              aria-pressed={tri === cle}
+              style={{
+                padding: "4px 11px",
+                borderRadius: 99,
+                border: "none",
+                cursor: "pointer",
+                fontSize: 12.5,
+                fontWeight: tri === cle ? 600 : 400,
+                background: tri === cle ? c.card : "transparent",
+                color: c.ink,
+              }}
+            >
+              {libelle}
+            </button>
+          ))}
+        </div>
         <div style={{ flex: 1 }} />
         {pages > 1 ? (
           <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
@@ -322,12 +365,15 @@ export function UsersPanel({
                   }}
                 >
                   {u.email} · {u.conversationCount} conv. · {u.memoryCount} notes
-                  · {u.createdAt}
-                  {u.tokenQuota === 0
-                    ? " · tokens illimités"
-                    : ` · ${u.tokensUsed.toLocaleString("fr-CH")} / ${u.tokenQuota.toLocaleString("fr-CH")} tokens (${u.quotaPercent} %)`}
+                  · inscrit le {u.createdAt}
                 </span>
               </div>
+
+              <JaugeQuota
+                utilises={u.tokensUsed}
+                quota={u.tokenQuota}
+                percent={u.quotaPercent}
+              />
             </div>
 
             <select
@@ -429,6 +475,73 @@ export function UsersPanel({
         les sessions déjà ouvertes : suspendez puis réactivez le compte pour
         cela.
       </p>
+    </div>
+  );
+}
+
+/**
+ * Où en est un compte de son quota du mois.
+ *
+ * Le chiffre seul ne dit rien : « 128 400 tokens » ne se compare à rien tant
+ * qu'on ne connaît pas la limite. La barre donne la réponse d'un coup d'œil,
+ * et sa couleur signale ceux qui vont être bloqués avant la fin du mois.
+ */
+function JaugeQuota({
+  utilises,
+  quota,
+  percent,
+}: {
+  utilises: number;
+  quota: number;
+  percent: number;
+}) {
+  const illimite = quota === 0;
+  const teinte = percent >= 90 ? c.red : percent >= 70 ? c.amber : c.accent;
+
+  return (
+    <div
+      style={{
+        width: 150,
+        flex: "none",
+        display: "flex",
+        flexDirection: "column",
+        gap: 4,
+      }}
+      title={
+        illimite
+          ? "Quota illimité"
+          : `${utilises.toLocaleString("fr-CH")} sur ${quota.toLocaleString("fr-CH")} tokens`
+      }
+    >
+      <div
+        style={{
+          display: "flex",
+          justifyContent: "space-between",
+          fontSize: 11.5,
+          color: c.faint,
+          fontFamily: f.mono,
+        }}
+      >
+        <span>{illimite ? "illimité" : `${percent} %`}</span>
+        <span>{utilises.toLocaleString("fr-CH")}</span>
+      </div>
+      <div
+        style={{
+          height: 7,
+          background: c.sand,
+          border: `1.5px solid ${line(0.25)}`,
+          borderRadius: 99,
+          overflow: "hidden",
+        }}
+      >
+        <div
+          style={{
+            width: illimite ? "0%" : `${Math.min(100, percent)}%`,
+            height: "100%",
+            background: teinte,
+          }}
+        />
+      </div>
     </div>
   );
 }
