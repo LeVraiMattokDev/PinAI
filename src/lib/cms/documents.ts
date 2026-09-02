@@ -286,7 +286,7 @@ const site: DocSpec = {
     footerTagline:
       "L'assistant de conversation qui se souvient de vous. Fait en Suisse.",
     copyright: "© 2026 PinAI by PinStudio",
-    version: "v2.4.1",
+    version: "v0.1",
   },
 };
 
@@ -416,6 +416,7 @@ const changelog: DocSpec = {
       key: "releases",
       label: "Livraisons",
       itemLabel: "livraison",
+      ajoutEnTete: true,
       fields: [
         { kind: "text", key: "version", label: "Version" },
         { kind: "text", key: "date", label: "Date" },
@@ -437,54 +438,17 @@ const changelog: DocSpec = {
       "Une livraison toutes les deux semaines environ. Les corrections mineures ne sont pas listées.",
     releases: [
       {
-        version: "v2.4.1",
-        date: "26 août 2026",
-        title: "Quota en pourcentage",
+        version: "v0.1",
+        date: "2 septembre 2026",
+        title: "Première mise en service",
         intro:
-          "Le compteur de messages a été remplacé par un pourcentage d'usage mensuel, plus lisible d'un coup d'œil dans la barre latérale.",
-        media: "aperçu, barre de quota dans la sidebar",
+          "La première version en ligne. Conversation, mémoire, pièces jointes, comptes et forfaits : de quoi s'en servir tous les jours, en sachant que tout n'est pas encore rodé.",
+        media: "aperçu : l'écran de conversation",
         items: [
-          "AMÉLIORÉ : Le quota s'affiche désormais en % et non plus en nombre de messages.",
-          "AMÉLIORÉ : Alerte à 80 % et à 95 %, désactivable dans les paramètres.",
-          "CORRIGÉ : Le quota ne se remettait pas à zéro pour les abonnements annuels souscrits un 31.",
-        ],
-      },
-      {
-        version: "v2.4.0",
-        date: "12 août 2026",
-        title: "Une réponse qui s'écrit sous vos yeux",
-        intro:
-          "La réponse ne tombe plus d'un bloc à la fin : elle s'écrit mot après mot. On voit tout de suite si elle part dans la bonne direction.",
-        media: "aperçu : une réponse en cours d'écriture",
-        items: [
-          "NOUVEAU : le choix de l'assistant se fait dans la zone de saisie.",
-          "AMÉLIORÉ : la réponse peut être interrompue en cours d'écriture.",
-        ],
-      },
-      {
-        version: "v2.3.2",
-        date: "29 juillet 2026",
-        title: "Blocs de code",
-        intro:
-          "Les réponses techniques sont désormais formatées avec coloration syntaxique, et chaque bloc se copie en un clic.",
-        media: "",
-        items: [
-          "NOUVEAU : Bouton « Copier » sur chaque bloc de code.",
-          "AMÉLIORÉ : Coloration syntaxique pour JavaScript, Python, JSON et SQL.",
-          "CORRIGÉ : Le bouton copier renvoyait parfois le bloc précédent.",
-        ],
-      },
-      {
-        version: "v2.3.0",
-        date: "8 juillet 2026",
-        title: "Images dans le fil",
-        intro:
-          "Vous pouvez joindre jusqu'à quatre images à un message, et PinAI les lit pour en parler avec vous.",
-        media: "",
-        items: [
-          "NOUVEAU : Upload d'images par glisser-déposer ou par le bouton dédié.",
-          "AMÉLIORÉ : Les images s'affichent en pleine largeur dans le fil.",
-          "CORRIGÉ : Les fichiers HEIC étaient refusés sans message d'erreur.",
+          "NOUVEAU : conversation avec mémoire d'une fois sur l'autre, consultable et modifiable.",
+          "NOUVEAU : lecture d'images et de documents joints, PDF et Word compris.",
+          "NOUVEAU : plusieurs assistants au choix, changeables en cours de conversation.",
+          "NOUVEAU : comptes, forfaits et quota exprimé en pourcentage d'usage.",
         ],
       },
     ],

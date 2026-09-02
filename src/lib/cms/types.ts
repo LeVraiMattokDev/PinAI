@@ -22,6 +22,12 @@ export type FieldSpec =
       label: string;
       /** Nom au singulier, pour le bouton d'ajout. */
       itemLabel: string;
+      /**
+       * Ajoute en tête plutôt qu'en queue. Pour une liste antichronologique —
+       * les livraisons, par exemple — la nouvelle entrée est celle du haut :
+       * l'ajouter en bas obligerait à la remonter à la main à chaque fois.
+       */
+      ajoutEnTete?: boolean;
       fields: FieldSpec[];
       hint?: string;
     };

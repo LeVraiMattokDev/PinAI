@@ -207,7 +207,13 @@ function FieldEditor({
       ))}
 
       <HButton
-        onClick={() => onChange([...items, emptyItem(spec.fields)])}
+        onClick={() =>
+          onChange(
+            spec.ajoutEnTete
+              ? [emptyItem(spec.fields), ...items]
+              : [...items, emptyItem(spec.fields)]
+          )
+        }
         style={{
           alignSelf: "flex-start",
           padding: "7px 14px",
