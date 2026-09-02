@@ -177,7 +177,6 @@ export function AdminView(props: Props) {
       style={{
         display: "flex",
         height: "100vh",
-        minHeight: 700,
         background: c.paper,
         color: c.ink,
         fontFamily: f.sans,

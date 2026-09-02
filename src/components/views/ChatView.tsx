@@ -512,8 +512,10 @@ export function ChatView(props: Props) {
       className="chat-scope"
       style={{
         display: "flex",
+        // Pas de hauteur plancher : une fenêtre plus courte que le minimum
+        // débordait sous le bas de l'écran, et `overflow: hidden` en coupait
+        // le contenu sans laisser de quoi le faire défiler.
         height: "100vh",
-        minHeight: 640,
         background: c.paper,
         color: c.ink,
         fontFamily: f.sans,
@@ -525,6 +527,7 @@ export function ChatView(props: Props) {
       <aside
         className={`chat-tiroir${tiroirOuvert ? " ouvert" : ""}`}
         style={{
+          overflowY: "auto",
           width: 290,
           flex: "none",
           display: "flex",
@@ -699,7 +702,7 @@ export function ChatView(props: Props) {
             }}
           >
             <span style={{ color: c.faint }}>
-              {props.quota.planName ?? "Messages du mois"}
+              {props.quota.planName ?? "Usage du mois"}
             </span>
             <span style={{ fontFamily: f.mono, fontSize: 11.5 }}>
               {unlimited ? "illimité" : `${quotaPct} % utilisés`}
