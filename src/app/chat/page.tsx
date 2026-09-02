@@ -8,7 +8,9 @@ import { availablePersonas } from "@/lib/personas";
 import { ChatView } from "@/components/views/ChatView";
 import { FUSEAU } from "@/lib/dates";
 
-export const metadata: Metadata = { title: "Conversation" };
+// `absolute` court-circuite le gabarit « %s · PinAI » du layout : l'onglet
+// de l'application porte le nom du produit, rien d'autre.
+export const metadata: Metadata = { title: { absolute: "PinAI" } };
 
 const dayFormat = new Intl.DateTimeFormat("fr-CH", {
   timeZone: FUSEAU,
