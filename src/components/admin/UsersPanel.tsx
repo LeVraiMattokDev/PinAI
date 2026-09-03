@@ -301,6 +301,7 @@ export function UsersPanel({
         }}
       >
         <div
+          className="admin-tete-tableau"
           style={{
             display: "grid",
             gridTemplateColumns: COLONNES,

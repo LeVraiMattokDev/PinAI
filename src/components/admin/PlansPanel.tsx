@@ -521,6 +521,7 @@ export function PlansPanel({
             }}
           >
             <div
+              className="admin-colonne"
               style={{
                 display: "flex",
                 flexDirection: "column",

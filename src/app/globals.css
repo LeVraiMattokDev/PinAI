@@ -306,11 +306,15 @@ select:focus {
     display: none !important;
   }
 
+  /* Neuf onglets, et une rangée qui défilait latéralement : on voyait les
+     trois premiers, rien ne disait que les six autres existaient. Ils passent
+     donc à la ligne. Trois rangées de boutons prennent de la place, mais une
+     navigation invisible n'en vaut aucune. */
   .admin-liens {
     order: 3;
     grid-column: 1 / -1;
     flex-direction: row !important;
-    overflow-x: auto;
+    flex-wrap: wrap;
     gap: 6px !important;
     padding-bottom: 2px;
   }
@@ -319,7 +323,8 @@ select:focus {
     flex: none !important;
     width: auto !important;
     white-space: nowrap;
-    padding: 8px 12px !important;
+    padding: 7px 11px !important;
+    font-size: 13px !important;
   }
 
   .admin-contenu {
@@ -339,17 +344,37 @@ select:focus {
   }
 
   /* Un identifiant de modèle, une adresse e-mail ou une clé Stripe n'ont pas
-     d'espace où se couper : sans cela, une seule ligne élargit toute la page
-     et le reste de la console défile latéralement pour rien. */
+     d'espace où se couper : sans cela, une seule ligne élargit toute la page.
+     `break-word` et non `anywhere` : `anywhere` autorise la coupe partout, y
+     compris pour calculer la largeur minimale d'un bloc. Un titre posé à côté
+     de deux boutons tombait alors à une lettre par ligne — « Découverte »
+     s'écrivait verticalement. Ici, un mot ne se coupe que s'il ne tient pas
+     seul sur la ligne. */
   .admin-contenu {
-    overflow-wrap: anywhere !important;
+    overflow-wrap: break-word !important;
   }
 
-  /* Un élément de grille ou de flex refuse de rétrécir sous la largeur de son
-     contenu tant qu'on ne l'y autorise pas : c'est la cause la plus fréquente
-     d'un débordement qu'aucune règle de largeur n'explique. */
-  .admin-contenu * {
-    min-width: 0 !important;
+  /* Un titre et ses boutons partagent une rangée qui n'a plus la place de les
+     tenir côte à côte : les boutons passent dessous, le titre garde la
+     largeur. Le repli ne se déclenche que lorsque ça ne tient pas. */
+  .admin-contenu [style*="display: flex"] {
+    flex-wrap: wrap;
+  }
+
+  /* La colonne d'informations d'une fiche — forfait, assistant, article,
+     document. Elle porte `min-width: 0` pour ne pas faire deborder la page,
+     et se laissait donc ecraser a cinquante pixels a cote de ses deux
+     boutons : « 0 EUR / mois » tenait sur quatre lignes. Ce plancher la rend
+     plus large que ce qui reste, et c'est la rangee qui se replie. */
+  .admin-colonne {
+    min-width: 200px !important;
+  }
+
+  /* Un en-tete de tableau ramene a une colonne devient cinq etiquettes
+     empilees qui n'intitulent plus rien : COMPTE, CONSOMMATION, FORFAIT… Les
+     lignes en dessous, elles, se lisent tres bien sans lui. */
+  .admin-tete-tableau {
+    display: none !important;
   }
 
   .admin-contenu input,

@@ -377,7 +377,10 @@ export function ContentPanel({
             borderRadius: 14,
           }}
         >
-          <div style={{ display: "flex", flexDirection: "column", flex: 1 }}>
+          <div
+            className="admin-colonne"
+            style={{ display: "flex", flexDirection: "column", flex: 1 }}
+          >
             <span style={{ fontFamily: f.serif, fontSize: 20 }}>
               {spec.title}
             </span>

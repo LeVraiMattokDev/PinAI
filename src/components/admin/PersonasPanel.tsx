@@ -530,6 +530,7 @@ export function PersonasPanel({
             }}
           >
             <div
+              className="admin-colonne"
               style={{
                 display: "flex",
                 flexDirection: "column",
