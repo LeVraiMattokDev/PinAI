@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { HButton, HLink } from "@/components/ui/interactive";
+import { compresserImage } from "@/lib/image-navigateur";
 import { c, f, line } from "@/lib/theme";
 
 /**
@@ -49,12 +50,41 @@ export function EncadreEtudiant({
   const [ouvert, setOuvert] = useState(false);
   const [etablissement, setEtablissement] = useState("");
   const [justification, setJustification] = useState("");
+  const [carte, setCarte] = useState<string | null>(null);
+  const [lecture, setLecture] = useState(false);
   const [busy, setBusy] = useState(false);
   const [erreur, setErreur] = useState<string | null>(null);
+
+  /**
+   * La photo est réduite ici, dans le navigateur : ce qui traverse le réseau
+   * est déjà petit, et la machine de l'association n'a pas à redimensionner
+   * les photos de tout le monde. Une carte n'a pas besoin d'être en 4000 px
+   * pour qu'on y lise un nom.
+   */
+  const lireCarte = async (fichier: File | undefined) => {
+    if (!fichier) return;
+    if (!fichier.type.startsWith("image/")) {
+      setErreur("Envoyez une photo : JPEG ou PNG.");
+      return;
+    }
+    setLecture(true);
+    setErreur(null);
+    try {
+      setCarte(await compresserImage(fichier, 1400));
+    } catch {
+      setErreur("Cette image n'a pas pu être lue.");
+    } finally {
+      setLecture(false);
+    }
+  };
 
   const envoyer = async () => {
     if (etablissement.trim().length < 2) {
       setErreur("Indiquez votre école ou votre université.");
+      return;
+    }
+    if (!carte) {
+      setErreur("Joignez une photo de votre carte d'étudiant.");
       return;
     }
     setBusy(true);
@@ -66,6 +96,7 @@ export function EncadreEtudiant({
         body: JSON.stringify({
           etablissement: etablissement.trim(),
           justification: justification.trim() || undefined,
+          carte,
         }),
       });
       const detail = await res.json().catch(() => null);
@@ -81,7 +112,7 @@ export function EncadreEtudiant({
   };
 
   return (
-    <div style={carte}>
+    <div style={encadre}>
       <div style={{ display: "flex", alignItems: "center", gap: 20, flexWrap: "wrap" }}>
         {/* Un plancher plutôt que `min-width: 0` : sur un téléphone, la
             colonne de texte pousse le bouton à la ligne au lieu de se laisser
@@ -238,6 +269,83 @@ export function EncadreEtudiant({
             />
           </label>
 
+          {/* ─── La photo de la carte ─────────────────────────────────── */}
+          <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+            <span style={{ fontSize: 13, fontWeight: 600 }}>
+              Photo de votre carte d&apos;étudiant
+            </span>
+            <span style={mention}>
+              Le nom et l&apos;année doivent être lisibles. Elle n&apos;est
+              visible que des administrateurs, et elle est effacée dès que
+              votre demande est tranchée.
+            </span>
+
+            <div
+              style={{
+                display: "flex",
+                alignItems: "center",
+                gap: 14,
+                flexWrap: "wrap",
+              }}
+            >
+              <label
+                style={{
+                  ...bouton,
+                  background: c.card,
+                  color: c.ink,
+                  border: `1.5px solid ${c.ink}`,
+                  padding: "8px 14px",
+                  fontSize: 13.5,
+                }}
+              >
+                {lecture
+                  ? "Lecture…"
+                  : carte
+                    ? "Changer la photo"
+                    : "Choisir une photo"}
+                <input
+                  type="file"
+                  accept="image/*"
+                  hidden
+                  onChange={(e) => {
+                    void lireCarte(e.target.files?.[0]);
+                    e.target.value = "";
+                  }}
+                />
+              </label>
+
+              {carte ? (
+                <span style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={carte}
+                    alt="Carte d'étudiant jointe"
+                    style={{
+                      height: 54,
+                      border: `1.5px solid ${c.ink}`,
+                      borderRadius: 8,
+                      background: c.card,
+                    }}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setCarte(null)}
+                    style={{
+                      border: "none",
+                      background: "transparent",
+                      cursor: "pointer",
+                      fontSize: 12.5,
+                      color: c.muted,
+                      textDecoration: "underline",
+                    }}
+                  >
+                    Retirer
+                  </button>
+                </span>
+              ) : null}
+            </div>
+          </div>
+
           {erreur ? (
             <p
               style={{
@@ -283,7 +391,7 @@ export function EncadreEtudiant({
   );
 }
 
-const carte = {
+const encadre = {
   display: "flex",
   flexDirection: "column" as const,
   gap: 14,

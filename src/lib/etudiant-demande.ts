@@ -68,7 +68,7 @@ export async function tarifEtudiantAccorde(userId: string): Promise<boolean> {
  */
 export async function deposerDemande(
   userId: string,
-  saisie: { etablissement: string; justification?: string },
+  saisie: { etablissement: string; justification?: string; carte: string },
 ): Promise<{ ok: boolean; motif?: string }> {
   const existante = await prisma.studentRequest.findUnique({
     where: { userId },
@@ -87,6 +87,8 @@ export async function deposerDemande(
     etablissement: saisie.etablissement.trim().slice(0, MAX_ETABLISSEMENT),
     justification:
       saisie.justification?.trim().slice(0, MAX_JUSTIFICATION) || null,
+    carte: saisie.carte,
+    carteRecue: true,
     // Une nouvelle demande repart vierge : ni date de décision, ni motif de
     // refus qui traînerait sous les yeux du demandeur.
     decidedAt: null,
@@ -116,6 +118,9 @@ export async function listerDemandes() {
       motif: true,
       createdAt: true,
       decidedAt: true,
+      // Surtout pas `carte` : un mégaoctet de base64 par ligne, pour une
+      // liste qui n'en montre aucune.
+      carteRecue: true,
       user: { select: { id: true, name: true, email: true } },
     },
   });
@@ -127,6 +132,15 @@ export async function listerDemandes() {
     return poids(a.status) - poids(b.status) ||
       b.createdAt.getTime() - a.createdAt.getTime();
   });
+}
+
+/** La photo d'une demande, pour la route qui la sert aux administrateurs. */
+export async function carteDe(demandeId: string): Promise<string | null> {
+  const d = await prisma.studentRequest.findUnique({
+    where: { id: demandeId },
+    select: { carte: true },
+  });
+  return d?.carte ?? null;
 }
 
 export async function demandesEnAttente(): Promise<number> {
@@ -159,6 +173,10 @@ export async function deciderDemande(
       decidedAt: new Date(),
       decidedBy: adminId,
       motif: accepte ? null : motif?.trim().slice(0, MAX_JUSTIFICATION) || null,
+      // La photo a servi : on ne la garde pas. Ce qui reste, c'est la
+      // décision — pas la pièce d'identité qui l'a fondée.
+      carte: null,
+      carteRecue: false,
     },
   });
 

@@ -571,18 +571,33 @@ raconte donc où en est le demandeur, et il a quatre visages :
 | Accordé | La bascule : les prix changent sous les yeux, le montant barré reste à côté du nouveau |
 | Refusé | Le motif écrit par l'administrateur, et de quoi redéposer |
 
-Le formulaire ne demande que ce qui sert à trancher : l'établissement, et une
-ligne libre pour le reste. Réclamer un scan de carte ferait fuir plus de monde
-que de fraudeurs. Une demande refusée se redépose — elle repasse en attente et
+Le formulaire demande trois choses : l'établissement, une **photo de la carte
+d'étudiant**, et une ligne libre pour le reste. La photo est réduite par le
+navigateur avant l'envoi — une carte n'a pas besoin de 4000 pixels pour qu'on
+y lise un nom, et la machine de l'association n'a pas à redimensionner les
+photos de tout le monde. Une demande refusée se redépose — elle repasse en attente et
 le motif s'efface, parce qu'on ne garde pas un refus au visage de quelqu'un
 qui apporte enfin son attestation. Une demande acceptée, elle, ne se redépose
 pas : la repasser en attente retirerait la remise à quelqu'un qui l'avait.
 
 L'onglet **Étudiants** de la console porte la file, celles qui attendent en
-tête, et un compteur sur l'onglet quand il y en a. Accorder ou refuser envoie
-un e-mail au demandeur — une décision que personne n'apprend ne vaut rien.
-Refuser demande une raison, qui part avec le message et s'affiche dans
-l'encadré.
+tête, et un compteur sur l'onglet quand il y en a. Chaque ligne montre la
+photo, qui s'ouvre en grand d'un clic. Accorder ou refuser envoie un e-mail au
+demandeur — une décision que personne n'apprend ne vaut rien. Refuser demande
+une raison, qui part avec le message et s'affiche dans l'encadré.
+
+**La photo ne traîne pas.** Elle vit dans la ligne de la demande, jamais dans
+`public/` : servie par son adresse, une carte d'étudiant — un nom, une photo,
+une date de naissance — serait lisible par quiconque la connaît. Elle passe
+donc par `/api/admin/etudiants/[id]/carte`, réservée aux administrateurs,
+sans cache et marquée `noindex`. Et elle est **effacée dès que la demande est
+tranchée** : ce qu'on garde alors, c'est la décision, pas la pièce qui l'a
+fondée.
+
+Ce qui arrive du navigateur n'est qu'une chaîne : `src/lib/data-url.ts` vérifie
+la forme, le type et la taille avant de ranger quoi que ce soit. Le SVG est
+écarté au même titre qu'un PDF ou un HTML déguisé — c'est un document, il peut
+porter du script, et il serait servi depuis notre domaine.
 
 Le reste est réglé dans « Contenu → Page Tarifs » : l'interrupteur qui propose
 l'offre, le pourcentage, le titre, le texte (où `{remise}` est remplacé), le
@@ -732,8 +747,9 @@ du chat et dans les paramètres pour les comptes administrateurs.
 - **Forfaits** — création, modification, masquage et suppression. Ce volet est
   exactement ce qu'affiche la page Tarifs.
 - **Étudiants** — les demandes de tarif étudiant, celles qui attendent en tête,
-  avec un compteur sur l'onglet. Accorder ou refuser envoie un e-mail ; refuser
-  demande une raison, montrée au demandeur.
+  avec un compteur sur l'onglet et la photo de la carte à côté de chaque
+  dossier. Accorder ou refuser envoie un e-mail ; refuser demande une raison,
+  montrée au demandeur. La photo est effacée à la décision.
 - **Statut** — état de chaque service, déclaration d'incidents et
   communications horodatées. La page publique et la pastille du pied de page
   suivent.
@@ -798,6 +814,7 @@ Quelques règles appliquées côté serveur :
 | `/api/sessions/[id]`             | DELETE              | Ferme un appareil                       |
 | `/api/etudiant`                  | POST                | Dépose une demande de tarif étudiant    |
 | `/api/admin/etudiants/[id]`      | PATCH               | Accorde ou refuse une demande           |
+| `/api/admin/etudiants/[id]/carte` | GET                | Photo de la carte, réservée aux admins  |
 | `/api/admin/services`            | GET, POST           | Services de la page de statut           |
 | `/api/admin/services/[id]`       | PATCH, DELETE       | État, disponibilité, suppression        |
 | `/api/admin/incidents`           | GET, POST           | Incidents : liste, déclaration          |

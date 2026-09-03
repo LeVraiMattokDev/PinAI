@@ -19,6 +19,8 @@ export type AdminDemande = {
   etablissement: string;
   justification: string | null;
   motif: string | null;
+  /** La photo de la carte est-elle encore là ? */
+  carte: boolean;
   depose: string;
   decide: string | null;
   compte: { nom: string | null; email: string };
@@ -86,7 +88,7 @@ export function EtudiantsPanel({
       <p style={{ margin: 0, fontSize: 13.5, color: c.muted, maxWidth: "80ch" }}>
         {demandes.length === 0
           ? "Aucune demande pour l'instant."
-          : `${enAttente} en attente sur ${demandes.length}. Accorder envoie un e-mail au demandeur et rend la remise de ${remise} % applicable ; refuser envoie la raison, et la personne peut redéposer.`}
+          : `${enAttente} en attente sur ${demandes.length}. Accorder envoie un e-mail au demandeur et rend la remise de ${remise} % applicable ; refuser envoie la raison, et la personne peut redéposer. La photo de la carte est effacée dès que la demande est tranchée.`}
       </p>
 
       <div
@@ -166,6 +168,32 @@ export function EtudiantsPanel({
                   {d.motif ? ` · motif : ${d.motif}` : ""}
                 </span>
               </div>
+
+              {/* La photo à côté du dossier : c'est elle qu'on vient lire,
+                  et l'ouvrir dans un onglet évite de deviner sur 90 px. */}
+              {d.carte ? (
+                <a
+                  href={`/api/admin/etudiants/${d.id}/carte`}
+                  target="_blank"
+                  rel="noreferrer"
+                  title="Ouvrir la carte en grand"
+                  style={{ flex: "none", lineHeight: 0 }}
+                >
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={`/api/admin/etudiants/${d.id}/carte`}
+                    alt={`Carte d'étudiant de ${d.compte.email}`}
+                    style={{
+                      width: 120,
+                      height: 76,
+                      objectFit: "cover",
+                      border: `1.5px solid ${c.ink}`,
+                      borderRadius: 9,
+                      background: c.sand,
+                    }}
+                  />
+                </a>
+              ) : null}
 
               <div
                 style={{

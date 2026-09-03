@@ -214,6 +214,19 @@ model StudentRequest {
   etablissement String
   justification String?
 
+  /// Photo de la carte d'étudiant, en data URL, réduite par le navigateur.
+  ///
+  /// Elle ne sort jamais que par une route réservée aux administrateurs : une
+  /// carte d'étudiant porte un nom, une photo et une date de naissance, et
+  /// n'a rien à faire dans un dossier public servi par son adresse.
+  ///
+  /// Elle est effacée dès que la demande est tranchée. Ce qu'on garde alors,
+  /// c'est la décision, pas la pièce qui l'a fondée.
+  carte      String?
+  /// Vrai tant que la photo est là. Sert à l'afficher sans avoir à charger un
+  /// mégaoctet de base64 pour chaque ligne de la liste.
+  carteRecue Boolean @default(false)
+
   createdAt DateTime  @default(now())
   /// Date de la décision. Nulle tant que la demande attend.
   decidedAt DateTime?

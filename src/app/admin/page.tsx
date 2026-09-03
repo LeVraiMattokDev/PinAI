@@ -231,6 +231,7 @@ export default async function AdminPage() {
         etablissement: d.etablissement,
         justification: d.justification,
         motif: d.motif,
+        carte: d.carteRecue,
         depose: dayFormat.format(d.createdAt),
         decide: d.decidedAt ? dayFormat.format(d.decidedAt) : null,
         compte: { nom: d.user.name, email: d.user.email },

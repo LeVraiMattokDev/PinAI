@@ -2,6 +2,7 @@ import { z } from "zod";
 import { currentUserId } from "@/lib/auth";
 import { deposerDemande } from "@/lib/etudiant-demande";
 import { offreEtudiante } from "@/lib/etudiant";
+import { imageAcceptable } from "@/lib/data-url";
 import { clientIp, rateLimit, tooManyRequests } from "@/lib/ratelimit";
 
 /**
@@ -19,6 +20,14 @@ const schema = z.object({
     .min(2, "Indiquez votre école ou votre université.")
     .max(160),
   justification: z.string().trim().max(600).optional(),
+  /// Photo de la carte d'étudiant, en data URL. C'est la pièce qui permet de
+  /// trancher : sans elle, il n'y a rien à examiner.
+  // Le message est donné au type et pas seulement à la longueur : sans lui,
+  // un champ absent renvoyait « expected string, received undefined » à
+  // quelqu'un qui a simplement oublié sa photo.
+  carte: z
+    .string({ error: "Joignez une photo de votre carte d'étudiant." })
+    .min(1, "Joignez une photo de votre carte d'étudiant."),
 });
 
 export async function POST(request: Request) {
@@ -57,6 +66,9 @@ export async function POST(request: Request) {
       { status: 400 },
     );
   }
+
+  const refus = imageAcceptable(parsed.data.carte);
+  if (refus) return Response.json({ error: refus }, { status: 400 });
 
   const resultat = await deposerDemande(userId, parsed.data);
   if (!resultat.ok) {
