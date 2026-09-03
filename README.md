@@ -557,6 +557,37 @@ il ne nettoie que `.next`.
    les paramètres : lecture, modification, suppression note par note, effacement
    total, et interrupteur qui coupe l'injection *et* l'extraction.
 
+### Le tarif étudiant
+
+`src/lib/etudiant.ts`, `src/lib/remise.ts`, document « Page Tarifs ».
+
+Un encadré sur la page Tarifs annonce la remise, et une bascule fait changer
+les prix sous les yeux : le montant barré reste à côté du nouveau. Rien à
+recopier, pas de code promo à saisir — la remise part avec la souscription.
+
+Tout est réglé depuis la console : l'interrupteur qui propose l'offre ou non,
+le pourcentage, le titre, le texte (où `{remise}` est remplacé), le libellé de
+la bascule et la mention en dessous. Coupée, l'offre disparaît de la page **et**
+n'est plus applicable au paiement, même par quelqu'un qui connaîtrait
+l'adresse de l'API : le taux est lu côté serveur, jamais reçu du navigateur.
+
+Chez Stripe, c'est un coupon (`pinai-etudiant-30`) et non un deuxième prix par
+forfait : le pourcentage vaut pour tous les forfaits et les deux périodicités,
+il suit les renouvellements, et la facture montre la remise en toutes lettres.
+Changer de taux crée un second coupon — Stripe interdit de modifier celui d'un
+coupon existant, et les abonnements déjà remisés gardent le leur. On ne baisse
+pas la remise de quelqu'un dans son dos.
+
+Le calcul est en centimes de bout en bout (`prixRemise`), et c'est le même des
+deux côtés : 12 × 0,7 vaut 8,399999999999999 en flottant, et le prix affiché
+ne serait pas celui facturé. Une remise hors bornes — zéro, négative, au-delà
+de 90 % — laisse le prix intact et désactive l'offre.
+
+> **Rien n'est vérifié automatiquement.** Cocher la case suffit à obtenir la
+> remise. La mention sous la bascule dit ce qui peut être demandé ensuite ;
+> c'est un choix, pas un oubli. Une vérification par carte d'étudiant ou par
+> adresse universitaire reste à écrire si l'usage l'exige.
+
 ### Les appareils connectés
 
 `src/lib/appareils.ts`, onglet « Compte » des paramètres.
@@ -689,7 +720,7 @@ du chat et dans les paramètres pour les comptes administrateurs.
 - **Assistants** — les noms proposés dans le chat, leur modèle, leurs prompts
   et les forfaits qui y donnent droit.
 - **Contenu** — les textes de toutes les pages publiques, les prompts du
-  modèle, et les e-mails que reçoivent les comptes.
+  modèle, les e-mails que reçoivent les comptes, et le tarif étudiant.
 - **Blog** — rédaction, brouillons, publication.
 
 Quelques règles appliquées côté serveur :

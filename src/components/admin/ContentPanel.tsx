@@ -96,6 +96,50 @@ function FieldEditor({
     );
   }
 
+  if (spec.kind === "switch") {
+    const actif = value === true;
+    return (
+      <div
+        style={{
+          display: "flex",
+          alignItems: "center",
+          gap: 16,
+        }}
+      >
+        <div style={{ flex: 1, minWidth: 0 }}>{labelBlock}</div>
+        <button
+          type="button"
+          onClick={() => onChange(!actif)}
+          aria-pressed={actif}
+          aria-label={spec.label}
+          style={{
+            width: 44,
+            height: 25,
+            flex: "none",
+            borderRadius: 99,
+            border: `2px solid ${c.ink}`,
+            cursor: "pointer",
+            padding: 2,
+            display: "flex",
+            alignItems: "center",
+            justifyContent: actif ? "flex-end" : "flex-start",
+            background: actif ? c.accent : c.clay,
+          }}
+        >
+          <span
+            style={{
+              width: 17,
+              height: 17,
+              borderRadius: "50%",
+              background: c.ink,
+              display: "block",
+            }}
+          />
+        </button>
+      </div>
+    );
+  }
+
   if (spec.kind === "lines") {
     const lines = Array.isArray(value) ? (value as string[]) : [];
     return (

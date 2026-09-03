@@ -3,6 +3,8 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { HButton, HLink } from "@/components/ui/interactive";
+import { formatPrice } from "@/lib/format";
+import { prixRemise } from "@/lib/remise";
 import { c, f, line } from "@/lib/theme";
 
 /** Forfait tel que rendu par la page, dérivé de la base. */
@@ -11,6 +13,14 @@ export type PublicPlan = {
   slug: string;
   name: string;
   tagline: string | null;
+  /**
+   * Les montants voyagent en centimes, et non déjà mis en forme : le tarif
+   * étudiant se calcule dans le navigateur, à la bascule, et il doit tomber
+   * sur le centime que Stripe facturera.
+   */
+  priceMonthlyCents: number;
+  priceYearlyCents: number | null;
+  currency: string;
   priceMonthly: string;
   priceYearly: string | null;
   perLabel: string;
@@ -21,6 +31,15 @@ export type PublicPlan = {
   /** Un forfait sans prix Stripe ne peut pas être souscrit en ligne. */
   purchasable: boolean;
   free: boolean;
+};
+
+export type OffrePublique = {
+  actif: boolean;
+  remise: number;
+  titre: string;
+  texte: string;
+  bouton: string;
+  note: string;
 };
 
 export type TarifsContent = {
@@ -39,14 +58,18 @@ export function TarifsView({
   content,
   isAuthenticated,
   currentPlanId,
+  offre,
 }: {
   plans: PublicPlan[];
   content: TarifsContent;
   isAuthenticated: boolean;
   currentPlanId: string | null;
+  /** Le tarif étudiant, tel que la console l'a réglé. */
+  offre: OffrePublique;
 }) {
   const router = useRouter();
   const [yearly, setYearly] = useState(false);
+  const [etudiant, setEtudiant] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -57,7 +80,11 @@ export function TarifsView({
       const res = await fetch("/api/billing/checkout", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ planId, interval: yearly ? "year" : "month" }),
+        body: JSON.stringify({
+          planId,
+          interval: yearly ? "year" : "month",
+          etudiant,
+        }),
       });
       const detail = await res.json().catch(() => null);
       if (!res.ok) {
@@ -78,6 +105,13 @@ export function TarifsView({
     }
   }
   const hasYearly = plans.some((p) => p.priceYearly !== null);
+
+  // La remise ne s'applique qu'à ce qui se paie : un forfait gratuit remisé
+  // afficherait « 0 EUR au lieu de 0 EUR ».
+  const remiser = (centimes: number, devise: string) =>
+    etudiant && offre.actif && centimes > 0
+      ? formatPrice(prixRemise(centimes, offre.remise), devise)
+      : null;
 
   /*
    * Le tableau comparatif est une grille : si une ligne n'a pas exactement le
@@ -201,9 +235,112 @@ export function TarifsView({
         ) : null}
       </section>
 
+      {offre.actif ? (
+        <section
+          style={{ maxWidth: 1120, margin: "0 auto", padding: "0 40px 26px" }}
+        >
+          <div
+            style={{
+              display: "flex",
+              alignItems: "center",
+              flexWrap: "wrap",
+              gap: 20,
+              padding: "20px 24px",
+              background: c.blush,
+              border: `2px solid ${c.ink}`,
+              borderRadius: 16,
+              boxShadow: `4px 4px 0 ${c.ink}`,
+            }}
+          >
+            {/* Un plancher plutôt que `min-width: 0` : sur un téléphone, la
+                colonne de texte pousse le bouton à la ligne au lieu de se
+                laisser écraser à côté de lui. */}
+            <div
+              style={{
+                display: "flex",
+                flexDirection: "column",
+                gap: 4,
+                flex: 1,
+                minWidth: 220,
+              }}
+            >
+              <span style={{ fontFamily: f.serif, fontSize: 21 }}>
+                {offre.titre}
+              </span>
+              <span style={{ fontSize: 15, textWrap: "pretty" }}>
+                {offre.texte.replace("{remise}", String(offre.remise))}
+              </span>
+              {offre.note ? (
+                <span
+                  style={{ fontSize: 12.5, color: c.muted, textWrap: "pretty" }}
+                >
+                  {offre.note}
+                </span>
+              ) : null}
+            </div>
+
+            {/* Une bascule plutôt qu'un code à saisir : le prix change sous
+                les yeux, et la remise part avec la souscription sans que
+                personne n'ait à recopier quoi que ce soit. */}
+            <HButton
+              onClick={() => setEtudiant((v) => !v)}
+              aria-pressed={etudiant}
+              style={{
+                flex: "none",
+                display: "flex",
+                alignItems: "center",
+                gap: 10,
+                padding: "10px 16px",
+                background: etudiant ? c.accent : c.card,
+                color: etudiant ? c.card : c.ink,
+                border: `2px solid ${c.ink}`,
+                borderRadius: 11,
+                cursor: "pointer",
+                fontSize: 14,
+                fontWeight: 600,
+              }}
+              hover={{ background: etudiant ? c.accentHover : c.sand }}
+            >
+              <span
+                style={{
+                  width: 15,
+                  height: 15,
+                  flex: "none",
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  background: etudiant ? c.card : "transparent",
+                  border: `1.5px solid ${etudiant ? c.card : c.ink}`,
+                  borderRadius: 4,
+                  color: c.accent,
+                  fontSize: 11,
+                  lineHeight: 1,
+                }}
+              >
+                {etudiant ? "✓" : ""}
+              </span>
+              {offre.bouton}
+            </HButton>
+          </div>
+        </section>
+      ) : null}
+
       <section
         style={{ maxWidth: 1120, margin: "0 auto", padding: "0 40px 76px" }}
       >
+        {etudiant && offre.actif ? (
+          <p
+            style={{
+              margin: "0 0 18px",
+              fontSize: 14,
+              color: c.muted,
+              textAlign: "center",
+            }}
+          >
+            Prix affichés avec la remise étudiante de {offre.remise} %. Elle
+            s&apos;applique aussi aux renouvellements.
+          </p>
+        ) : null}
         {error ? (
           <p
             style={{
@@ -240,6 +377,10 @@ export function TarifsView({
           >
             {plans.map((p) => {
               const showYearly = yearly && p.priceYearly !== null;
+              const remisePlan = remiser(
+                (showYearly ? p.priceYearlyCents : p.priceMonthlyCents) ?? 0,
+                p.currency,
+              );
               return (
                 <div
                   key={p.id}
@@ -289,6 +430,18 @@ export function TarifsView({
                       flexWrap: "wrap",
                     }}
                   >
+                    {remisePlan ? (
+                      <span
+                        style={{
+                          fontSize: 19,
+                          color: c.faint,
+                          textDecoration: "line-through",
+                          flex: "none",
+                        }}
+                      >
+                        {showYearly ? p.priceYearly : p.priceMonthly}
+                      </span>
+                    ) : null}
                     <span
                       style={{
                         fontFamily: f.serif,
@@ -298,7 +451,7 @@ export function TarifsView({
                         flex: "none",
                       }}
                     >
-                      {showYearly ? p.priceYearly : p.priceMonthly}
+                      {remisePlan ?? (showYearly ? p.priceYearly : p.priceMonthly)}
                     </span>
                     <span style={{ fontSize: 14, color: c.muted }}>
                       {showYearly

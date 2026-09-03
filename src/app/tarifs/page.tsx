@@ -3,6 +3,7 @@ import { SiteShell } from "@/components/site/SiteShell";
 import { auth } from "@/lib/auth";
 import { formatPrice } from "@/lib/format";
 import { getDoc } from "@/lib/cms/content";
+import { offreEtudiante } from "@/lib/etudiant";
 import { prisma } from "@/lib/prisma";
 import {
   TarifsView,
@@ -22,7 +23,7 @@ export const dynamic = "force-dynamic";
 export default async function TarifsPage() {
   const session = await auth();
 
-  const [content, plans, account] = await Promise.all([
+  const [content, plans, account, offre] = await Promise.all([
     getDoc<TarifsContent>("tarifs"),
     prisma.plan.findMany({
       where: { isPublic: true },
@@ -34,6 +35,7 @@ export default async function TarifsPage() {
           select: { planId: true },
         })
       : null,
+    offreEtudiante(),
   ]);
 
   return (
@@ -42,11 +44,15 @@ export default async function TarifsPage() {
         content={content}
         isAuthenticated={Boolean(session?.user?.id)}
         currentPlanId={account?.planId ?? null}
+        offre={offre}
         plans={plans.map((p) => ({
           id: p.id,
           slug: p.slug,
           name: p.name,
           tagline: p.tagline,
+          priceMonthlyCents: p.priceMonthlyCents,
+          priceYearlyCents: p.priceYearlyCents,
+          currency: p.currency,
           priceMonthly: formatPrice(p.priceMonthlyCents, p.currency),
           priceYearly:
             p.priceYearlyCents === null

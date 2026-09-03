@@ -239,6 +239,37 @@ const tarifs: DocSpec = {
       label: "Note sous le tableau",
       rows: 3,
     },
+    {
+      kind: "switch",
+      key: "etudiantActif",
+      label: "Proposer le tarif étudiant",
+      hint: "Coupé, l'encadré disparaît de la page et la remise n'est plus applicable, même par quelqu'un qui connaîtrait l'adresse.",
+    },
+    {
+      kind: "text",
+      key: "etudiantRemise",
+      label: "Remise étudiante, en pourcentage",
+      hint: "Un nombre entre 1 et 90. La remise s'applique aussi aux renouvellements.",
+    },
+    { kind: "text", key: "etudiantTitre", label: "Encadré étudiant · titre" },
+    {
+      kind: "textarea",
+      key: "etudiantTexte",
+      label: "Encadré étudiant · texte",
+      rows: 3,
+      hint: "{remise} est remplacé par le pourcentage.",
+    },
+    {
+      kind: "text",
+      key: "etudiantBouton",
+      label: "Encadré étudiant · libellé de la bascule",
+    },
+    {
+      kind: "text",
+      key: "etudiantNote",
+      label: "Encadré étudiant · mention sous la bascule",
+      hint: "Ce qui est demandé en échange de la remise. Rien n'est vérifié automatiquement.",
+    },
     { kind: "text", key: "faqTitle", label: "Titre de la FAQ" },
     {
       kind: "list",
@@ -283,6 +314,14 @@ const tarifs: DocSpec = {
     ],
     tableNote:
       "Une réponse plus longue ou une pièce jointe pèse plus qu'un simple message, et consomme donc le quota plus vite.",
+    etudiantActif: true,
+    etudiantRemise: "30",
+    etudiantTitre: "Vous étudiez ?",
+    etudiantTexte:
+      "Les forfaits payants sont à {remise} % de moins pour les étudiantes et les étudiants, aussi longtemps que dure l'abonnement.",
+    etudiantBouton: "Tarif étudiant",
+    etudiantNote:
+      "Nous pourrons vous demander une attestation d'études. Une remise obtenue sans y avoir droit sera retirée.",
     faqTitle: "Questions fréquentes",
     faq: [
       {

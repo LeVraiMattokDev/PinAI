@@ -15,6 +15,8 @@ export type FieldSpec =
   | { kind: "textarea"; key: string; label: string; rows?: number; hint?: string }
   /** Une liste de chaînes, saisie une par ligne. */
   | { kind: "lines"; key: string; label: string; hint?: string }
+  /** Un oui/non. La valeur stockée est un booléen. */
+  | { kind: "switch"; key: string; label: string; hint?: string }
   /** Une image téléversée depuis la console. La valeur est son URL. */
   | { kind: "image"; key: string; label: string; hint?: string }
   /** Une liste d'objets, ajoutables et supprimables. */
@@ -46,6 +48,8 @@ export type DocSpec = {
 /** Valeur vide correspondant à un champ, pour les ajouts dans une liste. */
 export function emptyValue(spec: FieldSpec): unknown {
   switch (spec.kind) {
+    case "switch":
+      return false;
     case "lines":
       return [];
     case "list":
