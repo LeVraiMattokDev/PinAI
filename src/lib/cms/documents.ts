@@ -6,6 +6,12 @@ import {
   MEMORY_IMPORT_PROMPT,
   MEMORY_INSTRUCTIONS,
 } from "@/lib/prompt";
+import {
+  EMAIL_CONNEXION,
+  EMAIL_MOT_DE_PASSE,
+  EMAIL_PIED,
+  EMAIL_VERIFICATION,
+} from "@/lib/modeles-email";
 
 /**
  * Les documents éditables du site. Les valeurs par défaut reprennent le texte
@@ -625,6 +631,88 @@ const model: DocSpec = {
   },
 };
 
+const emails: DocSpec = {
+  key: "emails",
+  title: "E-mails",
+  description:
+    "Ce que reçoivent les comptes. Les mentions entre accolades sont remplacées à l'envoi ; une phrase laissée vide reprend le texte livré.",
+  fields: [
+    {
+      kind: "text",
+      key: "pied",
+      label: "Pied de page, sous le cadre",
+      hint: "Commun aux trois e-mails.",
+    },
+
+    {
+      kind: "text",
+      key: "verifSujet",
+      label: "Confirmation d'adresse · objet",
+    },
+    {
+      kind: "text",
+      key: "verifTitre",
+      label: "Confirmation d'adresse · titre dans le message",
+    },
+    {
+      kind: "lines",
+      key: "verifCorps",
+      label: "Confirmation d'adresse · texte, un paragraphe par ligne",
+    },
+    { kind: "text", key: "verifBouton", label: "Confirmation d'adresse · bouton" },
+
+    {
+      kind: "text",
+      key: "motdepasseSujet",
+      label: "Mot de passe oublié · objet",
+    },
+    {
+      kind: "text",
+      key: "motdepasseTitre",
+      label: "Mot de passe oublié · titre dans le message",
+    },
+    {
+      kind: "lines",
+      key: "motdepasseCorps",
+      label: "Mot de passe oublié · texte, un paragraphe par ligne",
+    },
+    { kind: "text", key: "motdepasseBouton", label: "Mot de passe oublié · bouton" },
+
+    {
+      kind: "text",
+      key: "connexionSujet",
+      label: "Nouvelle connexion · objet",
+    },
+    {
+      kind: "text",
+      key: "connexionTitre",
+      label: "Nouvelle connexion · titre dans le message",
+    },
+    {
+      kind: "lines",
+      key: "connexionCorps",
+      label: "Nouvelle connexion · texte, un paragraphe par ligne",
+      hint: "{appareil}, {date} et {adresse} sont remplacés à l'envoi. Une mention sans valeur disparaît avec sa ponctuation.",
+    },
+    { kind: "text", key: "connexionBouton", label: "Nouvelle connexion · bouton" },
+  ],
+  defaults: {
+    pied: EMAIL_PIED,
+    verifSujet: EMAIL_VERIFICATION.sujet,
+    verifTitre: EMAIL_VERIFICATION.titre,
+    verifCorps: EMAIL_VERIFICATION.corps,
+    verifBouton: EMAIL_VERIFICATION.bouton,
+    motdepasseSujet: EMAIL_MOT_DE_PASSE.sujet,
+    motdepasseTitre: EMAIL_MOT_DE_PASSE.titre,
+    motdepasseCorps: EMAIL_MOT_DE_PASSE.corps,
+    motdepasseBouton: EMAIL_MOT_DE_PASSE.bouton,
+    connexionSujet: EMAIL_CONNEXION.sujet,
+    connexionTitre: EMAIL_CONNEXION.titre,
+    connexionCorps: EMAIL_CONNEXION.corps,
+    connexionBouton: EMAIL_CONNEXION.bouton,
+  },
+};
+
 export const DOCUMENTS: DocSpec[] = [
   landing,
   produit,
@@ -635,6 +723,7 @@ export const DOCUMENTS: DocSpec[] = [
   legal,
   site,
   model,
+  emails,
 ];
 
 export function docSpec(key: string) {

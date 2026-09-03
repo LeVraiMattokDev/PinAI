@@ -3,6 +3,8 @@ import "server-only";
 import nodemailer from "nodemailer";
 
 import { appUrl } from "@/lib/app-url";
+import { modelesEmail } from "@/lib/cms/emails";
+import { EMAIL_PIED, remplacer } from "@/lib/modeles-email";
 import { lienDesinscription } from "@/lib/desinscription";
 import { journal } from "@/lib/journal";
 
@@ -47,6 +49,8 @@ type Mail = {
   cta?: { label: string; href: string };
   /** Lien de désinscription, sur les annonces uniquement. */
   desinscription?: string;
+  /** Ligne sous le cadre. Réglée depuis la console. */
+  pied?: string;
 };
 
 /** Gabarit sobre, assorti à l'identité PinAI, lisible même sans styles. */
@@ -55,6 +59,7 @@ function render({
   body,
   cta,
   desinscription,
+  pied,
 }: Omit<Mail, "to" | "subject">) {
   const paragraphs = body
     .map(
@@ -76,7 +81,7 @@ function render({
       ${paragraphs}${button}
     </td></tr>
   </table>
-  <p style="max-width:520px;margin:16px auto 0;font-size:12px;color:#8A7A6D;text-align:center">PinStudio · ai.pinstudio.ch${
+  <p style="max-width:520px;margin:16px auto 0;font-size:12px;color:#8A7A6D;text-align:center">${pied ?? EMAIL_PIED}${
     desinscription
       ? `<br><a href="${desinscription}" style="color:#8A7A6D">Ne plus recevoir ces annonces</a>`
       : ""
@@ -122,31 +127,33 @@ Ne plus recevoir ces annonces : ${mail.desinscription}`
   }
 }
 
-export function sendPasswordReset(to: string, token: string) {
-  const href = `${appUrl()}/reinitialiser?token=${token}`;
+export async function sendPasswordReset(to: string, token: string) {
+  const { motDePasse, pied } = await modelesEmail();
   return send({
     to,
-    subject: "Réinitialiser votre mot de passe PinAI",
-    heading: "Réinitialiser votre mot de passe",
-    body: [
-      "Vous avez demandé un nouveau mot de passe. Ce lien est valable une heure et ne fonctionne qu'une fois.",
-      "Si vous n'êtes pas à l'origine de cette demande, ignorez cet e-mail : votre mot de passe reste inchangé.",
-    ],
-    cta: { label: "Choisir un nouveau mot de passe", href },
+    subject: motDePasse.sujet,
+    heading: motDePasse.titre,
+    body: motDePasse.corps,
+    cta: {
+      label: motDePasse.bouton,
+      href: `${appUrl()}/reinitialiser?token=${token}`,
+    },
+    pied,
   });
 }
 
-export function sendEmailVerification(to: string, token: string) {
-  const href = `${appUrl()}/verifier?token=${token}`;
+export async function sendEmailVerification(to: string, token: string) {
+  const { verification, pied } = await modelesEmail();
   return send({
     to,
-    subject: "Confirmez votre adresse e-mail",
-    heading: "Bienvenue sur PinAI",
-    body: [
-      "Confirmez votre adresse pour sécuriser votre compte et pouvoir récupérer votre mot de passe en cas d'oubli.",
-      "Ce lien est valable sept jours.",
-    ],
-    cta: { label: "Confirmer mon adresse", href },
+    subject: verification.sujet,
+    heading: verification.titre,
+    body: verification.corps,
+    cta: {
+      label: verification.bouton,
+      href: `${appUrl()}/verifier?token=${token}`,
+    },
+    pied,
   });
 }
 
@@ -156,23 +163,29 @@ export function sendEmailVerification(to: string, token: string) {
  * Le message ne demande rien et ne pousse à rien : dans neuf cas sur dix,
  * c'est l'intéressé qui vient de changer de téléphone. Il dit ce qui s'est
  * passé, et où aller si ce n'était pas lui.
+ *
+ * Les mentions du texte — l'appareil, la date, l'adresse — sont remplies
+ * ici. Une adresse inconnue fait disparaître la mention plutôt que d'écrire
+ * un trou dans la phrase.
  */
-export function sendNouvelleConnexion(
+export async function sendNouvelleConnexion(
   to: string,
   appareil: { label: string; ip: string | null; quand: string },
 ) {
+  const { connexion, pied } = await modelesEmail();
+  const valeurs = {
+    appareil: appareil.label,
+    date: appareil.quand,
+    adresse: appareil.ip,
+  };
+
   return send({
     to,
-    subject: "Nouvelle connexion à votre compte PinAI",
-    heading: "Une nouvelle connexion",
-    body: [
-      `Votre compte PinAI vient d'être ouvert depuis <strong>${appareil.label}</strong>, le ${appareil.quand}${
-        appareil.ip ? `, depuis l'adresse ${appareil.ip}` : ""
-      }.`,
-      "Si c'était vous, il n'y a rien à faire.",
-      "Sinon, changez votre mot de passe et fermez cette session : la liste des appareils connectés est dans vos paramètres, et chacun se déconnecte d'un bouton.",
-    ],
-    cta: { label: "Voir les appareils connectés", href: `${appUrl()}/parametres` },
+    subject: remplacer(connexion.sujet, valeurs),
+    heading: remplacer(connexion.titre, valeurs),
+    body: connexion.corps.map((p) => remplacer(p, valeurs)),
+    cta: { label: connexion.bouton, href: `${appUrl()}/parametres` },
+    pied,
   });
 }
 

@@ -1,0 +1,78 @@
+/**
+ * Les e-mails livrés avec l'application, et la substitution des mentions.
+ *
+ * Ce fichier ne dépend de rien : il sert de valeur par défaut au document
+ * « E-mails » de la console, et `remplacer` y est testable sans base ni SMTP.
+ */
+
+export type ModeleEmail = {
+  sujet: string;
+  titre: string;
+  /** Un paragraphe par entrée. */
+  corps: string[];
+  bouton: string;
+};
+
+/**
+ * Remplace les mentions entre accolades par ce qu'on lui donne.
+ *
+ *   remplacer("Depuis {appareil}.", { appareil: "Chrome sur Windows" })
+ *
+ * Une mention sans valeur disparaît plutôt que de s'afficher telle quelle :
+ * quelqu'un qui écrit `{adresse}` alors que l'adresse est inconnue préfère
+ * une phrase incomplète à une accolade dans sa boîte de réception. Et la
+ * ponctuation qui la précède part avec elle, pour ne pas laisser
+ * « depuis l'adresse , le 3 septembre ».
+ */
+export function remplacer(
+  texte: string,
+  valeurs: Record<string, string | null | undefined>,
+): string {
+  return texte
+    .replace(/[ ,;:—-]*\{(\w+)\}/g, (entier, cle: string) => {
+      const valeur = valeurs[cle];
+      if (valeur === undefined || valeur === null || valeur === "") return "";
+      // On rend la ponctuation qui précédait la mention, elle avait un sens.
+      const avant = entier.slice(0, entier.indexOf("{"));
+      return avant + valeur;
+    })
+    // Seulement le point et la virgule : en français, « ! », « ? », « ; » et
+    // « : » veulent l'espace qui les précède, et le retirer ferait une faute
+    // de typographie dans chaque e-mail.
+    .replace(/\s+([.,])/g, "$1")
+    .replace(/\s{2,}/g, " ")
+    .trim();
+}
+
+export const EMAIL_PIED = "PinStudio · ai.pinstudio.ch";
+
+export const EMAIL_VERIFICATION: ModeleEmail = {
+  sujet: "Confirmez votre adresse e-mail",
+  titre: "Bienvenue sur PinAI",
+  corps: [
+    "Confirmez votre adresse pour sécuriser votre compte et pouvoir récupérer votre mot de passe en cas d'oubli.",
+    "Ce lien est valable sept jours.",
+  ],
+  bouton: "Confirmer mon adresse",
+};
+
+export const EMAIL_MOT_DE_PASSE: ModeleEmail = {
+  sujet: "Réinitialiser votre mot de passe PinAI",
+  titre: "Réinitialiser votre mot de passe",
+  corps: [
+    "Vous avez demandé un nouveau mot de passe. Ce lien est valable une heure et ne fonctionne qu'une fois.",
+    "Si vous n'êtes pas à l'origine de cette demande, ignorez cet e-mail : votre mot de passe reste inchangé.",
+  ],
+  bouton: "Choisir un nouveau mot de passe",
+};
+
+export const EMAIL_CONNEXION: ModeleEmail = {
+  sujet: "Nouvelle connexion à votre compte PinAI",
+  titre: "Une nouvelle connexion",
+  corps: [
+    "Votre compte PinAI vient d'être ouvert depuis {appareil}, le {date}, depuis l'adresse {adresse}.",
+    "Si c'était vous, il n'y a rien à faire.",
+    "Sinon, changez votre mot de passe et fermez cette session : la liste des appareils connectés est dans vos paramètres, et chacun se déconnecte d'un bouton.",
+  ],
+  bouton: "Voir les appareils connectés",
+};

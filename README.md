@@ -447,6 +447,20 @@ Le document « Modèle et prompts » pilote le modèle OpenRouter, la températu
 le prompt système, les consignes de mémoire et le prompt d'extraction. Une
 modification prend effet au message suivant, sans redéploiement.
 
+Le document « E-mails » porte les trois messages transactionnels —
+confirmation d'adresse, mot de passe oublié, nouvelle connexion — objet,
+titre, paragraphes et libellé du bouton, plus le pied de page commun. Ils
+étaient écrits en dur : corriger une phrase demandait un déploiement, et
+personne d'autre qu'un développeur ne pouvait relire ce que reçoivent les
+comptes.
+
+Les mentions entre accolades du message de connexion — `{appareil}`, `{date}`,
+`{adresse}` — sont remplies à l'envoi. Une mention sans valeur disparaît avec
+la ponctuation qui la précède : sans cela, une adresse inconnue laissait
+« depuis l'adresse , le 3 septembre ». Le point et la virgule se recollent au
+mot, mais pas « ! », « ? », « ; » ni « : », qui gardent en français l'espace
+qui les précède.
+
 Le blog, lui, a sa propre table : titre, slug, rubrique, chapô, corps en blocs
 (titre, paragraphe, citation), sommaire, à la une, brouillon ou publié.
 
@@ -674,8 +688,8 @@ du chat et dans les paramètres pour les comptes administrateurs.
   consommation : une faveur accordée n'est pas un coût.
 - **Assistants** — les noms proposés dans le chat, leur modèle, leurs prompts
   et les forfaits qui y donnent droit.
-- **Contenu** — les textes de toutes les pages publiques, et les prompts du
-  modèle.
+- **Contenu** — les textes de toutes les pages publiques, les prompts du
+  modèle, et les e-mails que reçoivent les comptes.
 - **Blog** — rédaction, brouillons, publication.
 
 Quelques règles appliquées côté serveur :
