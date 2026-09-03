@@ -22,6 +22,8 @@ export type AdminPlan = {
   highlighted: boolean;
   isPublic: boolean;
   isFree: boolean;
+  /** Le tarif étudiant s'applique-t-il à ce forfait ? */
+  etudiantEligible: boolean;
   position: number;
   userCount: number;
 };
@@ -66,6 +68,7 @@ export const emptyPlan: PlanDraft = {
   highlighted: false,
   isPublic: true,
   isFree: false,
+  etudiantEligible: false,
   position: 0,
 };
 

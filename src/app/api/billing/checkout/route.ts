@@ -43,6 +43,7 @@ export async function POST(request: Request) {
   // Le droit à la remise se vérifie avant tout le reste : il ne dépend pas de
   // Stripe, et « votre demande est en cours d'examen » répond mieux que
   // « le paiement n'est pas configuré » à quelqu'un qui attend une réponse.
+  const annuel = parsed.data.interval === "year";
   if (parsed.data.etudiant) {
     const offre = await offreEtudiante();
     if (!offre.actif) {
@@ -51,13 +52,33 @@ export async function POST(request: Request) {
         { status: 400 },
       );
     }
+    // Les deux bornes de l'offre, dites dans l'ordre où on les comprend : le
+    // forfait d'abord, la périodicité ensuite.
+    if (!plan.etudiantEligible) {
+      return Response.json(
+        {
+          error: `Le tarif étudiant ne s'applique pas au forfait ${plan.name}. Il vaut sur les forfaits d'entrée de gamme.`,
+        },
+        { status: 400 },
+      );
+    }
+    if (annuel) {
+      return Response.json(
+        {
+          error:
+            "La remise étudiante s'applique au tarif mensuel. Le paiement à l'année a déjà sa propre réduction : c'est l'une ou l'autre.",
+        },
+        { status: 400 },
+      );
+    }
     // La remise se demande et s'accorde : la case cochée dans le navigateur
-    // ne vaut rien tant qu'une demande n'a pas été acceptée.
+    // ne vaut rien tant qu'une demande n'a pas été acceptée — et une
+    // acceptation dont les douze mois sont écoulés ne vaut pas davantage.
     if (!(await tarifEtudiantAccorde(userId))) {
       return Response.json(
         {
           error:
-            "Le tarif étudiant demande une demande acceptée. La vôtre est peut-être encore en cours d'examen.",
+            "Le tarif étudiant demande une demande acceptée et en cours de validité. La vôtre est peut-être encore en examen, ou arrivée à échéance.",
         },
         { status: 403 },
       );
@@ -74,10 +95,7 @@ export async function POST(request: Request) {
     );
   }
 
-  const priceId =
-    parsed.data.interval === "year"
-      ? plan.stripePriceYearly
-      : plan.stripePriceMonthly;
+  const priceId = annuel ? plan.stripePriceYearly : plan.stripePriceMonthly;
 
   if (!priceId) {
     return Response.json(

@@ -70,7 +70,8 @@ export const EMAIL_ETUDIANT_OUI: ModeleEmail = {
   sujet: "Votre tarif étudiant est accordé",
   titre: "C'est accordé",
   corps: [
-    "Votre demande de tarif étudiant a été acceptée : la remise s'applique dès votre prochaine souscription, et elle vaut aussi pour les renouvellements.",
+    "Votre demande de tarif étudiant a été acceptée : la remise s'applique dès votre prochaine souscription, sur les forfaits qui la portent et au tarif mensuel. Elle ne se cumule pas avec la réduction du paiement à l'année — c'est l'une ou l'autre, au choix.",
+    "Elle court jusqu'au {fin}. Passé cette date, déposez une attestation à jour depuis la page Tarifs et le tarif repart pour un an.",
     "Si vous êtes déjà abonné au plein tarif, écrivez-nous : nous ferons le nécessaire.",
   ],
   bouton: "Voir les tarifs",

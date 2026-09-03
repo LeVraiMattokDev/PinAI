@@ -9,6 +9,7 @@ import { siteStats } from "@/lib/admin/stats";
 import { modelSettings } from "@/lib/cms/model";
 import { offreEtudiante } from "@/lib/etudiant";
 import { demandesEnAttente, listerDemandes } from "@/lib/etudiant-demande";
+import { droitOuvert } from "@/lib/remise";
 import { formatDate, readBody } from "@/lib/blog";
 import { AdminView } from "@/components/views/AdminView";
 import { FUSEAU } from "@/lib/dates";
@@ -21,6 +22,14 @@ const dayFormat = new Intl.DateTimeFormat("fr-CH", {
   timeZone: FUSEAU,
   day: "numeric",
   month: "short",
+});
+// L'échéance d'un droit se lit avec son année : « 3 sept. » ne dit pas si
+// c'est cette année ou dans deux ans, et c'est justement la question.
+const dayLongFormat = new Intl.DateTimeFormat("fr-CH", {
+  timeZone: FUSEAU,
+  day: "numeric",
+  month: "short",
+  year: "numeric",
 });
 const stampFormat = new Intl.DateTimeFormat("fr-CH", {
   timeZone: FUSEAU,
@@ -219,6 +228,7 @@ export default async function AdminPage() {
         highlighted: p.highlighted,
         isPublic: p.isPublic,
         isFree: p.isFree,
+        etudiantEligible: p.etudiantEligible,
         position: p.position,
         userCount: p._count.users,
       }))}
@@ -234,6 +244,8 @@ export default async function AdminPage() {
         carte: d.carteRecue,
         depose: dayFormat.format(d.createdAt),
         decide: d.decidedAt ? dayFormat.format(d.decidedAt) : null,
+        fin: d.expiresAt ? dayLongFormat.format(d.expiresAt) : null,
+        expire: d.status === "ACCEPTEE" && !droitOuvert(d.expiresAt),
         compte: { nom: d.user.name, email: d.user.email },
       }))}
       users={users.map((u) => {

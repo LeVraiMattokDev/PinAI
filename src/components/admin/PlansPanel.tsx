@@ -52,6 +52,7 @@ function toDraft(plan: AdminPlan): PlanDraft {
     highlighted: plan.highlighted,
     isPublic: plan.isPublic,
     isFree: plan.isFree,
+    etudiantEligible: plan.etudiantEligible,
     position: plan.position,
   };
 }
@@ -274,12 +275,23 @@ function PlanForm({
         />
       </Field>
 
-      <div style={{ display: "flex", alignItems: "center", gap: 22 }}>
+      <div
+        style={{
+          display: "flex",
+          alignItems: "center",
+          gap: 22,
+          flexWrap: "wrap",
+        }}
+      >
         {(
           [
             ["highlighted", "Mis en avant"],
             ["isPublic", "Visible sur la page Tarifs"],
             ["isFree", "Forfait des comptes sans abonnement"],
+            // À cocher sur les premiers paliers seulement : la remise coûte le
+            // plus cher en valeur absolue là où le tarif est le plus haut, et
+            // personne n'étudie en payant le forfait du dessus.
+            ["etudiantEligible", "Ouvert au tarif étudiant"],
           ] as const
         ).map(([key, text]) => (
           <label

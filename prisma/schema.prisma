@@ -83,6 +83,13 @@ model Plan {
   highlighted  Boolean  @default(false)
   /// Masquer sans supprimer.
   isPublic     Boolean  @default(true)
+  /// Le tarif étudiant s'applique-t-il à ce forfait ?
+  ///
+  /// Faux par défaut, et coché sur les premiers paliers seulement : personne
+  /// n'étudie en payant le forfait le plus cher, et c'est justement là qu'un
+  /// tiers de remise coûte le plus en valeur absolue. Un forfait créé plus
+  /// tard n'hérite donc pas de l'offre sans qu'on l'ait voulu.
+  etudiantEligible Boolean @default(false)
   position     Int      @default(0)
 
   createdAt DateTime @default(now())
@@ -230,6 +237,14 @@ model StudentRequest {
   createdAt DateTime  @default(now())
   /// Date de la décision. Nulle tant que la demande attend.
   decidedAt DateTime?
+  /// Fin du droit accordé, douze mois après la décision.
+  ///
+  /// Sans échéance, un compte accepté aujourd'hui garderait la remise pour
+  /// toujours : dans trois ans, des gens qui ont fini leurs études paieraient
+  /// encore le tarif étudiant. À la date venue le droit tombe, et une
+  /// nouvelle attestation le rouvre. Nulle tant qu'aucune décision favorable
+  /// n'a été prise.
+  expiresAt DateTime?
   /// Administrateur qui a tranché. Nul si le compte a été supprimé depuis.
   decidedBy String?
   /// Motif du refus, montré au demandeur. Vide sur une acceptation.

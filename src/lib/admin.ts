@@ -61,6 +61,9 @@ export const planInputSchema = z.object({
   isPublic: z.boolean().default(true),
   /// Forfait appliqué aux comptes qui n'en ont aucun.
   isFree: z.boolean().default(false),
+  /// Le tarif étudiant s'applique-t-il à ce forfait ? Faux par défaut : un
+  /// palier créé plus tard n'hérite pas de la remise sans qu'on le veuille.
+  etudiantEligible: z.boolean().default(false),
   position: z.number().int().min(0).max(999).default(0),
 });
 

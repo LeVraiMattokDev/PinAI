@@ -1,10 +1,12 @@
 import type { Metadata } from "next";
 import { SiteShell } from "@/components/site/SiteShell";
 import { auth } from "@/lib/auth";
+import { dateLongue } from "@/lib/dates";
 import { formatPrice } from "@/lib/format";
 import { getDoc } from "@/lib/cms/content";
 import { offreEtudiante } from "@/lib/etudiant";
 import { demandeDe } from "@/lib/etudiant-demande";
+import { etatDemande } from "@/lib/etudiant-etat";
 import { prisma } from "@/lib/prisma";
 import {
   TarifsView,
@@ -47,8 +49,9 @@ export default async function TarifsPage() {
         isAuthenticated={Boolean(session?.user?.id)}
         currentPlanId={account?.planId ?? null}
         offre={offre}
-        demande={demande?.statut ?? "aucune"}
+        demande={etatDemande(demande)}
         motifRefus={demande?.motif ?? null}
+        finDroit={demande?.fin ? dateLongue(demande.fin) : null}
         plans={plans.map((p) => ({
           id: p.id,
           slug: p.slug,
@@ -69,6 +72,7 @@ export default async function TarifsPage() {
           highlighted: p.highlighted,
           free: p.priceMonthlyCents === 0 && !p.stripePriceMonthly,
           purchasable: Boolean(p.stripePriceMonthly || p.stripePriceYearly),
+          etudiantEligible: p.etudiantEligible,
         }))}
       />
     </SiteShell>

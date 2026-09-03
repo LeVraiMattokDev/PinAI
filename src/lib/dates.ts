@@ -8,6 +8,23 @@
  */
 export const FUSEAU = "Europe/Zurich";
 
+const JOUR_LONG = new Intl.DateTimeFormat("fr-CH", {
+  timeZone: FUSEAU,
+  day: "numeric",
+  month: "long",
+  year: "numeric",
+});
+
+/**
+ * « 3 septembre 2027 », pour une échéance qu'on annonce.
+ *
+ * En clair et non en chiffres : une date de fin de droit se lit dans un
+ * e-mail et sur une page, elle ne se déchiffre pas.
+ */
+export function dateLongue(date: Date): string {
+  return JOUR_LONG.format(date);
+}
+
 /**
  * Début de la période de consommation d'un compte.
  *

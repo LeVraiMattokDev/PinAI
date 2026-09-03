@@ -54,6 +54,10 @@ const PLANS = [
     ],
     badge: "Populaire",
     highlighted: true,
+    // Le tarif étudiant vaut sur les premiers paliers payants, pas sur les
+    // suivants : c'est là que la remise change une décision d'achat, et là
+    // qu'elle coûte le moins en valeur absolue.
+    etudiantEligible: true,
     position: 1,
   },
   {

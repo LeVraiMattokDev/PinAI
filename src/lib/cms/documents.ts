@@ -245,13 +245,13 @@ const tarifs: DocSpec = {
       kind: "switch",
       key: "etudiantActif",
       label: "Proposer le tarif étudiant",
-      hint: "Coupé, l'encadré disparaît de la page et la remise n'est plus applicable, même par quelqu'un qui connaîtrait l'adresse.",
+      hint: "Coupé, l'encadré disparaît de la page et la remise n'est plus applicable, même par quelqu'un qui connaîtrait l'adresse. Les forfaits concernés se cochent un par un dans Forfaits.",
     },
     {
       kind: "text",
       key: "etudiantRemise",
       label: "Remise étudiante, en pourcentage",
-      hint: "Un nombre entre 1 et 90. La remise s'applique aussi aux renouvellements.",
+      hint: "Un nombre entre 1 et 90. Elle s'applique au tarif mensuel des forfaits ouverts au tarif étudiant, pour douze mois, et ne se cumule pas avec la réduction annuelle.",
     },
     { kind: "text", key: "etudiantTitre", label: "Encadré étudiant · titre" },
     {
@@ -259,7 +259,7 @@ const tarifs: DocSpec = {
       key: "etudiantTexte",
       label: "Encadré étudiant · texte",
       rows: 3,
-      hint: "{remise} est remplacé par le pourcentage.",
+      hint: "{remise} est remplacé par le pourcentage. Inutile d'y répéter les conditions : la page écrit d'elle-même les forfaits concernés, la périodicité et la durée sous ce texte.",
     },
     {
       kind: "text",
@@ -321,7 +321,7 @@ const tarifs: DocSpec = {
     etudiantRemise: "30",
     etudiantTitre: "Vous étudiez ?",
     etudiantTexte:
-      "Les forfaits payants sont à {remise} % de moins pour les étudiantes et les étudiants, aussi longtemps que dure l'abonnement.",
+      "Les étudiantes et les étudiants paient {remise} % de moins, sur présentation d'une carte en cours de validité.",
     etudiantBouton: "Demander le tarif étudiant",
     etudiantNote:
       "Votre demande est examinée à la main : indiquez votre école, et tout ce qui permet de vérifier. Vous recevrez un e-mail dès qu'elle est tranchée.",
@@ -752,6 +752,7 @@ const emails: DocSpec = {
       kind: "lines",
       key: "etudiantOuiCorps",
       label: "Tarif étudiant accordé · texte, un paragraphe par ligne",
+      hint: "{fin} est remplacé par la date d'échéance du droit, douze mois après la décision.",
     },
     { kind: "text", key: "etudiantOuiBouton", label: "Tarif étudiant accordé · bouton" },
 

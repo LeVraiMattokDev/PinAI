@@ -4,6 +4,7 @@ import type { StudentStatus } from "@/generated/prisma/enums";
 import { journal } from "@/lib/journal";
 import { sendDecisionEtudiante } from "@/lib/mail";
 import { prisma } from "@/lib/prisma";
+import { droitOuvert, finValidite } from "@/lib/remise";
 
 /**
  * Les demandes de tarif étudiant.
@@ -16,6 +17,10 @@ import { prisma } from "@/lib/prisma";
  * refusée se redépose, elle repasse en attente et le motif précédent
  * s'efface — on ne garde pas un refus au visage de quelqu'un qui apporte
  * enfin son attestation.
+ *
+ * Un droit accordé n'est pas éternel : il court douze mois, puis il faut
+ * revérifier. À l'échéance, la demande acceptée se redépose comme une
+ * refusée — c'est la même porte, avec une attestation à jour.
  */
 
 export type DemandeEtudiante = {
@@ -24,6 +29,8 @@ export type DemandeEtudiante = {
   /** Motif du refus, à montrer au demandeur. */
   motif: string | null;
   depuis: Date;
+  /** Échéance du droit accordé. Nulle si rien n'a été accordé. */
+  fin: Date | null;
 };
 
 const MAX_ETABLISSEMENT = 160;
@@ -40,6 +47,7 @@ export async function demandeDe(
       etablissement: true,
       motif: true,
       createdAt: true,
+      expiresAt: true,
     },
   });
   if (!d) return null;
@@ -48,23 +56,32 @@ export async function demandeDe(
     etablissement: d.etablissement,
     motif: d.motif,
     depuis: d.createdAt,
+    fin: d.expiresAt,
   };
 }
 
-/** Le compte a-t-il droit au tarif étudiant, là, maintenant ? */
+/**
+ * Le compte a-t-il droit au tarif étudiant, là, maintenant ?
+ *
+ * « Maintenant » n'est pas une figure de style : une acceptation dont
+ * l'échéance est passée ne donne plus rien, et c'est ici que la remise cesse
+ * de s'appliquer — pas seulement dans le texte de la page.
+ */
 export async function tarifEtudiantAccorde(userId: string): Promise<boolean> {
   const d = await prisma.studentRequest.findUnique({
     where: { userId },
-    select: { status: true },
+    select: { status: true, expiresAt: true },
   });
-  return d?.status === "ACCEPTEE";
+  return d?.status === "ACCEPTEE" && droitOuvert(d.expiresAt);
 }
 
 /**
  * Dépose ou redépose une demande.
  *
- * Une demande acceptée ne se redépose pas : il n'y aurait rien à y gagner, et
- * la repasser en attente retirerait la remise à quelqu'un qui l'avait.
+ * Une demande acceptée et encore valable ne se redépose pas : il n'y aurait
+ * rien à y gagner, et la repasser en attente retirerait la remise à quelqu'un
+ * qui l'avait. Passé l'échéance, en revanche, la porte se rouvre : c'est
+ * exactement la re-vérification qu'on attend.
  */
 export async function deposerDemande(
   userId: string,
@@ -72,10 +89,13 @@ export async function deposerDemande(
 ): Promise<{ ok: boolean; motif?: string }> {
   const existante = await prisma.studentRequest.findUnique({
     where: { userId },
-    select: { status: true },
+    select: { status: true, expiresAt: true },
   });
 
-  if (existante?.status === "ACCEPTEE") {
+  if (
+    existante?.status === "ACCEPTEE" &&
+    droitOuvert(existante.expiresAt)
+  ) {
     return { ok: false, motif: "Le tarif étudiant vous est déjà accordé." };
   }
   if (existante?.status === "EN_ATTENTE") {
@@ -90,10 +110,13 @@ export async function deposerDemande(
     carte: saisie.carte,
     carteRecue: true,
     // Une nouvelle demande repart vierge : ni date de décision, ni motif de
-    // refus qui traînerait sous les yeux du demandeur.
+    // refus qui traînerait sous les yeux du demandeur, ni l'échéance du droit
+    // précédent — celui-ci est éteint, et le suivant se comptera depuis sa
+    // propre décision.
     decidedAt: null,
     decidedBy: null,
     motif: null,
+    expiresAt: null,
   };
 
   await prisma.studentRequest.upsert({
@@ -118,6 +141,7 @@ export async function listerDemandes() {
       motif: true,
       createdAt: true,
       decidedAt: true,
+      expiresAt: true,
       // Surtout pas `carte` : un mégaoctet de base64 par ligne, pour une
       // liste qui n'en montre aucune.
       carteRecue: true,
@@ -166,13 +190,20 @@ export async function deciderDemande(
   });
   if (!demande) return false;
 
+  const maintenant = new Date();
+  // L'échéance se compte depuis la décision, pas depuis le dépôt : une
+  // demande examinée trois semaines plus tard ne coûte pas trois semaines de
+  // droit à celui qui a attendu.
+  const fin = accepte ? finValidite(maintenant) : null;
+
   await prisma.studentRequest.update({
     where: { id: demandeId },
     data: {
       status: accepte ? "ACCEPTEE" : "REFUSEE",
-      decidedAt: new Date(),
+      decidedAt: maintenant,
       decidedBy: adminId,
       motif: accepte ? null : motif?.trim().slice(0, MAX_JUSTIFICATION) || null,
+      expiresAt: fin,
       // La photo a servi : on ne la garde pas. Ce qui reste, c'est la
       // décision — pas la pièce d'identité qui l'a fondée.
       carte: null,
@@ -183,6 +214,7 @@ export async function deciderDemande(
   void sendDecisionEtudiante(demande.user.email, {
     accepte,
     motif: accepte ? null : (motif?.trim() ?? null),
+    fin,
   }).catch((erreur) =>
     journal.erreur("Décision étudiante non annoncée", erreur),
   );

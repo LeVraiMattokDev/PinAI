@@ -4,6 +4,7 @@ import nodemailer from "nodemailer";
 
 import { appUrl } from "@/lib/app-url";
 import { modelesEmail } from "@/lib/cms/emails";
+import { dateLongue } from "@/lib/dates";
 import { EMAIL_PIED, remplacer } from "@/lib/modeles-email";
 import { lienDesinscription } from "@/lib/desinscription";
 import { journal } from "@/lib/journal";
@@ -197,7 +198,7 @@ export async function sendNouvelleConnexion(
  */
 export async function sendDecisionEtudiante(
   to: string,
-  decision: { accepte: boolean; motif: string | null },
+  decision: { accepte: boolean; motif: string | null; fin: Date | null },
 ) {
   const modeles = await modelesEmail();
   const modele = decision.accepte
@@ -208,7 +209,14 @@ export async function sendDecisionEtudiante(
     to,
     subject: modele.sujet,
     heading: modele.titre,
-    body: modele.corps.map((p) => remplacer(p, { motif: decision.motif })),
+    // L'échéance est annoncée dès l'acceptation : quelqu'un qui apprend la
+    // date en même temps que la remise n'a rien à découvrir un an plus tard.
+    body: modele.corps.map((p) =>
+      remplacer(p, {
+        motif: decision.motif,
+        fin: decision.fin ? dateLongue(decision.fin) : null,
+      }),
+    ),
     cta: { label: modele.bouton, href: `${appUrl()}/tarifs` },
     pied: modeles.pied,
   });

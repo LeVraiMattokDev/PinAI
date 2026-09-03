@@ -3,22 +3,28 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { HButton, HLink } from "@/components/ui/interactive";
+import type { EtatDemande } from "@/lib/etudiant-etat";
 import { compresserImage } from "@/lib/image-navigateur";
+import { REMISE_VALIDITE_MOIS } from "@/lib/remise";
 import { c, f, line } from "@/lib/theme";
 
 /**
- * L'encadré du tarif étudiant, et ses quatre états.
+ * L'encadré du tarif étudiant, et ses cinq états.
  *
  * La remise ne se coche pas : elle se demande. L'encadré raconte donc où en
- * est le demandeur — rien déposé, en attente, accordé, refusé — plutôt que de
- * proposer une case qui ne donnerait rien à la plupart.
+ * est le demandeur — rien déposé, en attente, accordé, arrivé à échéance,
+ * refusé — plutôt que de proposer une case qui ne donnerait rien à la plupart.
  *
- * Le formulaire ne demande que ce qui sert à trancher : l'établissement, et
- * une ligne libre pour le reste. Réclamer un scan de carte à l'inscription
- * ferait fuir plus de monde que de fraudeurs.
+ * Les bornes de l'offre sont écrites en dur, sous le texte de la console :
+ * quels forfaits, quelle périodicité, combien de temps. Ce sont des règles,
+ * pas de l'argumentaire — les laisser à un champ éditable, c'est prendre le
+ * risque qu'une page promette ce que la caisse refuse.
+ *
+ * Le formulaire ne demande que ce qui sert à trancher : l'établissement, une
+ * ligne libre, et la photo de la carte.
  */
 
-export type EtatDemande = "aucune" | "EN_ATTENTE" | "ACCEPTEE" | "REFUSEE";
+export type { EtatDemande };
 
 export type OffrePublique = {
   actif: boolean;
@@ -33,6 +39,8 @@ export function EncadreEtudiant({
   offre,
   etat,
   motif,
+  fin,
+  forfaits,
   connecte,
   applique,
   onBascule,
@@ -41,6 +49,10 @@ export function EncadreEtudiant({
   etat: EtatDemande;
   /** Motif du refus, écrit par l'administrateur. */
   motif: string | null;
+  /** Échéance du droit, déjà mise en forme. Nulle si rien n'est accordé. */
+  fin: string | null;
+  /** Noms des forfaits qui portent l'offre, dans l'ordre de la page. */
+  forfaits: string[];
   connecte: boolean;
   /** Les prix affichés portent-ils la remise en ce moment ? */
   applique: boolean;
@@ -77,6 +89,20 @@ export function EncadreEtudiant({
       setLecture(false);
     }
   };
+
+  /*
+   * Les bornes de l'offre, en deux phrases.
+   *
+   * Elles nomment les forfaits plutôt que de dire « certains forfaits » :
+   * quelqu'un qui lit l'encadré doit savoir tout de suite si l'offre le
+   * concerne, sans parcourir les cartes une à une pour en déduire lesquelles
+   * portent la remise.
+   */
+  const bornes = `${
+    forfaits.length > 0
+      ? `Sur ${enumeration(forfaits)}`
+      : "Sur les forfaits d'entrée de gamme"
+  }, au tarif mensuel, et pour ${REMISE_VALIDITE_MOIS} mois. Elle ne se cumule pas avec la réduction du paiement à l'année : c'est l'une ou l'autre, à votre choix.`;
 
   const envoyer = async () => {
     if (etablissement.trim().length < 2) {
@@ -132,11 +158,14 @@ export function EncadreEtudiant({
           <span style={{ fontSize: 15, textWrap: "pretty" }}>
             {offre.texte.replace("{remise}", String(offre.remise))}
           </span>
+          <span style={mention}>{bornes}</span>
 
           {/* Une fois le formulaire ouvert, la mention passe à côté du bouton
               d'envoi : la répéter deux fois dans le même encadré donnait
               l'impression d'un bégaiement. */}
-          {etat === "aucune" && offre.note && !ouvert ? (
+          {(etat === "aucune" || etat === "EXPIREE") &&
+          offre.note &&
+          !ouvert ? (
             <span style={mention}>{offre.note}</span>
           ) : null}
 
@@ -155,11 +184,27 @@ export function EncadreEtudiant({
               nouvelle.
             </span>
           ) : null}
+
+          {etat === "EXPIREE" ? (
+            <span style={mention}>
+              Votre tarif étudiant est arrivé à échéance
+              {fin ? ` le ${fin}` : ""}, et vos abonnements en cours sont
+              repassés au plein tarif. Déposez une carte à jour pour le
+              rouvrir {REMISE_VALIDITE_MOIS} mois de plus.
+            </span>
+          ) : null}
+
+          {etat === "ACCEPTEE" && fin ? (
+            <span style={mention}>
+              Accordé jusqu&apos;au {fin}. Nous vous redemanderons une carte à
+              jour à cette date.
+            </span>
+          ) : null}
         </div>
 
         <div style={{ flex: "none" }}>
-          {/* ─── Rien de déposé, ou un refus : on (re)demande ─────────── */}
-          {etat === "aucune" || etat === "REFUSEE" ? (
+          {/* ─── Rien de déposé, un refus, une échéance : on (re)demande ─ */}
+          {etat === "aucune" || etat === "REFUSEE" || etat === "EXPIREE" ? (
             connecte ? (
               <HButton
                 onClick={() => setOuvert((v) => !v)}
@@ -170,7 +215,9 @@ export function EncadreEtudiant({
                   ? "Annuler"
                   : etat === "REFUSEE"
                     ? "Refaire une demande"
-                    : offre.bouton}
+                    : etat === "EXPIREE"
+                      ? "Renouveler le tarif étudiant"
+                      : offre.bouton}
               </HButton>
             ) : (
               <HLink
@@ -389,6 +436,12 @@ export function EncadreEtudiant({
       ) : null}
     </div>
   );
+}
+
+/** « Lite et Pro », « Lite, Pro et Studio » — une liste qui se lit. */
+function enumeration(noms: string[]): string {
+  if (noms.length <= 1) return noms[0] ?? "";
+  return `${noms.slice(0, -1).join(", ")} et ${noms[noms.length - 1]}`;
 }
 
 const encadre = {

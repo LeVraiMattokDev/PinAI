@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { HButton } from "@/components/ui/interactive";
+import { REMISE_VALIDITE_MOIS } from "@/lib/remise";
 import { c, f, line } from "@/lib/theme";
 
 /**
@@ -23,6 +24,10 @@ export type AdminDemande = {
   carte: boolean;
   depose: string;
   decide: string | null;
+  /** Échéance du droit, mise en forme. Nulle si rien n'a été accordé. */
+  fin: string | null;
+  /** Le droit accordé est arrivé à échéance. */
+  expire: boolean;
   compte: { nom: string | null; email: string };
 };
 
@@ -31,6 +36,9 @@ const ETIQUETTES = {
   ACCEPTEE: { texte: "Accordé", fond: "#EDF0E4" },
   REFUSEE: { texte: "Refusé", fond: "#F0CFC5" },
 } as const;
+
+/** Un droit éteint ne se lit pas comme un droit en cours. */
+const EXPIREE = { texte: "Échu", fond: "#E6E1D8" } as const;
 
 export function EtudiantsPanel({
   demandes,
@@ -58,7 +66,7 @@ export function EtudiantsPanel({
       motif = saisi.trim() || undefined;
     } else if (
       !window.confirm(
-        `Accorder le tarif étudiant à ${demande.compte.email} ?\n\nLa remise de ${remise} % s'appliquera à sa prochaine souscription, renouvellements compris.`,
+        `Accorder le tarif étudiant à ${demande.compte.email} ?\n\nLa remise de ${remise} % s'appliquera à sa prochaine souscription mensuelle, sur les forfaits ouverts au tarif étudiant, et pour ${REMISE_VALIDITE_MOIS} mois.`,
       )
     ) {
       return;
@@ -88,7 +96,7 @@ export function EtudiantsPanel({
       <p style={{ margin: 0, fontSize: 13.5, color: c.muted, maxWidth: "80ch" }}>
         {demandes.length === 0
           ? "Aucune demande pour l'instant."
-          : `${enAttente} en attente sur ${demandes.length}. Accorder envoie un e-mail au demandeur et rend la remise de ${remise} % applicable ; refuser envoie la raison, et la personne peut redéposer. La photo de la carte est effacée dès que la demande est tranchée.`}
+          : `${enAttente} en attente sur ${demandes.length}. Accorder envoie un e-mail au demandeur et rend la remise de ${remise} % applicable ${REMISE_VALIDITE_MOIS} mois, sur les forfaits ouverts au tarif étudiant et au tarif mensuel ; refuser envoie la raison, et la personne peut redéposer. Passé l'échéance, le droit s'éteint de lui-même et une carte à jour le rouvre. La photo de la carte est effacée dès que la demande est tranchée.`}
       </p>
 
       <div
@@ -102,7 +110,7 @@ export function EtudiantsPanel({
         }}
       >
         {demandes.map((d) => {
-          const etiquette = ETIQUETTES[d.statut];
+          const etiquette = d.expire ? EXPIREE : ETIQUETTES[d.statut];
           return (
             <div
               key={d.id}
@@ -165,6 +173,9 @@ export function EtudiantsPanel({
                 <span style={{ fontSize: 12, color: c.faint }}>
                   Déposée le {d.depose}
                   {d.decide ? ` · tranchée le ${d.decide}` : ""}
+                  {d.fin
+                    ? `${d.expire ? " · échue le " : " · valable jusqu'au "}${d.fin}`
+                    : ""}
                   {d.motif ? ` · motif : ${d.motif}` : ""}
                 </span>
               </div>
@@ -203,7 +214,7 @@ export function EtudiantsPanel({
                   flexWrap: "wrap",
                 }}
               >
-                {d.statut !== "ACCEPTEE" ? (
+                {d.statut !== "ACCEPTEE" || d.expire ? (
                   <HButton
                     onClick={() => void decider(d, true)}
                     disabled={busy !== null}

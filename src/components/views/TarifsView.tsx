@@ -9,7 +9,7 @@ import {
 } from "@/components/tarifs/EncadreEtudiant";
 import { HButton, HLink } from "@/components/ui/interactive";
 import { formatPrice } from "@/lib/format";
-import { prixRemise } from "@/lib/remise";
+import { prixRemise, remiseEtudianteApplicable } from "@/lib/remise";
 import { c, f, line } from "@/lib/theme";
 
 /** Forfait tel que rendu par la page, dérivé de la base. */
@@ -36,6 +36,8 @@ export type PublicPlan = {
   /** Un forfait sans prix Stripe ne peut pas être souscrit en ligne. */
   purchasable: boolean;
   free: boolean;
+  /** Ce forfait porte-t-il la remise étudiante ? */
+  etudiantEligible: boolean;
 };
 
 export type TarifsContent = {
@@ -57,6 +59,7 @@ export function TarifsView({
   offre,
   demande,
   motifRefus,
+  finDroit,
 }: {
   plans: PublicPlan[];
   content: TarifsContent;
@@ -67,6 +70,8 @@ export function TarifsView({
   /** Où en est la demande de ce compte. */
   demande: EtatDemande;
   motifRefus: string | null;
+  /** Échéance du droit accordé, déjà mise en forme. */
+  finDroit: string | null;
 }) {
   const router = useRouter();
   const [yearly, setYearly] = useState(false);
@@ -74,17 +79,31 @@ export function TarifsView({
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  async function subscribe(planId: string) {
-    setBusy(planId);
+  /*
+   * La remise part avec la souscription seulement là où elle s'applique.
+   *
+   * Sans cette précaution, quelqu'un qui a le tarif étudiant et qui laisse la
+   * bascule active ne pourrait plus prendre un forfait fermé à l'offre : la
+   * caisse refuserait la demande au lieu de lui vendre le forfait au prix
+   * qu'il voit affiché.
+   */
+  async function subscribe(plan: PublicPlan) {
+    setBusy(plan.id);
     setError(null);
     try {
       const res = await fetch("/api/billing/checkout", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          planId,
+          planId: plan.id,
           interval: yearly ? "year" : "month",
-          etudiant,
+          etudiant:
+            remiseActive &&
+            remiseEtudianteApplicable({
+              etudiant,
+              eligible: plan.etudiantEligible,
+              annuel: yearly,
+            }),
         }),
       });
       const detail = await res.json().catch(() => null);
@@ -107,11 +126,37 @@ export function TarifsView({
   }
   const hasYearly = plans.some((p) => p.priceYearly !== null);
 
-  // La remise ne s'applique qu'à ce qui se paie : un forfait gratuit remisé
-  // afficherait « 0 EUR au lieu de 0 EUR ».
-  const remiser = (centimes: number, devise: string) =>
-    etudiant && offre.actif && demande === "ACCEPTEE" && centimes > 0
-      ? formatPrice(prixRemise(centimes, offre.remise), devise)
+  /*
+   * La remise étudiante et le tarif annuel ne se cumulent pas : choisir l'un
+   * relâche l'autre, plutôt que de laisser cocher les deux pour n'en appliquer
+   * qu'un à la caisse. Le choix reste entier — la personne compare les deux
+   * prix en deux clics.
+   */
+  const choisirAnnuel = (annuel: boolean) => {
+    setYearly(annuel);
+    if (annuel) setEtudiant(false);
+  };
+  const choisirEtudiant = (veut: boolean) => {
+    setEtudiant(veut);
+    if (veut) setYearly(false);
+  };
+
+  /** La remise est-elle appliquée aux prix affichés, en ce moment ? */
+  const remiseActive =
+    offre.actif && etudiant && demande === "ACCEPTEE" && !yearly;
+
+  // La remise ne s'applique qu'à ce qui se paie, et qu'aux forfaits qui la
+  // portent : un forfait gratuit remisé afficherait « 0 EUR au lieu de
+  // 0 EUR », et le plus cher n'a jamais été de l'offre.
+  const remiser = (plan: PublicPlan, centimes: number) =>
+    remiseActive &&
+    centimes > 0 &&
+    remiseEtudianteApplicable({
+      etudiant,
+      eligible: plan.etudiantEligible,
+      annuel: yearly,
+    })
+      ? formatPrice(prixRemise(centimes, offre.remise), plan.currency)
       : null;
 
   /*
@@ -202,7 +247,7 @@ export function TarifsView({
           >
             <button
               type="button"
-              onClick={() => setYearly(false)}
+              onClick={() => choisirAnnuel(false)}
               style={{
                 padding: "7px 16px",
                 borderRadius: 99,
@@ -218,7 +263,7 @@ export function TarifsView({
             </button>
             <button
               type="button"
-              onClick={() => setYearly(true)}
+              onClick={() => choisirAnnuel(true)}
               style={{
                 padding: "7px 16px",
                 borderRadius: 99,
@@ -244,9 +289,13 @@ export function TarifsView({
             offre={offre}
             etat={demande}
             motif={motifRefus}
+            fin={finDroit}
+            forfaits={plans
+              .filter((p) => p.etudiantEligible)
+              .map((p) => p.name)}
             connecte={isAuthenticated}
             applique={etudiant}
-            onBascule={setEtudiant}
+            onBascule={choisirEtudiant}
           />
         </section>
       ) : null}
@@ -254,7 +303,7 @@ export function TarifsView({
       <section
         style={{ maxWidth: 1120, margin: "0 auto", padding: "0 40px 76px" }}
       >
-        {etudiant && offre.actif && demande === "ACCEPTEE" ? (
+        {remiseActive ? (
           <p
             style={{
               margin: "0 0 18px",
@@ -263,8 +312,8 @@ export function TarifsView({
               textAlign: "center",
             }}
           >
-            Prix affichés avec la remise étudiante de {offre.remise} %. Elle
-            s&apos;applique aussi aux renouvellements.
+            Prix mensuels affichés avec la remise étudiante de {offre.remise} %,
+            sur les forfaits qui la portent. Les autres restent au plein tarif.
           </p>
         ) : null}
         {error ? (
@@ -304,8 +353,8 @@ export function TarifsView({
             {plans.map((p) => {
               const showYearly = yearly && p.priceYearly !== null;
               const remisePlan = remiser(
+                p,
                 (showYearly ? p.priceYearlyCents : p.priceMonthlyCents) ?? 0,
-                p.currency,
               );
               return (
                 <div
@@ -445,7 +494,7 @@ export function TarifsView({
                     </HLink>
                   ) : p.purchasable || p.free ? (
                     <HButton
-                      onClick={() => subscribe(p.id)}
+                      onClick={() => subscribe(p)}
                       style={{
                         marginTop: "auto",
                         padding: "11px 18px",
