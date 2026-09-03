@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Answer } from "@/components/chat/Answer";
 import { AlerteQuota } from "@/components/chat/AlerteQuota";
-import { HButton } from "@/components/ui/interactive";
+import { HButton, HLink } from "@/components/ui/interactive";
 import { LogoMark } from "@/components/ui/Logo";
 import { c, f, line } from "@/lib/theme";
 
@@ -874,6 +874,31 @@ export function ChatView(props: Props) {
             {memories.length}
           </span>
         </HButton>
+
+        {/* Les réglages n'étaient accessibles qu'en cliquant sur son propre
+            nom, tout en bas : personne ne le devinait. Ils prennent leur place
+            ici, nommés, à côté de la mémoire. Le nom du bas y mène toujours,
+            pour qui avait pris l'habitude. */}
+        <HLink
+          href="/parametres"
+          style={{
+            display: "flex",
+            alignItems: "center",
+            gap: 9,
+            width: "100%",
+            padding: "9px 12px",
+            background: c.card,
+            border: `1.5px solid ${c.ink}`,
+            borderRadius: 10,
+            fontSize: 14,
+            color: c.ink,
+            textAlign: "left",
+          }}
+          hover={{ background: c.blush }}
+        >
+          <span style={{ fontSize: 13 }}>⚙</span>
+          Paramètres
+        </HLink>
 
         <div
           style={{
