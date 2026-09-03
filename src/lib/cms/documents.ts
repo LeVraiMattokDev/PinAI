@@ -1,4 +1,5 @@
 import type { DocSpec } from "@/lib/cms/types";
+import { EFFORTS, LIBELLES_EFFORT } from "@/lib/effort";
 import { DOCS as LEGAL_DEFAULTS } from "@/lib/legal";
 import {
   IDENTITY_PROMPT,
@@ -636,6 +637,13 @@ const model: DocSpec = {
       hint: "Entre 0 et 2. Vide = 0,7.",
     },
     {
+      kind: "choix",
+      key: "effort",
+      label: "Effort de réflexion",
+      options: EFFORTS.map((e) => ({ valeur: e, label: LIBELLES_EFFORT[e] })),
+      hint: "Le modèle écrit un brouillon avant de répondre : il se facture, et personne ne le lit. Baisser l'effort rend les réponses plus rapides et moins chères. Un assistant peut imposer le sien.",
+    },
+    {
       kind: "textarea",
       key: "identity",
       label: "Prompt système, identité et comportement",
@@ -666,6 +674,7 @@ const model: DocSpec = {
     chatModel: "",
     utilityModel: "",
     temperature: "",
+    effort: "auto",
     identity: IDENTITY_PROMPT,
     memoryInstructions: MEMORY_INSTRUCTIONS,
     importInvite: MEMORY_IMPORT_INVITE,

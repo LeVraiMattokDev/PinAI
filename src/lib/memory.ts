@@ -181,6 +181,9 @@ export async function consolidateIfNeeded(userId: string): Promise<boolean> {
   const { text: raw, usage } = await complete({
     model: model.utilityModel,
     temperature: 0,
+    // Trier des notes ne demande pas de réflexion longue, et le brouillon du
+    // modèle mange le budget de `maxTokens` avant d'arriver au JSON attendu.
+    effort: model.effort,
     maxTokens: 1500,
     messages: [
       { role: "system", content: MEMORY_CONSOLIDATION_PROMPT },

@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { HButton } from "@/components/ui/interactive";
 import { ChampDecimal, ChampNombre } from "@/components/admin/champs";
+import { EFFORTS, LIBELLES_EFFORT, type Effort } from "@/lib/effort";
 import { c, f, line } from "@/lib/theme";
 import type { AdminPlan } from "@/components/admin/types";
 
@@ -16,6 +17,8 @@ export type AdminPersona = {
   model: string;
   provider: string | null;
   temperature: number | null;
+  /** Effort imposé à cet assistant. Nul = celui du document global. */
+  effort: Effort | null;
   coefficient: number;
   systemPrompt: string | null;
   memoryInstructions: string | null;
@@ -54,6 +57,7 @@ const blank: Draft = {
   model: "",
   provider: null,
   temperature: null,
+  effort: null,
   coefficient: 1,
   systemPrompt: "",
   memoryInstructions: "",
@@ -221,6 +225,25 @@ function PersonaForm({
             placeholder="0,7"
             style={field}
           />
+        </Field>
+        <Field
+          title="Effort de réflexion"
+          hint="Le brouillon que le modèle écrit avant de répondre se facture et ne se lit pas. Baisser l'effort rend cet assistant plus rapide et moins cher."
+        >
+          <select
+            value={draft.effort ?? ""}
+            onChange={(e) =>
+              set("effort", e.target.value === "" ? null : (e.target.value as Effort))
+            }
+            style={{ ...field, cursor: "pointer" }}
+          >
+            <option value="">Celui du document global</option>
+            {EFFORTS.map((e) => (
+              <option key={e} value={e}>
+                {LIBELLES_EFFORT[e]}
+              </option>
+            ))}
+          </select>
         </Field>
         <Field
           title="Poids dans le quota"

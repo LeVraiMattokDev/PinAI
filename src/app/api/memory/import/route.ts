@@ -109,6 +109,7 @@ export async function POST(request: Request) {
     const { text, usage } = await complete({
       model: model.utilityModel,
       temperature: 0,
+      effort: model.effort,
       maxTokens: 2000,
       messages: [
         { role: "system", content: model.importPrompt },

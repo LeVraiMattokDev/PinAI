@@ -17,6 +17,18 @@ export type FieldSpec =
   | { kind: "lines"; key: string; label: string; hint?: string }
   /** Un oui/non. La valeur stockée est un booléen. */
   | { kind: "switch"; key: string; label: string; hint?: string }
+  /**
+   * Un choix parmi quelques valeurs. La valeur stockée est celle de l'option,
+   * pas son libellé : un réglage transmis à un fournisseur ne doit pas
+   * dépendre de la façon dont la console l'écrit en français.
+   */
+  | {
+      kind: "choix";
+      key: string;
+      label: string;
+      options: { valeur: string; label: string }[];
+      hint?: string;
+    }
   /** Une image téléversée depuis la console. La valeur est son URL. */
   | { kind: "image"; key: string; label: string; hint?: string }
   /** Une liste d'objets, ajoutables et supprimables. */
@@ -54,6 +66,10 @@ export function emptyValue(spec: FieldSpec): unknown {
       return [];
     case "list":
       return [];
+    case "choix":
+      // La première option fait office de valeur neutre : c'est à la
+      // description du document de la mettre en tête.
+      return spec.options[0]?.valeur ?? "";
     default:
       return "";
   }

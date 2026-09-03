@@ -96,6 +96,31 @@ function FieldEditor({
     );
   }
 
+  if (spec.kind === "choix") {
+    const courant =
+      typeof value === "string" &&
+      spec.options.some((o) => o.valeur === value)
+        ? value
+        : (spec.options[0]?.valeur ?? "");
+    return (
+      <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+        {labelBlock}
+        <select
+          value={courant}
+          onChange={(e) => onChange(e.target.value)}
+          aria-label={spec.label}
+          style={{ ...field, cursor: "pointer" }}
+        >
+          {spec.options.map((o) => (
+            <option key={o.valeur} value={o.valeur}>
+              {o.label}
+            </option>
+          ))}
+        </select>
+      </div>
+    );
+  }
+
   if (spec.kind === "switch") {
     const actif = value === true;
     return (

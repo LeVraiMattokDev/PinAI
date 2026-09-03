@@ -434,6 +434,13 @@ model Persona {
   /// vite.
   coefficient Float   @default(1)
   temperature Float?
+  /// Effort de réflexion demandé au modèle : « minimal », « low », « medium »
+  /// ou « high ». Nul, c'est le réglage du document « Modèle et prompts » qui
+  /// s'applique, et « auto » ne transmet rien du tout — le fournisseur garde
+  /// alors le sien. Baisser l'effort réduit le brouillon que le modèle écrit
+  /// avant de répondre : c'est moins cher, plus rapide, et invisible pour
+  /// l'utilisateur, qui ne voit jamais ce brouillon.
+  effort      String?
 
   /// Consignes propres à cet assistant. Vides, celles du document
   /// « Modèle et prompts » s'appliquent.

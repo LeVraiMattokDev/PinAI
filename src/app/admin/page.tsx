@@ -9,6 +9,7 @@ import { siteStats } from "@/lib/admin/stats";
 import { modelSettings } from "@/lib/cms/model";
 import { offreEtudiante } from "@/lib/etudiant";
 import { demandesEnAttente, listerDemandes } from "@/lib/etudiant-demande";
+import { estEffort } from "@/lib/effort";
 import { droitOuvert } from "@/lib/remise";
 import { formatDate, readBody } from "@/lib/blog";
 import { AdminView } from "@/components/views/AdminView";
@@ -314,7 +315,13 @@ export default async function AdminPage() {
         publishedAt: p.publishedAt ? p.publishedAt.toISOString() : null,
         publishedLabel: formatDate(p.publishedAt),
       }))}
-      personas={personas}
+      personas={personas.map((p) => ({
+        ...p,
+        // La colonne est un texte libre en base ; la console n'en connaît que
+        // quatre valeurs. Un mot inconnu vaut « rien d'imposé » plutôt que de
+        // s'afficher comme un choix qui n'existe pas.
+        effort: estEffort(p.effort) ? p.effort : null,
+      }))}
       currentAdminId={session.user.id}
     />
   );

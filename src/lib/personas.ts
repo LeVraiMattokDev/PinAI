@@ -3,6 +3,7 @@ import "server-only";
 import { unstable_cache } from "next/cache";
 import { TAGS } from "@/lib/cache";
 import { modelSettings } from "@/lib/cms/model";
+import { estEffort, type Effort } from "@/lib/effort";
 import { prisma } from "@/lib/prisma";
 
 /**
@@ -95,6 +96,8 @@ export type ResolvedPersona = {
   /** Fournisseur imposé, ou null pour laisser OpenRouter choisir. */
   provider: string | null;
   temperature: number;
+  /** Effort de réflexion demandé au modèle, « auto » pour n'en demander aucun. */
+  effort: Effort;
   /** Poids d'un jeton de cet assistant dans le quota. */
   coefficient: number;
   identity: string;
@@ -130,6 +133,7 @@ export async function resolvePersona(
       model: settings.chatModel,
       provider: null,
       temperature: settings.temperature,
+      effort: settings.effort,
       coefficient: 1,
       identity: settings.identity,
       memoryInstructions: settings.memoryInstructions,
@@ -142,6 +146,9 @@ export async function resolvePersona(
     model: chosen.model,
     provider: chosen.provider?.trim() || null,
     temperature: chosen.temperature ?? settings.temperature,
+    // Un assistant qui ne dit rien suit le réglage global : c'est la même
+    // règle que pour la température et les prompts.
+    effort: estEffort(chosen.effort) ? chosen.effort : settings.effort,
     coefficient: chosen.coefficient,
     identity: chosen.systemPrompt?.trim() || settings.identity,
     memoryInstructions:

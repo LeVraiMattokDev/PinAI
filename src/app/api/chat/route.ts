@@ -330,6 +330,7 @@ export async function POST(request: Request) {
           model: persona.model,
           provider: persona.provider,
           temperature: persona.temperature,
+          effort: persona.effort,
           signal: request.signal,
         })) {
           if (chunk.type === "usage") {

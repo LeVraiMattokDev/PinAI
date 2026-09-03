@@ -1,6 +1,7 @@
 import "server-only";
 
 import { appUrl } from "@/lib/app-url";
+import { effortDemande, type Effort } from "@/lib/effort";
 
 /**
  * Client OpenRouter. Tous les appels partent du serveur : la clé n'est jamais
@@ -43,6 +44,11 @@ export type ChatOptions = {
    * général le bon réflexe : il bascule tout seul quand l'un tombe.
    */
   provider?: string | null;
+  /**
+   * Effort de réflexion demandé. « auto », vide ou inconnu : on ne transmet
+   * rien, et le fournisseur garde son propre réglage.
+   */
+  effort?: Effort | string | null;
   signal?: AbortSignal;
 };
 
@@ -68,6 +74,7 @@ function headers() {
 }
 
 function body(opts: ChatOptions, stream: boolean) {
+  const effort = effortDemande(opts.effort);
   return JSON.stringify({
     model: opts.model ?? DEFAULT_MODEL,
     messages: opts.messages,
@@ -77,12 +84,14 @@ function body(opts: ChatOptions, stream: boolean) {
     // Demande à OpenRouter de joindre le décompte de tokens, y compris en
     // streaming (dernier événement avant [DONE]).
     usage: { include: true },
-    // Aucun champ « reasoning » : GLM 5.3 Flash le rend obligatoire et répond
-    // 400 « Reasoning is mandatory for this endpoint and cannot be disabled »
-    // dès qu'on essaie de le refuser. Le modèle réfléchit donc toujours, et sa
-    // réflexion consomme le budget de `max_tokens` : les tâches internes
-    // doivent le prévoir. Ce brouillon est écarté à la lecture du flux et
-    // n'atteint jamais l'utilisateur.
+    // La réflexion ne se coupe pas : GLM 5.3 Flash la rend obligatoire et
+    // répond 400 « Reasoning is mandatory for this endpoint and cannot be
+    // disabled » dès qu'on essaie de la refuser. Elle se dose, en revanche —
+    // et comme son brouillon consomme le budget de `max_tokens` sans jamais
+    // atteindre l'utilisateur, le doser est le seul levier qui reste sur ce
+    // que coûte une réponse. Sans consigne, on n'envoie pas le champ du tout :
+    // le fournisseur applique le sien, comme avant ce réglage.
+    ...(effort ? { reasoning: { effort } } : {}),
 
     // Un fournisseur imposé l'est vraiment : sans `allow_fallbacks: false`,
     // OpenRouter irait ailleurs dès que celui-ci refuse, et la contrainte ne

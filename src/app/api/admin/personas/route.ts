@@ -1,5 +1,6 @@
 import { revalidateTag } from "next/cache";
 import { z } from "zod";
+import { EFFORTS } from "@/lib/effort";
 import { requireAdmin } from "@/lib/admin";
 import { TAGS } from "@/lib/cache";
 import { prisma } from "@/lib/prisma";
@@ -17,6 +18,9 @@ export const personaSchema = z.object({
   model: z.string().trim().min(3).max(120),
   provider: z.string().trim().max(40).nullable().optional(),
   temperature: z.number().min(0).max(2).nullable().optional(),
+  /// Effort de réflexion imposé à cet assistant. Nul, c'est le réglage du
+  /// document « Modèle et prompts » qui s'applique.
+  effort: z.enum(EFFORTS).nullable().optional(),
   /// Poids d'un jeton de cet assistant dans le quota.
   coefficient: z.number().min(0).max(50).default(1),
   systemPrompt: z.string().trim().max(20_000).nullable().optional(),

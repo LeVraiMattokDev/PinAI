@@ -1,6 +1,7 @@
 import "server-only";
 
 import { getDoc } from "@/lib/cms/content";
+import { estEffort, type Effort } from "@/lib/effort";
 import { DEFAULT_MODEL, UTILITY_MODEL } from "@/lib/openrouter";
 import {
   IDENTITY_PROMPT,
@@ -13,6 +14,7 @@ type ModelDoc = {
   chatModel: string;
   utilityModel: string;
   temperature: string;
+  effort: string;
   identity: string;
   memoryInstructions: string;
   importInvite: string;
@@ -23,6 +25,11 @@ export type ModelSettings = {
   chatModel: string;
   utilityModel: string;
   temperature: number;
+  /**
+   * Effort de réflexion demandé au modèle. « auto » ne transmet rien : le
+   * fournisseur garde le sien. Un assistant peut imposer le sien par-dessus.
+   */
+  effort: Effort;
   identity: string;
   memoryInstructions: string;
   /** Le texte que l'utilisateur copie pour interroger son autre assistant. */
@@ -44,6 +51,9 @@ export async function modelSettings(): Promise<ModelSettings> {
 
   return {
     chatModel,
+    // Un mot inconnu dans le document ne fait pas échouer un appel : il vaut
+    // « auto », et le fournisseur décide comme avant.
+    effort: estEffort(d.effort) ? d.effort : "auto",
     utilityModel: d.utilityModel?.trim() || UTILITY_MODEL,
     temperature: Number.isFinite(temperature) && d.temperature?.trim()
       ? Math.min(2, Math.max(0, temperature))
