@@ -7,6 +7,8 @@ import { getAllDocs } from "@/lib/cms/content";
 import { etatDesAnnonces } from "@/lib/admin/annonces";
 import { siteStats } from "@/lib/admin/stats";
 import { modelSettings } from "@/lib/cms/model";
+import { offreEtudiante } from "@/lib/etudiant";
+import { demandesEnAttente, listerDemandes } from "@/lib/etudiant-demande";
 import { formatDate, readBody } from "@/lib/blog";
 import { AdminView } from "@/components/views/AdminView";
 import { FUSEAU } from "@/lib/dates";
@@ -98,6 +100,9 @@ export default async function AdminPage() {
     stats,
     annonces,
     reglages,
+    demandes,
+    attente,
+    offreEtudiante_,
   ] = await Promise.all([
     prisma.user.count(),
     prisma.user.count({ where: { createdAt: { gte: since30 } } }),
@@ -165,6 +170,9 @@ export default async function AdminPage() {
     siteStats(),
     etatDesAnnonces(),
     modelSettings(),
+    listerDemandes(),
+    demandesEnAttente(),
+    offreEtudiante(),
   ]);
 
   const usedByUser = new Map(
@@ -215,6 +223,18 @@ export default async function AdminPage() {
         userCount: p._count.users,
       }))}
       withoutPlan={withoutPlan}
+      demandesEnAttente={attente}
+      remiseEtudiante={offreEtudiante_.remise}
+      demandes={demandes.map((d) => ({
+        id: d.id,
+        statut: d.status,
+        etablissement: d.etablissement,
+        justification: d.justification,
+        motif: d.motif,
+        depose: dayFormat.format(d.createdAt),
+        decide: d.decidedAt ? dayFormat.format(d.decidedAt) : null,
+        compte: { nom: d.user.name, email: d.user.email },
+      }))}
       users={users.map((u) => {
         const used = usedByUser.get(u.id) ?? 0;
         const limit = u.plan?.tokenQuota ?? fallbackQuota;

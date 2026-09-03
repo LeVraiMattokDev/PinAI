@@ -3,6 +3,7 @@ import { currentUserId } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { appUrl, customerFor, stripe, stripeEnabled } from "@/lib/stripe";
 import { offreEtudiante } from "@/lib/etudiant";
+import { tarifEtudiantAccorde } from "@/lib/etudiant-demande";
 import { couponEtudiant } from "@/lib/stripe-etudiant";
 
 const schema = z.object({
@@ -38,6 +39,31 @@ export async function POST(request: Request) {
     return Response.json({ free: true, url: `${appUrl()}/chat` });
   }
 
+  // ─── Tarif étudiant ──────────────────────────────────────────────────────
+  // Le droit à la remise se vérifie avant tout le reste : il ne dépend pas de
+  // Stripe, et « votre demande est en cours d'examen » répond mieux que
+  // « le paiement n'est pas configuré » à quelqu'un qui attend une réponse.
+  if (parsed.data.etudiant) {
+    const offre = await offreEtudiante();
+    if (!offre.actif) {
+      return Response.json(
+        { error: "Le tarif étudiant n'est pas proposé en ce moment." },
+        { status: 400 },
+      );
+    }
+    // La remise se demande et s'accorde : la case cochée dans le navigateur
+    // ne vaut rien tant qu'une demande n'a pas été acceptée.
+    if (!(await tarifEtudiantAccorde(userId))) {
+      return Response.json(
+        {
+          error:
+            "Le tarif étudiant demande une demande acceptée. La vôtre est peut-être encore en cours d'examen.",
+        },
+        { status: 403 },
+      );
+    }
+  }
+
   if (!stripeEnabled) {
     return Response.json(
       {
@@ -60,22 +86,15 @@ export async function POST(request: Request) {
     );
   }
 
-  // ─── Tarif étudiant ──────────────────────────────────────────────────────
-  // Le pourcentage est lu ici, pas reçu du navigateur : un client qui
-  // demanderait 90 % obtient celui de la console, ou rien.
+  // Le taux est lu ici, pas reçu du navigateur : un client qui demanderait
+  // 90 % obtient celui de la console, ou rien.
   let coupon: string | null = null;
   if (parsed.data.etudiant) {
     const offre = await offreEtudiante();
-    if (!offre.actif) {
-      return Response.json(
-        { error: "Le tarif étudiant n'est pas proposé en ce moment." },
-        { status: 400 },
-      );
-    }
     coupon = await couponEtudiant(offre.remise);
     if (!coupon) {
-      // Plutôt que d'encaisser le plein tarif à quelqu'un qui a demandé la
-      // remise, on refuse et on le dit.
+      // Plutôt que d'encaisser le plein tarif à quelqu'un à qui la remise a
+      // été accordée, on refuse et on le dit.
       return Response.json(
         {
           error:

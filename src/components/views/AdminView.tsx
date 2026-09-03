@@ -8,6 +8,10 @@ import {
   PersonasPanel,
   type AdminPersona,
 } from "@/components/admin/PersonasPanel";
+import {
+  EtudiantsPanel,
+  type AdminDemande,
+} from "@/components/admin/EtudiantsPanel";
 import { PlansPanel } from "@/components/admin/PlansPanel";
 import { EmailsPanel } from "@/components/admin/EmailsPanel";
 import { PostsPanel, type AdminPost } from "@/components/admin/PostsPanel";
@@ -59,6 +63,11 @@ type Props = {
   posts: AdminPost[];
   annonces: EtatAnnonces;
   personas: AdminPersona[];
+  /** Les demandes de tarif étudiant, celles qui attendent en tête. */
+  demandes: AdminDemande[];
+  demandesEnAttente: number;
+  /** Le pourcentage en vigueur, pour dire ce qu'on accorde. */
+  remiseEtudiante: number;
   currentAdminId: string;
 };
 
@@ -86,6 +95,12 @@ const NAV = [
     label: "Forfaits",
     title: "Forfaits",
     sub: "Ce que voit la page Tarifs",
+  },
+  {
+    key: "etudiants",
+    label: "Étudiants",
+    title: "Demandes de tarif étudiant",
+    sub: "Accorder ou refuser la remise, et dire pourquoi",
   },
   {
     key: "status",
@@ -264,6 +279,20 @@ export function AdminView(props: Props) {
               }}
             >
               <span>{n.label}</span>
+              {n.key === "etudiants" && props.demandesEnAttente > 0 ? (
+                <span
+                  style={{
+                    fontFamily: f.mono,
+                    fontSize: 11,
+                    padding: "1px 7px",
+                    background: c.amberBg,
+                    border: `1.5px solid ${c.ink}`,
+                    borderRadius: 99,
+                  }}
+                >
+                  {props.demandesEnAttente}
+                </span>
+              ) : null}
               {n.key === "users" ? (
                 <span
                   style={{
@@ -703,6 +732,14 @@ export function AdminView(props: Props) {
               users={props.users}
               plans={props.plans}
               currentAdminId={props.currentAdminId}
+              onError={setError}
+            />
+          ) : null}
+
+          {page === "etudiants" ? (
+            <EtudiantsPanel
+              demandes={props.demandes}
+              remise={props.remiseEtudiante}
               onError={setError}
             />
           ) : null}

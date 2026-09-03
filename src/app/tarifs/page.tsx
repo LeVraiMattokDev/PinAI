@@ -4,6 +4,7 @@ import { auth } from "@/lib/auth";
 import { formatPrice } from "@/lib/format";
 import { getDoc } from "@/lib/cms/content";
 import { offreEtudiante } from "@/lib/etudiant";
+import { demandeDe } from "@/lib/etudiant-demande";
 import { prisma } from "@/lib/prisma";
 import {
   TarifsView,
@@ -23,7 +24,7 @@ export const dynamic = "force-dynamic";
 export default async function TarifsPage() {
   const session = await auth();
 
-  const [content, plans, account, offre] = await Promise.all([
+  const [content, plans, account, offre, demande] = await Promise.all([
     getDoc<TarifsContent>("tarifs"),
     prisma.plan.findMany({
       where: { isPublic: true },
@@ -36,6 +37,7 @@ export default async function TarifsPage() {
         })
       : null,
     offreEtudiante(),
+    session?.user?.id ? demandeDe(session.user.id) : null,
   ]);
 
   return (
@@ -45,6 +47,8 @@ export default async function TarifsPage() {
         isAuthenticated={Boolean(session?.user?.id)}
         currentPlanId={account?.planId ?? null}
         offre={offre}
+        demande={demande?.statut ?? "aucune"}
+        motifRefus={demande?.motif ?? null}
         plans={plans.map((p) => ({
           id: p.id,
           slug: p.slug,

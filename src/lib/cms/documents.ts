@@ -8,6 +8,8 @@ import {
 } from "@/lib/prompt";
 import {
   EMAIL_CONNEXION,
+  EMAIL_ETUDIANT_NON,
+  EMAIL_ETUDIANT_OUI,
   EMAIL_MOT_DE_PASSE,
   EMAIL_PIED,
   EMAIL_VERIFICATION,
@@ -262,13 +264,14 @@ const tarifs: DocSpec = {
     {
       kind: "text",
       key: "etudiantBouton",
-      label: "Encadré étudiant · libellé de la bascule",
+      label: "Encadré étudiant · libellé du bouton de demande",
+      hint: "Une fois la remise accordée, le bouton devient « Tarif étudiant ».",
     },
     {
       kind: "text",
       key: "etudiantNote",
-      label: "Encadré étudiant · mention sous la bascule",
-      hint: "Ce qui est demandé en échange de la remise. Rien n'est vérifié automatiquement.",
+      label: "Encadré étudiant · mention sous le bouton",
+      hint: "Ce qu'on attend d'une demande. Elle part en attente, et se tranche dans l'onglet Étudiants.",
     },
     { kind: "text", key: "faqTitle", label: "Titre de la FAQ" },
     {
@@ -319,9 +322,9 @@ const tarifs: DocSpec = {
     etudiantTitre: "Vous étudiez ?",
     etudiantTexte:
       "Les forfaits payants sont à {remise} % de moins pour les étudiantes et les étudiants, aussi longtemps que dure l'abonnement.",
-    etudiantBouton: "Tarif étudiant",
+    etudiantBouton: "Demander le tarif étudiant",
     etudiantNote:
-      "Nous pourrons vous demander une attestation d'études. Une remise obtenue sans y avoir droit sera retirée.",
+      "Votre demande est examinée à la main : indiquez votre école, et tout ce qui permet de vérifier. Vous recevrez un e-mail dès qu'elle est tranchée.",
     faqTitle: "Questions fréquentes",
     faq: [
       {
@@ -734,6 +737,41 @@ const emails: DocSpec = {
       hint: "{appareil}, {date} et {adresse} sont remplacés à l'envoi. Une mention sans valeur disparaît avec sa ponctuation.",
     },
     { kind: "text", key: "connexionBouton", label: "Nouvelle connexion · bouton" },
+
+    {
+      kind: "text",
+      key: "etudiantOuiSujet",
+      label: "Tarif étudiant accordé · objet",
+    },
+    {
+      kind: "text",
+      key: "etudiantOuiTitre",
+      label: "Tarif étudiant accordé · titre dans le message",
+    },
+    {
+      kind: "lines",
+      key: "etudiantOuiCorps",
+      label: "Tarif étudiant accordé · texte, un paragraphe par ligne",
+    },
+    { kind: "text", key: "etudiantOuiBouton", label: "Tarif étudiant accordé · bouton" },
+
+    {
+      kind: "text",
+      key: "etudiantNonSujet",
+      label: "Tarif étudiant refusé · objet",
+    },
+    {
+      kind: "text",
+      key: "etudiantNonTitre",
+      label: "Tarif étudiant refusé · titre dans le message",
+    },
+    {
+      kind: "lines",
+      key: "etudiantNonCorps",
+      label: "Tarif étudiant refusé · texte, un paragraphe par ligne",
+      hint: "{motif} est remplacé par la raison saisie dans la console. Sans motif, la mention disparaît.",
+    },
+    { kind: "text", key: "etudiantNonBouton", label: "Tarif étudiant refusé · bouton" },
   ],
   defaults: {
     pied: EMAIL_PIED,
@@ -749,6 +787,14 @@ const emails: DocSpec = {
     connexionTitre: EMAIL_CONNEXION.titre,
     connexionCorps: EMAIL_CONNEXION.corps,
     connexionBouton: EMAIL_CONNEXION.bouton,
+    etudiantOuiSujet: EMAIL_ETUDIANT_OUI.sujet,
+    etudiantOuiTitre: EMAIL_ETUDIANT_OUI.titre,
+    etudiantOuiCorps: EMAIL_ETUDIANT_OUI.corps,
+    etudiantOuiBouton: EMAIL_ETUDIANT_OUI.bouton,
+    etudiantNonSujet: EMAIL_ETUDIANT_NON.sujet,
+    etudiantNonTitre: EMAIL_ETUDIANT_NON.titre,
+    etudiantNonCorps: EMAIL_ETUDIANT_NON.corps,
+    etudiantNonBouton: EMAIL_ETUDIANT_NON.bouton,
   },
 };
 

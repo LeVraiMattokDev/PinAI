@@ -561,15 +561,40 @@ il ne nettoie que `.next`.
 
 `src/lib/etudiant.ts`, `src/lib/remise.ts`, document « Page Tarifs ».
 
-Un encadré sur la page Tarifs annonce la remise, et une bascule fait changer
-les prix sous les yeux : le montant barré reste à côté du nouveau. Rien à
-recopier, pas de code promo à saisir — la remise part avec la souscription.
+La remise ne se coche pas : **elle se demande**. L'encadré de la page Tarifs
+raconte donc où en est le demandeur, et il a quatre visages :
 
-Tout est réglé depuis la console : l'interrupteur qui propose l'offre ou non,
-le pourcentage, le titre, le texte (où `{remise}` est remplacé), le libellé de
-la bascule et la mention en dessous. Coupée, l'offre disparaît de la page **et**
-n'est plus applicable au paiement, même par quelqu'un qui connaîtrait
-l'adresse de l'API : le taux est lu côté serveur, jamais reçu du navigateur.
+| État | Ce que voit la personne |
+| ---- | ----------------------- |
+| Rien de déposé | Le bouton de demande, et un formulaire de deux champs |
+| En attente | Une pastille « Demande en attente », et rien à faire |
+| Accordé | La bascule : les prix changent sous les yeux, le montant barré reste à côté du nouveau |
+| Refusé | Le motif écrit par l'administrateur, et de quoi redéposer |
+
+Le formulaire ne demande que ce qui sert à trancher : l'établissement, et une
+ligne libre pour le reste. Réclamer un scan de carte ferait fuir plus de monde
+que de fraudeurs. Une demande refusée se redépose — elle repasse en attente et
+le motif s'efface, parce qu'on ne garde pas un refus au visage de quelqu'un
+qui apporte enfin son attestation. Une demande acceptée, elle, ne se redépose
+pas : la repasser en attente retirerait la remise à quelqu'un qui l'avait.
+
+L'onglet **Étudiants** de la console porte la file, celles qui attendent en
+tête, et un compteur sur l'onglet quand il y en a. Accorder ou refuser envoie
+un e-mail au demandeur — une décision que personne n'apprend ne vaut rien.
+Refuser demande une raison, qui part avec le message et s'affiche dans
+l'encadré.
+
+Le reste est réglé dans « Contenu → Page Tarifs » : l'interrupteur qui propose
+l'offre, le pourcentage, le titre, le texte (où `{remise}` est remplacé), le
+libellé du bouton et la mention en dessous. Coupée, l'offre disparaît de la
+page, **et** ni la demande ni la remise ne sont plus possibles — même pour qui
+connaîtrait l'adresse de l'API.
+
+Trois verrous côté serveur, parce que la case d'un navigateur ne prouve rien :
+l'offre doit être active, la demande acceptée, et le taux est lu dans la
+console, jamais reçu du client. Le contrôle du droit passe avant celui de
+Stripe : « votre demande est en cours d'examen » répond mieux que « le
+paiement n'est pas configuré » à quelqu'un qui attend une réponse.
 
 Chez Stripe, c'est un coupon (`pinai-etudiant-30`) et non un deuxième prix par
 forfait : le pourcentage vaut pour tous les forfaits et les deux périodicités,
@@ -583,10 +608,10 @@ deux côtés : 12 × 0,7 vaut 8,399999999999999 en flottant, et le prix affiché
 ne serait pas celui facturé. Une remise hors bornes — zéro, négative, au-delà
 de 90 % — laisse le prix intact et désactive l'offre.
 
-> **Rien n'est vérifié automatiquement.** Cocher la case suffit à obtenir la
-> remise. La mention sous la bascule dit ce qui peut être demandé ensuite ;
-> c'est un choix, pas un oubli. Une vérification par carte d'étudiant ou par
-> adresse universitaire reste à écrire si l'usage l'exige.
+> **La vérification est humaine.** Rien ne contrôle automatiquement qu'une
+> école existe ou qu'une adresse est universitaire : c'est l'administrateur
+> qui lit la demande et tranche. C'est un choix — un contrôle automatique
+> serait contournable et refuserait des cas légitimes.
 
 ### Les appareils connectés
 
@@ -706,6 +731,9 @@ du chat et dans les paramètres pour les comptes administrateurs.
   importées restent en place.
 - **Forfaits** — création, modification, masquage et suppression. Ce volet est
   exactement ce qu'affiche la page Tarifs.
+- **Étudiants** — les demandes de tarif étudiant, celles qui attendent en tête,
+  avec un compteur sur l'onglet. Accorder ou refuser envoie un e-mail ; refuser
+  demande une raison, montrée au demandeur.
 - **Statut** — état de chaque service, déclaration d'incidents et
   communications horodatées. La page publique et la pastille du pied de page
   suivent.
@@ -768,6 +796,8 @@ Quelques règles appliquées côté serveur :
 | `/api/sante`                     | GET                 | État du service, pour la supervision    |
 | `/api/sessions`                  | GET, DELETE         | Appareils connectés, fermeture des autres |
 | `/api/sessions/[id]`             | DELETE              | Ferme un appareil                       |
+| `/api/etudiant`                  | POST                | Dépose une demande de tarif étudiant    |
+| `/api/admin/etudiants/[id]`      | PATCH               | Accorde ou refuse une demande           |
 | `/api/admin/services`            | GET, POST           | Services de la page de statut           |
 | `/api/admin/services/[id]`       | PATCH, DELETE       | État, disponibilité, suppression        |
 | `/api/admin/incidents`           | GET, POST           | Incidents : liste, déclaration          |

@@ -2,6 +2,11 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import {
+  EncadreEtudiant,
+  type EtatDemande,
+  type OffrePublique,
+} from "@/components/tarifs/EncadreEtudiant";
 import { HButton, HLink } from "@/components/ui/interactive";
 import { formatPrice } from "@/lib/format";
 import { prixRemise } from "@/lib/remise";
@@ -33,15 +38,6 @@ export type PublicPlan = {
   free: boolean;
 };
 
-export type OffrePublique = {
-  actif: boolean;
-  remise: number;
-  titre: string;
-  texte: string;
-  bouton: string;
-  note: string;
-};
-
 export type TarifsContent = {
   title: string;
   intro: string;
@@ -59,6 +55,8 @@ export function TarifsView({
   isAuthenticated,
   currentPlanId,
   offre,
+  demande,
+  motifRefus,
 }: {
   plans: PublicPlan[];
   content: TarifsContent;
@@ -66,6 +64,9 @@ export function TarifsView({
   currentPlanId: string | null;
   /** Le tarif étudiant, tel que la console l'a réglé. */
   offre: OffrePublique;
+  /** Où en est la demande de ce compte. */
+  demande: EtatDemande;
+  motifRefus: string | null;
 }) {
   const router = useRouter();
   const [yearly, setYearly] = useState(false);
@@ -109,7 +110,7 @@ export function TarifsView({
   // La remise ne s'applique qu'à ce qui se paie : un forfait gratuit remisé
   // afficherait « 0 EUR au lieu de 0 EUR ».
   const remiser = (centimes: number, devise: string) =>
-    etudiant && offre.actif && centimes > 0
+    etudiant && offre.actif && demande === "ACCEPTEE" && centimes > 0
       ? formatPrice(prixRemise(centimes, offre.remise), devise)
       : null;
 
@@ -239,96 +240,21 @@ export function TarifsView({
         <section
           style={{ maxWidth: 1120, margin: "0 auto", padding: "0 40px 26px" }}
         >
-          <div
-            style={{
-              display: "flex",
-              alignItems: "center",
-              flexWrap: "wrap",
-              gap: 20,
-              padding: "20px 24px",
-              background: c.blush,
-              border: `2px solid ${c.ink}`,
-              borderRadius: 16,
-              boxShadow: `4px 4px 0 ${c.ink}`,
-            }}
-          >
-            {/* Un plancher plutôt que `min-width: 0` : sur un téléphone, la
-                colonne de texte pousse le bouton à la ligne au lieu de se
-                laisser écraser à côté de lui. */}
-            <div
-              style={{
-                display: "flex",
-                flexDirection: "column",
-                gap: 4,
-                flex: 1,
-                minWidth: 220,
-              }}
-            >
-              <span style={{ fontFamily: f.serif, fontSize: 21 }}>
-                {offre.titre}
-              </span>
-              <span style={{ fontSize: 15, textWrap: "pretty" }}>
-                {offre.texte.replace("{remise}", String(offre.remise))}
-              </span>
-              {offre.note ? (
-                <span
-                  style={{ fontSize: 12.5, color: c.muted, textWrap: "pretty" }}
-                >
-                  {offre.note}
-                </span>
-              ) : null}
-            </div>
-
-            {/* Une bascule plutôt qu'un code à saisir : le prix change sous
-                les yeux, et la remise part avec la souscription sans que
-                personne n'ait à recopier quoi que ce soit. */}
-            <HButton
-              onClick={() => setEtudiant((v) => !v)}
-              aria-pressed={etudiant}
-              style={{
-                flex: "none",
-                display: "flex",
-                alignItems: "center",
-                gap: 10,
-                padding: "10px 16px",
-                background: etudiant ? c.accent : c.card,
-                color: etudiant ? c.card : c.ink,
-                border: `2px solid ${c.ink}`,
-                borderRadius: 11,
-                cursor: "pointer",
-                fontSize: 14,
-                fontWeight: 600,
-              }}
-              hover={{ background: etudiant ? c.accentHover : c.sand }}
-            >
-              <span
-                style={{
-                  width: 15,
-                  height: 15,
-                  flex: "none",
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  background: etudiant ? c.card : "transparent",
-                  border: `1.5px solid ${etudiant ? c.card : c.ink}`,
-                  borderRadius: 4,
-                  color: c.accent,
-                  fontSize: 11,
-                  lineHeight: 1,
-                }}
-              >
-                {etudiant ? "✓" : ""}
-              </span>
-              {offre.bouton}
-            </HButton>
-          </div>
+          <EncadreEtudiant
+            offre={offre}
+            etat={demande}
+            motif={motifRefus}
+            connecte={isAuthenticated}
+            applique={etudiant}
+            onBascule={setEtudiant}
+          />
         </section>
       ) : null}
 
       <section
         style={{ maxWidth: 1120, margin: "0 auto", padding: "0 40px 76px" }}
       >
-        {etudiant && offre.actif ? (
+        {etudiant && offre.actif && demande === "ACCEPTEE" ? (
           <p
             style={{
               margin: "0 0 18px",

@@ -66,6 +66,26 @@ export const EMAIL_MOT_DE_PASSE: ModeleEmail = {
   bouton: "Choisir un nouveau mot de passe",
 };
 
+export const EMAIL_ETUDIANT_OUI: ModeleEmail = {
+  sujet: "Votre tarif étudiant est accordé",
+  titre: "C'est accordé",
+  corps: [
+    "Votre demande de tarif étudiant a été acceptée : la remise s'applique dès votre prochaine souscription, et elle vaut aussi pour les renouvellements.",
+    "Si vous êtes déjà abonné au plein tarif, écrivez-nous : nous ferons le nécessaire.",
+  ],
+  bouton: "Voir les tarifs",
+};
+
+export const EMAIL_ETUDIANT_NON: ModeleEmail = {
+  sujet: "Votre demande de tarif étudiant",
+  titre: "Nous n'avons pas pu accorder la remise",
+  corps: [
+    "Votre demande de tarif étudiant n'a pas été retenue. {motif}",
+    "Vous pouvez en déposer une nouvelle depuis la page Tarifs, avec les éléments qui manquaient.",
+  ],
+  bouton: "Refaire une demande",
+};
+
 export const EMAIL_CONNEXION: ModeleEmail = {
   sujet: "Nouvelle connexion à votre compte PinAI",
   titre: "Une nouvelle connexion",

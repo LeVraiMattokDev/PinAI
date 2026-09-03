@@ -190,6 +190,31 @@ export async function sendNouvelleConnexion(
 }
 
 /**
+ * Annonce la décision prise sur une demande de tarif étudiant.
+ *
+ * Une décision que personne n'apprend ne vaut rien : le demandeur ne saurait
+ * pas qu'il peut souscrire, ou attendrait un examen déjà fait.
+ */
+export async function sendDecisionEtudiante(
+  to: string,
+  decision: { accepte: boolean; motif: string | null },
+) {
+  const modeles = await modelesEmail();
+  const modele = decision.accepte
+    ? modeles.etudiantOui
+    : modeles.etudiantNon;
+
+  return send({
+    to,
+    subject: modele.sujet,
+    heading: modele.titre,
+    body: modele.corps.map((p) => remplacer(p, { motif: decision.motif })),
+    cta: { label: modele.bouton, href: `${appUrl()}/tarifs` },
+    pied: modeles.pied,
+  });
+}
+
+/**
  * Annonce envoyée à une liste de comptes.
  *
  * Les envois sont séquentiels et non parallèles : un relais SMTP coupe la

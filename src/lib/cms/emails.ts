@@ -3,6 +3,8 @@ import "server-only";
 import { getDoc } from "@/lib/cms/content";
 import {
   EMAIL_CONNEXION,
+  EMAIL_ETUDIANT_NON,
+  EMAIL_ETUDIANT_OUI,
   EMAIL_MOT_DE_PASSE,
   EMAIL_PIED,
   EMAIL_VERIFICATION,
@@ -35,6 +37,14 @@ type EmailsDoc = {
   connexionTitre: string;
   connexionCorps: string[];
   connexionBouton: string;
+  etudiantOuiSujet: string;
+  etudiantOuiTitre: string;
+  etudiantOuiCorps: string[];
+  etudiantOuiBouton: string;
+  etudiantNonSujet: string;
+  etudiantNonTitre: string;
+  etudiantNonCorps: string[];
+  etudiantNonBouton: string;
 };
 
 /** Le texte saisi, ou celui livré s'il ne reste rien. */
@@ -69,6 +79,18 @@ export async function modelesEmail() {
       titre: ou(d.connexionTitre, EMAIL_CONNEXION.titre),
       corps: lignes(d.connexionCorps, EMAIL_CONNEXION.corps),
       bouton: ou(d.connexionBouton, EMAIL_CONNEXION.bouton),
+    } satisfies ModeleEmail,
+    etudiantOui: {
+      sujet: ou(d.etudiantOuiSujet, EMAIL_ETUDIANT_OUI.sujet),
+      titre: ou(d.etudiantOuiTitre, EMAIL_ETUDIANT_OUI.titre),
+      corps: lignes(d.etudiantOuiCorps, EMAIL_ETUDIANT_OUI.corps),
+      bouton: ou(d.etudiantOuiBouton, EMAIL_ETUDIANT_OUI.bouton),
+    } satisfies ModeleEmail,
+    etudiantNon: {
+      sujet: ou(d.etudiantNonSujet, EMAIL_ETUDIANT_NON.sujet),
+      titre: ou(d.etudiantNonTitre, EMAIL_ETUDIANT_NON.titre),
+      corps: lignes(d.etudiantNonCorps, EMAIL_ETUDIANT_NON.corps),
+      bouton: ou(d.etudiantNonBouton, EMAIL_ETUDIANT_NON.bouton),
     } satisfies ModeleEmail,
   };
 }

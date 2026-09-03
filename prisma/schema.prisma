@@ -39,6 +39,7 @@ model User {
   subscription  Subscription?
   settings      UserSettings?
   devices       Device[]
+  studentRequest StudentRequest?
 
   @@index([planId])
   @@map("users")
@@ -187,6 +188,44 @@ model Message {
 
   @@index([conversationId, createdAt])
   @@map("messages")
+}
+
+// ─── Tarif étudiant ─────────────────────────────────────────────────────────
+
+enum StudentStatus {
+  /// Déposée, pas encore examinée.
+  EN_ATTENTE
+  ACCEPTEE
+  REFUSEE
+}
+
+/// Demande de tarif étudiant.
+///
+/// Une ligne par compte, et non une par demande : ce qui compte est l'état
+/// courant, et l'historique d'un refus tiendrait dans un dossier que personne
+/// ne rouvrirait. Une demande refusée se redépose — elle repasse en attente,
+/// et le motif précédent s'efface.
+model StudentRequest {
+  id     String        @id @default(cuid())
+  userId String        @unique
+  status StudentStatus @default(EN_ATTENTE)
+
+  /// Ce que le demandeur écrit : école, filière, adresse universitaire.
+  etablissement String
+  justification String?
+
+  createdAt DateTime  @default(now())
+  /// Date de la décision. Nulle tant que la demande attend.
+  decidedAt DateTime?
+  /// Administrateur qui a tranché. Nul si le compte a été supprimé depuis.
+  decidedBy String?
+  /// Motif du refus, montré au demandeur. Vide sur une acceptation.
+  motif     String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([status, createdAt])
+  @@map("student_requests")
 }
 
 // ─── Appareils connectés ────────────────────────────────────────────────────
