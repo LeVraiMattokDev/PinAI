@@ -151,6 +151,32 @@ export function sendEmailVerification(to: string, token: string) {
 }
 
 /**
+ * Prévient qu'un appareil inconnu vient d'ouvrir le compte.
+ *
+ * Le message ne demande rien et ne pousse à rien : dans neuf cas sur dix,
+ * c'est l'intéressé qui vient de changer de téléphone. Il dit ce qui s'est
+ * passé, et où aller si ce n'était pas lui.
+ */
+export function sendNouvelleConnexion(
+  to: string,
+  appareil: { label: string; ip: string | null; quand: string },
+) {
+  return send({
+    to,
+    subject: "Nouvelle connexion à votre compte PinAI",
+    heading: "Une nouvelle connexion",
+    body: [
+      `Votre compte PinAI vient d'être ouvert depuis <strong>${appareil.label}</strong>, le ${appareil.quand}${
+        appareil.ip ? `, depuis l'adresse ${appareil.ip}` : ""
+      }.`,
+      "Si c'était vous, il n'y a rien à faire.",
+      "Sinon, changez votre mot de passe et fermez cette session : la liste des appareils connectés est dans vos paramètres, et chacun se déconnecte d'un bouton.",
+    ],
+    cta: { label: "Voir les appareils connectés", href: `${appUrl()}/parametres` },
+  });
+}
+
+/**
  * Annonce envoyée à une liste de comptes.
  *
  * Les envois sont séquentiels et non parallèles : un relais SMTP coupe la

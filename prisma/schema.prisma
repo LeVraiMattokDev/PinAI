@@ -38,6 +38,7 @@ model User {
   tokens        AuthToken[]
   subscription  Subscription?
   settings      UserSettings?
+  devices       Device[]
 
   @@index([planId])
   @@map("users")
@@ -186,6 +187,39 @@ model Message {
 
   @@index([conversationId, createdAt])
   @@map("messages")
+}
+
+// ─── Appareils connectés ────────────────────────────────────────────────────
+
+/// Un appareil sur lequel le compte est ouvert : un navigateur, sur une
+/// machine.
+///
+/// Les sessions de PinAI sont des jetons signés, pas des lignes en base — le
+/// mode « credentials » d'Auth.js l'impose. Sans cette table, personne ne
+/// pourrait dire où son compte est ouvert, ni fermer la session restée sur un
+/// ordinateur qu'on ne possède plus. Le jeton porte l'identifiant de la
+/// ligne ; la marquer fermée suffit à le rendre caduc au prochain appel.
+model Device {
+  id     String @id @default(cuid())
+  userId String
+  /// « Chrome sur Windows », déduit de l'en-tête User-Agent.
+  label  String
+  /// L'en-tête complet, pour lever un doute que l'étiquette ne lève pas.
+  userAgent String @default("")
+  /// Dernière adresse vue. Chez soi elle change au gré de la box : elle sert
+  /// à reconnaître, jamais à décider.
+  ip     String?
+
+  createdAt  DateTime  @default(now())
+  lastSeenAt DateTime  @default(now())
+  /// Fermé depuis les réglages. On garde la ligne : elle dit qu'une session a
+  /// existé, et le jeton correspondant est refusé au prochain appel.
+  revokedAt  DateTime?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, lastSeenAt(sort: Desc)])
+  @@map("devices")
 }
 
 // ─── Jetons à usage unique ──────────────────────────────────────────────────

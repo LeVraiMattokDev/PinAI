@@ -4,11 +4,57 @@ import Credentials from "next-auth/providers/credentials";
 import Google from "next-auth/providers/google";
 import bcrypt from "bcryptjs";
 import { z } from "zod";
+import { ouvrirAppareil, toucherAppareil } from "@/lib/appareils";
+import { FUSEAU } from "@/lib/dates";
+import { journal } from "@/lib/journal";
+import { sendNouvelleConnexion } from "@/lib/mail";
 import { prisma } from "@/lib/prisma";
 
 declare module "next-auth" {
   interface Session {
-    user: { id: string; role: "USER" | "ADMIN" } & DefaultSession["user"];
+    user: {
+      id: string;
+      role: "USER" | "ADMIN";
+      /** Appareil d'où vient la session. Nul pour un jeton d'avant. */
+      deviceId: string | null;
+    } & DefaultSession["user"];
+  }
+}
+
+/**
+ * Ouvre l'appareil de cette connexion, et prévient si on ne le connaît pas.
+ *
+ * L'e-mail part sans qu'on l'attende : une boîte SMTP qui traîne ne doit pas
+ * retarder une connexion, et un envoi en échec ne doit pas l'empêcher. Une
+ * panne d'appareil non plus — la connexion aboutit alors sans identifiant
+ * d'appareil, ce que le contrôle plus bas sait lire.
+ */
+async function ouvrirAppareilEtPrevenir(
+  userId: string,
+): Promise<string | undefined> {
+  try {
+    const appareil = await ouvrirAppareil(userId);
+
+    if (appareil.nouveau) {
+      const compte = await prisma.user.findUnique({
+        where: { id: userId },
+        select: { email: true },
+      });
+      if (compte?.email) {
+        void sendNouvelleConnexion(compte.email, {
+          label: appareil.label,
+          ip: appareil.ip,
+          quand: horodatage(),
+        }).catch((erreur) =>
+          journal.erreur("Alerte de connexion non envoyée", erreur),
+        );
+      }
+    }
+
+    return appareil.id;
+  } catch (erreur) {
+    journal.erreur("Appareil non enregistré à la connexion", erreur);
+    return undefined;
   }
 }
 
@@ -75,15 +121,52 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
   ],
   callbacks: {
     async jwt({ token, user }) {
-      if (user?.id) token.sub = user.id;
+      if (user?.id) {
+        token.sub = user.id;
+        // Une connexion ouvre un appareil. Le jeton en porte l'identifiant :
+        // c'est par lui qu'une session se ferme à distance, alors qu'un jeton
+        // signé, seul, vaut jusqu'à son expiration quoi qu'on fasse.
+        token.did = await ouvrirAppareilEtPrevenir(user.id);
+      }
+
       if (token.sub) {
+        const did = typeof token.did === "string" ? token.did : null;
         const record = await prisma.user.findUnique({
           where: { id: token.sub },
-          select: { role: true, name: true, image: true, blocked: true },
+          select: {
+            role: true,
+            name: true,
+            image: true,
+            blocked: true,
+            // Un identifiant vide ne correspond à rien : la liste revient
+            // simplement vide, et le contrôle ci-dessous est sauté.
+            devices: {
+              where: { id: did ?? "" },
+              select: { id: true, lastSeenAt: true, revokedAt: true },
+            },
+          },
         });
         // Compte supprimé ou suspendu : le jeton est invalidé, la session
         // tombe au prochain appel sans attendre son expiration.
         if (!record || record.blocked) return null;
+
+        // Session fermée depuis les réglages, ici ou ailleurs. Les jetons
+        // émis avant l'arrivée des appareils n'en portent pas : ils restent
+        // valables, plutôt que de déconnecter tout le monde d'un déploiement.
+        if (did) {
+          const appareil = record.devices[0];
+          if (
+            !appareil ||
+            !(await toucherAppareil(
+              appareil.id,
+              appareil.lastSeenAt,
+              appareil.revokedAt,
+            ))
+          ) {
+            return null;
+          }
+        }
+
         token.role = record.role;
         token.name = record.name;
         token.picture = record.image;
@@ -93,6 +176,10 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
     session({ session, token }) {
       if (token.sub) session.user.id = token.sub;
       session.user.role = (token.role as "USER" | "ADMIN") ?? "USER";
+      // L'écran des réglages doit pouvoir marquer « cet appareil » dans la
+      // liste, et refuser de le fermer par la porte des autres.
+      session.user.deviceId =
+        typeof token.did === "string" ? token.did : null;
       return session;
     },
   },
@@ -102,4 +189,13 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
 export async function currentUserId(): Promise<string | null> {
   const session = await auth();
   return session?.user?.id ?? null;
+}
+
+/** « 3 septembre 2026 à 07:42 », dans le fuseau de l'association. */
+function horodatage(quand = new Date()) {
+  return new Intl.DateTimeFormat("fr-CH", {
+    timeZone: FUSEAU,
+    dateStyle: "long",
+    timeStyle: "short",
+  }).format(quand);
 }

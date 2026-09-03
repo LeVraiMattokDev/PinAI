@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { auth } from "@/lib/auth";
 import { formatPrice } from "@/lib/format";
+import { listerAppareils } from "@/lib/appareils";
 import { listMemories } from "@/lib/memory";
 import { modelSettings } from "@/lib/cms/model";
 import { prisma } from "@/lib/prisma";
@@ -22,6 +23,21 @@ const fullDate = new Intl.DateTimeFormat("fr-CH", {
   month: "long",
   year: "numeric",
 });
+
+/**
+ * « il y a deux heures ». Une date exacte ne dit rien pour reconnaître une
+ * session : ce qu'on cherche, c'est si elle a servi tout à l'heure ou en mars.
+ */
+function relatif(quand: Date): string {
+  const minutes = Math.round((Date.now() - quand.getTime()) / 60000);
+  if (minutes < 2) return "à l'instant";
+  if (minutes < 60) return `il y a ${minutes} minutes`;
+  const heures = Math.round(minutes / 60);
+  if (heures < 24) return `il y a ${heures} heure${heures > 1 ? "s" : ""}`;
+  const jours = Math.round(heures / 24);
+  if (jours < 31) return `il y a ${jours} jour${jours > 1 ? "s" : ""}`;
+  return `le ${dayFormat.format(quand)}`;
+}
 
 /** Phrase d'état de l'abonnement, en français et sans jargon Stripe. */
 function statusLabel(
@@ -62,37 +78,39 @@ export default async function ParametresPage() {
   if (!session?.user?.id) redirect("/connexion?next=/parametres");
   const userId = session.user.id;
 
-  const [memories, settings, quota, account, model] = await Promise.all([
-    listMemories(userId),
-    prisma.userSettings.upsert({
-      where: { userId },
-      create: { userId },
-      update: {},
-    }),
-    quotaFor(userId),
-    prisma.user.findUnique({
-      where: { id: userId },
-      select: {
-        stripeCustomerId: true,
-        plan: {
-          select: {
-            name: true,
-            priceMonthlyCents: true,
-            currency: true,
-            perLabel: true,
+  const [memories, settings, quota, account, model, appareils] =
+    await Promise.all([
+      listMemories(userId),
+      prisma.userSettings.upsert({
+        where: { userId },
+        create: { userId },
+        update: {},
+      }),
+      quotaFor(userId),
+      prisma.user.findUnique({
+        where: { id: userId },
+        select: {
+          stripeCustomerId: true,
+          plan: {
+            select: {
+              name: true,
+              priceMonthlyCents: true,
+              currency: true,
+              perLabel: true,
+            },
+          },
+          subscription: {
+            select: {
+              status: true,
+              currentPeriodEnd: true,
+              cancelAtPeriodEnd: true,
+            },
           },
         },
-        subscription: {
-          select: {
-            status: true,
-            currentPeriodEnd: true,
-            cancelAtPeriodEnd: true,
-          },
-        },
-      },
-    }),
-    modelSettings(),
-  ]);
+      }),
+      modelSettings(),
+      listerAppareils(userId),
+    ]);
 
   const plan = account?.plan ?? null;
 
@@ -118,6 +136,17 @@ export default async function ParametresPage() {
       quotaWarn80={settings.quotaWarn80}
       quotaWarn95={settings.quotaWarn95}
       emailNews={settings.emailNews}
+      appareils={appareils.map((a) => ({
+        id: a.id,
+        label: a.label,
+        ip: a.ip,
+        vu:
+          a.id === session.user.deviceId
+            ? "Actif maintenant"
+            : `Vu ${relatif(a.lastSeenAt)}`,
+        depuis: dayFormat.format(a.createdAt),
+        courant: a.id === session.user.deviceId,
+      }))}
       importInvite={model.importInvite}
       importFait={
         settings.memoryImportedAt

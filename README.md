@@ -543,6 +543,35 @@ il ne nettoie que `.next`.
    les paramètres : lecture, modification, suppression note par note, effacement
    total, et interrupteur qui coupe l'injection *et* l'extraction.
 
+### Les appareils connectés
+
+`src/lib/appareils.ts`, onglet « Compte » des paramètres.
+
+Une session de PinAI est un jeton signé : le serveur n'en tenait pas la liste,
+et personne ne pouvait donc fermer celle restée sur un ordinateur prêté. La
+table `devices` la tient. Le jeton porte l'identifiant de la ligne ; la marquer
+fermée suffit à le refuser au prochain appel, sans attendre son expiration.
+
+Un appareil est reconnu à son étiquette — « Chrome sur Windows », déduite de
+l'en-tête `User-Agent` — et non à son adresse : celle d'une connexion mobile
+change à chaque déplacement, et une alerte à chaque trajet de train est une
+alerte qu'on apprend à ignorer. Se reconnecter depuis le même navigateur ne
+rouvre donc pas une deuxième ligne.
+
+**Une connexion depuis un appareil inconnu envoie un e-mail.** Pas le premier :
+c'est l'inscription même. Le message ne demande rien et ne pousse à rien —
+neuf fois sur dix, c'est l'intéressé qui vient de changer de téléphone. Il
+part sans qu'on l'attende : une boîte SMTP qui traîne ne doit pas retarder une
+connexion, et un envoi en échec ne doit pas l'empêcher.
+
+La date de dernière visite n'est réécrite qu'au-delà de dix minutes. Sans ce
+frein, chaque chargement de page ferait une écriture pour gagner deux secondes
+de précision sur un « il y a une heure ».
+
+Les jetons émis avant l'arrivée de cette table n'en portent pas
+l'identifiant : ils restent valables, plutôt que de déconnecter tout le monde
+au déploiement.
+
 ### Reprendre la mémoire d'un autre assistant
 
 `POST /api/memory/import`, onglet « Mémoire » des paramètres.
@@ -692,6 +721,8 @@ Quelques règles appliquées côté serveur :
 | `/api/stripe/webhook`            | POST                | Webhooks Stripe (signature vérifiée)    |
 | `/blog/rss.xml`                  | GET                 | Flux RSS des articles publiés           |
 | `/api/sante`                     | GET                 | État du service, pour la supervision    |
+| `/api/sessions`                  | GET, DELETE         | Appareils connectés, fermeture des autres |
+| `/api/sessions/[id]`             | DELETE              | Ferme un appareil                       |
 | `/api/admin/services`            | GET, POST           | Services de la page de statut           |
 | `/api/admin/services/[id]`       | PATCH, DELETE       | État, disponibilité, suppression        |
 | `/api/admin/incidents`           | GET, POST           | Incidents : liste, déclaration          |
@@ -764,13 +795,13 @@ fichiers).
 - **Connexion Apple** : non implémentée. Le bouton Google n'apparaît que si les
   identifiants OAuth sont configurés.
 - **Onglet Mémoire** : ajouté aux paramètres, absent des maquettes.
-- **Paramètres** : la maquette affichait « Mot de passe · modifié il y a 4 mois »,
-  « 3 sessions actives » et une double authentification, sans rien derrière ;
-  remplacés par une déconnexion réelle. Les interrupteurs de *Confidentialité*
-  et de *Notifications*, eux, agissent : historique, seuils d'alerte de quota,
-  annonces par e-mail. La langue de l'interface est en lecture seule — PinAI
-  n'existe qu'en français, et un réglage qui ne fait rien vaut moins qu'un
-  réglage absent.
+- **Paramètres** : la maquette affichait « Mot de passe · modifié il y a 4 mois »
+  et une double authentification, sans rien derrière ; ni l'un ni l'autre n'est
+  repris. Ses « 3 sessions actives », en revanche, existent pour de bon : voir
+  « Les appareils connectés ». Les interrupteurs de *Confidentialité* et de
+  *Notifications* agissent : historique, seuils d'alerte de quota, annonces par
+  e-mail. La langue de l'interface est en lecture seule — PinAI n'existe qu'en
+  français, et un réglage qui ne fait rien vaut moins qu'un réglage absent.
 - **Disponibilité affichée** : le champ « disponibilité » d'un service est un
   texte libre saisi à la main, pas une mesure. Les barres des 90 jours de la
   maquette ne sont pas reprises, faute de données historiques.

@@ -427,12 +427,15 @@ select:focus {
     border-bottom: 2px solid #3a281e !important;
   }
 
-  /* Les sections passent sous les deux liens de retour, sur toute la largeur. */
+  /* Les sections passent sous les deux liens de retour, sur toute la largeur.
+     Elles reviennent à la ligne plutôt que de défiler : « Confidentialité »
+     et « Notifications » sortaient de l'écran, et rien ne disait qu'elles
+     étaient là. Même raison que pour les onglets de la console. */
   .param-liens {
     order: 3;
     width: 100%;
     flex-direction: row !important;
-    overflow-x: auto;
+    flex-wrap: wrap;
     gap: 6px !important;
     padding-bottom: 2px;
   }

@@ -4,6 +4,10 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { signOut } from "next-auth/react";
+import {
+  AppareilsConnectes,
+  type AppareilAffiche,
+} from "@/components/parametres/AppareilsConnectes";
 import { ImportMemoire } from "@/components/parametres/ImportMemoire";
 import { HButton, HLink } from "@/components/ui/interactive";
 import { LogoMark } from "@/components/ui/Logo";
@@ -195,6 +199,8 @@ type Props = {
   importInvite: string;
   /** Date de l'import déjà effectué, ou null s'il reste disponible. */
   importFait: string | null;
+  /** Là où le compte est ouvert. Une ligne par navigateur reconnu. */
+  appareils: AppareilAffiche[];
 };
 
 export function ParametresView(props: Props) {
@@ -1044,6 +1050,10 @@ export function ParametresView(props: Props) {
                     : "Aucun paiement n'a encore été effectué depuis ce compte."}
                 </p>
               </>
+            ) : null}
+
+            {tab === "account" ? (
+              <AppareilsConnectes appareils={props.appareils} />
             ) : null}
 
             {BLOCKS[tab].map((b) => (
