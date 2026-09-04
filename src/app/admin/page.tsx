@@ -152,7 +152,6 @@ export default async function AdminPage() {
         blocked: true,
         createdAt: true,
         plan: { select: { id: true, name: true, tokenQuota: true } },
-        settings: { select: { memoryImportedAt: true } },
         _count: { select: { conversations: true, memories: true } },
       },
     }),
@@ -263,7 +262,6 @@ export default async function AdminPage() {
           createdAt: dayFormat.format(u.createdAt),
           conversationCount: u._count.conversations,
           memoryCount: u._count.memories,
-          importMemoireFait: Boolean(u.settings?.memoryImportedAt),
           tokensUsed: used,
           tokenQuota: limit,
           quotaPercent:

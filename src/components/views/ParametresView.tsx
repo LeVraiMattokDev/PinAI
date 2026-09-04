@@ -198,7 +198,8 @@ type Props = {
   /** Le texte à coller dans l'autre assistant, réglé depuis la console. */
   importInvite: string;
   /** Date de l'import déjà effectué, ou null s'il reste disponible. */
-  importFait: string | null;
+  /** Date du dernier import de mémoire, ou null s'il n'y en a pas eu. */
+  dernierImport: string | null;
   /** Là où le compte est ouvert. Une ligne par navigateur reconnu. */
   appareils: AppareilAffiche[];
 };
@@ -642,7 +643,7 @@ export function ParametresView(props: Props) {
                 {memoryOn ? (
                   <ImportMemoire
                     invite={props.importInvite}
-                    dejaFait={props.importFait}
+                    dernierImport={props.dernierImport}
                   />
                 ) : null}
 

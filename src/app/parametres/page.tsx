@@ -148,7 +148,7 @@ export default async function ParametresPage() {
         courant: a.id === session.user.deviceId,
       }))}
       importInvite={model.importInvite}
-      importFait={
+      dernierImport={
         settings.memoryImportedAt
           ? fullDate.format(settings.memoryImportedAt)
           : null

@@ -592,11 +592,12 @@ model UserSettings {
   /// Les messages liés au compte (mot de passe, confirmation d'adresse)
   /// partent de toute façon : ce ne sont pas des annonces.
   emailNews       Boolean @default(true)
-  /// Date de l'import de mémoire depuis un autre assistant. Une seule fois
-  /// par compte : l'opération est un appel au modèle sur un texte long, et
-  /// elle n'a de sens qu'une fois — la mémoire vit ensuite d'elle-même. Nul
-  /// tant que l'import n'a pas eu lieu ; un administrateur peut le remettre à
-  /// nul depuis la console.
+  /// Date du dernier import de mémoire depuis un autre assistant. Nulle tant
+  /// qu'aucun n'a eu lieu.
+  ///
+  /// Elle ne ferme aucune porte : l'import se refait autant de fois qu'on veut
+  /// et se compte dans le quota, à tarif réduit. Elle ne sert plus qu'à
+  /// afficher « repris le … » sur la page des paramètres.
   memoryImportedAt DateTime?
   locale          String  @default("fr")
 

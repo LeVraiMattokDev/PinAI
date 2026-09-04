@@ -17,8 +17,10 @@ import { c, f, line } from "@/lib/theme";
  * conversation, il n'y a rien à lire dans un fil. Il est trié, et seules des
  * notes en sortent.
  *
- * Une fois par compte. La suite se construit toute seule, au fil des
- * conversations — et un administrateur peut rouvrir l'import si besoin.
+ * Autant de fois qu'on veut. L'écran ne se referme donc plus après un import
+ * réussi : il rappelle la date du dernier, et rouvre le formulaire dessous —
+ * on peut reprendre un deuxième assistant, ou recommencer six mois plus tard.
+ * Ce qui borne l'opération, c'est le quota, à tarif réduit.
  */
 
 type Etat =
@@ -29,11 +31,12 @@ type Etat =
 
 export function ImportMemoire({
   invite,
-  dejaFait,
+  dernierImport,
 }: {
   /** Le texte à coller dans l'autre assistant. Vient de la console. */
   invite: string;
-  dejaFait: string | null;
+  /** Date du dernier import, déjà mise en forme. Nulle s'il n'y en a pas eu. */
+  dernierImport: string | null;
 }) {
   const router = useRouter();
   const [ouvert, setOuvert] = useState(false);
@@ -74,44 +77,20 @@ export function ImportMemoire({
     router.refresh();
   };
 
-  // ─── Déjà fait ────────────────────────────────────────────────────────────
-
-  if (dejaFait && etat.genre !== "fait") {
-    return (
-      <div style={{ ...carte, borderColor: line(0.3), boxShadow: "none" }}>
-        <span style={{ fontSize: 15, fontWeight: 600 }}>
-          Mémoire importée
-        </span>
-        <span style={{ fontSize: 13, color: c.muted, textWrap: "pretty" }}>
-          Vous avez repris la mémoire d&apos;un autre assistant le {dejaFait}.
-          L&apos;import ne se fait qu&apos;une fois : la suite s&apos;écrit
-          d&apos;elle-même, au fil des conversations. Écrivez-nous si vous avez
-          besoin de le refaire.
-        </span>
-      </div>
-    );
-  }
-
   return (
     <div style={carte}>
-      <div style={{ display: "flex", alignItems: "baseline", gap: 10 }}>
-        <span style={{ fontSize: 15, fontWeight: 600 }}>
-          Reprendre la mémoire d&apos;un autre assistant
+      <span style={{ fontSize: 15, fontWeight: 600 }}>
+        Reprendre la mémoire d&apos;un autre assistant
+      </span>
+
+      {/* La date du dernier import remplace l'écran qui refermait l'encart :
+          elle informe sans interdire. */}
+      {dernierImport ? (
+        <span style={{ fontSize: 13, color: c.muted }}>
+          Dernier import le {dernierImport}. Vous pouvez recommencer, ou
+          reprendre un autre assistant.
         </span>
-        <span
-          style={{
-            fontFamily: f.mono,
-            fontSize: 11,
-            padding: "1px 8px",
-            background: c.sand,
-            border: `1.5px solid ${line(0.3)}`,
-            borderRadius: 99,
-            color: c.muted,
-          }}
-        >
-          une seule fois
-        </span>
-      </div>
+      ) : null}
 
       <span style={{ fontSize: 13, color: c.muted, textWrap: "pretty" }}>
         Vous utilisez déjà un autre assistant ? Demandez-lui ce qu&apos;il sait
@@ -222,6 +201,11 @@ export function ImportMemoire({
                 </HButton>
                 <span style={{ fontSize: 12, color: c.faint }}>
                   {texte.trim().length} caractères
+                </span>
+                {/* Dit avant, et non découvert après : le tri consomme du
+                    quota comme une réponse, à tarif réduit. */}
+                <span style={{ fontSize: 12, color: c.faint }}>
+                  Compté dans votre quota, à tarif réduit.
                 </span>
               </div>
             </div>

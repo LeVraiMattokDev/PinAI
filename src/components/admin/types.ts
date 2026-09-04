@@ -44,8 +44,6 @@ export type AdminUser = {
   /** Quota du forfait, ou quota de repli si le compte n'en a pas. 0 = illimité. */
   tokenQuota: number;
   quotaPercent: number;
-  /** L'import de mémoire depuis un autre assistant a déjà servi. */
-  importMemoireFait: boolean;
 };
 
 /** Champs éditables d'un forfait, tels qu'attendus par l'API. */

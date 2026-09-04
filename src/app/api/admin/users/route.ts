@@ -75,7 +75,6 @@ export async function GET(request: Request) {
         passwordHash: true,
         plan: { select: { id: true, name: true, tokenQuota: true } },
         subscription: { select: { createdAt: true } },
-        settings: { select: { memoryImportedAt: true } },
         _count: { select: { conversations: true, memories: true } },
       },
     }),
@@ -128,7 +127,6 @@ export async function GET(request: Request) {
         plan,
         createdAt,
         subscription: _abo,
-        settings,
         ...u
       }) => {
         const used = usedBy.get(u.id) ?? 0;
@@ -143,8 +141,6 @@ export async function GET(request: Request) {
           createdAt: dayFormat.format(createdAt),
           conversationCount: _count.conversations,
           memoryCount: _count.memories,
-          importMemoireFait: settings?.memoryImportedAt !== null &&
-            settings?.memoryImportedAt !== undefined,
           tokensUsed: used,
           tokenQuota: limit,
           quotaPercent:

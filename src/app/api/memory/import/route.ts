@@ -21,10 +21,22 @@ import { quotaFor, recordUsage } from "@/lib/usage";
  * Ce qui arrive n'est pas une consigne — c'est le premier point du prompt de
  * tri, et la raison pour laquelle ce texte ne rejoint jamais un fil.
  *
- * Une fois par compte. L'opération coûte un appel sur un texte long, et n'a
- * de sens qu'une fois : la mémoire vit ensuite d'elle-même, au fil des
- * conversations. Un administrateur peut la rouvrir depuis la console.
+ * Autant de fois qu'on veut, et compté dans le quota.
+ *
+ * L'opération était bornée à une par compte parce qu'elle coûte un appel sur
+ * un texte long. Ce n'était pas la bonne borne : elle interdisait de reprendre
+ * un import raté, de compléter sa mémoire depuis un deuxième assistant, ou de
+ * recommencer six mois plus tard. Le quota dit la même chose sans rien
+ * interdire — celui qui importe beaucoup consomme son forfait, et le voit
+ * descendre.
+ *
+ * À tarif réduit, parce que le tri n'est pas une conversation : le compte n'en
+ * retire aucune réponse, seulement des notes, et le faire payer plein tarif
+ * dissuaderait de l'opération qui rend PinAI utile dès le premier message.
  */
+
+/** Ce qu'un import pèse dans le quota : 60 % de ce qu'il a réellement coûté. */
+const PART_QUOTA = 0.6;
 
 /** Au-delà, ce n'est plus une mémoire mais un dossier. */
 const MAX_CARACTERES = 20_000;
@@ -47,9 +59,11 @@ export async function POST(request: Request) {
   const userId = await currentUserId();
   if (!userId) return Response.json({ error: "Non connecté." }, { status: 401 });
 
-  // Un import est un appel au modèle sur un texte long : borné par compte, et
-  // par adresse pour le cas où quelqu'un ouvrirait des comptes en série.
-  const verdict = rateLimit(`import:${userId}`, 3, 10 * 60 * 1000);
+  // Ce qui reste après la levée de la limite « une fois par compte » : un
+  // frein aux rafales, pas un plafond de coût — c'est le quota qui tient le
+  // coût. Assez large pour reprendre deux assistants d'affilée et se tromper
+  // une fois, trop étroit pour boucler.
+  const verdict = rateLimit(`import:${userId}`, 6, 10 * 60 * 1000);
   if (!verdict.ok) {
     return tooManyRequests(verdict, "Trop d'essais d'affilée. Patientez.");
   }
@@ -63,17 +77,6 @@ export async function POST(request: Request) {
     create: { userId },
     update: {},
   });
-
-  if (reglages.memoryImportedAt) {
-    return Response.json(
-      {
-        error:
-          "L'import a déjà eu lieu sur ce compte. Écrivez-nous si vous avez besoin de le refaire.",
-        code: "DEJA_IMPORTE",
-      },
-      { status: 409 },
-    );
-  }
 
   if (!reglages.memoryEnabled) {
     return Response.json(
@@ -129,7 +132,10 @@ export async function POST(request: Request) {
     });
     brut = text;
     finish = raison;
-    await recordUsage(userId, "MEMORY", model.utilityModel, usage);
+    // La consommation est enregistrée même quand le tri ne donne rien : le
+    // modèle a tourné, et ce qu'il a coûté ne s'efface pas parce que la
+    // réponse déçoit.
+    await recordUsage(userId, "MEMORY", model.utilityModel, usage, PART_QUOTA);
   } catch (erreur) {
     // Le détail — statut du fournisseur, modèle, état du compte — part au
     // journal, où il sert au diagnostic. L'utilisateur, lui, reçoit la même
@@ -212,6 +218,8 @@ export async function POST(request: Request) {
     }
   }
 
+  // La date ne ferme plus rien : elle dit quand a eu lieu le dernier import,
+  // sur la page des paramètres.
   await prisma.userSettings.update({
     where: { userId },
     data: { memoryImportedAt: new Date() },

@@ -122,18 +122,6 @@ export function UsersPanel({
    * L'import ne sert qu'une fois par compte. Il arrive qu'il rate — un texte
    * collé de travers, une réponse tronquée : c'est ici qu'on le rouvre.
    */
-  async function rouvrirImport(user: AdminUser) {
-    if (
-      !window.confirm(
-        `Rouvrir l'import de mémoire pour ${user.email} ?\n\nLe compte pourra à nouveau coller la réponse d'un autre assistant. Les notes déjà importées restent en place.`
-      )
-    ) {
-      return;
-    }
-    const done = await patch(user.id, { reouvrirImport: true });
-    if (done) window.alert(`Import rouvert pour ${user.email}.`);
-  }
-
   async function setPassword(user: AdminUser) {
     const password = window.prompt(
       `Nouveau mot de passe pour ${user.email}.\n\nHuit caractères minimum. Il n'y a pas d'envoi d'e-mail : transmettez-le vous-même.`
@@ -476,24 +464,6 @@ export function UsersPanel({
               >
                 Mot de passe
               </HButton>
-              {u.importMemoireFait ? (
-                <HButton
-                  onClick={() => rouvrirImport(u)}
-                  title="Redonne à ce compte le droit d'importer la mémoire d'un autre assistant"
-                  style={{
-                    padding: "5px 10px",
-                    fontSize: 12.5,
-                    background: c.card,
-                    border: `1.5px solid ${c.ink}`,
-                    borderRadius: 8,
-                    cursor: "pointer",
-                    color: c.ink,
-                  }}
-                  hover={{ background: c.blush }}
-                >
-                  Rouvrir l&apos;import
-                </HButton>
-              ) : null}
               <HButton
                 onClick={() => patch(u.id, { blocked: !u.blocked })}
                 style={{
