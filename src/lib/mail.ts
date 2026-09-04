@@ -5,6 +5,7 @@ import nodemailer from "nodemailer";
 import { appUrl } from "@/lib/app-url";
 import { modelesEmail } from "@/lib/cms/emails";
 import { dateLongue } from "@/lib/dates";
+import { nombreEnv, texteEnv } from "@/lib/env";
 import { EMAIL_PIED, remplacer } from "@/lib/modeles-email";
 import { lienDesinscription } from "@/lib/desinscription";
 import { journal } from "@/lib/journal";
@@ -18,11 +19,11 @@ import { journal } from "@/lib/journal";
  * passe deviennent indisponibles.
  */
 
-const HOST = process.env.SMTP_HOST ?? "mail.smtp2go.com";
-const PORT = Number(process.env.SMTP_PORT ?? 2525);
-const USER = process.env.SMTP_USER;
-const PASS = process.env.SMTP_PASSWORD;
-const FROM = process.env.SMTP_FROM ?? "PinAI <noreply@pinstudio.ch>";
+const HOST = texteEnv("SMTP_HOST") ?? "mail.smtp2go.com";
+const PORT = nombreEnv("SMTP_PORT", 2525);
+const USER = texteEnv("SMTP_USER");
+const PASS = texteEnv("SMTP_PASSWORD");
+const FROM = texteEnv("SMTP_FROM") ?? "PinAI <noreply@pinstudio.ch>";
 
 export const mailEnabled = Boolean(USER && PASS);
 

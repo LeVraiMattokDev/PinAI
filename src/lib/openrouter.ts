@@ -2,6 +2,7 @@ import "server-only";
 
 import { appUrl } from "@/lib/app-url";
 import { effortDemande, type Effort } from "@/lib/effort";
+import { texteEnv } from "@/lib/env";
 
 /**
  * Client OpenRouter. Tous les appels partent du serveur : la clé n'est jamais
@@ -9,20 +10,25 @@ import { effortDemande, type Effort } from "@/lib/effort";
  */
 
 /** Surchargeable pour passer par un proxy, ou pour les tests. */
-const BASE_URL =
-  process.env.OPENROUTER_BASE_URL ?? "https://openrouter.ai/api/v1";
+const BASE_URL = texteEnv("OPENROUTER_BASE_URL") ?? "https://openrouter.ai/api/v1";
 const ENDPOINT = `${BASE_URL.replace(/\/$/, "")}/chat/completions`;
 
 /**
  * Modèle par défaut : Z.ai GLM 5.3 Flash, qui accepte le texte et les images.
  * Surchargeable par variable d'environnement sans toucher au code.
  */
-export const DEFAULT_MODEL =
-  process.env.OPENROUTER_MODEL ?? "z-ai/glm-5.3-flash";
+export const DEFAULT_MODEL = texteEnv("OPENROUTER_MODEL") ?? "z-ai/glm-5.3-flash";
 
-/** Modèle utilisé pour les tâches internes (extraction de mémoire, titrage). */
-export const UTILITY_MODEL =
-  process.env.OPENROUTER_UTILITY_MODEL ?? DEFAULT_MODEL;
+/**
+ * Modèle des tâches internes : consolidation de la mémoire, import depuis un
+ * autre assistant. Le titrage et l'extraction, eux, passent par des balises
+ * dans la réponse du chat et n'appellent rien de plus.
+ *
+ * L'installation écrit cette variable vide quand on ne l'a pas renseignée.
+ * Vide vaut absente, et le modèle de conversation prend le relais — sans quoi
+ * c'est une chaîne vide qui partait chez le fournisseur.
+ */
+export const UTILITY_MODEL = texteEnv("OPENROUTER_UTILITY_MODEL") ?? DEFAULT_MODEL;
 
 export type ContentPart =
   | { type: "text"; text: string }
@@ -76,7 +82,9 @@ function headers() {
 function body(opts: ChatOptions, stream: boolean) {
   const effort = effortDemande(opts.effort);
   return JSON.stringify({
-    model: opts.model ?? DEFAULT_MODEL,
+    // Jamais de modèle vide dans la requête : le fournisseur répond « No
+    // models provided » et l'appelant n'a plus qu'une erreur 400 à interpréter.
+    model: opts.model?.trim() || DEFAULT_MODEL,
     messages: opts.messages,
     temperature: opts.temperature ?? 0.7,
     max_tokens: opts.maxTokens,

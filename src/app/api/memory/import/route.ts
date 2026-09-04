@@ -3,7 +3,11 @@ import { currentUserId } from "@/lib/auth";
 import { journal } from "@/lib/journal";
 import { addMemoryIfNew, consolidateIfNeeded } from "@/lib/memory";
 import { modelSettings } from "@/lib/cms/model";
-import { complete, parseJsonObject } from "@/lib/openrouter";
+import {
+  complete,
+  messagePourUtilisateur,
+  parseJsonObject,
+} from "@/lib/openrouter";
 import { prisma } from "@/lib/prisma";
 import { clientIp, rateLimit, tooManyRequests } from "@/lib/ratelimit";
 import { quotaFor, recordUsage } from "@/lib/usage";
@@ -119,9 +123,15 @@ export async function POST(request: Request) {
     brut = text;
     await recordUsage(userId, "MEMORY", model.utilityModel, usage);
   } catch (erreur) {
+    // Le détail — statut du fournisseur, modèle, état du compte — part au
+    // journal, où il sert au diagnostic. L'utilisateur, lui, reçoit la même
+    // phrase que dans le chat : « trop de demandes », « service
+    // indisponible », « texte trop long » disent chacune quoi faire, là où un
+    // « réessayez dans un moment » unique ne disait rien et laissait croire à
+    // un problème passager même quand il n'y en avait pas.
     journal.erreur("Import de mémoire impossible", erreur);
     return Response.json(
-      { error: "PinAI n'a pas pu lire ce texte. Réessayez dans un moment." },
+      { error: messagePourUtilisateur(erreur) },
       { status: 502 },
     );
   }

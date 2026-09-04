@@ -6,6 +6,7 @@ import type { UsageKind } from "@/generated/prisma/enums";
 import { TAGS } from "@/lib/cache";
 import type { Usage } from "@/lib/openrouter";
 import { debutDuCycle, finDuCycle } from "@/lib/dates";
+import { nombreEnv } from "@/lib/env";
 import { prisma } from "@/lib/prisma";
 import { journal } from "@/lib/journal";
 
@@ -25,8 +26,9 @@ export { debutDuCycle, finDuCycle };
  * marqué « gratuit » dans la console. Une variable d'environnement ne se règle
  * pas depuis l'interface : mieux vaut déclarer un forfait gratuit.
  */
-const FALLBACK_QUOTA = Number(
-  process.env.WEEKLY_TOKEN_QUOTA ?? process.env.MONTHLY_TOKEN_QUOTA ?? 500_000,
+const FALLBACK_QUOTA = nombreEnv(
+  "WEEKLY_TOKEN_QUOTA",
+  nombreEnv("MONTHLY_TOKEN_QUOTA", 500_000),
 );
 
 /**

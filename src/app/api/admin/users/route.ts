@@ -1,5 +1,6 @@
 import { requireAdmin } from "@/lib/admin";
 import { DEBUT_DE_PERIODE } from "@/lib/cycle-sql";
+import { nombreEnv } from "@/lib/env";
 import { prisma } from "@/lib/prisma";
 import { debutDuCycle } from "@/lib/usage";
 import { FUSEAU } from "@/lib/dates";
@@ -111,10 +112,9 @@ export async function GET(request: Request) {
     orderBy: [{ position: "asc" }, { createdAt: "asc" }],
     select: { name: true, tokenQuota: true },
   });
-  const fallbackQuota = Number(
-    process.env.WEEKLY_TOKEN_QUOTA ??
-      process.env.MONTHLY_TOKEN_QUOTA ??
-      500_000,
+  const fallbackQuota = nombreEnv(
+    "WEEKLY_TOKEN_QUOTA",
+    nombreEnv("MONTHLY_TOKEN_QUOTA", 500_000),
   );
 
   return Response.json({

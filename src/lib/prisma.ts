@@ -1,6 +1,7 @@
 import { Pool } from "pg";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "@/generated/prisma/client";
+import { nombreEnv } from "@/lib/env";
 
 /**
  * Client Prisma partagé. En développement, Next recharge les modules à chaud :
@@ -27,11 +28,9 @@ function createPool() {
   }
   return new Pool({
     connectionString,
-    max: Number(process.env.DATABASE_POOL_MAX ?? 10),
-    idleTimeoutMillis: Number(process.env.DATABASE_POOL_IDLE_MS ?? 10_000),
-    connectionTimeoutMillis: Number(
-      process.env.DATABASE_POOL_CONNECT_MS ?? 10_000
-    ),
+    max: nombreEnv("DATABASE_POOL_MAX", 10),
+    idleTimeoutMillis: nombreEnv("DATABASE_POOL_IDLE_MS", 10_000),
+    connectionTimeoutMillis: nombreEnv("DATABASE_POOL_CONNECT_MS", 10_000),
   });
 }
 

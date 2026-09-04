@@ -11,6 +11,7 @@
  */
 
 import { DEBUT_DE_PERIODE } from "@/lib/cycle-sql";
+import { nombreEnv } from "@/lib/env";
 import { prisma } from "@/lib/prisma";
 import { FUSEAU } from "@/lib/dates";
 
@@ -301,7 +302,7 @@ export async function siteStats(): Promise<SiteStats> {
   const actifs30 = n(activite[0]?.actifs30);
   const totalModeles = modeles.reduce((somme, m) => somme + n(m.total), 0);
   // Un compte sans forfait retombe sur le quota d'environnement.
-  const REPLI = Number(process.env.MONTHLY_TOKEN_QUOTA ?? 2_000_000);
+  const REPLI = nombreEnv("MONTHLY_TOKEN_QUOTA", 2_000_000);
 
   return {
     comptes: {
