@@ -228,10 +228,18 @@ export function messagePourUtilisateur(erreur: unknown): string {
   return "PinAI n'a pas pu répondre. Réessayez dans un instant.";
 }
 
-/** Appel simple, réponse complète. Utilisé pour les tâches internes. */
+/**
+ * Appel simple, réponse complète. Utilisé pour les tâches internes.
+ *
+ * `finish` est la raison d'arrêt rendue par le fournisseur : « stop » quand le
+ * modèle a fini sa phrase, « length » quand il a heurté `maxTokens`. La
+ * distinction n'est pas cosmétique — une réponse coupée à « length » est du
+ * JSON tronqué, illisible, et sans cette information l'appelant ne peut que
+ * conclure que le modèle n'a rien trouvé à dire.
+ */
 export async function complete(
   opts: ChatOptions,
-): Promise<{ text: string; usage: Usage }> {
+): Promise<{ text: string; usage: Usage; finish: string | null }> {
   const res = await fetch(ENDPOINT, {
     method: "POST",
     headers: headers(),
@@ -241,6 +249,7 @@ export async function complete(
   await assertOk(res);
   const json = await res.json();
   const text: string = json?.choices?.[0]?.message?.content ?? "";
+  const finish: string | null = json?.choices?.[0]?.finish_reason ?? null;
 
   const usage = readUsage(json) ?? {
     promptTokens: estimateTokens(textOf(opts.messages)),
@@ -249,7 +258,7 @@ export async function complete(
     estimated: true,
   };
 
-  return { text, usage };
+  return { text, usage, finish };
 }
 
 export type StreamChunk =

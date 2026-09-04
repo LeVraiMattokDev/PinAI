@@ -182,9 +182,10 @@ export async function consolidateIfNeeded(userId: string): Promise<boolean> {
     model: model.utilityModel,
     temperature: 0,
     // Trier des notes ne demande pas de réflexion longue, et le brouillon du
-    // modèle mange le budget de `maxTokens` avant d'arriver au JSON attendu.
+    // modèle mange le budget de `maxTokens` avant d'arriver au JSON attendu :
+    // le budget couvre les deux, il est donc large.
     effort: model.effort,
-    maxTokens: 1500,
+    maxTokens: 4000,
     messages: [
       { role: "system", content: MEMORY_CONSOLIDATION_PROMPT },
       {

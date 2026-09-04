@@ -109,18 +109,26 @@ export async function POST(request: Request) {
   const model = await modelSettings();
 
   let brut: string;
+  let finish: string | null = null;
   try {
-    const { text, usage } = await complete({
+    const { text, usage, finish: raison } = await complete({
       model: model.utilityModel,
       temperature: 0,
       effort: model.effort,
-      maxTokens: 2000,
+      // Le budget couvre trois choses, pas une : le brouillon que le modèle
+      // écrit avant de répondre — obligatoire chez GLM, jamais montré —, les
+      // quarante notes au plus, et les accolades autour. À 2 000 jetons, la
+      // réflexion mangeait le tout sur un texte un peu long, et le JSON
+      // arrivait coupé au milieu d'une note : illisible, donc zéro note, donc
+      // un message qui accusait le texte collé.
+      maxTokens: 6000,
       messages: [
         { role: "system", content: model.importPrompt },
         { role: "user", content: parsed.data.texte },
       ],
     });
     brut = text;
+    finish = raison;
     await recordUsage(userId, "MEMORY", model.utilityModel, usage);
   } catch (erreur) {
     // Le détail — statut du fournisseur, modèle, état du compte — part au
@@ -136,7 +144,33 @@ export async function POST(request: Request) {
     );
   }
 
-  const notes = (parseJsonObject<Extraction>(brut)?.memories ?? [])
+  /*
+   * Deux échecs qui se ressemblaient, et qui n'ont rien à voir.
+   *
+   * Une réponse qu'on ne sait pas lire n'est pas un texte sans matière : la
+   * première est notre faute, la seconde celle du presse-papier. Les
+   * confondre revenait à répondre « vérifiez que vous avez bien collé la
+   * réponse » à quelqu'un qui avait tout fait correctement.
+   */
+  const extraction = parseJsonObject<Extraction>(brut);
+  if (extraction === null) {
+    journal.erreur(
+      "Réponse d'import illisible",
+      `arrêt ${finish ?? "inconnu"}, ${brut.length} caractères : ${brut.slice(0, 300)}`,
+    );
+    return Response.json(
+      {
+        error:
+          finish === "length"
+            ? "Le texte collé est trop long pour être trié d'un seul tenant. Réessayez avec la moitié."
+            : "PinAI n'a pas su lire ce que le modèle a répondu. Réessayez dans un moment.",
+        code: finish === "length" ? "REPONSE_COUPEE" : "REPONSE_ILLISIBLE",
+      },
+      { status: 502 },
+    );
+  }
+
+  const notes = (extraction.memories ?? [])
     .map((m) => ({
       key: typeof m.key === "string" ? m.key.slice(0, 40) : null,
       content: typeof m.content === "string" ? m.content.trim() : "",
