@@ -181,6 +181,16 @@ export async function POST(request: Request) {
   // Rien de retenu : on ne consomme pas l'unique essai. Le texte collé était
   // sans doute une réponse d'excuse de l'autre assistant, pas une mémoire.
   if (notes.length === 0) {
+    // Le seul chemin d'échec qui n'écrivait rien, et donc le seul qu'on ne
+    // pouvait pas instruire : l'utilisateur voyait un message, le journal ne
+    // gardait aucune trace. Un avertissement, et non une erreur — un texte
+    // sans matière est un cas normal, il ne réveille personne la nuit — mais
+    // il dit ce que le modèle a répondu, ce qui suffit à trancher entre « le
+    // texte ne disait rien » et « le tri s'est trompé ».
+    journal.avert(
+      "Import sans note retenue",
+      `arrêt ${finish ?? "inconnu"}, réponse de ${brut.length} caractères : ${brut.slice(0, 200)}`,
+    );
     return Response.json(
       {
         error:
