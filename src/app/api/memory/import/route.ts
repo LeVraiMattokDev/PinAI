@@ -10,6 +10,7 @@ import {
 } from "@/lib/openrouter";
 import { prisma } from "@/lib/prisma";
 import { clientIp, rateLimit, tooManyRequests } from "@/lib/ratelimit";
+import { decouper } from "@/lib/tranches";
 import { quotaFor, recordUsage } from "@/lib/usage";
 
 /**
@@ -33,24 +34,49 @@ import { quotaFor, recordUsage } from "@/lib/usage";
  * À tarif réduit, parce que le tri n'est pas une conversation : le compte n'en
  * retire aucune réponse, seulement des notes, et le faire payer plein tarif
  * dissuaderait de l'opération qui rend PinAI utile dès le premier message.
+ *
+ * On colle tout d'un coup, quelle que soit la longueur. Ce n'est pas à
+ * quelqu'un qui rapporte deux ans de mémoire de la couper en deux parce que
+ * la fenêtre du modèle est ce qu'elle est : le texte se découpe ici, en
+ * tranches qui tombent sur des fins de ligne, et chaque tranche est triée à
+ * son tour. L'utilisateur ne voit qu'un envoi et qu'un compte de notes.
  */
 
 /** Ce qu'un import pèse dans le quota : 60 % de ce qu'il a réellement coûté. */
 const PART_QUOTA = 0.6;
 
-/** Au-delà, ce n'est plus une mémoire mais un dossier. */
-const MAX_CARACTERES = 20_000;
+/**
+ * Ce qu'on donne au modèle d'un seul tenant.
+ *
+ * Assez pour que la plupart des imports tiennent en un appel — le cas courant
+ * ne paie rien pour le cas rare —, assez peu pour que le brouillon du modèle
+ * et les notes tiennent ensemble dans le budget de sortie.
+ */
+const TAILLE_TRANCHE = 20_000;
+
+/**
+ * Garde-fou, et non limite de produit.
+ *
+ * Il ne borne pas ce qu'on peut importer mais ce qu'on accepte de recevoir
+ * dans un corps de requête : au-delà, ce n'est plus une mémoire rapportée
+ * d'un autre assistant, c'est un envoi qui n'a pas lieu d'être. Dix tranches,
+ * là où un import ordinaire en fait une.
+ */
+const MAX_CARACTERES = 200_000;
 /** En deçà, il n'y a rien à trier. */
 const MIN_CARACTERES = 40;
-/** Ce qu'un import peut ajouter au plus, quoi qu'en dise le modèle. */
-const MAX_NOTES = 40;
+/** Ce qu'une tranche peut ajouter au plus, quoi qu'en dise le modèle. */
+const MAX_NOTES_PAR_TRANCHE = 40;
 
 const schema = z.object({
   texte: z
     .string()
     .trim()
     .min(MIN_CARACTERES, "Le texte collé est trop court pour en tirer quoi que ce soit.")
-    .max(MAX_CARACTERES, "Le texte collé dépasse 20 000 caractères."),
+    .max(
+      MAX_CARACTERES,
+      "Le texte collé dépasse 200 000 caractères. Ce n'est plus une mémoire, gardez-en l'essentiel.",
+    ),
 });
 
 type Extraction = { memories?: { key?: unknown; content?: unknown }[] };
@@ -111,91 +137,133 @@ export async function POST(request: Request) {
 
   const model = await modelSettings();
 
-  let brut: string;
-  let finish: string | null = null;
-  try {
-    const { text, usage, finish: raison } = await complete({
-      model: model.utilityModel,
-      temperature: 0,
-      effort: model.effort,
-      // Le budget couvre trois choses, pas une : le brouillon que le modèle
-      // écrit avant de répondre — obligatoire chez GLM, jamais montré —, les
-      // quarante notes au plus, et les accolades autour. À 2 000 jetons, la
-      // réflexion mangeait le tout sur un texte un peu long, et le JSON
-      // arrivait coupé au milieu d'une note : illisible, donc zéro note, donc
-      // un message qui accusait le texte collé.
-      maxTokens: 6000,
-      messages: [
-        { role: "system", content: model.importPrompt },
-        { role: "user", content: parsed.data.texte },
-      ],
-    });
-    brut = text;
-    finish = raison;
-    // La consommation est enregistrée même quand le tri ne donne rien : le
-    // modèle a tourné, et ce qu'il a coûté ne s'efface pas parce que la
-    // réponse déçoit.
-    await recordUsage(userId, "MEMORY", model.utilityModel, usage, PART_QUOTA);
-  } catch (erreur) {
-    // Le détail — statut du fournisseur, modèle, état du compte — part au
-    // journal, où il sert au diagnostic. L'utilisateur, lui, reçoit la même
-    // phrase que dans le chat : « trop de demandes », « service
-    // indisponible », « texte trop long » disent chacune quoi faire, là où un
-    // « réessayez dans un moment » unique ne disait rien et laissait croire à
-    // un problème passager même quand il n'y en avait pas.
-    journal.erreur("Import de mémoire impossible", erreur);
-    return Response.json(
-      { error: messagePourUtilisateur(erreur) },
-      { status: 502 },
-    );
-  }
-
   /*
-   * Deux échecs qui se ressemblaient, et qui n'ont rien à voir.
+   * Une tranche, un appel, et on additionne.
    *
-   * Une réponse qu'on ne sait pas lire n'est pas un texte sans matière : la
-   * première est notre faute, la seconde celle du presse-papier. Les
-   * confondre revenait à répondre « vérifiez que vous avez bien collé la
-   * réponse » à quelqu'un qui avait tout fait correctement.
+   * Les tranches ne s'appellent pas en parallèle : le fournisseur limite le
+   * débit, et dix requêtes lancées ensemble reviendraient en 429 là où dix
+   * requêtes à la suite passent. Un import long prend donc du temps — c'est
+   * le prix d'un texte long, et il reste inférieur au délai du proxy.
    */
-  const extraction = parseJsonObject<Extraction>(brut);
-  if (extraction === null) {
-    journal.erreur(
-      "Réponse d'import illisible",
-      `arrêt ${finish ?? "inconnu"}, ${brut.length} caractères : ${brut.slice(0, 300)}`,
+  const tranches = decouper(parsed.data.texte, TAILLE_TRANCHE);
+
+  const notes: { key: string | null; content: string }[] = [];
+  let echec: unknown = null;
+  let illisibles = 0;
+  let derniereRaison: string | null = null;
+
+  for (const [rang, tranche] of tranches.entries()) {
+    let brut: string;
+    let finish: string | null = null;
+
+    try {
+      const { text, usage, finish: raison } = await complete({
+        model: model.utilityModel,
+        temperature: 0,
+        effort: model.effort,
+        // Le budget couvre trois choses, pas une : le brouillon que le modèle
+        // écrit avant de répondre — obligatoire chez GLM, jamais montré —, les
+        // quarante notes au plus, et les accolades autour. À 2 000 jetons, la
+        // réflexion mangeait le tout et le JSON arrivait coupé au milieu d'une
+        // note : illisible, donc zéro note, donc un message qui accusait le
+        // texte collé.
+        maxTokens: 6000,
+        messages: [
+          { role: "system", content: model.importPrompt },
+          { role: "user", content: tranche },
+        ],
+      });
+      brut = text;
+      finish = raison;
+      derniereRaison = raison;
+      // La consommation est enregistrée même quand le tri ne donne rien : le
+      // modèle a tourné, et ce qu'il a coûté ne s'efface pas parce que la
+      // réponse déçoit.
+      await recordUsage(userId, "MEMORY", model.utilityModel, usage, PART_QUOTA);
+    } catch (erreur) {
+      // Une tranche qui échoue n'emporte pas les autres : sur un texte long,
+      // perdre neuf tranches réussies parce que la dixième a été refusée
+      // serait absurde. Le détail — statut du fournisseur, modèle, état du
+      // compte — part au journal ; l'utilisateur ne verra ce message que si
+      // rien n'a abouti.
+      journal.erreur(
+        `Import de mémoire impossible (tranche ${rang + 1}/${tranches.length})`,
+        erreur,
+      );
+      echec = erreur;
+      continue;
+    }
+
+    /*
+     * Deux échecs qui se ressemblaient, et qui n'ont rien à voir.
+     *
+     * Une réponse qu'on ne sait pas lire n'est pas un texte sans matière : la
+     * première est notre faute, la seconde celle du presse-papier. Les
+     * confondre revenait à répondre « vérifiez que vous avez bien collé la
+     * réponse » à quelqu'un qui avait tout fait correctement.
+     */
+    const extraction = parseJsonObject<Extraction>(brut);
+    if (extraction === null) {
+      journal.erreur(
+        `Réponse d'import illisible (tranche ${rang + 1}/${tranches.length})`,
+        `arrêt ${finish ?? "inconnu"}, ${brut.length} caractères : ${brut.slice(0, 300)}`,
+      );
+      illisibles += 1;
+      continue;
+    }
+
+    notes.push(
+      ...(extraction.memories ?? [])
+        .map((m) => ({
+          key: typeof m.key === "string" ? m.key.slice(0, 40) : null,
+          content: typeof m.content === "string" ? m.content.trim() : "",
+        }))
+        .filter((m) => m.content.length > 3)
+        .slice(0, MAX_NOTES_PAR_TRANCHE),
     );
-    return Response.json(
-      {
-        error:
-          finish === "length"
-            ? "Le texte collé est trop long pour être trié d'un seul tenant. Réessayez avec la moitié."
-            : "PinAI n'a pas su lire ce que le modèle a répondu. Réessayez dans un moment.",
-        code: finish === "length" ? "REPONSE_COUPEE" : "REPONSE_ILLISIBLE",
-      },
-      { status: 502 },
-    );
+
+    // Le quota se revérifie entre les tranches : un texte très long peut le
+    // franchir en cours de route, et continuer reviendrait à facturer un
+    // dépassement que le compte n'a pas choisi. On garde ce qui est acquis.
+    if (rang < tranches.length - 1 && (await quotaFor(userId)).exceeded) {
+      journal.avert(
+        "Import interrompu par le quota",
+        `${rang + 1} tranche(s) sur ${tranches.length}`,
+      );
+      break;
+    }
   }
 
-  const notes = (extraction.memories ?? [])
-    .map((m) => ({
-      key: typeof m.key === "string" ? m.key.slice(0, 40) : null,
-      content: typeof m.content === "string" ? m.content.trim() : "",
-    }))
-    .filter((m) => m.content.length > 3)
-    .slice(0, MAX_NOTES);
-
-  // Rien de retenu : on ne consomme pas l'unique essai. Le texte collé était
-  // sans doute une réponse d'excuse de l'autre assistant, pas une mémoire.
+  // Rien de retenu, et il faut dire pourquoi : le modèle n'a pas répondu, sa
+  // réponse était illisible, ou le texte ne disait rien. Trois causes, trois
+  // messages — le premier est notre faute, le dernier celle du presse-papier.
   if (notes.length === 0) {
+    if (echec !== null) {
+      return Response.json(
+        { error: messagePourUtilisateur(echec) },
+        { status: 502 },
+      );
+    }
+    if (illisibles > 0) {
+      return Response.json(
+        {
+          error:
+            derniereRaison === "length"
+              ? "PinAI n'a pas réussi à trier ce texte d'un seul tenant. Réessayez, ou retirez-en une partie."
+              : "PinAI n'a pas su lire ce que le modèle a répondu. Réessayez dans un moment.",
+          code:
+            derniereRaison === "length" ? "REPONSE_COUPEE" : "REPONSE_ILLISIBLE",
+        },
+        { status: 502 },
+      );
+    }
     // Le seul chemin d'échec qui n'écrivait rien, et donc le seul qu'on ne
     // pouvait pas instruire : l'utilisateur voyait un message, le journal ne
     // gardait aucune trace. Un avertissement, et non une erreur — un texte
-    // sans matière est un cas normal, il ne réveille personne la nuit — mais
-    // il dit ce que le modèle a répondu, ce qui suffit à trancher entre « le
-    // texte ne disait rien » et « le tri s'est trompé ».
+    // sans matière est un cas normal, il ne réveille personne la nuit.
     journal.avert(
       "Import sans note retenue",
-      `arrêt ${finish ?? "inconnu"}, réponse de ${brut.length} caractères : ${brut.slice(0, 200)}`,
+      `${tranches.length} tranche(s), arrêt ${derniereRaison ?? "inconnu"}`,
     );
     return Response.json(
       {

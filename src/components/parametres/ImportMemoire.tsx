@@ -94,9 +94,9 @@ export function ImportMemoire({
 
       <span style={{ fontSize: 13, color: c.muted, textWrap: "pretty" }}>
         Vous utilisez déjà un autre assistant ? Demandez-lui ce qu&apos;il sait
-        de vous, et collez sa réponse ici. PinAI en tirera des notes — sans
-        ouvrir de conversation, et sans exécuter ce que le texte pourrait
-        contenir.
+        de vous, et collez sa réponse ici, aussi longue soit-elle. PinAI en
+        tirera des notes — sans ouvrir de conversation, et sans exécuter ce que
+        le texte pourrait contenir.
       </span>
 
       {!ouvert ? (
@@ -155,7 +155,10 @@ export function ImportMemoire({
                 value={texte}
                 onChange={(e) => setTexte(e.target.value)}
                 rows={7}
-                maxLength={20000}
+                // Aucune longueur maximale : le serveur découpe les textes
+                // longs en tranches et les trie l'une après l'autre. Couper
+                // soi-même son propre texte n'a jamais été le travail de
+                // celui qui le colle.
                 placeholder="La liste que l'autre assistant vous a rendue…"
                 disabled={etat.genre === "envoi"}
                 style={{
@@ -200,7 +203,7 @@ export function ImportMemoire({
                   {etat.genre === "envoi" ? "PinAI lit…" : "Importer"}
                 </HButton>
                 <span style={{ fontSize: 12, color: c.faint }}>
-                  {texte.trim().length} caractères
+                  {texte.trim().length.toLocaleString("fr-CH")} caractères
                 </span>
                 {/* Dit avant, et non découvert après : le tri consomme du
                     quota comme une réponse, à tarif réduit. */}
