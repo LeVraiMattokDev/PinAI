@@ -313,6 +313,17 @@ export async function POST(request: Request) {
 
   // ─── Réponse streamée ────────────────────────────────────────────────────
   const encoder = new TextEncoder();
+  // `request.signal` n'est pas toujours annulé quand le navigateur ferme une
+  // réponse déjà commencée. Le callback `cancel` du ReadableStream l'est, lui.
+  // Les deux signaux doivent donc arrêter la requête vLLM ; sinon le bouton
+  // Stop cesse l'affichage mais laisse le worker générer jusqu'au bout.
+  const upstreamAbort = new AbortController();
+  const abortUpstream = () => upstreamAbort.abort();
+  request.signal.addEventListener("abort", abortUpstream, { once: true });
+  const generationSignal = AbortSignal.any([
+    request.signal,
+    upstreamAbort.signal,
+  ]);
 
   const stream = new ReadableStream<Uint8Array>({
     async start(controller) {
@@ -337,7 +348,7 @@ export async function POST(request: Request) {
           // L'utilisateur peut demander une réponse plus rapide ou plus
           // approfondie pour ce seul envoi, sans modifier l'assistant.
           effort: parsed.data.effort ?? persona.effort,
-          signal: request.signal,
+          signal: generationSignal,
         })) {
           if (chunk.type === "usage") {
             await recordUsage(
@@ -448,7 +459,8 @@ export async function POST(request: Request) {
           quotaPercent: apres.unlimited ? null : apres.percent,
         });
       } catch (error) {
-        journal.erreur("Erreur pendant la réponse", error);
+        const cancelled = generationSignal.aborted;
+        if (!cancelled) journal.erreur("Erreur pendant la réponse", error);
         // Ce qui a déjà été streamé n'est pas perdu : on l'enregistre.
         if (sansBalises(brut).trim()) {
           await prisma.message
@@ -465,10 +477,18 @@ export async function POST(request: Request) {
         // Le détail part au journal, où il sert au diagnostic. L'utilisateur,
         // lui, reçoit une phrase qui ne nomme ni le fournisseur, ni le modèle,
         // ni l'état du compte de facturation.
-        send({ type: "error", message: messagePourUtilisateur(error) });
+        // L'utilisateur a demandé l'arrêt : son navigateur ne doit pas
+        // recevoir une fausse erreur au moment précis où il ferme le flux.
+        if (!cancelled) {
+          send({ type: "error", message: messagePourUtilisateur(error) });
+        }
       } finally {
+        request.signal.removeEventListener("abort", abortUpstream);
         controller.close();
       }
+    },
+    cancel() {
+      abortUpstream();
     },
   });
 
