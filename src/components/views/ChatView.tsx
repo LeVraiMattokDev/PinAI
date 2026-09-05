@@ -230,6 +230,10 @@ export function ChatView(props: Props) {
   >([]);
   const [lecture, setLecture] = useState(0);
   const [listeAssistants, setListeAssistants] = useState(false);
+  // Réglage de session, visible dans le composeur. Rien n'est enregistré : la
+  // préférence de l'assistant reprend le relais après un rechargement ou si
+  // l'utilisateur choisit de nouveau l'option vide.
+  const [effort, setEffort] = useState<"low" | "medium" | "high" | "">("");
   // Le choix n'est possible qu'au premier message : ensuite le fil garde son
   // assistant, pour ne pas changer d'interlocuteur en cours de route.
   const [personaId, setPersonaId] = useState<string | null>(
@@ -473,6 +477,7 @@ export function ChatView(props: Props) {
     await flux({
       conversationId: convId,
       personaId,
+      ...(effort ? { effort } : {}),
       content: text,
       images,
       documents: joints,
@@ -499,6 +504,7 @@ export function ChatView(props: Props) {
     await flux({
       conversationId: convId,
       personaId,
+      ...(effort ? { effort } : {}),
       content: question.content,
       reprise: question.id,
     });
@@ -521,6 +527,7 @@ export function ChatView(props: Props) {
     await flux({
       conversationId: convId,
       personaId,
+      ...(effort ? { effort } : {}),
       content: propre,
       reprise: id,
     });
@@ -1936,6 +1943,31 @@ export function ChatView(props: Props) {
                   }}
                 />
               ) : null}
+
+              <select
+                value={effort}
+                onChange={(e) =>
+                  setEffort(e.target.value as "low" | "medium" | "high" | "")
+                }
+                aria-label="Vitesse et profondeur de la prochaine réponse"
+                title="Applique cette vitesse aux messages envoyés dans cette session"
+                style={{
+                  height: 34,
+                  padding: "0 8px",
+                  background: effort ? c.blush : c.sand,
+                  border: `1.5px solid ${c.ink}`,
+                  borderRadius: 9,
+                  cursor: "pointer",
+                  fontSize: 13,
+                  color: c.ink,
+                  maxWidth: 178,
+                }}
+              >
+                <option value="">Réponse · assistant</option>
+                <option value="low">⚡ Rapide</option>
+                <option value="medium">◐ Équilibrée</option>
+                <option value="high">◉ Approfondie</option>
+              </select>
 
 
               <div style={{ flex: 1 }} />

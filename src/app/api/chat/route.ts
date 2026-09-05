@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { EFFORTS } from "@/lib/effort";
 import { currentUserId } from "@/lib/auth";
 import {
   addMemoryIfNew,
@@ -41,6 +42,8 @@ const schema = z.object({
   conversationId: z.string().min(1).nullable().optional(),
   /// Assistant choisi. Ignoré si la conversation en a déjà un.
   personaId: z.string().min(1).nullable().optional(),
+  /** Choix ponctuel de l'utilisateur, prioritaire sur celui de l'assistant. */
+  effort: z.enum(EFFORTS).optional(),
   content: z
     .string()
     .trim()
@@ -331,7 +334,9 @@ export async function POST(request: Request) {
           model: persona.model,
           provider: persona.provider,
           temperature: persona.temperature,
-          effort: persona.effort,
+          // L'utilisateur peut demander une réponse plus rapide ou plus
+          // approfondie pour ce seul envoi, sans modifier l'assistant.
+          effort: parsed.data.effort ?? persona.effort,
           signal: request.signal,
         })) {
           if (chunk.type === "usage") {
