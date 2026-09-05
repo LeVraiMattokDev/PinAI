@@ -405,8 +405,8 @@ model UserMemory {
 
 // ─── Assistants ─────────────────────────────────────────────────────────────
 
-/// Un assistant proposé à l'utilisateur : un nom public, un modèle
-/// OpenRouter et ses propres consignes.
+/// Un assistant proposé à l'utilisateur : un nom public, un modèle servi par
+/// OpenRouter ou RunPod, ainsi que ses propres consignes.
 ///
 /// Le nom du modèle sous-jacent n'est jamais montré : c'est tout l'intérêt de
 /// cette table. On peut ainsi changer de modèle sans que personne ne le voie,
@@ -425,7 +425,7 @@ model Persona {
   /// Fournisseur imposé chez OpenRouter (« Groq », « Together »…). Vide,
   /// OpenRouter choisit et bascule tout seul si l'un tombe.
   provider    String?
-  /// Identifiant OpenRouter. Jamais exposé côté navigateur.
+  /// Identifiant de modèle du provider. Jamais exposé côté navigateur.
   model       String
   /// Ce qu'un jeton de cet assistant pèse dans le quota. 1 = au prix coûtant
   /// de référence, 4 = quatre fois plus lourd. Sert à facturer plus cher un

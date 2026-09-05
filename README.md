@@ -4,9 +4,9 @@ Assistant de conversation avec mémoire persistante — application Next.js (App
 
 Le design vient du projet Claude Design
 [`72b6c003-c337-4139-8cf3-4ae68a2ba5a0`](https://claude.ai/design/p/72b6c003-c337-4139-8cf3-4ae68a2ba5a0)
-et a été porté vue par vue en composants React. Le modèle est appelé via
-OpenRouter, côté serveur uniquement, et l'utilisateur ne voit jamais que
-« PinAI ».
+et a été porté vue par vue en composants React. Le modèle est appelé côté
+serveur uniquement, via OpenRouter ou un endpoint RunPod vLLM, et l'utilisateur
+ne voit jamais que « PinAI ».
 
 ## Démarrer
 
@@ -26,10 +26,16 @@ L'application écoute sur http://localhost:3000.
 | `DATABASE_URL`             | oui         | Postgres. En production, l'instance locale de la machine. |
 | `AUTH_SECRET`              | oui         | Signature des sessions. `npx auth secret`                 |
 | `AUTH_URL`                 | en prod     | URL publique de l'application.                            |
-| `OPENROUTER_API_KEY`       | oui         | https://openrouter.ai/keys                                |
+| `LLM_PROVIDER`             | non         | `openrouter` (défaut) ou `runpod`.                        |
+| `OPENROUTER_API_KEY`       | si OpenRouter | https://openrouter.ai/keys                              |
 | `OPENROUTER_MODEL`         | non         | Défaut : `z-ai/glm-5.3-flash` (texte + images).           |
 | `OPENROUTER_UTILITY_MODEL` | non         | Modèle des tâches internes. Défaut : le modèle principal. |
 | `OPENROUTER_BASE_URL`      | non         | Pour passer par un proxy.                                 |
+| `RUNPOD_API_KEY`           | si RunPod   | Clé Serverless ; exclusivement côté serveur.               |
+| `RUNPOD_ENDPOINT_ID`       | si RunPod   | Identifiant de l'endpoint Serverless vLLM.                 |
+| `RUNPOD_MODEL`             | si RunPod   | Nom retourné par `/v1/models`, ou alias vLLM configuré.    |
+| `RUNPOD_TIMEOUT_MS`        | non         | Délai par appel, défaut : 180 000 ms.                      |
+| `RUNPOD_BASE_URL`          | non         | Proxy/test ; l'URL Serverless officielle est le défaut.    |
 | `AUTH_GOOGLE_ID` / `_SECRET` | non       | Active le bouton « Continuer avec Google ».               |
 | `MONTHLY_TOKEN_QUOTA`      | non         | Quota de repli, en tokens, pour un compte sans forfait. Défaut : 2 000 000. |
 | `DATABASE_POOL_*`          | non         | Taille du pool et délais. Voir `.env.example`.            |
@@ -37,6 +43,35 @@ L'application écoute sur http://localhost:3000.
 | `STRIPE_SECRET_KEY`        | si paiement | Clé secrète Stripe. Commencez en mode test.               |
 | `STRIPE_WEBHOOK_SECRET`    | si paiement | Secret du webhook, donné par Stripe.                      |
 | `ALERTE_WEBHOOK_URL`       | non         | Où pousser les erreurs du serveur. Slack, Discord, ntfy.  |
+
+### Passer d'OpenRouter à RunPod (et inversement)
+
+Le choix est global et ne demande aucun changement de code. Par défaut,
+`LLM_PROVIDER=openrouter` conserve exactement le chemin OpenRouter existant,
+y compris le choix de modèle et le fournisseur imposé éventuel d'un assistant.
+
+Pour tester l'endpoint vLLM RunPod, renseignez côté serveur dans `.env` :
+
+```bash
+LLM_PROVIDER="runpod"
+RUNPOD_API_KEY="…"
+RUNPOD_ENDPOINT_ID="…"
+RUNPOD_MODEL="pinai-test"
+RUNPOD_TIMEOUT_MS="180000"
+```
+
+`RUNPOD_MODEL` doit être l'identifiant servi par l'endpoint (`GET /v1/models`),
+ou l'alias défini par `OPENAI_SERVED_MODEL_NAME_OVERRIDE` dans la configuration
+vLLM de RunPod. Les tâches internes utilisent ce même modèle : un endpoint
+RunPod est volontairement traité comme un modèle unique. Pour le streaming, vérifiez aussi `RAW_OPENAI_OUTPUT=1` côté
+endpoint. Le client appelle l'API OpenAI-compatible Serverless
+`/v2/<endpoint>/openai/v1/chat/completions`, transmet les messages système,
+utilisateur et assistant, et attend suffisamment longtemps pour un cold start.
+
+Pour revenir à OpenRouter, remplacez seulement la première variable par
+`LLM_PROVIDER="openrouter"` puis redémarrez le processus avec ses variables
+d'environnement rechargées. Les variables RunPod peuvent rester présentes mais
+ne sont alors ni lues ni envoyées au navigateur.
 
 ### Base de données
 
@@ -397,9 +432,9 @@ Postgres et des clés pour un résultat qui ne dirait rien de plus.
 
 ### Le modèle
 
-Tous les appels partent du serveur (`src/lib/openrouter.ts`) : la clé
-OpenRouter n'atteint jamais le navigateur. La réponse est streamée en SSE
-depuis OpenRouter, puis renvoyée au client en NDJSON par `/api/chat` — une
+Tous les appels partent du serveur (`src/lib/llm.ts`) : les clés OpenRouter et
+RunPod n'atteignent jamais le navigateur. La réponse est streamée en SSE depuis
+le fournisseur, puis renvoyée au client en NDJSON par `/api/chat` — une
 ligne JSON par événement :
 
 ```
@@ -423,7 +458,7 @@ nommer le modèle sous-jacent ou son fournisseur.
 ### Les tokens et le quota
 
 Les forfaits comptent des tokens, entrée et sortie confondues, tâches internes
-comprises : c'est ce qu'OpenRouter facture. Le décompte vient du fournisseur
+comprises. Le décompte vient du fournisseur
 quand il le renvoie ; sinon une estimation prend le relais, pour qu'un quota
 reste appliqué même avec un modèle qui ne compte pas. Chaque appel laisse une
 ligne dans `token_usage`.
@@ -443,7 +478,7 @@ une bannière renvoie vers la page Tarifs.
 est enregistré en base le recouvre champ par champ, si bien qu'une page n'est
 jamais vide et qu'un bouton rend le texte d'origine.
 
-Le document « Modèle et prompts » pilote le modèle OpenRouter, la température,
+Le document « Modèle et prompts » pilote le modèle du fournisseur actif, la température,
 le prompt système, les consignes de mémoire et le prompt d'extraction. Une
 modification prend effet au message suivant, sans redéploiement.
 
@@ -476,7 +511,7 @@ assistants sur le même modèle avec des prompts différents.
 Un champ vide retombe sur le document « Modèle et prompts », qui retombe
 lui-même sur les valeurs livrées.
 
-Le champ **Fournisseur** impose qui sert le modèle : « Groq », « Together »,
+Avec OpenRouter actif, le champ **Fournisseur** impose qui sert le modèle : « Groq », « Together »,
 « DeepInfra »… Laissé vide, OpenRouter choisit et bascule tout seul quand l'un
 tombe, ce qui est presque toujours le bon réflexe. Rempli, la contrainte est
 stricte — `allow_fallbacks: false` — parce qu'un fournisseur imposé qui se fait
@@ -847,7 +882,7 @@ src/
     views/                Écrans interactifs
   lib/
     auth.ts               Auth.js (identifiants + Google)
-    openrouter.ts         Client OpenRouter (streaming, vision)
+    llm.ts                Couche provider OpenRouter / RunPod (streaming, vision)
     prompt.ts             Prompt système et prompts internes
     memory.ts             Mémoire : injection, extraction, consolidation
     prisma.ts             Client de base

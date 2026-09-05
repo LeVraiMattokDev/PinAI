@@ -172,7 +172,7 @@ export function AdminView(props: Props) {
       delta:
         props.kpis.estimated30 > 0
           ? `${props.kpis.estimated30} appel(s) estimé(s)`
-          : "décompte fourni par OpenRouter",
+          : "décompte fourni par le modèle",
       color: props.kpis.estimated30 > 0 ? "#9C6B22" : c.muted,
     },
     {

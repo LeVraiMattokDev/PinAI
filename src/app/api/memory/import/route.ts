@@ -7,7 +7,7 @@ import {
   complete,
   messagePourUtilisateur,
   parseJsonObject,
-} from "@/lib/openrouter";
+} from "@/lib/llm";
 import { prisma } from "@/lib/prisma";
 import { clientIp, rateLimit, tooManyRequests } from "@/lib/ratelimit";
 import { decouper } from "@/lib/tranches";

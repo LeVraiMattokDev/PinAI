@@ -4,13 +4,14 @@ import { unstable_cache } from "next/cache";
 import { TAGS } from "@/lib/cache";
 import { modelSettings } from "@/lib/cms/model";
 import { estEffort, type Effort } from "@/lib/effort";
+import { llmProvider, modelForProvider } from "@/lib/llm";
 import { prisma } from "@/lib/prisma";
 
 /**
  * Catalogue d'assistants.
  *
- * Chaque entrée associe un nom public à un modèle OpenRouter et, si on le
- * souhaite, à ses propres consignes. Le nom du modèle ne quitte jamais le
+ * Chaque entrée associe un nom public à un modèle et, si on le souhaite, à
+ * ses propres consignes. Le nom du modèle ne quitte jamais le
  * serveur : c'est la raison d'être de cette indirection.
  */
 
@@ -93,7 +94,7 @@ export type ResolvedPersona = {
   id: string | null;
   name: string;
   model: string;
-  /** Fournisseur imposé, ou null pour laisser OpenRouter choisir. */
+  /** Fournisseur OpenRouter imposé, ou null pour laisser OpenRouter choisir. */
   provider: string | null;
   temperature: number;
   /** Effort de réflexion demandé au modèle, « auto » pour n'en demander aucun. */
@@ -143,8 +144,11 @@ export async function resolvePersona(
   return {
     id: chosen.id,
     name: chosen.name,
-    model: chosen.model,
-    provider: chosen.provider?.trim() || null,
+    // RunPod sert le modèle attaché à son endpoint : le catalogue OpenRouter
+    // et sa contrainte de fournisseur restent inchangés quand OpenRouter est
+    // actif, mais ne deviennent pas une fausse sélection multi-modèle ici.
+    model: modelForProvider(chosen.model),
+    provider: llmProvider() === "openrouter" ? chosen.provider?.trim() || null : null,
     temperature: chosen.temperature ?? settings.temperature,
     // Un assistant qui ne dit rien suit le réglage global : c'est la même
     // règle que pour la température et les prompts.

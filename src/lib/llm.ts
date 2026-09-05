@@ -1,0 +1,325 @@
+import "server-only";
+
+import { appUrl } from "@/lib/app-url";
+import { effortDemande, type Effort } from "@/lib/effort";
+import { nombreEnv, texteEnv } from "@/lib/env";
+
+/** Couche de transport : Piney garde prompts, mémoire et balises au-dessus. */
+export type LlmProvider = "openrouter" | "runpod";
+
+export type ContentPart =
+  | { type: "text"; text: string }
+  | { type: "image_url"; image_url: { url: string } };
+
+export type ChatMessage = {
+  role: "system" | "user" | "assistant";
+  content: string | ContentPart[];
+};
+
+export type ChatOptions = {
+  model?: string;
+  messages: ChatMessage[];
+  temperature?: number;
+  maxTokens?: number;
+  /** Fournisseur imposé chez OpenRouter (Groq, Together…). */
+  provider?: string | null;
+  effort?: Effort | string | null;
+  signal?: AbortSignal;
+};
+
+export type Usage = {
+  promptTokens: number;
+  completionTokens: number;
+  totalTokens: number;
+  /** true quand le fournisseur n'a rien renvoyé et qu'on a estimé. */
+  estimated: boolean;
+};
+
+export type StreamChunk =
+  | { type: "text"; value: string }
+  | { type: "reasoning"; value: string }
+  | { type: "usage"; usage: Usage };
+
+type ProviderConfig = {
+  id: LlmProvider;
+  endpoint: string;
+  model: string;
+  utilityModel: string;
+  /** Omission volontaire : OpenRouter garde son comportement historique. */
+  timeoutMs?: number;
+  headers: () => Record<string, string>;
+};
+
+function providerFrom(value = texteEnv("LLM_PROVIDER")): LlmProvider {
+  if (!value || value.toLowerCase() === "openrouter") return "openrouter";
+  if (value.toLowerCase() === "runpod") return "runpod";
+  throw new Error(`LLM_PROVIDER doit être \"openrouter\" ou \"runpod\", pas \"${value}\".`);
+}
+
+/** Fournisseur configuré à l'exécution. OpenRouter reste le défaut historique. */
+export function llmProvider(): LlmProvider {
+  return providerFrom();
+}
+
+function requireEnv(name: string, help: string) {
+  const value = texteEnv(name);
+  if (!value) throw new Error(`${name} n'est pas défini. ${help}`);
+  return value;
+}
+
+function openRouterConfig(): ProviderConfig {
+  const baseUrl = texteEnv("OPENROUTER_BASE_URL") ?? "https://openrouter.ai/api/v1";
+  const model = texteEnv("OPENROUTER_MODEL") ?? "z-ai/glm-5.3-flash";
+  return {
+    id: "openrouter",
+    endpoint: `${baseUrl.replace(/\/$/, "")}/chat/completions`,
+    model,
+    utilityModel: texteEnv("OPENROUTER_UTILITY_MODEL") ?? model,
+    headers: () => ({
+      Authorization: `Bearer ${requireEnv("OPENROUTER_API_KEY", "Copiez .env.example vers .env et renseignez votre clé OpenRouter.")}`,
+      "Content-Type": "application/json",
+      "HTTP-Referer": appUrl(),
+      "X-Title": "PinAI",
+    }),
+  };
+}
+
+function runpodConfig(): ProviderConfig {
+  const endpointId = requireEnv("RUNPOD_ENDPOINT_ID", "Renseignez l'identifiant de votre endpoint Serverless vLLM.");
+  const baseUrl = texteEnv("RUNPOD_BASE_URL") ?? `https://api.runpod.ai/v2/${encodeURIComponent(endpointId)}/openai/v1`;
+  const model = texteEnv("RUNPOD_MODEL") ?? "pinai-test";
+  // Un cold start vLLM comprend le démarrage du conteneur et le chargement du
+  // modèle. On laisse au worker 180 secondes (minimum configurable : 30 s).
+  const timeoutMs = Math.max(30_000, nombreEnv("RUNPOD_TIMEOUT_MS", 180_000));
+  return {
+    id: "runpod",
+    endpoint: `${baseUrl.replace(/\/$/, "")}/chat/completions`,
+    model,
+    // Un endpoint vLLM sert un modèle. Les tâches internes restent donc sur
+    // le même modèle au lieu de simuler un catalogue RunPod inexistant.
+    utilityModel: model,
+    timeoutMs,
+    headers: () => ({
+      Authorization: `Bearer ${requireEnv("RUNPOD_API_KEY", "Copiez .env.example vers .env et renseignez votre clé RunPod.")}`,
+      "Content-Type": "application/json",
+    }),
+  };
+}
+
+function config(): ProviderConfig {
+  return llmProvider() === "runpod" ? runpodConfig() : openRouterConfig();
+}
+
+/** Modèle effectivement envoyé et enregistré dans le quota. */
+export function effectiveModel(requested?: string, utility = false) {
+  const current = config();
+  // L'endpoint vLLM choisit le modèle. RUNPOD_MODEL est l'identifiant OpenAI
+  // requis par son API (ou l'alias OPENAI_SERVED_MODEL_NAME_OVERRIDE).
+  return current.id === "runpod"
+    ? utility ? current.utilityModel : current.model
+    : requested?.trim() || (utility ? current.utilityModel : current.model);
+}
+
+/** Compatibilité avec le document de réglages existant. */
+export const DEFAULT_MODEL = effectiveModel();
+export const UTILITY_MODEL = effectiveModel(undefined, true);
+export function modelForProvider(value: string | undefined, utility = false) {
+  return effectiveModel(value, utility);
+}
+
+function requestBody(current: ProviderConfig, opts: ChatOptions, stream: boolean) {
+  const base = {
+    model: effectiveModel(opts.model),
+    messages: opts.messages,
+    temperature: opts.temperature ?? 0.7,
+    max_tokens: opts.maxTokens,
+    stream,
+  };
+  if (current.id === "runpod") {
+    return JSON.stringify({
+      ...base,
+      // vLLM suit le contrat OpenAI ; l'usage arrive dans le dernier SSE si
+      // l'image le supporte. Le repli est alors explicitement marqué estimé.
+      ...(stream ? { stream_options: { include_usage: true } } : {}),
+    });
+  }
+  const effort = effortDemande(opts.effort);
+  return JSON.stringify({
+    ...base,
+    usage: { include: true },
+    ...(effort ? { reasoning: { effort } } : {}),
+    ...(opts.provider ? { provider: { only: [opts.provider], allow_fallbacks: false } } : {}),
+  });
+}
+
+/** Erreur du fournisseur : détails pour le journal serveur uniquement. */
+export class ErreurModele extends Error {
+  readonly statut: number;
+  readonly detail: string;
+  constructor(statut: number, statusText: string, detail: string) {
+    super(`Le fournisseur a répondu ${statut} ${statusText} — ${detail.slice(0, 500)}`);
+    this.name = "ErreurModele";
+    this.statut = statut;
+    this.detail = detail;
+  }
+}
+
+async function assertOk(res: Response) {
+  if (res.ok) return;
+  throw new ErreurModele(res.status, res.statusText, await res.text().catch(() => ""));
+}
+
+function isTemporaryRunpodResponse(res: Response, detail: string) {
+  if (![502, 503, 504].includes(res.status)) return false;
+  const text = detail.toLowerCase();
+  return text.includes("no workers available") ||
+    (text.includes("worker") && (text.includes("initializ") || text.includes("starting") || text.includes("not ready")));
+}
+
+/**
+ * Attentes cumulées avant d'abandonner un worker qui démarre.
+ *
+ * On réserve toujours au moins 30 secondes au dernier essai et à sa réponse :
+ * avec le délai par défaut, « no workers available » est ainsi retenté pendant
+ * 125 secondes, au lieu d'être déclaré en panne après trois secondes.
+ */
+export function coldStartRetryDelays(timeoutMs: number) {
+  const budget = Math.max(0, timeoutMs - 30_000);
+  const delays: number[] = [];
+  let total = 0;
+  let next = 5_000;
+  while (total + next <= budget) {
+    delays.push(next);
+    total += next;
+    next = Math.min(next * 2, 30_000);
+  }
+  return delays;
+}
+
+function wait(ms: number, signal?: AbortSignal) {
+  return new Promise<void>((resolve, reject) => {
+    const timer = setTimeout(resolve, ms);
+    signal?.addEventListener("abort", () => {
+      clearTimeout(timer);
+      reject(signal.reason ?? new DOMException("Aborted", "AbortError"));
+    }, { once: true });
+  });
+}
+
+async function fetchProvider(current: ProviderConfig, opts: ChatOptions, stream: boolean) {
+  const timeout = current.timeoutMs ? AbortSignal.timeout(current.timeoutMs) : undefined;
+  const signal = timeout
+    ? opts.signal ? AbortSignal.any([opts.signal, timeout]) : timeout
+    : opts.signal;
+  const init: RequestInit = {
+    method: "POST", headers: current.headers(), body: requestBody(current, opts, stream), signal,
+  };
+  const retryDelays = current.id === "runpod"
+    ? coldStartRetryDelays(current.timeoutMs ?? 180_000)
+    : [];
+  // Le premier appel peut arriver avant qu'un worker Serverless soit prêt.
+  // On ne rejoue que ce cas documenté, jamais une erreur de modèle ou de clé.
+  for (let attempt = 0; ; attempt += 1) {
+    try {
+      const res = await fetch(current.endpoint, init);
+      const detail = current.id === "runpod" && !res.ok ? await res.clone().text().catch(() => "") : "";
+      if (isTemporaryRunpodResponse(res, detail) && attempt < retryDelays.length) {
+        await wait(retryDelays[attempt], signal);
+        continue;
+      }
+      return res;
+    } catch (error) {
+      if (timeout?.aborted && !opts.signal?.aborted) {
+        throw new ErreurModele(504, "Timeout", "Le délai du fournisseur est dépassé.");
+      }
+      throw error;
+    }
+  }
+}
+
+/** Environ quatre caractères par jeton : repli explicitement étiqueté. */
+export function estimateTokens(text: string) {
+  return Math.max(1, Math.ceil(text.length / 4));
+}
+
+function textOf(messages: ChatMessage[]) {
+  return messages.map((m) => typeof m.content === "string" ? m.content : m.content.map((p) => p.type === "text" ? p.text : "[image]").join(" ")).join("\n");
+}
+
+function readUsage(raw: unknown): Usage | null {
+  const u = (raw as { usage?: { prompt_tokens?: number; completion_tokens?: number; total_tokens?: number } })?.usage;
+  if (!u) return null;
+  const prompt = u.prompt_tokens ?? 0;
+  const completion = u.completion_tokens ?? 0;
+  return { promptTokens: prompt, completionTokens: completion, totalTokens: u.total_tokens ?? prompt + completion, estimated: false };
+}
+
+function estimatedUsage(messages: ChatMessage[], text: string): Usage {
+  const promptTokens = estimateTokens(textOf(messages));
+  const completionTokens = estimateTokens(text);
+  return { promptTokens, completionTokens, totalTokens: promptTokens + completionTokens, estimated: true };
+}
+
+export function messagePourUtilisateur(erreur: unknown): string {
+  if (!(erreur instanceof ErreurModele)) return "PinAI n'a pas pu répondre. Réessayez dans un instant.";
+  const bas = erreur.detail.toLowerCase();
+  if (erreur.statut === 429 || bas.includes("rate limit")) return "Trop de demandes en ce moment. Attendez quelques secondes et renvoyez votre message.";
+  if (erreur.statut === 402 || bas.includes("credit") || bas.includes("quota")) return "PinAI est momentanément indisponible. L'équipe est prévenue, réessayez plus tard.";
+  if (bas.includes("context") && bas.includes("length")) return "Cette conversation est devenue trop longue. Ouvrez-en une nouvelle pour continuer.";
+  if (erreur.statut === 400 || erreur.statut === 422) return "PinAI n'a pas pu traiter cette demande. Reformulez, ou retirez la pièce jointe.";
+  if (erreur.statut === 401 || erreur.statut === 403) return "PinAI est momentanément indisponible. L'équipe est prévenue.";
+  if (erreur.statut >= 500 || erreur.statut === 408) return "Le service ne répond pas en ce moment. Réessayez dans une minute.";
+  return "PinAI n'a pas pu répondre. Réessayez dans un instant.";
+}
+
+export async function complete(opts: ChatOptions): Promise<{ text: string; usage: Usage; finish: string | null }> {
+  const res = await fetchProvider(config(), opts, false);
+  await assertOk(res);
+  const json = await res.json();
+  const text: string = json?.choices?.[0]?.message?.content ?? "";
+  const finish: string | null = json?.choices?.[0]?.finish_reason ?? null;
+  return { text, usage: readUsage(json) ?? estimatedUsage(opts.messages, text), finish };
+}
+
+export async function* streamChat(opts: ChatOptions): AsyncGenerator<StreamChunk> {
+  const res = await fetchProvider(config(), opts, true);
+  await assertOk(res);
+  if (!res.body) throw new Error("Le fournisseur n'a renvoyé aucun flux.");
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+  let usage: Usage | null = null;
+  let produced = "";
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      let cut: number;
+      while ((cut = buffer.indexOf("\n")) !== -1) {
+        const rawLine = buffer.slice(0, cut).trim();
+        buffer = buffer.slice(cut + 1);
+        if (!rawLine || rawLine.startsWith(":") || !rawLine.startsWith("data:")) continue;
+        const payload = rawLine.slice(5).trim();
+        if (payload === "[DONE]") continue;
+        let parsed: unknown;
+        try { parsed = JSON.parse(payload); } catch { continue; }
+        usage = readUsage(parsed) ?? usage;
+        const delta = (parsed as { choices?: { delta?: { content?: string; reasoning?: string } }[] })?.choices?.[0]?.delta;
+        if (delta?.reasoning) { produced += delta.reasoning; yield { type: "reasoning", value: delta.reasoning }; }
+        if (delta?.content) { produced += delta.content; yield { type: "text", value: delta.content }; }
+      }
+    }
+  } finally {
+    await reader.cancel().catch(() => {});
+  }
+  yield { type: "usage", usage: usage ?? estimatedUsage(opts.messages, produced) };
+}
+
+export function parseJsonObject<T>(raw: string): T | null {
+  const cleaned = raw.trim().replace(/^```(?:json)?\s*/i, "").replace(/```$/, "").trim();
+  const start = cleaned.indexOf("{");
+  const end = cleaned.lastIndexOf("}");
+  if (start === -1 || end <= start) return null;
+  try { return JSON.parse(cleaned.slice(start, end + 1)) as T; } catch { return null; }
+}

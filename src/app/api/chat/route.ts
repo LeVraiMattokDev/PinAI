@@ -13,7 +13,7 @@ import {
   type ContentPart,
   messagePourUtilisateur,
   streamChat,
-} from "@/lib/openrouter";
+} from "@/lib/llm";
 import { mailEnabled } from "@/lib/mail";
 import { prisma } from "@/lib/prisma";
 import { buildSystemPrompt } from "@/lib/prompt";
@@ -88,7 +88,7 @@ function documentsDe(valeur: unknown): DocumentJoint[] {
   );
 }
 
-/** Un message stocké devient un message OpenRouter, pièces jointes comprises. */
+/** Un message stocké devient un message LLM, pièces jointes comprises. */
 function toChatMessage(m: {
   role: "USER" | "ASSISTANT";
   content: string;

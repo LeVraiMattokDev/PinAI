@@ -1,7 +1,7 @@
 import "server-only";
 
 import { prisma } from "@/lib/prisma";
-import { complete, parseJsonObject } from "@/lib/openrouter";
+import { complete, parseJsonObject } from "@/lib/llm";
 import { recordUsage } from "@/lib/usage";
 import { modelSettings } from "@/lib/cms/model";
 import { MEMORY_CONSOLIDATION_PROMPT } from "@/lib/prompt";

@@ -4,7 +4,7 @@ import { unstable_cache } from "next/cache";
 
 import type { UsageKind } from "@/generated/prisma/enums";
 import { TAGS } from "@/lib/cache";
-import type { Usage } from "@/lib/openrouter";
+import type { Usage } from "@/lib/llm";
 import { debutDuCycle, finDuCycle } from "@/lib/dates";
 import { nombreEnv } from "@/lib/env";
 import { prisma } from "@/lib/prisma";
@@ -13,7 +13,7 @@ import { journal } from "@/lib/journal";
 /**
  * Consommation de tokens et quotas.
  *
- * On compte tout ce qui est facturé par OpenRouter : la conversation, mais
+ * On compte tout ce que traite le fournisseur : la conversation, mais
  * aussi les appels internes d'extraction de mémoire et de titrage. Le nombre
  * de tokens n'est jamais montré à l'utilisateur — l'app n'affiche qu'un
  * pourcentage — mais il l'est à l'administrateur, qui règle les forfaits.

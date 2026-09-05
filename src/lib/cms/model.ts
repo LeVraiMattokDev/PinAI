@@ -2,7 +2,7 @@ import "server-only";
 
 import { getDoc } from "@/lib/cms/content";
 import { estEffort, type Effort } from "@/lib/effort";
-import { DEFAULT_MODEL, UTILITY_MODEL } from "@/lib/openrouter";
+import { modelForProvider } from "@/lib/llm";
 import {
   IDENTITY_PROMPT,
   MEMORY_IMPORT_INVITE,
@@ -46,7 +46,7 @@ export type ModelSettings = {
 export async function modelSettings(): Promise<ModelSettings> {
   const d = await getDoc<ModelDoc>("model");
 
-  const chatModel = d.chatModel?.trim() || DEFAULT_MODEL;
+  const chatModel = modelForProvider(d.chatModel);
   const temperature = Number(String(d.temperature ?? "").replace(",", "."));
 
   return {
@@ -54,7 +54,7 @@ export async function modelSettings(): Promise<ModelSettings> {
     // Un mot inconnu dans le document ne fait pas échouer un appel : il vaut
     // « auto », et le fournisseur décide comme avant.
     effort: estEffort(d.effort) ? d.effort : "auto",
-    utilityModel: d.utilityModel?.trim() || UTILITY_MODEL,
+    utilityModel: modelForProvider(d.utilityModel, true),
     temperature: Number.isFinite(temperature) && d.temperature?.trim()
       ? Math.min(2, Math.max(0, temperature))
       : 0.7,

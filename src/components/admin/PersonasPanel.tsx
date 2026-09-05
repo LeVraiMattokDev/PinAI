@@ -194,7 +194,7 @@ function PersonaForm({
       <div style={{ display: "grid", gridTemplateColumns: "2fr 1fr", gap: 14 }}>
         <Field
           title="Modèle OpenRouter"
-          hint="Jamais montré à l'utilisateur. Exemple : z-ai/glm-5.3-flash"
+          hint="Jamais montré à l'utilisateur. Avec RunPod, l'endpoint choisit son propre modèle et ce champ est ignoré."
         >
           <input
             value={draft.model}
