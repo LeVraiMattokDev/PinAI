@@ -14,7 +14,7 @@ export type AdminPersona = {
   name: string;
   tagline: string | null;
   description: string | null;
-  llmProvider: "openrouter" | "runpod";
+  llmProvider: "openrouter" | "salad";
   model: string;
   provider: string | null;
   temperature: number | null;
@@ -206,14 +206,14 @@ function PersonaForm({
             style={{ ...field, cursor: "pointer" }}
           >
             <option value="openrouter">OpenRouter</option>
-            <option value="runpod">RunPod</option>
+            <option value="salad">SaladCloud</option>
           </select>
         </Field>
         <Field
-          title={draft.llmProvider === "runpod" ? "Modèle RunPod" : "Modèle OpenRouter"}
+          title={draft.llmProvider === "salad" ? "Modèle SaladCloud" : "Modèle OpenRouter"}
           hint={
-            draft.llmProvider === "runpod"
-              ? "L'endpoint choisit le modèle ; ce champ est conservé mais ignoré."
+            draft.llmProvider === "salad"
+              ? "Le modèle doit correspondre à SALAD_MODEL et au serveur vLLM derrière le Gateway."
               : "Jamais montré à l'utilisateur. Exemple : z-ai/glm-5.3-flash"
           }
         >
@@ -227,8 +227,8 @@ function PersonaForm({
         <Field
           title="Fournisseur OpenRouter"
           hint={
-            draft.llmProvider === "runpod"
-              ? "Sans effet avec RunPod."
+            draft.llmProvider === "salad"
+              ? "Sans effet avec SaladCloud."
               : "Vide, OpenRouter choisit et bascule si l'un tombe. Rempli, il n'ira nulle part ailleurs : le modèle doit être servi par ce fournisseur, sinon l'appel échoue."
           }
         >
@@ -254,8 +254,8 @@ function PersonaForm({
         <Field
           title="Effort de réflexion"
           hint={
-            draft.llmProvider === "runpod"
-              ? "Avec Qwen/RunPod : Minimal ou Faible désactive le thinking ; Moyen ou Élevé l'active. Auto conserve le réglage du worker."
+            draft.llmProvider === "salad"
+              ? "Avec Qwen/vLLM : Minimal ou Faible désactive le thinking ; Moyen ou Élevé l'active. Auto conserve le réglage du serveur."
               : "Le brouillon que le modèle écrit avant de répondre se facture et ne se lit pas. Baisser l'effort rend cet assistant plus rapide et moins cher."
           }
         >
@@ -628,7 +628,7 @@ export function PersonasPanel({
               <span
                 style={{ fontFamily: f.mono, fontSize: 12, color: c.muted }}
               >
-                {persona.llmProvider === "runpod" ? "RunPod" : "OpenRouter"}
+                {persona.llmProvider === "salad" ? "SaladCloud" : "OpenRouter"}
                 {` · ${persona.model}`}
                 {persona.llmProvider === "openrouter" && persona.provider
                   ? ` via ${persona.provider}`

@@ -622,7 +622,7 @@ const model: DocSpec = {
       kind: "text",
       key: "chatModel",
       label: "Modèle de conversation",
-      hint: "Avec OpenRouter : identifiant de modèle, vide = OPENROUTER_MODEL. Avec RunPod : le modèle est celui de l'endpoint (RUNPOD_MODEL).",
+      hint: "Avec OpenRouter : identifiant de modèle, vide = OPENROUTER_MODEL. Avec SaladCloud : le modèle doit correspondre à SALAD_MODEL.",
     },
     {
       kind: "text",

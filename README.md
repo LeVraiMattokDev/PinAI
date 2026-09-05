@@ -5,7 +5,7 @@ Assistant de conversation avec mémoire persistante — application Next.js (App
 Le design vient du projet Claude Design
 [`72b6c003-c337-4139-8cf3-4ae68a2ba5a0`](https://claude.ai/design/p/72b6c003-c337-4139-8cf3-4ae68a2ba5a0)
 et a été porté vue par vue en composants React. Le modèle est appelé côté
-serveur uniquement, via OpenRouter ou un endpoint RunPod vLLM, et l'utilisateur
+serveur uniquement, via OpenRouter ou un Container Gateway SaladCloud vLLM, et l'utilisateur
 ne voit jamais que « PinAI ».
 
 ## Démarrer
@@ -31,11 +31,10 @@ L'application écoute sur http://localhost:3000.
 | `OPENROUTER_MODEL`         | non         | Défaut : `z-ai/glm-5.3-flash` (texte + images).           |
 | `OPENROUTER_UTILITY_MODEL` | non         | Modèle des tâches internes. Défaut : le modèle principal. |
 | `OPENROUTER_BASE_URL`      | non         | Pour passer par un proxy.                                 |
-| `RUNPOD_API_KEY`           | si RunPod   | Clé Serverless ; exclusivement côté serveur.               |
-| `RUNPOD_ENDPOINT_ID`       | si RunPod   | Identifiant de l'endpoint Serverless vLLM.                 |
-| `RUNPOD_MODEL`             | si RunPod   | Nom retourné par `/v1/models`, ou alias vLLM configuré.    |
-| `RUNPOD_TIMEOUT_MS`        | non         | Délai par appel, défaut : 180 000 ms.                      |
-| `RUNPOD_BASE_URL`          | non         | Proxy/test ; l'URL Serverless officielle est le défaut.    |
+| `SALAD_BASE_URL`           | si SaladCloud | Access Domain du Container Gateway, avec ou sans `/v1`. |
+| `SALAD_API_KEY`            | si SaladCloud | Clé du Container Gateway ; exclusivement côté serveur.   |
+| `SALAD_MODEL`              | si SaladCloud | Identifiant attendu par vLLM derrière le Gateway.         |
+| `SALAD_TIMEOUT_MS`         | non         | Délai d'ouverture du flux, défaut : 120 000 ms.           |
 | `AUTH_GOOGLE_ID` / `_SECRET` | non       | Active le bouton « Continuer avec Google ».               |
 | `MONTHLY_TOKEN_QUOTA`      | non         | Quota de repli, en tokens, pour un compte sans forfait. Défaut : 2 000 000. |
 | `DATABASE_POOL_*`          | non         | Taille du pool et délais. Voir `.env.example`.            |
@@ -44,40 +43,51 @@ L'application écoute sur http://localhost:3000.
 | `STRIPE_WEBHOOK_SECRET`    | si paiement | Secret du webhook, donné par Stripe.                      |
 | `ALERTE_WEBHOOK_URL`       | non         | Où pousser les erreurs du serveur. Slack, Discord, ntfy.  |
 
-### Choisir RunPod ou OpenRouter par assistant
+### Choisir SaladCloud ou OpenRouter par assistant
 
 Le provider se choisit dans **Administration → Assistants**, assistant par
 assistant. Les assistants existants migrent sur `OpenRouter`, ce qui conserve
 leur modèle, leur fournisseur OpenRouter forcé éventuel et leur comportement.
-On peut donc créer un assistant « PinAI test Qwen » sur RunPod sans modifier
+On peut donc créer un assistant « PinAI test Qwen » sur SaladCloud sans modifier
 les assistants OpenRouter déjà en production.
 
-Pour tester l'endpoint vLLM RunPod, renseignez côté serveur dans `.env` :
+Pour connecter un Container Gateway SaladCloud vLLM, renseignez côté serveur :
 
 ```bash
-RUNPOD_API_KEY="…"
-RUNPOD_ENDPOINT_ID="…"
-RUNPOD_MODEL="pinai-test"
-RUNPOD_TIMEOUT_MS="180000"
+SALAD_BASE_URL="https://<access-domain>.salad.cloud"
+SALAD_API_KEY="…"
+SALAD_MODEL="<model-id-vllm>"
+SALAD_TIMEOUT_MS="120000"
 ```
 
-`RUNPOD_MODEL` doit être l'identifiant servi par l'endpoint (`GET /v1/models`),
-ou l'alias défini par `OPENAI_SERVED_MODEL_NAME_OVERRIDE` dans la configuration
-vLLM de RunPod. Les tâches internes utilisent ce même modèle : un endpoint
-RunPod est volontairement traité comme un modèle unique. Pour le streaming, vérifiez aussi `RAW_OPENAI_OUTPUT=1` côté
-endpoint. Pour Qwen avec raisonnement, réglez aussi `REASONING_PARSER=qwen3` :
-vLLM séparera alors proprement le raisonnement du texte final. Le client appelle l'API OpenAI-compatible Serverless
-`/v2/<endpoint>/openai/v1/chat/completions`, transmet les messages système,
-utilisateur et assistant, et attend suffisamment longtemps pour un cold start.
+`SALAD_BASE_URL` est l'Access Domain du Gateway. PinAI normalise l'URL puis
+appelle directement `/v1/chat/completions` avec le header `Salad-Api-Key` — il
+ne s'agit ni d'un job Serverless ni d'un polling. `SALAD_MODEL` doit correspondre
+au nom accepté par votre vLLM ; les tâches internes l'utilisent aussi.
 
-Créez ensuite ou modifiez l'assistant visé et choisissez **RunPod** dans son
+Créez ensuite ou modifiez l'assistant visé et choisissez **SaladCloud** dans son
 champ « Provider LLM ». Pour revenir à OpenRouter, remettez simplement
-**OpenRouter** sur cet assistant. Les variables RunPod peuvent rester présentes
-pour les autres assistants et ne sont jamais envoyées au navigateur.
+**OpenRouter** sur cet assistant. Les clés des deux providers ne sont jamais
+envoyées au navigateur.
 
 `LLM_PROVIDER` reste un repli pour les tâches internes (import/consolidation de
 mémoire) et le cas exceptionnel où aucun assistant n'est disponible. Il vaut
 `openrouter` par défaut pour préserver l'installation existante.
+
+#### Préparer SaladCloud
+
+1. Dans le Portal SaladCloud, créez un Container Group à partir de la recette
+   vLLM et choisissez votre modèle Qwen ; aucun poids n'est ajouté au dépôt.
+2. Exposez le port vLLM via un Container Gateway, activez l'authentification et
+   copiez son Access Domain dans `SALAD_BASE_URL`.
+3. Le serveur doit écouter en IPv6 (`--host ::`) sur le port exposé. Ajoutez
+   une Startup Probe assez longue pour le chargement du modèle et une Readiness
+   Probe qui ne passe qu'une fois vLLM prêt ; sinon le Gateway peut renvoyer
+   des 503 trop tôt.
+4. Choisissez **Least Connections** pour équilibrer les requêtes LLM et gardez
+   au moins une replica active si les cold starts sont inacceptables. Le
+   filesystem local est éphémère : ne comptez pas sur un volume persistant de
+   type RunPod pour les poids.
 
 ### Base de données
 
@@ -439,7 +449,7 @@ Postgres et des clés pour un résultat qui ne dirait rien de plus.
 ### Le modèle
 
 Tous les appels partent du serveur (`src/lib/llm.ts`) : les clés OpenRouter et
-RunPod n'atteignent jamais le navigateur. La réponse est streamée en SSE depuis
+SaladCloud n'atteignent jamais le navigateur. La réponse est streamée en SSE depuis
 le fournisseur, puis renvoyée au client en NDJSON par `/api/chat` — une
 ligne JSON par événement :
 
@@ -527,7 +537,7 @@ l'appel échoue s'il n'y figure pas. Un assistant peut être réservé à certai
 forfaits. Une conversation garde l'assistant avec lequel elle a commencé, et un
 assistant supprimé ne casse rien : le fil retombe sur le défaut.
 
-Le champ **Effort de réflexion** est configurable par assistant. Avec RunPod et
+Le champ **Effort de réflexion** est configurable par assistant. Avec SaladCloud et
 Qwen, « Minimal » ou « Faible » désactive le thinking, « Moyen » ou « Élevé »
 l'active, et « Auto » conserve le réglage du worker. Le raisonnement ne quitte
 jamais le serveur, même quand le worker renvoie encore des balises `<think>`.
@@ -893,7 +903,7 @@ src/
     views/                Écrans interactifs
   lib/
     auth.ts               Auth.js (identifiants + Google)
-    llm.ts                Couche provider OpenRouter / RunPod (streaming, vision)
+    llm.ts                Couche provider OpenRouter / SaladCloud (streaming, vision)
     prompt.ts             Prompt système et prompts internes
     memory.ts             Mémoire : injection, extraction, consolidation
     prisma.ts             Client de base

@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 import { test } from "node:test";
 import {
   complete,
-  coldStartRetryDelays,
+  saladRetryDelays,
   ErreurModele,
   streamChat,
   type ChatMessage,
@@ -83,21 +83,21 @@ test("OpenRouter conserve son contrat HTTP et ses options", async () => {
   );
 });
 
-test("RunPod transmet la conversation et normalise les tokens", async () => {
+test("SaladCloud transmet la conversation et normalise les tokens", async () => {
   await withEnv(
     {
-      LLM_PROVIDER: "runpod",
-      RUNPOD_API_KEY: "runpod-secret",
-      RUNPOD_ENDPOINT_ID: "endpoint-123",
-      RUNPOD_MODEL: "pinai-test",
+      LLM_PROVIDER: "salad",
+      SALAD_API_KEY: "salad-secret",
+      SALAD_BASE_URL: "https://gateway.salad.test/",
+      SALAD_MODEL: "vllm",
     },
     async () => {
       await withFetch(
         (async (url, init) => {
-          assert.equal(url, "https://api.runpod.ai/v2/endpoint-123/openai/v1/chat/completions");
-          assert.equal(new Headers(init?.headers).get("authorization"), "Bearer runpod-secret");
+          assert.equal(url, "https://gateway.salad.test/v1/chat/completions");
+          assert.equal(new Headers(init?.headers).get("salad-api-key"), "salad-secret");
           const body = JSON.parse(String(init?.body));
-          assert.equal(body.model, "pinai-test");
+          assert.equal(body.model, "vllm");
           assert.deepEqual(body.messages, messages);
           assert.equal(body.provider, undefined);
           assert.equal(body.reasoning, undefined);
@@ -122,23 +122,43 @@ test("RunPod transmet la conversation et normalise les tokens", async () => {
   );
 });
 
-test("un assistant RunPod l'emporte sur le repli global OpenRouter", async () => {
+test("SaladCloud signale une configuration manquante sans exposer de secret", async () => {
+  await withEnv(
+    {
+      LLM_PROVIDER: "salad",
+      SALAD_BASE_URL: undefined,
+      SALAD_API_KEY: "salad-secret",
+      SALAD_MODEL: "vllm",
+    },
+    async () => {
+      await assert.rejects(
+        () => complete({ messages }),
+        (error: unknown) =>
+          error instanceof Error &&
+          error.message.includes("SALAD_BASE_URL") &&
+          !error.message.includes("salad-secret"),
+      );
+    },
+  );
+});
+
+test("un assistant SaladCloud l'emporte sur le repli global OpenRouter", async () => {
   await withEnv(
     {
       LLM_PROVIDER: "openrouter",
       OPENROUTER_API_KEY: "openrouter-secret",
-      RUNPOD_API_KEY: "runpod-secret",
-      RUNPOD_ENDPOINT_ID: "endpoint-123",
-      RUNPOD_MODEL: "pinai-test",
+      SALAD_API_KEY: "salad-secret",
+      SALAD_BASE_URL: "https://gateway.salad.test",
+      SALAD_MODEL: "vllm",
     },
     async () => {
       await withFetch(
         (async (url) => {
-          assert.equal(url, "https://api.runpod.ai/v2/endpoint-123/openai/v1/chat/completions");
+          assert.equal(url, "https://gateway.salad.test/v1/chat/completions");
           return Response.json({ choices: [{ message: { content: "Qwen" }, finish_reason: "stop" }] });
         }) as typeof fetch,
         async () => {
-          const result = await complete({ messages, llmProvider: "runpod" });
+          const result = await complete({ messages, llmProvider: "salad" });
           assert.equal(result.text, "Qwen");
           assert.equal(result.usage.estimated, true);
         },
@@ -147,12 +167,13 @@ test("un assistant RunPod l'emporte sur le repli global OpenRouter", async () =>
   );
 });
 
-test("RunPod stream SSE rend le texte et le décompte final", async () => {
+test("SaladCloud stream SSE rend le texte et le décompte final", async () => {
   await withEnv(
     {
-      LLM_PROVIDER: "runpod",
-      RUNPOD_API_KEY: "runpod-secret",
-      RUNPOD_ENDPOINT_ID: "endpoint-123",
+      LLM_PROVIDER: "salad",
+      SALAD_API_KEY: "salad-secret",
+      SALAD_BASE_URL: "https://gateway.salad.test",
+      SALAD_MODEL: "vllm",
     },
     async () => {
       await withFetch(
@@ -186,12 +207,13 @@ test("RunPod stream SSE rend le texte et le décompte final", async () => {
   );
 });
 
-test("RunPod masque les balises think brutes avant le flux Piney", async () => {
+test("SaladCloud masque les balises think brutes avant le flux Piney", async () => {
   await withEnv(
     {
-      LLM_PROVIDER: "runpod",
-      RUNPOD_API_KEY: "runpod-secret",
-      RUNPOD_ENDPOINT_ID: "endpoint-123",
+      LLM_PROVIDER: "salad",
+      SALAD_API_KEY: "salad-secret",
+      SALAD_BASE_URL: "https://gateway.salad.test",
+      SALAD_MODEL: "vllm",
     },
     async () => {
       await withFetch(
@@ -221,12 +243,13 @@ test("RunPod masque les balises think brutes avant le flux Piney", async () => {
   );
 });
 
-test("RunPod remonte les erreurs HTTP sans exposer la clé", async () => {
+test("SaladCloud remonte les erreurs HTTP sans exposer la clé", async () => {
   await withEnv(
     {
-      LLM_PROVIDER: "runpod",
-      RUNPOD_API_KEY: "runpod-secret",
-      RUNPOD_ENDPOINT_ID: "endpoint-123",
+      LLM_PROVIDER: "salad",
+      SALAD_API_KEY: "salad-secret",
+      SALAD_BASE_URL: "https://gateway.salad.test",
+      SALAD_MODEL: "vllm",
     },
     async () => {
       await withFetch(
@@ -237,7 +260,7 @@ test("RunPod remonte les erreurs HTTP sans exposer la clé", async () => {
             (error: unknown) =>
               error instanceof ErreurModele &&
               error.statut === 400 &&
-              !error.message.includes("runpod-secret"),
+              !error.message.includes("salad-secret"),
           );
         },
       );
@@ -245,14 +268,12 @@ test("RunPod remonte les erreurs HTTP sans exposer la clé", async () => {
   );
 });
 
-test("un cold start RunPod conserve un vrai budget de reprise", () => {
-  assert.deepEqual(coldStartRetryDelays(180_000), [5_000, 10_000, 20_000, 30_000, 30_000, 30_000]);
-  assert.equal(coldStartRetryDelays(180_000).reduce((sum, delay) => sum + delay, 0), 125_000);
-  assert.deepEqual(coldStartRetryDelays(30_000), []);
+test("SaladCloud limite ses reprises de Gateway", () => {
+  assert.deepEqual(saladRetryDelays(), [2_000, 5_000]);
 });
 
-test("les secrets RunPod ne sont jamais des variables publiques", async () => {
+test("les secrets SaladCloud ne sont jamais des variables publiques", async () => {
   const source = await readFile(new URL("./llm.ts", import.meta.url), "utf8");
-  assert.equal(source.includes("NEXT_PUBLIC_RUNPOD"), false);
+  assert.equal(source.includes("NEXT_PUBLIC_SALAD"), false);
   assert.match(source, /import "server-only"/);
 });

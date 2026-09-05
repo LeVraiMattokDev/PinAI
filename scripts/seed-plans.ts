@@ -85,12 +85,12 @@ const PLANS = [
  * d'identité — sans elles, il révélerait le modèle sous-jacent.
  */
 const DEFAULT_PERSONA_MODEL =
-  process.env.LLM_PROVIDER?.trim().toLowerCase() === "runpod"
-    ? process.env.RUNPOD_MODEL?.trim() || "pinai-test"
+  process.env.LLM_PROVIDER?.trim().toLowerCase() === "salad"
+    ? process.env.SALAD_MODEL?.trim() || "vllm"
     : process.env.OPENROUTER_MODEL?.trim() || "z-ai/glm-5.3-flash";
 const DEFAULT_PERSONA_PROVIDER =
-  process.env.LLM_PROVIDER?.trim().toLowerCase() === "runpod"
-    ? "runpod"
+  process.env.LLM_PROVIDER?.trim().toLowerCase() === "salad"
+    ? "salad"
     : "openrouter";
 
 const PERSONAS = [

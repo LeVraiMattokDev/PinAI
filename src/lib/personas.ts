@@ -153,7 +153,7 @@ export async function resolvePersona(
   return {
     id: chosen.id,
     name: chosen.name,
-    // RunPod sert le modèle attaché à son endpoint : le catalogue OpenRouter
+    // SaladCloud sert le modèle attaché à son Gateway : le catalogue OpenRouter
     // et sa contrainte de fournisseur restent inchangés quand OpenRouter est
     // actif, mais ne deviennent pas une fausse sélection multi-modèle ici.
     model: modelForProvider(chosen.model, false, providerLlm),

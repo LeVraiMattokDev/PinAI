@@ -315,7 +315,7 @@ export default async function AdminPage() {
       }))}
       personas={personas.map((p) => ({
         ...p,
-        llmProvider: p.llmProvider === "runpod" ? "runpod" : "openrouter",
+        llmProvider: p.llmProvider === "salad" ? "salad" : "openrouter",
         // La colonne est un texte libre en base ; la console n'en connaît que
         // quatre valeurs. Un mot inconnu vaut « rien d'imposé » plutôt que de
         // s'afficher comme un choix qui n'existe pas.

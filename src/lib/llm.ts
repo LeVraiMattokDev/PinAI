@@ -5,7 +5,7 @@ import { effortDemande, type Effort } from "@/lib/effort";
 import { nombreEnv, texteEnv } from "@/lib/env";
 
 /** Couche de transport : Piney garde prompts, mémoire et balises au-dessus. */
-export type LlmProvider = "openrouter" | "runpod";
+export type LlmProvider = "openrouter" | "salad";
 
 export type ContentPart =
   | { type: "text"; text: string }
@@ -54,13 +54,14 @@ type ProviderConfig = {
 
 function providerFrom(value = texteEnv("LLM_PROVIDER")): LlmProvider {
   if (!value || value.toLowerCase() === "openrouter") return "openrouter";
-  if (value.toLowerCase() === "runpod") return "runpod";
-  throw new Error(`LLM_PROVIDER doit être \"openrouter\" ou \"runpod\", pas \"${value}\".`);
+  if (value.toLowerCase() === "salad") return "salad";
+  throw new Error(`LLM_PROVIDER doit être \"openrouter\" ou \"salad\", pas \"${value}\".`);
 }
 
-/** Valeur persistée d'un assistant : un ancien ou mauvais mot vaut OpenRouter. */
+/** Valeur persistée d'un assistant : RunPod historique devient Salad. */
 export function normalizeLlmProvider(value: string | null | undefined): LlmProvider {
-  return value?.trim().toLowerCase() === "runpod" ? "runpod" : "openrouter";
+  const normalized = value?.trim().toLowerCase();
+  return normalized === "salad" || normalized === "runpod" ? "salad" : "openrouter";
 }
 
 /** Fournisseur configuré à l'exécution. OpenRouter reste le défaut historique. */
@@ -91,30 +92,42 @@ function openRouterConfig(): ProviderConfig {
   };
 }
 
-function runpodConfig(): ProviderConfig {
-  const endpointId = requireEnv("RUNPOD_ENDPOINT_ID", "Renseignez l'identifiant de votre endpoint Serverless vLLM.");
-  const baseUrl = texteEnv("RUNPOD_BASE_URL") ?? `https://api.runpod.ai/v2/${encodeURIComponent(endpointId)}/openai/v1`;
-  const model = texteEnv("RUNPOD_MODEL") ?? "pinai-test";
-  // Un cold start vLLM comprend le démarrage du conteneur et le chargement du
-  // modèle. On laisse au worker 180 secondes (minimum configurable : 30 s).
-  const timeoutMs = Math.max(30_000, nombreEnv("RUNPOD_TIMEOUT_MS", 180_000));
+function saladConfig(): ProviderConfig {
+  const gateway = requireEnv(
+    "SALAD_BASE_URL",
+    "Renseignez l'Access Domain de votre Container Gateway SaladCloud.",
+  ).replace(/\/+$/, "");
+  // SALAD_BASE_URL désigne normalement la racine du Gateway. Accepter aussi
+  // une URL déjà terminée par /v1 évite un double segment lors d'un proxy.
+  const apiBase = gateway.endsWith("/v1") ? gateway : `${gateway}/v1`;
+  const model = requireEnv(
+    "SALAD_MODEL",
+    "Renseignez l'identifiant de modèle attendu par votre serveur vLLM SaladCloud.",
+  );
+  // Le Gateway peut attendre le démarrage d'une replica. On laisse deux
+  // minutes pour l'ouverture du flux, sans transformer ce délai en boucle de
+  // retries qui amplifierait une indisponibilité côté Salad.
+  const timeoutMs = Math.max(30_000, nombreEnv("SALAD_TIMEOUT_MS", 120_000));
   return {
-    id: "runpod",
-    endpoint: `${baseUrl.replace(/\/$/, "")}/chat/completions`,
+    id: "salad",
+    endpoint: `${apiBase}/chat/completions`,
     model,
-    // Un endpoint vLLM sert un modèle. Les tâches internes restent donc sur
-    // le même modèle au lieu de simuler un catalogue RunPod inexistant.
+    // Une passerelle Salad pointe vers un modèle/serveur vLLM : les tâches
+    // internes restent sur ce même modèle, sans simuler un catalogue local.
     utilityModel: model,
     timeoutMs,
     headers: () => ({
-      Authorization: `Bearer ${requireEnv("RUNPOD_API_KEY", "Copiez .env.example vers .env et renseignez votre clé RunPod.")}`,
+      "Salad-Api-Key": requireEnv(
+        "SALAD_API_KEY",
+        "Copiez .env.example vers .env et renseignez votre clé SaladCloud.",
+      ),
       "Content-Type": "application/json",
     }),
   };
 }
 
 function config(provider = llmProvider()): ProviderConfig {
-  return provider === "runpod" ? runpodConfig() : openRouterConfig();
+  return provider === "salad" ? saladConfig() : openRouterConfig();
 }
 
 /** Modèle effectivement envoyé et enregistré dans le quota. */
@@ -124,9 +137,9 @@ export function effectiveModel(
   provider = llmProvider(),
 ) {
   const current = config(provider);
-  // L'endpoint vLLM choisit le modèle. RUNPOD_MODEL est l'identifiant OpenAI
-  // requis par son API (ou l'alias OPENAI_SERVED_MODEL_NAME_OVERRIDE).
-  return current.id === "runpod"
+  // Salad sert un vLLM précis derrière le Gateway. SALAD_MODEL est le nom
+  // OpenAI-compatible qu'il attend, sans faux catalogue multi-modèle.
+  return current.id === "salad"
     ? utility ? current.utilityModel : current.model
     : requested?.trim() || (utility ? current.utilityModel : current.model);
 }
@@ -150,12 +163,12 @@ function requestBody(current: ProviderConfig, opts: ChatOptions, stream: boolean
     max_tokens: opts.maxTokens,
     stream,
   };
-  if (current.id === "runpod") {
+  if (current.id === "salad") {
     const effort = effortDemande(opts.effort);
     return JSON.stringify({
       ...base,
       // vLLM suit le contrat OpenAI ; l'usage arrive dans le dernier SSE si
-      // l'image le supporte. Le repli est alors explicitement marqué estimé.
+      // le serveur le supporte. Le repli est alors explicitement marqué estimé.
       ...(stream ? { stream_options: { include_usage: true } } : {}),
       // Qwen expose un interrupteur de thinking, pas cinq budgets distincts.
       // Les deux niveaux bas le coupent ; les deux hauts l'activent. « auto »
@@ -195,31 +208,22 @@ async function assertOk(res: Response) {
   throw new ErreurModele(res.status, res.statusText, await res.text().catch(() => ""));
 }
 
-function isTemporaryRunpodResponse(res: Response, detail: string) {
+function isTemporarySaladResponse(res: Response, detail: string) {
   if (![502, 503, 504].includes(res.status)) return false;
   const text = detail.toLowerCase();
-  return text.includes("no workers available") ||
-    (text.includes("worker") && (text.includes("initializ") || text.includes("starting") || text.includes("not ready")));
+  return text.includes("replica") || text.includes("container") ||
+    text.includes("gateway") || text.includes("not ready") ||
+    text.includes("no healthy") || text.includes("unavailable");
 }
 
 /**
- * Attentes cumulées avant d'abandonner un worker qui démarre.
- *
- * On réserve toujours au moins 30 secondes au dernier essai et à sa réponse :
- * avec le délai par défaut, « no workers available » est ainsi retenté pendant
- * 125 secondes, au lieu d'être déclaré en panne après trois secondes.
+ * Retours brefs de Gateway avant que la première replica soit prête.
  */
-export function coldStartRetryDelays(timeoutMs: number) {
-  const budget = Math.max(0, timeoutMs - 30_000);
-  const delays: number[] = [];
-  let total = 0;
-  let next = 5_000;
-  while (total + next <= budget) {
-    delays.push(next);
-    total += next;
-    next = Math.min(next * 2, 30_000);
-  }
-  return delays;
+export function saladRetryDelays() {
+  // Une replica Salad peut démarrer longtemps. Deux nouvelles tentatives
+  // seulement : au-delà, réessayer manuellement est plus honnête que créer
+  // une file implicite côté application.
+  return [2_000, 5_000];
 }
 
 function wait(ms: number, signal?: AbortSignal) {
@@ -240,16 +244,16 @@ async function fetchProvider(current: ProviderConfig, opts: ChatOptions, stream:
   const init: RequestInit = {
     method: "POST", headers: current.headers(), body: requestBody(current, opts, stream), signal,
   };
-  const retryDelays = current.id === "runpod"
-    ? coldStartRetryDelays(current.timeoutMs ?? 180_000)
+  const retryDelays = current.id === "salad"
+    ? saladRetryDelays()
     : [];
   // Le premier appel peut arriver avant qu'un worker Serverless soit prêt.
   // On ne rejoue que ce cas documenté, jamais une erreur de modèle ou de clé.
   for (let attempt = 0; ; attempt += 1) {
     try {
       const res = await fetch(current.endpoint, init);
-      const detail = current.id === "runpod" && !res.ok ? await res.clone().text().catch(() => "") : "";
-      if (isTemporaryRunpodResponse(res, detail) && attempt < retryDelays.length) {
+      const detail = current.id === "salad" && !res.ok ? await res.clone().text().catch(() => "") : "";
+      if (isTemporarySaladResponse(res, detail) && attempt < retryDelays.length) {
         await wait(retryDelays[attempt], signal);
         continue;
       }
@@ -296,7 +300,7 @@ function stripQwenThinking(text: string) {
   return text;
 }
 
-function thinkingEnabledForRunpod(effort: ChatOptions["effort"]) {
+function thinkingEnabledForSalad(effort: ChatOptions["effort"]) {
   const requested = effortDemande(effort);
   return requested !== "minimal" && requested !== "low";
 }
@@ -319,7 +323,7 @@ export async function complete(opts: ChatOptions): Promise<{ text: string; usage
   await assertOk(res);
   const json = await res.json();
   const raw: string = json?.choices?.[0]?.message?.content ?? "";
-  const text = current.id === "runpod" && thinkingEnabledForRunpod(opts.effort)
+  const text = current.id === "salad" && thinkingEnabledForSalad(opts.effort)
     ? stripQwenThinking(raw)
     : raw;
   const finish: string | null = json?.choices?.[0]?.finish_reason ?? null;
@@ -341,7 +345,7 @@ export async function* streamChat(opts: ChatOptions): AsyncGenerator<StreamChunk
   // Sans balise du tout, il s'agit d'un modèle sans thinking et le buffer est
   // rendu à la fermeture du flux plutôt que perdu.
   let probingQwenThinking =
-    current.id === "runpod" && thinkingEnabledForRunpod(opts.effort);
+    current.id === "salad" && thinkingEnabledForSalad(opts.effort);
   let insideQwenThinking = false;
   let qwenBuffer = "";
 

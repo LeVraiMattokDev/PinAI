@@ -406,7 +406,7 @@ model UserMemory {
 // ─── Assistants ─────────────────────────────────────────────────────────────
 
 /// Un assistant proposé à l'utilisateur : un nom public, un modèle servi par
-/// OpenRouter ou RunPod, ainsi que ses propres consignes.
+/// OpenRouter ou SaladCloud, ainsi que ses propres consignes.
 ///
 /// Le nom du modèle sous-jacent n'est jamais montré : c'est tout l'intérêt de
 /// cette table. On peut ainsi changer de modèle sans que personne ne le voie,
@@ -422,8 +422,7 @@ model Persona {
   /// c'est la ligne d'explication qui y sert.
   description String?
 
-  /// Provider LLM qui sert cet assistant. Les lignes anciennes restent sur
-  /// OpenRouter, ce qui préserve exactement leur comportement.
+  /// Provider LLM qui sert cet assistant.
   llmProvider String @default("openrouter")
   /// Fournisseur imposé chez OpenRouter (« Groq », « Together »…). Vide,
   /// OpenRouter choisit et bascule tout seul si l'un tombe.
