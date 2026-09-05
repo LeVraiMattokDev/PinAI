@@ -230,6 +230,7 @@ export function ChatView(props: Props) {
   >([]);
   const [lecture, setLecture] = useState(0);
   const [listeAssistants, setListeAssistants] = useState(false);
+  const [listeEffort, setListeEffort] = useState(false);
   // Réglage de session, visible dans le composeur. Rien n'est enregistré : la
   // préférence de l'assistant reprend le relais après un rechargement ou si
   // l'utilisateur choisit de nouveau l'option vide.
@@ -1944,30 +1945,15 @@ export function ChatView(props: Props) {
                 />
               ) : null}
 
-              <select
-                value={effort}
-                onChange={(e) =>
-                  setEffort(e.target.value as "low" | "medium" | "high" | "")
-                }
-                aria-label="Vitesse et profondeur de la prochaine réponse"
-                title="Applique cette vitesse aux messages envoyés dans cette session"
-                style={{
-                  height: 34,
-                  padding: "0 8px",
-                  background: effort ? c.blush : c.sand,
-                  border: `1.5px solid ${c.ink}`,
-                  borderRadius: 9,
-                  cursor: "pointer",
-                  fontSize: 13,
-                  color: c.ink,
-                  maxWidth: 178,
+              <SelecteurEffort
+                choisi={effort}
+                ouvert={listeEffort}
+                setOuvert={setListeEffort}
+                onChoisir={(value) => {
+                  setEffort(value);
+                  setListeEffort(false);
                 }}
-              >
-                <option value="">Réponse · assistant</option>
-                <option value="low">⚡ Rapide</option>
-                <option value="medium">◐ Équilibrée</option>
-                <option value="high">◉ Approfondie</option>
-              </select>
+              />
 
 
               <div style={{ flex: 1 }} />
@@ -2475,6 +2461,140 @@ function SelecteurAssistant({
                     {a.tagline}
                   </span>
                 ) : null}
+              </HButton>
+            ))}
+          </div>
+        </>
+      ) : null}
+    </div>
+  );
+}
+
+/** Même geste et même habillage que le choix d'assistant, pour la vitesse. */
+function SelecteurEffort({
+  choisi,
+  ouvert,
+  setOuvert,
+  onChoisir,
+}: {
+  choisi: "low" | "medium" | "high" | "";
+  ouvert: boolean;
+  setOuvert: (v: boolean) => void;
+  onChoisir: (value: "low" | "medium" | "high" | "") => void;
+}) {
+  const options: {
+    value: "low" | "medium" | "high" | "";
+    label: string;
+    hint: string;
+  }[] = [
+    { value: "", label: "Réponse · assistant", hint: "Réglage par défaut" },
+    { value: "low", label: "⚡ Rapide", hint: "Réfléchit le moins possible" },
+    { value: "medium", label: "◐ Équilibrée", hint: "Bon compromis" },
+    { value: "high", label: "◉ Approfondie", hint: "Prend davantage le temps" },
+  ];
+  const actuel = options.find((option) => option.value === choisi) ?? options[0];
+
+  return (
+    <div style={{ position: "relative" }}>
+      <HButton
+        onClick={() => setOuvert(!ouvert)}
+        aria-haspopup="listbox"
+        aria-expanded={ouvert}
+        title="Vitesse et profondeur des réponses"
+        style={{
+          display: "flex",
+          alignItems: "center",
+          gap: 7,
+          height: 34,
+          padding: "0 10px 0 12px",
+          background: ouvert || choisi ? c.blush : c.sand,
+          border: `1.5px solid ${c.ink}`,
+          borderRadius: 9,
+          cursor: "pointer",
+          fontSize: 13,
+          color: c.ink,
+        }}
+        hover={{ background: c.blush }}
+      >
+        <span style={{ fontWeight: 500 }}>{actuel.label}</span>
+        <svg
+          viewBox="0 0 24 24"
+          width={13}
+          height={13}
+          fill="none"
+          stroke={c.ink}
+          strokeWidth={2.4}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          aria-hidden
+          style={{
+            flex: "none",
+            transform: ouvert ? "rotate(180deg)" : undefined,
+            transition: "transform 140ms ease",
+          }}
+        >
+          <path d="m6 9 6 6 6-6" />
+        </svg>
+      </HButton>
+
+      {ouvert ? (
+        <>
+          <button
+            type="button"
+            aria-label="Fermer le choix de vitesse"
+            onClick={() => setOuvert(false)}
+            style={{
+              position: "fixed",
+              inset: 0,
+              zIndex: 30,
+              background: "transparent",
+              border: "none",
+              cursor: "default",
+            }}
+          />
+          <div
+            role="listbox"
+            style={{
+              position: "absolute",
+              bottom: "calc(100% + 8px)",
+              left: 0,
+              zIndex: 31,
+              minWidth: 230,
+              display: "flex",
+              flexDirection: "column",
+              padding: 5,
+              gap: 2,
+              background: c.card,
+              border: `2px solid ${c.ink}`,
+              borderRadius: 13,
+              boxShadow: `4px 4px 0 ${c.ink}`,
+            }}
+          >
+            {options.map((option) => (
+              <HButton
+                key={option.value || "assistant"}
+                role="option"
+                aria-selected={option.value === choisi}
+                onClick={() => onChoisir(option.value)}
+                style={{
+                  display: "flex",
+                  flexDirection: "column",
+                  alignItems: "flex-start",
+                  gap: 2,
+                  padding: "8px 10px",
+                  borderRadius: 9,
+                  border: "none",
+                  cursor: "pointer",
+                  textAlign: "left",
+                  background: option.value === choisi ? c.blush : "transparent",
+                  color: c.ink,
+                }}
+                hover={{ background: option.value === choisi ? c.blush : c.sand }}
+              >
+                <span style={{ fontSize: 13.5, fontWeight: 600 }}>{option.label}</span>
+                <span style={{ fontSize: 12, color: c.muted, lineHeight: 1.35 }}>
+                  {option.hint}
+                </span>
               </HButton>
             ))}
           </div>
