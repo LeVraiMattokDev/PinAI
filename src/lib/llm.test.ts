@@ -101,8 +101,9 @@ test("RunPod transmet la conversation et normalise les tokens", async () => {
           assert.deepEqual(body.messages, messages);
           assert.equal(body.provider, undefined);
           assert.equal(body.reasoning, undefined);
+          assert.deepEqual(body.chat_template_kwargs, { enable_thinking: true });
           return Response.json({
-            choices: [{ message: { content: "Qwen répond" }, finish_reason: "stop" }],
+            choices: [{ message: { content: "<think>interne</think>Qwen répond" }, finish_reason: "stop" }],
             usage: { prompt_tokens: 13, completion_tokens: 5, total_tokens: 18 },
           });
         }) as typeof fetch,
@@ -159,6 +160,7 @@ test("RunPod stream SSE rend le texte et le décompte final", async () => {
           const body = JSON.parse(String(init?.body));
           assert.equal(body.stream, true);
           assert.deepEqual(body.stream_options, { include_usage: true });
+          assert.deepEqual(body.chat_template_kwargs, { enable_thinking: false });
           const sse = [
             'data: {"choices":[{"delta":{"content":"Bon"}}]}\n',
             'data: {"choices":[{"delta":{"content":"jour"}}]}\n',
@@ -169,13 +171,48 @@ test("RunPod stream SSE rend le texte et le décompte final", async () => {
         }) as typeof fetch,
         async () => {
           const chunks = [];
-          for await (const chunk of streamChat({ messages })) chunks.push(chunk);
+          for await (const chunk of streamChat({ messages, effort: "low" })) chunks.push(chunk);
           assert.deepEqual(chunks, [
             { type: "text", value: "Bon" },
             { type: "text", value: "jour" },
             {
               type: "usage",
               usage: { promptTokens: 9, completionTokens: 2, totalTokens: 11, estimated: false },
+            },
+          ]);
+        },
+      );
+    },
+  );
+});
+
+test("RunPod masque les balises think brutes avant le flux Piney", async () => {
+  await withEnv(
+    {
+      LLM_PROVIDER: "runpod",
+      RUNPOD_API_KEY: "runpod-secret",
+      RUNPOD_ENDPOINT_ID: "endpoint-123",
+    },
+    async () => {
+      await withFetch(
+        (async () => {
+          const sse = [
+            'data: {"choices":[{"delta":{"content":"<think>raison"}}]}\n',
+            'data: {"choices":[{"delta":{"content":"nement</think>Bon"}}]}\n',
+            'data: {"choices":[{"delta":{"content":"jour"}}]}\n',
+            "data: [DONE]\n",
+          ].join("");
+          return new Response(sse);
+        }) as typeof fetch,
+        async () => {
+          const chunks = [];
+          for await (const chunk of streamChat({ messages, effort: "high" })) chunks.push(chunk);
+          assert.deepEqual(chunks, [
+            { type: "text", value: "Bon" },
+            { type: "text", value: "jour" },
+            {
+              type: "usage",
+              usage: { promptTokens: 12, completionTokens: 2, totalTokens: 14, estimated: true },
             },
           ]);
         },

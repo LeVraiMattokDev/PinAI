@@ -151,11 +151,22 @@ function requestBody(current: ProviderConfig, opts: ChatOptions, stream: boolean
     stream,
   };
   if (current.id === "runpod") {
+    const effort = effortDemande(opts.effort);
     return JSON.stringify({
       ...base,
       // vLLM suit le contrat OpenAI ; l'usage arrive dans le dernier SSE si
       // l'image le supporte. Le repli est alors explicitement marqué estimé.
       ...(stream ? { stream_options: { include_usage: true } } : {}),
+      // Qwen expose un interrupteur de thinking, pas cinq budgets distincts.
+      // Les deux niveaux bas le coupent ; les deux hauts l'activent. « auto »
+      // ne transmet rien et laisse la configuration vLLM de l'endpoint agir.
+      ...(effort
+        ? {
+            chat_template_kwargs: {
+              enable_thinking: effort !== "minimal" && effort !== "low",
+            },
+          }
+        : {}),
     });
   }
   const effort = effortDemande(opts.effort);
@@ -275,6 +286,21 @@ function estimatedUsage(messages: ChatMessage[], text: string): Usage {
   return { promptTokens, completionTokens, totalTokens: promptTokens + completionTokens, estimated: true };
 }
 
+/** Qwen peut renvoyer le raisonnement brut si son parser vLLM est absent. */
+function stripQwenThinking(text: string) {
+  const start = text.lastIndexOf("<think>");
+  const end = text.lastIndexOf("</think>");
+  if (end >= 0) return text.slice(end + "</think>".length).trimStart();
+  // Un raisonnement tronqué ne doit jamais être pris pour une réponse.
+  if (start >= 0) return text.slice(0, start).trimEnd();
+  return text;
+}
+
+function thinkingEnabledForRunpod(effort: ChatOptions["effort"]) {
+  const requested = effortDemande(effort);
+  return requested !== "minimal" && requested !== "low";
+}
+
 export function messagePourUtilisateur(erreur: unknown): string {
   if (!(erreur instanceof ErreurModele)) return "PinAI n'a pas pu répondre. Réessayez dans un instant.";
   const bas = erreur.detail.toLowerCase();
@@ -288,16 +314,21 @@ export function messagePourUtilisateur(erreur: unknown): string {
 }
 
 export async function complete(opts: ChatOptions): Promise<{ text: string; usage: Usage; finish: string | null }> {
-  const res = await fetchProvider(config(opts.llmProvider), opts, false);
+  const current = config(opts.llmProvider);
+  const res = await fetchProvider(current, opts, false);
   await assertOk(res);
   const json = await res.json();
-  const text: string = json?.choices?.[0]?.message?.content ?? "";
+  const raw: string = json?.choices?.[0]?.message?.content ?? "";
+  const text = current.id === "runpod" && thinkingEnabledForRunpod(opts.effort)
+    ? stripQwenThinking(raw)
+    : raw;
   const finish: string | null = json?.choices?.[0]?.finish_reason ?? null;
   return { text, usage: readUsage(json) ?? estimatedUsage(opts.messages, text), finish };
 }
 
 export async function* streamChat(opts: ChatOptions): AsyncGenerator<StreamChunk> {
-  const res = await fetchProvider(config(opts.llmProvider), opts, true);
+  const current = config(opts.llmProvider);
+  const res = await fetchProvider(current, opts, true);
   await assertOk(res);
   if (!res.body) throw new Error("Le fournisseur n'a renvoyé aucun flux.");
   const reader = res.body.getReader();
@@ -305,6 +336,53 @@ export async function* streamChat(opts: ChatOptions): AsyncGenerator<StreamChunk
   let buffer = "";
   let usage: Usage | null = null;
   let produced = "";
+  // Si REASONING_PARSER=qwen3 n'est pas activé côté worker, Qwen retourne les
+  // tokens <think> dans `content`. On retient alors le flux jusqu'à </think>.
+  // Sans balise du tout, il s'agit d'un modèle sans thinking et le buffer est
+  // rendu à la fermeture du flux plutôt que perdu.
+  let probingQwenThinking =
+    current.id === "runpod" && thinkingEnabledForRunpod(opts.effort);
+  let insideQwenThinking = false;
+  let qwenBuffer = "";
+
+  const visibleQwenText = (value: string) => {
+    if (!probingQwenThinking) return value;
+    qwenBuffer += value;
+
+    const end = qwenBuffer.indexOf("</think>");
+    if (insideQwenThinking) {
+      if (end < 0) {
+        qwenBuffer = qwenBuffer.slice(-7);
+        return "";
+      }
+      const visible = qwenBuffer.slice(end + "</think>".length);
+      qwenBuffer = "";
+      insideQwenThinking = false;
+      probingQwenThinking = false;
+      return visible;
+    }
+
+    const start = qwenBuffer.indexOf("<think>");
+    if (end >= 0 && (start < 0 || end < start)) {
+      const visible = qwenBuffer.slice(end + "</think>".length);
+      qwenBuffer = "";
+      probingQwenThinking = false;
+      return visible;
+    }
+    if (start >= 0) {
+      const afterStart = qwenBuffer.slice(start + "<think>".length);
+      const endAfterStart = afterStart.indexOf("</think>");
+      if (endAfterStart >= 0) {
+        const visible = afterStart.slice(endAfterStart + "</think>".length);
+        qwenBuffer = "";
+        probingQwenThinking = false;
+        return visible;
+      }
+      qwenBuffer = afterStart.slice(-7);
+      insideQwenThinking = true;
+    }
+    return "";
+  };
   try {
     while (true) {
       const { done, value } = await reader.read();
@@ -320,13 +398,41 @@ export async function* streamChat(opts: ChatOptions): AsyncGenerator<StreamChunk
         let parsed: unknown;
         try { parsed = JSON.parse(payload); } catch { continue; }
         usage = readUsage(parsed) ?? usage;
-        const delta = (parsed as { choices?: { delta?: { content?: string; reasoning?: string } }[] })?.choices?.[0]?.delta;
-        if (delta?.reasoning) { produced += delta.reasoning; yield { type: "reasoning", value: delta.reasoning }; }
-        if (delta?.content) { produced += delta.content; yield { type: "text", value: delta.content }; }
+        const delta = (
+          parsed as {
+            choices?: {
+              delta?: {
+                content?: string;
+                reasoning?: string;
+                reasoning_content?: string;
+              };
+            }[];
+          }
+        )?.choices?.[0]?.delta;
+        const reasoning = delta?.reasoning ?? delta?.reasoning_content;
+        if (reasoning) yield { type: "reasoning", value: reasoning };
+        if (delta?.content) {
+          const visible = visibleQwenText(delta.content);
+          if (visible) {
+            produced += visible;
+            yield { type: "text", value: visible };
+          }
+        }
       }
     }
   } finally {
     await reader.cancel().catch(() => {});
+  }
+  if (insideQwenThinking) {
+    throw new ErreurModele(
+      502,
+      "Réponse incomplète",
+      "Le modèle s'est arrêté pendant son raisonnement, sans réponse finale.",
+    );
+  }
+  if (probingQwenThinking && qwenBuffer) {
+    produced += qwenBuffer;
+    yield { type: "text", value: qwenBuffer };
   }
   yield { type: "usage", usage: usage ?? estimatedUsage(opts.messages, produced) };
 }

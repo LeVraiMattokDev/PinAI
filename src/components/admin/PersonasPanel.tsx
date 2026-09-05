@@ -253,7 +253,11 @@ function PersonaForm({
         </Field>
         <Field
           title="Effort de réflexion"
-          hint="Le brouillon que le modèle écrit avant de répondre se facture et ne se lit pas. Baisser l'effort rend cet assistant plus rapide et moins cher."
+          hint={
+            draft.llmProvider === "runpod"
+              ? "Avec Qwen/RunPod : Minimal ou Faible désactive le thinking ; Moyen ou Élevé l'active. Auto conserve le réglage du worker."
+              : "Le brouillon que le modèle écrit avant de répondre se facture et ne se lit pas. Baisser l'effort rend cet assistant plus rapide et moins cher."
+          }
         >
           <select
             value={draft.effort ?? ""}

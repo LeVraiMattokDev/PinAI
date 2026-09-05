@@ -65,7 +65,8 @@ RUNPOD_TIMEOUT_MS="180000"
 ou l'alias défini par `OPENAI_SERVED_MODEL_NAME_OVERRIDE` dans la configuration
 vLLM de RunPod. Les tâches internes utilisent ce même modèle : un endpoint
 RunPod est volontairement traité comme un modèle unique. Pour le streaming, vérifiez aussi `RAW_OPENAI_OUTPUT=1` côté
-endpoint. Le client appelle l'API OpenAI-compatible Serverless
+endpoint. Pour Qwen avec raisonnement, réglez aussi `REASONING_PARSER=qwen3` :
+vLLM séparera alors proprement le raisonnement du texte final. Le client appelle l'API OpenAI-compatible Serverless
 `/v2/<endpoint>/openai/v1/chat/completions`, transmet les messages système,
 utilisateur et assistant, et attend suffisamment longtemps pour un cold start.
 
@@ -525,6 +526,11 @@ ce fournisseur : la page du modèle sur openrouter.ai en donne la liste, et
 l'appel échoue s'il n'y figure pas. Un assistant peut être réservé à certains
 forfaits. Une conversation garde l'assistant avec lequel elle a commencé, et un
 assistant supprimé ne casse rien : le fil retombe sur le défaut.
+
+Le champ **Effort de réflexion** est configurable par assistant. Avec RunPod et
+Qwen, « Minimal » ou « Faible » désactive le thinking, « Moyen » ou « Élevé »
+l'active, et « Auto » conserve le réglage du worker. Le raisonnement ne quitte
+jamais le serveur, même quand le worker renvoie encore des balises `<think>`.
 
 ### Les pièces jointes
 

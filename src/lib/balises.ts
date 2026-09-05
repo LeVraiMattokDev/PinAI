@@ -42,6 +42,11 @@ const MEMOIRE = [
 const OUBLI = ["oublie", "oubli", "forget"] as const;
 const TITRE = ["titre", "title"] as const;
 const TOUTES = [...MEMOIRE, ...OUBLI, ...TITRE];
+// Qwen et d'autres modèles de raisonnement placent leur brouillon entre ces
+// balises. Ce n'est ni une réponse ni une instruction Piney : il ne doit
+// jamais atteindre l'écran ni être conservé dans une conversation.
+const THINK = ["think"] as const;
+const CACHEES = [...TOUTES, ...THINK];
 
 /** Une balise complète, quel que soit le nom employé. */
 function motifComplet(noms: readonly string[]): RegExp {
@@ -57,7 +62,7 @@ function motifComplet(noms: readonly string[]): RegExp {
 function ouvertureEnCours(texte: string): number {
   const bas = texte.toLowerCase();
   let position = -1;
-  for (const nom of TOUTES) {
+  for (const nom of CACHEES) {
     const ouverture = bas.lastIndexOf("<" + nom + ">");
     if (ouverture < 0) continue;
     if (bas.indexOf("</" + nom + ">", ouverture) < 0) {
@@ -93,6 +98,7 @@ export function sansBalises(texte: string): string {
     .replace(motifComplet(MEMOIRE), "")
     .replace(motifComplet(OUBLI), "")
     .replace(motifComplet(TITRE), "")
+    .replace(motifComplet(THINK), "")
     // Une balise seule sur sa ligne laisse deux sauts de ligne derrière elle.
     .replace(/\n{3,}/g, "\n\n")
     .trim();

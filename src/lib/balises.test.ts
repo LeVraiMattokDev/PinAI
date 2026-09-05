@@ -32,6 +32,12 @@ test("une balise restée ouverte ne fuit pas jusqu'à l'écran", () => {
   assert.equal(sansBalises("Voilà.\n\n<memoire>Il aime le vé"), "Voilà.");
 });
 
+test("le raisonnement Qwen ne rejoint ni l'écran ni l'historique", () => {
+  const brut = "<think>Raisonnement interne.</think>Voici la réponse.";
+  assert.equal(sansBalises(brut), "Voici la réponse.");
+  assert.equal(sansBalises("<think>Raisonnement interrompu"), "");
+});
+
 test("la casse de la balise n'a pas d'importance", () => {
   assert.deepEqual(lireBalises("<MEMOIRE>Il a 34 ans.</MEMOIRE>").memoires, [
     "Il a 34 ans.",
