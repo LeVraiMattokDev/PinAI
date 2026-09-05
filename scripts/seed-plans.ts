@@ -88,6 +88,10 @@ const DEFAULT_PERSONA_MODEL =
   process.env.LLM_PROVIDER?.trim().toLowerCase() === "runpod"
     ? process.env.RUNPOD_MODEL?.trim() || "pinai-test"
     : process.env.OPENROUTER_MODEL?.trim() || "z-ai/glm-5.3-flash";
+const DEFAULT_PERSONA_PROVIDER =
+  process.env.LLM_PROVIDER?.trim().toLowerCase() === "runpod"
+    ? "runpod"
+    : "openrouter";
 
 const PERSONAS = [
   {
@@ -96,6 +100,7 @@ const PERSONAS = [
     tagline: "L'assistant complet, pour tout type de demande.",
     description:
       "Le plus polyvalent : il tient une conversation longue sans perdre le fil, lit vos documents et vos captures d'écran, et retient ce qui vous concerne d'une fois sur l'autre.",
+    llmProvider: DEFAULT_PERSONA_PROVIDER,
     model: DEFAULT_PERSONA_MODEL,
     temperature: null,
     systemPrompt: null,
@@ -109,6 +114,7 @@ const PERSONAS = [
     tagline: "Va droit au but. Trois phrases maximum, sauf demande contraire.",
     description:
       "Pour les questions dont vous connaissez déjà le terrain : il répond en trois phrases, sans introduction ni récapitulatif, et développe seulement si vous le lui demandez.",
+    llmProvider: DEFAULT_PERSONA_PROVIDER,
     model: DEFAULT_PERSONA_MODEL,
     temperature: 0.3,
     systemPrompt: `${IDENTITY_PROMPT}

@@ -26,7 +26,7 @@ L'application écoute sur http://localhost:3000.
 | `DATABASE_URL`             | oui         | Postgres. En production, l'instance locale de la machine. |
 | `AUTH_SECRET`              | oui         | Signature des sessions. `npx auth secret`                 |
 | `AUTH_URL`                 | en prod     | URL publique de l'application.                            |
-| `LLM_PROVIDER`             | non         | `openrouter` (défaut) ou `runpod`.                        |
+| `LLM_PROVIDER`             | non         | Repli pour les tâches internes et sans assistant.         |
 | `OPENROUTER_API_KEY`       | si OpenRouter | https://openrouter.ai/keys                              |
 | `OPENROUTER_MODEL`         | non         | Défaut : `z-ai/glm-5.3-flash` (texte + images).           |
 | `OPENROUTER_UTILITY_MODEL` | non         | Modèle des tâches internes. Défaut : le modèle principal. |
@@ -44,16 +44,17 @@ L'application écoute sur http://localhost:3000.
 | `STRIPE_WEBHOOK_SECRET`    | si paiement | Secret du webhook, donné par Stripe.                      |
 | `ALERTE_WEBHOOK_URL`       | non         | Où pousser les erreurs du serveur. Slack, Discord, ntfy.  |
 
-### Passer d'OpenRouter à RunPod (et inversement)
+### Choisir RunPod ou OpenRouter par assistant
 
-Le choix est global et ne demande aucun changement de code. Par défaut,
-`LLM_PROVIDER=openrouter` conserve exactement le chemin OpenRouter existant,
-y compris le choix de modèle et le fournisseur imposé éventuel d'un assistant.
+Le provider se choisit dans **Administration → Assistants**, assistant par
+assistant. Les assistants existants migrent sur `OpenRouter`, ce qui conserve
+leur modèle, leur fournisseur OpenRouter forcé éventuel et leur comportement.
+On peut donc créer un assistant « PinAI test Qwen » sur RunPod sans modifier
+les assistants OpenRouter déjà en production.
 
 Pour tester l'endpoint vLLM RunPod, renseignez côté serveur dans `.env` :
 
 ```bash
-LLM_PROVIDER="runpod"
 RUNPOD_API_KEY="…"
 RUNPOD_ENDPOINT_ID="…"
 RUNPOD_MODEL="pinai-test"
@@ -68,10 +69,14 @@ endpoint. Le client appelle l'API OpenAI-compatible Serverless
 `/v2/<endpoint>/openai/v1/chat/completions`, transmet les messages système,
 utilisateur et assistant, et attend suffisamment longtemps pour un cold start.
 
-Pour revenir à OpenRouter, remplacez seulement la première variable par
-`LLM_PROVIDER="openrouter"` puis redémarrez le processus avec ses variables
-d'environnement rechargées. Les variables RunPod peuvent rester présentes mais
-ne sont alors ni lues ni envoyées au navigateur.
+Créez ensuite ou modifiez l'assistant visé et choisissez **RunPod** dans son
+champ « Provider LLM ». Pour revenir à OpenRouter, remettez simplement
+**OpenRouter** sur cet assistant. Les variables RunPod peuvent rester présentes
+pour les autres assistants et ne sont jamais envoyées au navigateur.
+
+`LLM_PROVIDER` reste un repli pour les tâches internes (import/consolidation de
+mémoire) et le cas exceptionnel où aucun assistant n'est disponible. Il vaut
+`openrouter` par défaut pour préserver l'installation existante.
 
 ### Base de données
 
@@ -478,7 +483,7 @@ une bannière renvoie vers la page Tarifs.
 est enregistré en base le recouvre champ par champ, si bien qu'une page n'est
 jamais vide et qu'un bouton rend le texte d'origine.
 
-Le document « Modèle et prompts » pilote le modèle du fournisseur actif, la température,
+Le document « Modèle et prompts » pilote le modèle de repli et des tâches internes, la température,
 le prompt système, les consignes de mémoire et le prompt d'extraction. Une
 modification prend effet au message suivant, sans redéploiement.
 
@@ -511,7 +516,7 @@ assistants sur le même modèle avec des prompts différents.
 Un champ vide retombe sur le document « Modèle et prompts », qui retombe
 lui-même sur les valeurs livrées.
 
-Avec OpenRouter actif, le champ **Fournisseur** impose qui sert le modèle : « Groq », « Together »,
+Pour un assistant OpenRouter, le champ **Fournisseur OpenRouter** impose qui sert le modèle : « Groq », « Together »,
 « DeepInfra »… Laissé vide, OpenRouter choisit et bascule tout seul quand l'un
 tombe, ce qui est presque toujours le bon réflexe. Rempli, la contrainte est
 stricte — `allow_fallbacks: false` — parce qu'un fournisseur imposé qui se fait

@@ -4,7 +4,12 @@ import { unstable_cache } from "next/cache";
 import { TAGS } from "@/lib/cache";
 import { modelSettings } from "@/lib/cms/model";
 import { estEffort, type Effort } from "@/lib/effort";
-import { llmProvider, modelForProvider } from "@/lib/llm";
+import {
+  llmProvider,
+  modelForProvider,
+  normalizeLlmProvider,
+  type LlmProvider,
+} from "@/lib/llm";
 import { prisma } from "@/lib/prisma";
 
 /**
@@ -96,6 +101,8 @@ export type ResolvedPersona = {
   model: string;
   /** Fournisseur OpenRouter imposé, ou null pour laisser OpenRouter choisir. */
   provider: string | null;
+  /** Provider LLM qui reçoit cet échange. */
+  llmProvider: LlmProvider;
   temperature: number;
   /** Effort de réflexion demandé au modèle, « auto » pour n'en demander aucun. */
   effort: Effort;
@@ -133,6 +140,7 @@ export async function resolvePersona(
       name: "PinAI",
       model: settings.chatModel,
       provider: null,
+      llmProvider: llmProvider(),
       temperature: settings.temperature,
       effort: settings.effort,
       coefficient: 1,
@@ -141,14 +149,16 @@ export async function resolvePersona(
     };
   }
 
+  const providerLlm = normalizeLlmProvider(chosen.llmProvider);
   return {
     id: chosen.id,
     name: chosen.name,
     // RunPod sert le modèle attaché à son endpoint : le catalogue OpenRouter
     // et sa contrainte de fournisseur restent inchangés quand OpenRouter est
     // actif, mais ne deviennent pas une fausse sélection multi-modèle ici.
-    model: modelForProvider(chosen.model),
-    provider: llmProvider() === "openrouter" ? chosen.provider?.trim() || null : null,
+    model: modelForProvider(chosen.model, false, providerLlm),
+    provider: providerLlm === "openrouter" ? chosen.provider?.trim() || null : null,
+    llmProvider: providerLlm,
     temperature: chosen.temperature ?? settings.temperature,
     // Un assistant qui ne dit rien suit le réglage global : c'est la même
     // règle que pour la température et les prompts.

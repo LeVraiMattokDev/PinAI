@@ -422,6 +422,9 @@ model Persona {
   /// c'est la ligne d'explication qui y sert.
   description String?
 
+  /// Provider LLM qui sert cet assistant. Les lignes anciennes restent sur
+  /// OpenRouter, ce qui préserve exactement leur comportement.
+  llmProvider String @default("openrouter")
   /// Fournisseur imposé chez OpenRouter (« Groq », « Together »…). Vide,
   /// OpenRouter choisit et bascule tout seul si l'un tombe.
   provider    String?

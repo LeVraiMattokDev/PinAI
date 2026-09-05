@@ -14,6 +14,7 @@ export type AdminPersona = {
   name: string;
   tagline: string | null;
   description: string | null;
+  llmProvider: "openrouter" | "runpod";
   model: string;
   provider: string | null;
   temperature: number | null;
@@ -54,6 +55,7 @@ const blank: Draft = {
   name: "",
   tagline: "",
   description: "",
+  llmProvider: "openrouter",
   model: "",
   provider: null,
   temperature: null,
@@ -191,10 +193,29 @@ function PersonaForm({
         />
       </Field>
 
-      <div style={{ display: "grid", gridTemplateColumns: "2fr 1fr", gap: 14 }}>
+      <div style={{ display: "grid", gridTemplateColumns: "1fr 2fr 1fr", gap: 14 }}>
         <Field
-          title="Modèle OpenRouter"
-          hint="Jamais montré à l'utilisateur. Avec RunPod, l'endpoint choisit son propre modèle et ce champ est ignoré."
+          title="Provider LLM"
+          hint="Choisi pour cet assistant seulement."
+        >
+          <select
+            value={draft.llmProvider}
+            onChange={(e) =>
+              set("llmProvider", e.target.value as Draft["llmProvider"])
+            }
+            style={{ ...field, cursor: "pointer" }}
+          >
+            <option value="openrouter">OpenRouter</option>
+            <option value="runpod">RunPod</option>
+          </select>
+        </Field>
+        <Field
+          title={draft.llmProvider === "runpod" ? "Modèle RunPod" : "Modèle OpenRouter"}
+          hint={
+            draft.llmProvider === "runpod"
+              ? "L'endpoint choisit le modèle ; ce champ est conservé mais ignoré."
+              : "Jamais montré à l'utilisateur. Exemple : z-ai/glm-5.3-flash"
+          }
         >
           <input
             value={draft.model}
@@ -204,8 +225,12 @@ function PersonaForm({
           />
         </Field>
         <Field
-          title="Fournisseur"
-          hint="Vide, OpenRouter choisit et bascule si l'un tombe. Rempli, il n'ira nulle part ailleurs : le modèle doit être servi par ce fournisseur, sinon l'appel échoue."
+          title="Fournisseur OpenRouter"
+          hint={
+            draft.llmProvider === "runpod"
+              ? "Sans effet avec RunPod."
+              : "Vide, OpenRouter choisit et bascule si l'un tombe. Rempli, il n'ira nulle part ailleurs : le modèle doit être servi par ce fournisseur, sinon l'appel échoue."
+          }
         >
           <input
             value={draft.provider ?? ""}
@@ -599,8 +624,11 @@ export function PersonasPanel({
               <span
                 style={{ fontFamily: f.mono, fontSize: 12, color: c.muted }}
               >
-                {persona.model}
-                {persona.provider ? ` via ${persona.provider}` : ""}
+                {persona.llmProvider === "runpod" ? "RunPod" : "OpenRouter"}
+                {` · ${persona.model}`}
+                {persona.llmProvider === "openrouter" && persona.provider
+                  ? ` via ${persona.provider}`
+                  : ""}
                 {persona.coefficient !== 1
                   ? ` · quota ×${persona.coefficient}`
                   : ""}

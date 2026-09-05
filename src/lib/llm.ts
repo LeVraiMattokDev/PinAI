@@ -17,6 +17,8 @@ export type ChatMessage = {
 };
 
 export type ChatOptions = {
+  /** Provider LLM choisi par l'assistant ; absent = réglage global historique. */
+  llmProvider?: LlmProvider;
   model?: string;
   messages: ChatMessage[];
   temperature?: number;
@@ -54,6 +56,11 @@ function providerFrom(value = texteEnv("LLM_PROVIDER")): LlmProvider {
   if (!value || value.toLowerCase() === "openrouter") return "openrouter";
   if (value.toLowerCase() === "runpod") return "runpod";
   throw new Error(`LLM_PROVIDER doit être \"openrouter\" ou \"runpod\", pas \"${value}\".`);
+}
+
+/** Valeur persistée d'un assistant : un ancien ou mauvais mot vaut OpenRouter. */
+export function normalizeLlmProvider(value: string | null | undefined): LlmProvider {
+  return value?.trim().toLowerCase() === "runpod" ? "runpod" : "openrouter";
 }
 
 /** Fournisseur configuré à l'exécution. OpenRouter reste le défaut historique. */
@@ -106,13 +113,17 @@ function runpodConfig(): ProviderConfig {
   };
 }
 
-function config(): ProviderConfig {
-  return llmProvider() === "runpod" ? runpodConfig() : openRouterConfig();
+function config(provider = llmProvider()): ProviderConfig {
+  return provider === "runpod" ? runpodConfig() : openRouterConfig();
 }
 
 /** Modèle effectivement envoyé et enregistré dans le quota. */
-export function effectiveModel(requested?: string, utility = false) {
-  const current = config();
+export function effectiveModel(
+  requested?: string,
+  utility = false,
+  provider = llmProvider(),
+) {
+  const current = config(provider);
   // L'endpoint vLLM choisit le modèle. RUNPOD_MODEL est l'identifiant OpenAI
   // requis par son API (ou l'alias OPENAI_SERVED_MODEL_NAME_OVERRIDE).
   return current.id === "runpod"
@@ -123,13 +134,17 @@ export function effectiveModel(requested?: string, utility = false) {
 /** Compatibilité avec le document de réglages existant. */
 export const DEFAULT_MODEL = effectiveModel();
 export const UTILITY_MODEL = effectiveModel(undefined, true);
-export function modelForProvider(value: string | undefined, utility = false) {
-  return effectiveModel(value, utility);
+export function modelForProvider(
+  value: string | undefined,
+  utility = false,
+  provider = llmProvider(),
+) {
+  return effectiveModel(value, utility, provider);
 }
 
 function requestBody(current: ProviderConfig, opts: ChatOptions, stream: boolean) {
   const base = {
-    model: effectiveModel(opts.model),
+    model: effectiveModel(opts.model, false, current.id),
     messages: opts.messages,
     temperature: opts.temperature ?? 0.7,
     max_tokens: opts.maxTokens,
@@ -273,7 +288,7 @@ export function messagePourUtilisateur(erreur: unknown): string {
 }
 
 export async function complete(opts: ChatOptions): Promise<{ text: string; usage: Usage; finish: string | null }> {
-  const res = await fetchProvider(config(), opts, false);
+  const res = await fetchProvider(config(opts.llmProvider), opts, false);
   await assertOk(res);
   const json = await res.json();
   const text: string = json?.choices?.[0]?.message?.content ?? "";
@@ -282,7 +297,7 @@ export async function complete(opts: ChatOptions): Promise<{ text: string; usage
 }
 
 export async function* streamChat(opts: ChatOptions): AsyncGenerator<StreamChunk> {
-  const res = await fetchProvider(config(), opts, true);
+  const res = await fetchProvider(config(opts.llmProvider), opts, true);
   await assertOk(res);
   if (!res.body) throw new Error("Le fournisseur n'a renvoyé aucun flux.");
   const reader = res.body.getReader();

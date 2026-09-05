@@ -121,6 +121,31 @@ test("RunPod transmet la conversation et normalise les tokens", async () => {
   );
 });
 
+test("un assistant RunPod l'emporte sur le repli global OpenRouter", async () => {
+  await withEnv(
+    {
+      LLM_PROVIDER: "openrouter",
+      OPENROUTER_API_KEY: "openrouter-secret",
+      RUNPOD_API_KEY: "runpod-secret",
+      RUNPOD_ENDPOINT_ID: "endpoint-123",
+      RUNPOD_MODEL: "pinai-test",
+    },
+    async () => {
+      await withFetch(
+        (async (url) => {
+          assert.equal(url, "https://api.runpod.ai/v2/endpoint-123/openai/v1/chat/completions");
+          return Response.json({ choices: [{ message: { content: "Qwen" }, finish_reason: "stop" }] });
+        }) as typeof fetch,
+        async () => {
+          const result = await complete({ messages, llmProvider: "runpod" });
+          assert.equal(result.text, "Qwen");
+          assert.equal(result.usage.estimated, true);
+        },
+      );
+    },
+  );
+});
+
 test("RunPod stream SSE rend le texte et le décompte final", async () => {
   await withEnv(
     {

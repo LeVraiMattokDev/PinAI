@@ -1,7 +1,13 @@
 import "server-only";
 
 import { prisma } from "@/lib/prisma";
-import { complete, parseJsonObject } from "@/lib/llm";
+import {
+  complete,
+  llmProvider,
+  modelForProvider,
+  parseJsonObject,
+  type LlmProvider,
+} from "@/lib/llm";
 import { recordUsage } from "@/lib/usage";
 import { modelSettings } from "@/lib/cms/model";
 import { MEMORY_CONSOLIDATION_PROMPT } from "@/lib/prompt";
@@ -165,7 +171,10 @@ export async function clearMemories(userId: string) {
  * Réécrit la mémoire en une liste plus courte quand elle dépasse les seuils.
  * Les notes écrites à la main par l'utilisateur sont conservées telles quelles.
  */
-export async function consolidateIfNeeded(userId: string): Promise<boolean> {
+export async function consolidateIfNeeded(
+  userId: string,
+  providerLlm: LlmProvider = llmProvider(),
+): Promise<boolean> {
   const notes = await prisma.userMemory.findMany({
     where: { userId },
     orderBy: { createdAt: "asc" },
@@ -178,8 +187,16 @@ export async function consolidateIfNeeded(userId: string): Promise<boolean> {
   if (auto.length < 2) return false;
 
   const model = await modelSettings();
+  // La consolidation déclenchée après un chat reste sur le même provider que
+  // cet assistant. L'import indépendant, lui, garde le repli global.
+  const utilityModel = modelForProvider(
+    model.utilityModel,
+    true,
+    providerLlm,
+  );
   const { text: raw, usage } = await complete({
-    model: model.utilityModel,
+    llmProvider: providerLlm,
+    model: utilityModel,
     temperature: 0,
     // Trier des notes ne demande pas de réflexion longue, et le brouillon du
     // modèle mange le budget de `maxTokens` avant d'arriver au JSON attendu :
@@ -197,7 +214,7 @@ export async function consolidateIfNeeded(userId: string): Promise<boolean> {
     ],
   });
 
-  await recordUsage(userId, "MEMORY", model.utilityModel, usage);
+  await recordUsage(userId, "MEMORY", utilityModel, usage);
 
   const parsed = parseJsonObject<ExtractionResult>(raw);
   const rewritten = (parsed?.memories ?? [])

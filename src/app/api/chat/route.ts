@@ -327,6 +327,7 @@ export async function POST(request: Request) {
 
         for await (const chunk of streamChat({
           messages,
+          llmProvider: persona.llmProvider,
           model: persona.model,
           provider: persona.provider,
           temperature: persona.temperature,
@@ -408,7 +409,9 @@ export async function POST(request: Request) {
             journal.erreur("Note de mémoire refusée", error);
           }
         }
-        if (memoryAdded > 0) await consolidateIfNeeded(userId);
+        if (memoryAdded > 0) {
+          await consolidateIfNeeded(userId, persona.llmProvider);
+        }
 
         let title: string | null = null;
         if (needsTitle) {
