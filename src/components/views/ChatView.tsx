@@ -211,6 +211,11 @@ function initials(name: string | null, email: string) {
   return (parts[0]?.[0] ?? "?").concat(parts[1]?.[0] ?? "").toUpperCase();
 }
 
+function dureeThinking(secondes: number) {
+  if (secondes < 60) return `${secondes}s`;
+  return `${Math.floor(secondes / 60)} min ${secondes % 60}s`;
+}
+
 export function ChatView(props: Props) {
   const router = useRouter();
 
@@ -247,6 +252,11 @@ export function ChatView(props: Props) {
   const [pending, setPending] = useState<{
     text: string;
   } | null>(null);
+  /** Moment où l'on a demandé une réponse, pour rendre l'attente lisible. */
+  const [generationStartedAt, setGenerationStartedAt] = useState<number | null>(
+    null,
+  );
+  const [thinkingSeconds, setThinkingSeconds] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
 
@@ -298,6 +308,14 @@ export function ChatView(props: Props) {
   useEffect(() => {
     feedEnd.current?.scrollIntoView({ behavior: "smooth", block: "end" });
   }, [messages, pending]);
+
+  useEffect(() => {
+    if (generationStartedAt === null) return;
+    const update = () =>
+      setThinkingSeconds(Math.floor((Date.now() - generationStartedAt) / 1000));
+    const timer = window.setInterval(update, 1_000);
+    return () => window.clearInterval(timer);
+  }, [generationStartedAt]);
 
   useEffect(() => () => abort.current?.abort(), []);
 
@@ -360,6 +378,8 @@ export function ChatView(props: Props) {
   async function flux(charge: Record<string, unknown>) {
     setError(null);
     setPending({ text: "" });
+    setThinkingSeconds(0);
+    setGenerationStartedAt(() => Date.now());
 
     const controller = new AbortController();
     abort.current = controller;
@@ -447,6 +467,7 @@ export function ChatView(props: Props) {
         return null;
       });
       abort.current = null;
+      setGenerationStartedAt(null);
     }
   }
 
@@ -1659,7 +1680,7 @@ export function ChatView(props: Props) {
                         ))}
                       </div>
                       <span style={{ fontSize: 13, color: c.faint }}>
-                        PinAI réfléchit…
+                        PinAI réfléchit… {dureeThinking(thinkingSeconds)}
                       </span>
                     </div>
                   )}
