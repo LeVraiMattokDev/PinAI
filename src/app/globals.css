@@ -262,6 +262,45 @@ select:focus {
   }
 }
 
+/* Le composeur a trois commandes depuis l'ajout du choix d'effort : pièce
+   jointe, assistant et vitesse. Elles doivent revenir à la ligne avant de
+   pousser le bouton Envoyer hors de l'écran. Les menus restent bornés à la
+   largeur visible au lieu de déborder à droite. */
+@media (max-width: 560px) {
+  .chat-compose-controls {
+    flex-wrap: wrap;
+    gap: 7px !important;
+  }
+
+  .chat-compose-spacer,
+  .chat-compose-hint {
+    display: none !important;
+  }
+
+  .chat-compose-controls > .chat-select-assistant,
+  .chat-compose-controls > .chat-select-effort {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+
+  .chat-select-assistant > button,
+  .chat-select-effort > button {
+    width: 100%;
+    justify-content: center;
+    padding-left: 8px !important;
+    padding-right: 8px !important;
+  }
+
+  .chat-select-menu {
+    min-width: min(250px, calc(100vw - 48px)) !important;
+    max-width: calc(100vw - 48px) !important;
+  }
+
+  .chat-select-effort .chat-select-menu {
+    min-width: min(230px, calc(100vw - 48px)) !important;
+  }
+}
+
 /* ─── Console d'administration sur petit écran ─────────────────────────────
    La barre latérale devient un bandeau : la marque et le compte sur une ligne,
    les sections en dessous dans une rangée qui défile. Passer simplement la

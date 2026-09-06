@@ -1902,7 +1902,10 @@ export function ChatView(props: Props) {
                 padding: "2px 2px 0",
               }}
             />
-            <div style={{ display: "flex", alignItems: "center", gap: 9 }}>
+            <div
+              className="chat-compose-controls"
+              style={{ display: "flex", alignItems: "center", gap: 9 }}
+            >
               <input
                 ref={fileInput}
                 type="file"
@@ -1977,8 +1980,9 @@ export function ChatView(props: Props) {
               />
 
 
-              <div style={{ flex: 1 }} />
+              <div className="chat-compose-spacer" style={{ flex: 1 }} />
               <span
+                className="chat-compose-hint"
                 style={{ fontSize: 11.5, color: c.faint, fontFamily: f.mono }}
               >
                 ⏎ envoyer
@@ -2378,7 +2382,7 @@ function SelecteurAssistant({
   const actuel = assistants.find((a) => a.id === choisi) ?? assistants[0];
 
   return (
-    <div style={{ position: "relative" }}>
+    <div className="chat-select-assistant" style={{ position: "relative" }}>
       <HButton
         onClick={() => setOuvert(!ouvert)}
         aria-haspopup="listbox"
@@ -2437,6 +2441,7 @@ function SelecteurAssistant({
             }}
           />
           <div
+            className="chat-select-menu"
             role="listbox"
             style={{
               position: "absolute",
@@ -2516,7 +2521,7 @@ function SelecteurEffort({
   const actuel = options.find((option) => option.value === choisi) ?? options[0];
 
   return (
-    <div style={{ position: "relative" }}>
+    <div className="chat-select-effort" style={{ position: "relative" }}>
       <HButton
         onClick={() => setOuvert(!ouvert)}
         aria-haspopup="listbox"
@@ -2574,6 +2579,7 @@ function SelecteurEffort({
             }}
           />
           <div
+            className="chat-select-menu"
             role="listbox"
             style={{
               position: "absolute",
