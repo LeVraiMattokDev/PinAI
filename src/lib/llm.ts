@@ -49,6 +49,8 @@ type ProviderConfig = {
   utilityModel: string;
   /** Omission volontaire : OpenRouter garde son comportement historique. */
   timeoutMs?: number;
+  /** Budget de sortie prudent pour un Gateway self-hosted. */
+  defaultMaxTokens?: number;
   headers: () => Record<string, string>;
 };
 
@@ -108,6 +110,10 @@ function saladConfig(): ProviderConfig {
   // minutes pour l'ouverture du flux, sans transformer ce délai en boucle de
   // retries qui amplifierait une indisponibilité côté Salad.
   const timeoutMs = Math.max(30_000, nombreEnv("SALAD_TIMEOUT_MS", 120_000));
+  const defaultMaxTokens = Math.max(
+    128,
+    nombreEnv("SALAD_MAX_TOKENS", 1_024),
+  );
   return {
     id: "salad",
     endpoint: `${apiBase}/chat/completions`,
@@ -116,6 +122,7 @@ function saladConfig(): ProviderConfig {
     // internes restent sur ce même modèle, sans simuler un catalogue local.
     utilityModel: model,
     timeoutMs,
+    defaultMaxTokens,
     headers: () => ({
       "Salad-Api-Key": requireEnv(
         "SALAD_API_KEY",
@@ -153,6 +160,11 @@ export function modelForProvider(
   provider = llmProvider(),
 ) {
   return effectiveModel(value, utility, provider);
+}
+
+/** Budget de sortie par défaut du provider, sans modifier OpenRouter. */
+export function defaultMaxTokensForProvider(provider = llmProvider()) {
+  return config(provider).defaultMaxTokens;
 }
 
 function requestBody(current: ProviderConfig, opts: ChatOptions, stream: boolean) {

@@ -58,12 +58,17 @@ SALAD_BASE_URL="https://<access-domain>.salad.cloud"
 SALAD_API_KEY="…"
 SALAD_MODEL="<model-id-vllm>"
 SALAD_TIMEOUT_MS="120000"
+SALAD_HISTORY_LIMIT="16"
+SALAD_MAX_TOKENS="1024"
 ```
 
 `SALAD_BASE_URL` est l'Access Domain du Gateway. PinAI normalise l'URL puis
 appelle directement `/v1/chat/completions` avec le header `Salad-Api-Key` — il
 ne s'agit ni d'un job Serverless ni d'un polling. `SALAD_MODEL` doit correspondre
 au nom accepté par votre vLLM ; les tâches internes l'utilisent aussi.
+`SALAD_HISTORY_LIMIT` et `SALAD_MAX_TOKENS` sont des garde-fous adaptés aux
+GPU de taille modeste : ils limitent respectivement le contexte de conversation
+et la génération visible, sans modifier OpenRouter.
 
 Créez ensuite ou modifiez l'assistant visé et choisissez **SaladCloud** dans son
 champ « Provider LLM ». Pour revenir à OpenRouter, remettez simplement

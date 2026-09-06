@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { nombreEnv } from "@/lib/env";
 import { EFFORTS } from "@/lib/effort";
 import { currentUserId } from "@/lib/auth";
 import {
@@ -13,6 +14,7 @@ import {
   type ChatMessage,
   type ContentPart,
   messagePourUtilisateur,
+  defaultMaxTokensForProvider,
   streamChat,
 } from "@/lib/llm";
 import { mailEnabled } from "@/lib/mail";
@@ -25,6 +27,11 @@ import { journal } from "@/lib/journal";
 
 /** Nombre de messages d'historique renvoyés au modèle. */
 const HISTORY_LIMIT = 40;
+/** Le Gateway Salad/vLLM d'un 9B reste stable avec un contexte plus resserré. */
+const SALAD_HISTORY_LIMIT = Math.max(
+  6,
+  Math.min(HISTORY_LIMIT, nombreEnv("SALAD_HISTORY_LIMIT", 16)),
+);
 /**
  * Garde-fous sur les images jointes. Elles sont stockées en base : deux
  * images d'un mégaoctet par message suffisent largement pour la vision, et
@@ -293,7 +300,7 @@ export async function POST(request: Request) {
   const history = await prisma.message.findMany({
     where: { conversationId },
     orderBy: { createdAt: "desc" },
-    take: HISTORY_LIMIT,
+    take: persona.llmProvider === "salad" ? SALAD_HISTORY_LIMIT : HISTORY_LIMIT,
     select: { role: true, content: true, images: true, documents: true },
   });
   history.reverse();
@@ -343,6 +350,7 @@ export async function POST(request: Request) {
           messages,
           llmProvider: persona.llmProvider,
           model: persona.model,
+          maxTokens: defaultMaxTokensForProvider(persona.llmProvider),
           provider: persona.provider,
           temperature: persona.temperature,
           // L'utilisateur peut demander une réponse plus rapide ou plus

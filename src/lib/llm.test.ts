@@ -3,6 +3,7 @@ import { readFile } from "node:fs/promises";
 import { test } from "node:test";
 import {
   complete,
+  defaultMaxTokensForProvider,
   saladRetryDelays,
   ErreurModele,
   streamChat,
@@ -90,6 +91,7 @@ test("SaladCloud transmet la conversation et normalise les tokens", async () => 
       SALAD_API_KEY: "salad-secret",
       SALAD_BASE_URL: "https://gateway.salad.test/",
       SALAD_MODEL: "vllm",
+      SALAD_MAX_TOKENS: "777",
     },
     async () => {
       await withFetch(
@@ -109,6 +111,7 @@ test("SaladCloud transmet la conversation et normalise les tokens", async () => 
         }) as typeof fetch,
         async () => {
           const result = await complete({ messages, provider: "Groq", effort: "high" });
+          assert.equal(defaultMaxTokensForProvider(), 777);
           assert.equal(result.text, "Qwen répond");
           assert.deepEqual(result.usage, {
             promptTokens: 13,
