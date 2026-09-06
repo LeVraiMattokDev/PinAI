@@ -71,6 +71,8 @@ model Plan {
   /// Jamais montré tel quel à l'utilisateur : l'app n'affiche qu'un
   /// pourcentage de consommation.
   tokenQuota   Int      @default(0)
+  /// Images incluses par cycle. 0 désactive la génération pour ce forfait.
+  imageQuota   Int      @default(0)
   /// Forfait appliqué aux comptes qui n'en ont aucun. Un seul devrait porter
   /// ce drapeau ; s'il y en a plusieurs, le premier par position l'emporte.
   /// Sans lui, ces comptes retombent sur la variable d'environnement, qui ne
@@ -341,6 +343,8 @@ model Subscription {
 enum UsageKind {
   /// Génération d'une réponse dans une conversation.
   CHAT
+  /// Génération d'une image via le provider image.
+  IMAGE
   /// Extraction ou consolidation de la mémoire.
   MEMORY
   /// Titrage automatique d'une conversation.

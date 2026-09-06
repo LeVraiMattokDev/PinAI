@@ -817,7 +817,10 @@ du chat et dans les paramètres pour les comptes administrateurs.
   mémoire d'un autre assistant. Il leur en redonne le droit ; les notes déjà
   importées restent en place.
 - **Forfaits** — création, modification, masquage et suppression. Ce volet est
-  exactement ce qu'affiche la page Tarifs.
+  exactement ce qu'affiche la page Tarifs. Le champ **Images / cycle** fixe le
+  nombre de générations d'images incluses : `0` les désactive. Le compteur se
+  remet à zéro avec le cycle hebdomadaire du compte et est contrôlé côté
+  serveur avant chaque appel au fournisseur.
 - **Étudiants** — les demandes de tarif étudiant, celles qui attendent en tête,
   avec un compteur sur l'onglet et la photo de la carte à côté de chaque
   dossier. Accorder ou refuser envoie un e-mail ; refuser demande une raison,
@@ -953,9 +956,10 @@ fichiers).
 
 ## Écarts assumés par rapport aux maquettes
 
-- **Génération d'images** : la bascule « Générer une image » et le sélecteur de
-  modèles (Esquisse / Corail 2 / Corail 2 XL) ne sont pas repris. Seule la
-  vision est implémentée.
+- **Sélecteur d'images de la maquette** : PinAI propose une bascule unique
+  « Image » reliée au modèle configuré côté serveur. Les variantes Esquisse /
+  Corail 2 / Corail 2 XL ne sont pas exposées, afin de ne pas laisser le
+  navigateur choisir un modèle ni son coût.
 - **Connexion Apple** : non implémentée. Le bouton Google n'apparaît que si les
   identifiants OAuth sont configurés.
 - **Onglet Mémoire** : ajouté aux paramètres, absent des maquettes.

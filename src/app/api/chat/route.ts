@@ -21,7 +21,7 @@ import {
 import { mailEnabled } from "@/lib/mail";
 import { prisma } from "@/lib/prisma";
 import { buildSystemPrompt } from "@/lib/prompt";
-import { quotaFor, recordUsage } from "@/lib/usage";
+import { imageQuotaFor, quotaFor, recordUsage } from "@/lib/usage";
 import { clientIp, rateLimit, tooManyRequests } from "@/lib/ratelimit";
 import { resolvePersona } from "@/lib/personas";
 import { journal } from "@/lib/journal";
@@ -298,6 +298,15 @@ export async function POST(request: Request) {
     });
     idQuestion = question.id;
   }
+  if (parsed.data.imageGeneration) {
+    const images = await imageQuotaFor(userId);
+    if (images.exceeded) {
+      return Response.json(
+        { error: "Votre forfait ne comprend plus d'images pour ce cycle." },
+        { status: 402 },
+      );
+    }
+  }
 
   if (parsed.data.imageGeneration) {
     const encoder = new TextEncoder();
@@ -307,11 +316,18 @@ export async function POST(request: Request) {
         try {
           send({ type: "meta", conversationId, questionId: idQuestion });
           const image = await generateImage(content);
-          await recordUsage(userId, "CHAT", image.model, image.usage, persona.coefficient);
+          await recordUsage(userId, "IMAGE", image.model, image.usage, persona.coefficient);
           const saved = await prisma.message.create({ data: { conversationId, role: "ASSISTANT", content: "", images: [image.dataUrl], personaId: persona.id }, select: { id: true } });
           send({ type: "saved", messageId: saved.id, images: [image.dataUrl] });
           send({ type: "done", conversationId, title: null, memoryAdded: 0, quotaPercent: null });
-        } catch (error) { send({ type: "error", message: messagePourUtilisateur(error) }); }
+        } catch (error) {
+          // À la différence d'un chat streamé, cette branche ne traverse pas
+          // le gestionnaire commun plus bas. Sans ce journal, un 400 du
+          // modèle image était réduit à une phrase générique dans le
+          // navigateur et disparaissait des logs PM2.
+          journal.erreur("Erreur pendant la génération d'image", error);
+          send({ type: "error", message: messagePourUtilisateur(error) });
+        }
         finally { controller.close(); }
       },
     });

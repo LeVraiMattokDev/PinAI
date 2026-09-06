@@ -45,6 +45,7 @@ function toDraft(plan: AdminPlan): PlanDraft {
     perLabel: plan.perLabel,
     perLabelYearly: plan.perLabelYearly,
     tokenQuota: plan.tokenQuota,
+    imageQuota: plan.imageQuota,
     stripePriceMonthly: plan.stripePriceMonthly,
     stripePriceYearly: plan.stripePriceYearly,
     features: plan.features,
@@ -202,6 +203,13 @@ function PlanForm({
           <ChampNombre
             value={draft.tokenQuota}
             onChange={(n) => set("tokenQuota", n)}
+            style={field}
+          />
+        </Field>
+        <Field title="Images / cycle (0 = aucune)">
+          <ChampNombre
+            value={draft.imageQuota}
+            onChange={(n) => set("imageQuota", n)}
             style={field}
           />
         </Field>
@@ -597,6 +605,10 @@ export function PlansPanel({
                 {plan.tokenQuota === 0
                   ? "sans limite"
                   : `${plan.tokenQuota.toLocaleString("fr-CH")} tokens / semaine`}
+                {" · "}
+                {plan.imageQuota === 0
+                  ? "aucune image"
+                  : `${plan.imageQuota.toLocaleString("fr-CH")} image${plan.imageQuota > 1 ? "s" : ""} / cycle`}
                 {plan.priceMonthlyCents > 0 && !plan.stripePriceMonthly
                   ? " · ⚠ sans prix Stripe, non achetable"
                   : ""}

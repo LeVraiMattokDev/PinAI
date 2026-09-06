@@ -5,6 +5,7 @@ import { unstable_cache } from "next/cache";
 import type { UsageKind } from "@/generated/prisma/enums";
 import { TAGS } from "@/lib/cache";
 import type { Usage } from "@/lib/llm";
+import { imageQuotaState, type ImageQuota } from "@/lib/image-quota";
 import { debutDuCycle, finDuCycle } from "@/lib/dates";
 import { nombreEnv } from "@/lib/env";
 import { prisma } from "@/lib/prisma";
@@ -20,6 +21,7 @@ import { journal } from "@/lib/journal";
  */
 
 export { debutDuCycle, finDuCycle };
+export { imageQuotaState, type ImageQuota } from "@/lib/image-quota";
 
 /**
  * Dernier recours pour un compte sans forfait, quand aucun forfait n'est
@@ -43,7 +45,7 @@ const forfaitGratuit = unstable_cache(
     prisma.plan.findFirst({
       where: { isFree: true },
       orderBy: [{ position: "asc" }, { createdAt: "asc" }],
-      select: { name: true, tokenQuota: true },
+      select: { name: true, tokenQuota: true, imageQuota: true },
     }),
   ["forfait-gratuit"],
   { tags: [TAGS.plans] },
@@ -108,6 +110,26 @@ export type Quota = {
   /** Prochaine remise à zéro. */
   resetAt: Date;
 };
+
+/** Images disponibles pour le cycle courant. 0 signifie que le forfait n'en inclut aucune. */
+export async function imageQuotaFor(userId: string): Promise<ImageQuota> {
+  const account = await prisma.user.findUnique({
+    where: { id: userId },
+    select: {
+      createdAt: true,
+      plan: { select: { imageQuota: true } },
+      subscription: { select: { createdAt: true } },
+    },
+  });
+  const anchor = account?.subscription?.createdAt ?? account?.createdAt ?? new Date();
+  const periodStart = debutDuCycle(anchor);
+  const used = await prisma.tokenUsage.count({
+    where: { userId, kind: "IMAGE", createdAt: { gte: periodStart } },
+  });
+  const free = account?.plan ? null : await forfaitGratuit();
+  const limit = account?.plan?.imageQuota ?? free?.imageQuota ?? 0;
+  return imageQuotaState(limit, used);
+}
 
 /**
  * Ce sur quoi la période d'un compte est calée : le jour de souscription si

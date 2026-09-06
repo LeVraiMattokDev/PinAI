@@ -107,8 +107,6 @@ test("OpenRouter génère une image via son endpoint dédié", async () => {
           assert.deepEqual(JSON.parse(String(init?.body)), {
             model: "openai/gpt-image-1",
             prompt: "un renard suisse",
-            n: 1,
-            output_format: "png",
           });
           return Response.json({
             data: [{ b64_json: "aW1hZ2U=" }],

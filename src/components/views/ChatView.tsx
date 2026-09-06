@@ -13,9 +13,9 @@ import { c, f, line } from "@/lib/theme";
 /**
  * Écran de conversation, porté depuis PinAI Chat.dc.html et branché sur l'API.
  *
- * La génération d'images de la maquette (bascule « Générer une image » et
- * sélecteur Esquisse / Corail) n'est pas reprise : seule la vision, c'est-à-dire
- * l'envoi d'images au modèle, est implémentée.
+ * La génération et la lecture d'images passent par l'API conversation. Le
+ * compteur d'images vient du serveur : le navigateur l'affiche pour guider,
+ * mais ne décide jamais de l'autorisation finale.
  */
 
 export type ChatConversation = {
@@ -63,6 +63,13 @@ type Props = {
     exceeded: boolean;
     planName: string | null;
     renewal: string;
+  };
+  /** Images incluses dans le cycle courant. Zéro signifie qu'aucune image n'est incluse. */
+  imageQuota: {
+    limit: number;
+    used: number;
+    remaining: number;
+    exceeded: boolean;
   };
   /** Seuils dont l'utilisateur veut être averti, réglés dans ses paramètres. */
   quotaAlerts: { at80: boolean; at95: boolean };
@@ -366,6 +373,10 @@ export function ChatView(props: Props) {
 
   const busy = pending !== null;
   const listeConversations = resultats ?? props.conversations;
+  // Le serveur est l'autorité. Pendant une génération le composeur est
+  // verrouillé, puis l'événement « done » rafraîchit ce nombre depuis la base.
+  const imagesRemaining = props.imageQuota.remaining;
+  const imageQuotaExceeded = props.imageQuota.exceeded;
 
   // ─── Envoi d'un message ────────────────────────────────────────────────
 
@@ -476,6 +487,11 @@ export function ChatView(props: Props) {
   async function send() {
     const text = draft.trim();
     if (!text || busy || props.quota.exceeded) return;
+    if (imageGeneration && imageQuotaExceeded) {
+      setError("Votre forfait ne comprend plus d'images pour ce cycle.");
+      setImageGeneration(false);
+      return;
+    }
 
     const images = attachments.map((a) => a.dataUrl);
     const joints = documents.map((d) => ({
@@ -1987,8 +2003,32 @@ export function ChatView(props: Props) {
                 }}
               />
 
-              <HButton onClick={() => setWebSearch((on) => !on)} aria-pressed={webSearch} style={{ height: 34, padding: "0 11px", background: webSearch ? c.blush : c.sand, border: `1.5px solid ${c.ink}`, borderRadius: 9, cursor: "pointer", fontSize: 13, color: c.ink }} hover={{ background: c.blush }}>Web</HButton>
-              <HButton onClick={() => setImageGeneration((on) => !on)} aria-pressed={imageGeneration} style={{ height: 34, padding: "0 11px", background: imageGeneration ? c.blush : c.sand, border: `1.5px solid ${c.ink}`, borderRadius: 9, cursor: "pointer", fontSize: 13, color: c.ink }} hover={{ background: c.blush }}>Image</HButton>
+              <HButton
+                onClick={() => {
+                  setWebSearch((on) => !on);
+                  setImageGeneration(false);
+                }}
+                aria-pressed={webSearch}
+                style={{ height: 34, padding: "0 11px", background: webSearch ? c.blush : c.sand, border: `1.5px solid ${c.ink}`, borderRadius: 9, cursor: "pointer", fontSize: 13, color: c.ink }}
+                hover={{ background: c.blush }}
+              >
+                Web
+              </HButton>
+              <HButton
+                onClick={() => {
+                  if (imageQuotaExceeded) return;
+                  setImageGeneration((on) => !on);
+                  setWebSearch(false);
+                }}
+                aria-pressed={imageGeneration}
+                aria-label={`Générer une image, ${imagesRemaining} restante${imagesRemaining > 1 ? "s" : ""}`}
+                title={imageQuotaExceeded ? "Quota d'images atteint pour ce cycle" : `${imagesRemaining} image${imagesRemaining > 1 ? "s" : ""} restante${imagesRemaining > 1 ? "s" : ""} pour ce cycle`}
+                disabled={imageQuotaExceeded}
+                style={{ height: 34, padding: "0 11px", background: imageGeneration ? c.blush : c.sand, border: `1.5px solid ${c.ink}`, borderRadius: 9, cursor: imageQuotaExceeded ? "not-allowed" : "pointer", opacity: imageQuotaExceeded ? 0.5 : 1, fontSize: 13, color: c.ink }}
+                hover={imageQuotaExceeded ? {} : { background: c.blush }}
+              >
+                Image · {imagesRemaining}
+              </HButton>
 
 
               <div className="chat-compose-spacer" style={{ flex: 1 }} />

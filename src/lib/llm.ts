@@ -185,7 +185,11 @@ export async function generateImage(prompt: string): Promise<GeneratedImage> {
   const res = await fetch(`${baseUrl.replace(/\/$/, "")}/images`, {
     method: "POST",
     headers: openRouterConfig().headers(),
-    body: JSON.stringify({ model, prompt, n: 1, output_format: "png" }),
+    // `model` et `prompt` sont les seuls paramètres universels de l'API
+    // Images. Les autres (y compris `output_format`) varient selon le modèle
+    // et peuvent provoquer un 400 sur un endpoint pourtant parfaitement
+    // capable de générer une image.
+    body: JSON.stringify({ model, prompt }),
   });
   await assertOk(res);
   const json = await res.json();
