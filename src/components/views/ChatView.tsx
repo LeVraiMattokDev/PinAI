@@ -2508,7 +2508,7 @@ function SelecteurEffort({
     label: string;
     hint: string;
   }[] = [
-    { value: "", label: "Réponse · assistant", hint: "Réglage par défaut" },
+    { value: "", label: "Par défaut", hint: "Réglage de l'assistant" },
     { value: "low", label: "⚡ Rapide", hint: "Réfléchit le moins possible" },
     { value: "medium", label: "◐ Équilibrée", hint: "Bon compromis" },
     { value: "high", label: "◉ Approfondie", hint: "Prend davantage le temps" },
