@@ -1930,105 +1930,113 @@ export function ChatView(props: Props) {
               className="chat-compose-controls"
               style={{ display: "flex", alignItems: "center", gap: 9 }}
             >
-              <input
-                ref={fileInput}
-                type="file"
-                accept={ACCEPTE}
-                multiple
-                hidden
-                onChange={(e) => {
-                  onFiles(e.target.files);
-                  e.target.value = "";
-                }}
-              />
-              <HButton
-                title={
-                  attachments.length >= MAX_IMAGES && documents.length >= MAX_DOCUMENTS
-                    ? "Limite atteinte"
-                    : "Joindre une image ou un document"
-                }
-                aria-label="Joindre une image ou un document"
-                disabled={
-                  attachments.length >= MAX_IMAGES &&
-                  documents.length >= MAX_DOCUMENTS
-                }
-                onClick={() => fileInput.current?.click()}
-                style={{
-                  display: "flex",
-                  alignItems: "center",
-                  gap: 7,
-                  height: 34,
-                  padding: "0 12px 0 10px",
-                  background: c.sand,
-                  border: `1.5px solid ${c.ink}`,
-                  borderRadius: 9,
-                  cursor:
-                    attachments.length >= MAX_IMAGES ? "not-allowed" : "pointer",
-                  opacity: attachments.length >= MAX_IMAGES ? 0.45 : 1,
-                  fontSize: 13,
-                  color: c.ink,
-                }}
-                hover={
-                  attachments.length >= MAX_IMAGES ? {} : { background: c.blush }
-                }
+              <div
+                className="chat-compose-actions"
+                style={{ display: "flex", alignItems: "center", gap: 9, minWidth: 0 }}
               >
-                <Trombone />
-                <span>
-                  {attachments.length + documents.length > 0
-                    ? `${attachments.length + documents.length} joint${attachments.length + documents.length > 1 ? "s" : ""}`
-                    : "Joindre"}
-                </span>
-              </HButton>
-
-              {props.personas.length > 1 ? (
-                <SelecteurAssistant
-                  assistants={props.personas}
-                  choisi={personaId}
-                  ouvert={listeAssistants}
-                  setOuvert={setListeAssistants}
-                  onChoisir={(id) => {
-                    setPersonaId(id);
-                    setListeAssistants(false);
+                <input
+                  ref={fileInput}
+                  type="file"
+                  accept={ACCEPTE}
+                  multiple
+                  hidden
+                  onChange={(e) => {
+                    onFiles(e.target.files);
+                    e.target.value = "";
                   }}
                 />
-              ) : null}
+                <HButton
+                  className="chat-compose-attachment"
+                  title={
+                    attachments.length >= MAX_IMAGES && documents.length >= MAX_DOCUMENTS
+                      ? "Limite atteinte"
+                      : "Joindre une image ou un document"
+                  }
+                  aria-label="Joindre une image ou un document"
+                  disabled={
+                    attachments.length >= MAX_IMAGES &&
+                    documents.length >= MAX_DOCUMENTS
+                  }
+                  onClick={() => fileInput.current?.click()}
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    gap: 7,
+                    height: 34,
+                    padding: "0 12px 0 10px",
+                    background: c.sand,
+                    border: `1.5px solid ${c.ink}`,
+                    borderRadius: 9,
+                    cursor:
+                      attachments.length >= MAX_IMAGES ? "not-allowed" : "pointer",
+                    opacity: attachments.length >= MAX_IMAGES ? 0.45 : 1,
+                    fontSize: 13,
+                    color: c.ink,
+                  }}
+                  hover={
+                    attachments.length >= MAX_IMAGES ? {} : { background: c.blush }
+                  }
+                >
+                  <Trombone />
+                  <span>
+                    {attachments.length + documents.length > 0
+                      ? `${attachments.length + documents.length} joint${attachments.length + documents.length > 1 ? "s" : ""}`
+                      : "Joindre"}
+                  </span>
+                </HButton>
 
-              <SelecteurEffort
-                choisi={effort}
-                ouvert={listeEffort}
-                setOuvert={setListeEffort}
-                onChoisir={(value) => {
-                  setEffort(value);
-                  setListeEffort(false);
-                }}
-              />
+                {props.personas.length > 1 ? (
+                  <SelecteurAssistant
+                    assistants={props.personas}
+                    choisi={personaId}
+                    ouvert={listeAssistants}
+                    setOuvert={setListeAssistants}
+                    onChoisir={(id) => {
+                      setPersonaId(id);
+                      setListeAssistants(false);
+                    }}
+                  />
+                ) : null}
 
-              <HButton
-                onClick={() => {
-                  setWebSearch((on) => !on);
-                  setImageGeneration(false);
-                }}
-                aria-pressed={webSearch}
-                style={{ height: 34, padding: "0 11px", background: webSearch ? c.blush : c.sand, border: `1.5px solid ${c.ink}`, borderRadius: 9, cursor: "pointer", fontSize: 13, color: c.ink }}
-                hover={{ background: c.blush }}
-              >
-                Web
-              </HButton>
-              <HButton
-                onClick={() => {
-                  if (imageQuotaExceeded) return;
-                  setImageGeneration((on) => !on);
-                  setWebSearch(false);
-                }}
-                aria-pressed={imageGeneration}
-                aria-label={`Générer une image, ${imagesRemaining} restante${imagesRemaining > 1 ? "s" : ""}`}
-                title={imageQuotaExceeded ? "Quota d'images atteint pour ce cycle" : `${imagesRemaining} image${imagesRemaining > 1 ? "s" : ""} restante${imagesRemaining > 1 ? "s" : ""} pour ce cycle`}
-                disabled={imageQuotaExceeded}
-                style={{ height: 34, padding: "0 11px", background: imageGeneration ? c.blush : c.sand, border: `1.5px solid ${c.ink}`, borderRadius: 9, cursor: imageQuotaExceeded ? "not-allowed" : "pointer", opacity: imageQuotaExceeded ? 0.5 : 1, fontSize: 13, color: c.ink }}
-                hover={imageQuotaExceeded ? {} : { background: c.blush }}
-              >
-                Image · {imagesRemaining}
-              </HButton>
+                <SelecteurEffort
+                  choisi={effort}
+                  ouvert={listeEffort}
+                  setOuvert={setListeEffort}
+                  onChoisir={(value) => {
+                    setEffort(value);
+                    setListeEffort(false);
+                  }}
+                />
+
+                <HButton
+                  className="chat-compose-web"
+                  onClick={() => {
+                    setWebSearch((on) => !on);
+                    setImageGeneration(false);
+                  }}
+                  aria-pressed={webSearch}
+                  style={{ height: 34, padding: "0 11px", background: webSearch ? c.blush : c.sand, border: `1.5px solid ${c.ink}`, borderRadius: 9, cursor: "pointer", fontSize: 13, color: c.ink }}
+                  hover={{ background: c.blush }}
+                >
+                  Web
+                </HButton>
+                <HButton
+                  className="chat-compose-image"
+                  onClick={() => {
+                    if (imageQuotaExceeded) return;
+                    setImageGeneration((on) => !on);
+                    setWebSearch(false);
+                  }}
+                  aria-pressed={imageGeneration}
+                  aria-label={`Générer une image, ${imagesRemaining} restante${imagesRemaining > 1 ? "s" : ""}`}
+                  title={imageQuotaExceeded ? "Quota d'images atteint pour ce cycle" : `${imagesRemaining} image${imagesRemaining > 1 ? "s" : ""} restante${imagesRemaining > 1 ? "s" : ""} pour ce cycle`}
+                  disabled={imageQuotaExceeded}
+                  style={{ height: 34, padding: "0 11px", background: imageGeneration ? c.blush : c.sand, border: `1.5px solid ${c.ink}`, borderRadius: 9, cursor: imageQuotaExceeded ? "not-allowed" : "pointer", opacity: imageQuotaExceeded ? 0.5 : 1, fontSize: 13, color: c.ink }}
+                  hover={imageQuotaExceeded ? {} : { background: c.blush }}
+                >
+                  Image · {imagesRemaining}
+                </HButton>
+              </div>
 
 
               <div className="chat-compose-spacer" style={{ flex: 1 }} />
@@ -2039,6 +2047,7 @@ export function ChatView(props: Props) {
                 ⏎ envoyer
               </span>
               <HButton
+                className="chat-compose-send"
                 onClick={() => (busy ? abort.current?.abort() : void send())}
                 aria-label={busy ? "Arrêter" : "Envoyer"}
                 disabled={props.quota.exceeded}

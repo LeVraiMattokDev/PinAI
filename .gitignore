@@ -31,6 +31,7 @@ next-env.d.ts
 # Journaux PM2
 /logs/
 
-# Images televersees depuis la console : elles vivent sur le serveur, pas
-# dans le depot.
+# Ancien emplacement des images téléversées. Les nouveaux envois vont dans la
+# base de données ; ce dossier reste ignoré pour ne pas versionner les assets
+# oubliés sur un serveur historique.
 /public/televerse

@@ -1,24 +1,23 @@
 import { createHash } from "node:crypto";
-import { mkdir, writeFile } from "node:fs/promises";
-import { join } from "node:path";
 
 import { requireAdmin } from "@/lib/admin";
+import { mediaUrl } from "@/lib/media";
+import { prisma } from "@/lib/prisma";
 
 /**
  * Téléversement d'une image d'illustration, depuis la console.
  *
- * Le fichier est écrit dans `public/televerse`, d'où Next le sert directement.
- * Deux raisons de préférer le disque à la base : une image de deux cents
- * kilooctets rangée en base64 dans un document éditorial le triple, et ce
- * document est relu à chaque page.
+ * Les octets vivent dans une table dédiée plutôt que dans `public/` : un
+ * fichier laissé dans le répertoire du build disparaît facilement lors d'une
+ * réinstallation ou d'un changement de machine, alors que le document qui y
+ * fait référence reste en base et se met à afficher une image cassée.
  *
  * Le nom vient de l'empreinte du contenu : deux envois de la même image ne
  * font qu'un fichier, et le nom d'origine — souvent « IMG_4821.jpg » — ne se
  * retrouve pas dans une URL publique.
  *
- * À savoir : ces fichiers vivent sur le serveur, pas dans le dépôt. Une
- * réinstallation ailleurs repart sans eux. `npm run deploy` ne les touche pas,
- * il ne nettoie que `.next`.
+ * L'adresse contient l'empreinte : elle ne change jamais pour un même contenu
+ * et peut donc être mise en cache agressivement par le navigateur.
  */
 
 const MAX_OCTETS = 5 * 1024 * 1024;
@@ -49,8 +48,7 @@ export async function POST(request: Request) {
     );
   }
 
-  const extension = EXTENSIONS[fichier.type];
-  if (!extension) {
+  if (!EXTENSIONS[fichier.type]) {
     return Response.json(
       { error: "Formats acceptés : PNG, JPEG, WebP, GIF, AVIF, SVG." },
       { status: 415 }
@@ -58,14 +56,14 @@ export async function POST(request: Request) {
   }
 
   const donnees = Buffer.from(await fichier.arrayBuffer());
-  const nom =
-    createHash("sha256").update(donnees).digest("hex").slice(0, 16) +
-    "." +
-    extension;
+  const digest = createHash("sha256").update(donnees).digest("hex");
+  await prisma.mediaAsset.upsert({
+    where: { digest },
+    create: { digest, mediaType: fichier.type, data: donnees },
+    // La même empreinte signifie les mêmes octets : ne pas les réécrire évite
+    // une écriture lourde lorsque l'image est réutilisée dans plusieurs pages.
+    update: {},
+  });
 
-  const dossier = join(process.cwd(), "public", "televerse");
-  await mkdir(dossier, { recursive: true });
-  await writeFile(join(dossier, nom), donnees);
-
-  return Response.json({ url: `/televerse/${nom}`, octets: fichier.size });
+  return Response.json({ url: mediaUrl(digest), octets: fichier.size });
 }

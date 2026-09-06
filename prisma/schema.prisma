@@ -484,6 +484,22 @@ model SiteDocument {
   @@map("site_documents")
 }
 
+/// Image téléversée depuis la console. Les octets sont conservés avec les
+/// données de PinAI : une mise à jour du code, un nouveau build ou un
+/// changement de machine ne peut pas laisser un document éditorial pointer
+/// vers un fichier disparu.
+model MediaAsset {
+  id        String   @id @default(cuid())
+  /// Empreinte du contenu : adresse immuable, cacheable, et dédoublonnage
+  /// naturel lorsqu'une même illustration est réutilisée.
+  digest    String   @unique
+  mediaType String
+  data      Bytes
+  createdAt DateTime @default(now())
+
+  @@map("media_assets")
+}
+
 model BlogPost {
   id      String  @id @default(cuid())
   slug    String  @unique

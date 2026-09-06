@@ -586,17 +586,19 @@ consigne à exécuter.
 `POST /api/admin/uploads`, réservé aux administrateurs.
 
 Un champ de type `image` dans une fiche de contenu téléverse le fichier et
-range son adresse dans le document. Le fichier va dans `public/televerse`,
-d'où Next le sert : une image de deux cents kilooctets rangée en base64 dans
-un document éditorial le triplerait, et ce document est relu à chaque page.
+range son adresse dans le document. Les octets vont dans la table
+`media_assets`, séparée du document éditorial et servie à l'adresse
+`/media/<empreinte>` : l'image est donc sauvegardée avec la base plutôt que
+laissée dans le répertoire d'un build.
 
 Le nom vient de l'empreinte du contenu. Deux envois de la même image ne font
 donc qu'un fichier, et le nom d'origine — souvent `IMG_4821.jpg` — ne se
 retrouve pas dans une URL publique.
 
-À savoir : ces fichiers vivent sur le serveur, pas dans le dépôt. Une
-réinstallation ailleurs repart sans eux. `npm run deploy` ne les touche pas,
-il ne nettoie que `.next`.
+Les anciennes adresses `/televerse/...` restent lues tant que le fichier est
+encore sur le serveur. Si un ancien fichier a déjà disparu, la page affiche
+une illustration de repli ; téléversez de nouveau l'image depuis la console
+pour l'enregistrer durablement.
 
 ### La mémoire
 

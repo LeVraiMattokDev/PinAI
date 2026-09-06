@@ -262,13 +262,13 @@ select:focus {
   }
 }
 
-/* Le composeur a trois commandes depuis l'ajout du choix d'effort : pièce
-   jointe, assistant et vitesse. Elles doivent revenir à la ligne avant de
-   pousser le bouton Envoyer hors de l'écran. Les menus restent bornés à la
-   largeur visible au lieu de déborder à droite. */
+/* Sur téléphone, les actions du composeur ne doivent jamais se battre pour
+   tenir sur une même rangée. Elles occupent deux colonnes dans leur propre
+   grille, tandis que l'envoi reste une cible carrée séparée à droite. */
 @media (max-width: 560px) {
   .chat-compose-controls {
-    flex-wrap: wrap;
+    flex-wrap: nowrap !important;
+    align-items: flex-end !important;
     gap: 7px !important;
   }
 
@@ -277,18 +277,35 @@ select:focus {
     display: none !important;
   }
 
-  .chat-compose-controls > .chat-select-assistant,
-  .chat-compose-controls > .chat-select-effort {
-    flex: 1 1 0;
+  .chat-compose-actions {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    flex: 1 1 auto;
+    min-width: 0;
+    gap: 7px !important;
+  }
+
+  .chat-compose-actions > button,
+  .chat-compose-actions > .chat-select-assistant,
+  .chat-compose-actions > .chat-select-effort {
     min-width: 0;
   }
 
+  .chat-compose-actions > button,
   .chat-select-assistant > button,
   .chat-select-effort > button {
     width: 100%;
     justify-content: center;
     padding-left: 8px !important;
     padding-right: 8px !important;
+  }
+
+  .chat-select-assistant > button > span:first-child,
+  .chat-select-effort > button > span:first-child {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
   .chat-select-menu {

@@ -4,6 +4,8 @@ import { ArticleCover } from "@/components/ui/illustrations";
 import { getDoc } from "@/lib/cms/content";
 import { c, f, line } from "@/lib/theme";
 import Image from "next/image";
+import { existsSync } from "node:fs";
+import { join } from "node:path";
 import { metaPage } from "@/lib/metadonnees";
 
 export const metadata: Metadata = metaPage(
@@ -44,6 +46,20 @@ const KINDS: Record<string, { bg: string; fg: string }> = {
   AMÉLIORÉ: { bg: c.blush, fg: c.ink },
   CORRIGÉ: { bg: c.clay, fg: c.ink },
 };
+
+/**
+ * Les anciennes illustrations vivaient dans `public/televerse`. Elles ne
+ * peuvent pas être reconstituées lorsqu'un serveur a été réinstallé : plutôt
+ * que de laisser une grande image cassée, on montre alors le dessin de repli.
+ * Les nouveaux envois passent par `/media/<empreinte>` et ne suivent pas ce
+ * chemin.
+ */
+function illustrationDisponible(image: string | undefined) {
+  if (!image?.startsWith("/televerse/")) return Boolean(image);
+  const nom = image.slice("/televerse/".length);
+  if (!/^[a-f0-9]{16}\.(png|jpe?g|webp|gif|avif|svg)$/i.test(nom)) return false;
+  return existsSync(join(process.cwd(), "public", "televerse", nom));
+}
 
 export default async function ChangelogPage() {
   const d = await getDoc<Changelog>("changelog");
@@ -221,9 +237,9 @@ export default async function ChangelogPage() {
                 >
                   {/* Une vraie image si la console en a reçu une ; sinon le
                       dessin de repli, pour que la mise en page tienne. */}
-                  {r.image ? (
+                  {illustrationDisponible(r.image) ? (
                     <Image
-                      src={r.image}
+                      src={r.image!}
                       alt={r.media || `Illustration de la version ${r.version}`}
                       width={1200}
                       height={640}
