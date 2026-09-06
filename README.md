@@ -563,10 +563,11 @@ Le menu « ⋯ » d'une conversation peut créer un lien de partage en lecture s
 et le copier. « Désactiver le partage » révoque immédiatement ce lien. Les
 projets, fichiers et artifacts figurent aussi dans l'export personnel.
 
-La commande **Web** du composeur active, pour le message, la recherche Web
-d'OpenRouter (trois résultats au plus). Elle n'est transmise qu'aux assistants
-OpenRouter : les assistants SaladCloud continuent à répondre depuis leur modèle
-et le contexte déjà fourni.
+La commande **Web** du composeur rend disponible le server tool
+`openrouter:web_search` (trois recherches au plus) et `openrouter:web_fetch`
+pour lire une URL fournie. Le modèle OpenRouter décide s'il doit réellement les
+appeler, puis cite les sources ; ces outils ne sont jamais transmis aux
+assistants SaladCloud.
 
 La commande **Image** appelle l'API dédiée `/images` d'OpenRouter, puis range
 l'image obtenue dans la réponse assistant. Configurez au préalable

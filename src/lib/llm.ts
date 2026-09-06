@@ -239,9 +239,14 @@ function requestBody(current: ProviderConfig, opts: ChatOptions, stream: boolean
     ...base,
     usage: { include: true },
     ...(effort ? { reasoning: { effort } } : {}),
-    // Le plugin OpenRouter injecte des résultats actualisés et demande au
-    // modèle de les citer. Il ne part jamais vers un provider self-hosted.
-    ...(opts.webSearch ? { plugins: [{ id: "web", max_results: 3 }] } : {}),
+    // Server tool officiel : le modèle choisit quand chercher, OpenRouter
+    // exécute la recherche et lui retourne des sources citées.
+    ...(opts.webSearch
+      ? { tools: [
+          { type: "openrouter:web_search", parameters: { max_results: 3, max_total_results: 3 } },
+          { type: "openrouter:web_fetch" },
+        ] }
+      : {}),
     ...(opts.provider ? { provider: { only: [opts.provider], allow_fallbacks: false } } : {}),
   });
 }
