@@ -239,13 +239,11 @@ function requestBody(current: ProviderConfig, opts: ChatOptions, stream: boolean
     ...base,
     usage: { include: true },
     ...(effort ? { reasoning: { effort } } : {}),
-    // Server tool officiel : le modèle choisit quand chercher, OpenRouter
-    // exécute la recherche et lui retourne des sources citées.
+    // Le bouton Web est une demande explicite de l'utilisateur : le plugin
+    // tourne donc une fois, plutôt que le server tool qui laisse le modèle
+    // décider de ne pas chercher du tout.
     ...(opts.webSearch
-      ? { tools: [
-          { type: "openrouter:web_search", parameters: { max_results: 3, max_total_results: 3 } },
-          { type: "openrouter:web_fetch" },
-        ] }
+      ? { plugins: [{ id: "web", max_results: 3 }] }
       : {}),
     ...(opts.provider ? { provider: { only: [opts.provider], allow_fallbacks: false } } : {}),
   });

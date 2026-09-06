@@ -547,11 +547,10 @@ Qwen, « Minimal » ou « Faible » désactive le thinking, « Moyen » ou « É
 l'active, et « Auto » conserve le réglage du worker. Le raisonnement ne quitte
 jamais le serveur, même quand le worker renvoie encore des balises `<think>`.
 
-La commande **Web** du composeur rend disponible le server tool
-`openrouter:web_search` (trois recherches au plus) et `openrouter:web_fetch`
-pour lire une URL fournie. Le modèle OpenRouter décide s'il doit réellement les
-appeler, puis cite les sources ; ces outils ne sont jamais transmis aux
-assistants SaladCloud.
+La commande **Web** du composeur déclenche explicitement la recherche Web
+d'OpenRouter (trois résultats au plus). Elle est forcée quand le bouton est
+actif, afin qu'une demande d'information actuelle ne soit jamais traitée depuis
+la mémoire seule ; elle n'est jamais transmise aux assistants SaladCloud.
 
 La commande **Image** appelle l'API dédiée `/images` d'OpenRouter, puis range
 l'image obtenue dans la réponse assistant. Configurez au préalable
