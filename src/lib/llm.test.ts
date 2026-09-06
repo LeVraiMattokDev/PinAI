@@ -4,6 +4,7 @@ import { test } from "node:test";
 import {
   complete,
   defaultMaxTokensForProvider,
+  generateImage,
   saladRetryDelays,
   ErreurModele,
   streamChat,
@@ -65,17 +66,63 @@ test("OpenRouter conserve son contrat HTTP et ses options", async () => {
           assert.deepEqual(body.usage, { include: true });
           assert.deepEqual(body.reasoning, { effort: "low" });
           assert.deepEqual(body.provider, { only: ["Groq"], allow_fallbacks: false });
+          assert.deepEqual(body.plugins, [{ id: "web", max_results: 3 }]);
           return Response.json({
             choices: [{ message: { content: "réponse" }, finish_reason: "stop" }],
             usage: { prompt_tokens: 11, completion_tokens: 7, total_tokens: 18 },
           });
         }) as typeof fetch,
         async () => {
-          const result = await complete({ messages, provider: "Groq", effort: "low" });
+          const result = await complete({
+            messages,
+            provider: "Groq",
+            effort: "low",
+            webSearch: true,
+          });
           assert.deepEqual(result.usage, {
             promptTokens: 11,
             completionTokens: 7,
             totalTokens: 18,
+            estimated: false,
+          });
+        },
+      );
+    },
+  );
+});
+
+test("OpenRouter génère une image via son endpoint dédié", async () => {
+  await withEnv(
+    {
+      LLM_PROVIDER: "openrouter",
+      OPENROUTER_API_KEY: "openrouter-secret",
+      OPENROUTER_BASE_URL: "https://router.test/v1/",
+      OPENROUTER_IMAGE_MODEL: "openai/gpt-image-1",
+    },
+    async () => {
+      await withFetch(
+        (async (url, init) => {
+          assert.equal(url, "https://router.test/v1/images");
+          assert.equal(new Headers(init?.headers).get("authorization"), "Bearer openrouter-secret");
+          assert.deepEqual(JSON.parse(String(init?.body)), {
+            model: "openai/gpt-image-1",
+            prompt: "un renard suisse",
+            n: 1,
+            output_format: "png",
+          });
+          return Response.json({
+            data: [{ b64_json: "aW1hZ2U=" }],
+            usage: { prompt_tokens: 5, completion_tokens: 7, total_tokens: 12 },
+          });
+        }) as typeof fetch,
+        async () => {
+          const image = await generateImage("un renard suisse");
+          assert.equal(image.dataUrl, "data:image/png;base64,aW1hZ2U=");
+          assert.equal(image.model, "openai/gpt-image-1");
+          assert.deepEqual(image.usage, {
+            promptTokens: 5,
+            completionTokens: 7,
+            totalTokens: 12,
             estimated: false,
           });
         },

@@ -50,26 +50,27 @@ function relativeDate(date: Date): string {
 export default async function ChatPage({
   searchParams,
 }: {
-  searchParams: Promise<{ c?: string }>;
+  searchParams: Promise<{ c?: string; p?: string }>;
 }) {
   const session = await auth();
   if (!session?.user?.id) redirect("/connexion?next=/chat");
   const userId = session.user.id;
 
-  const { c: requestedId } = await searchParams;
+  const { c: requestedId, p: requestedProjectId } = await searchParams;
 
   const [conversations, active, memories, settings, quota, account] =
     await Promise.all([
     prisma.conversation.findMany({
-      where: { userId },
-      orderBy: { updatedAt: "desc" },
-      select: { id: true, title: true, updatedAt: true },
+      where: { userId, archivedAt: null },
+      orderBy: [{ pinned: "desc" }, { updatedAt: "desc" }],
+      select: { id: true, title: true, updatedAt: true, pinned: true },
     }),
     requestedId
       ? prisma.conversation.findFirst({
           where: { id: requestedId, userId },
-          include: {
-            messages: {
+        include: {
+          project: { select: { name: true } },
+          messages: {
               orderBy: { createdAt: "asc" },
               include: { persona: { select: { name: true } } },
             },
@@ -115,6 +116,7 @@ export default async function ChatPage({
         id: conv.id,
         title: conv.title,
         date: relativeDate(conv.updatedAt),
+        pinned: conv.pinned,
       }))}
       activeId={active?.id ?? null}
       activeTitle={active?.title ?? "Nouvelle conversation"}
@@ -150,6 +152,8 @@ export default async function ChatPage({
       isAdmin={session.user.role === "ADMIN"}
       personas={personas}
       activePersonaId={active?.personaId ?? null}
+      projectId={active?.projectId ?? requestedProjectId ?? null}
+      projectName={active?.project?.name ?? null}
       memoryEnabled={settings.memoryEnabled}
       quotaAlerts={{
         at80: settings.quotaWarn80,

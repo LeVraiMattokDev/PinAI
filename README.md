@@ -547,6 +547,33 @@ Qwen, « Minimal » ou « Faible » désactive le thinking, « Moyen » ou « É
 l'active, et « Auto » conserve le réglage du worker. Le raisonnement ne quitte
 jamais le serveur, même quand le worker renvoie encore des balises `<think>`.
 
+### Projets, bibliothèque et artifacts
+
+Les **Projets** regroupent des conversations, des consignes et des fichiers de
+référence. Le texte extrait d'un fichier rejoint le contexte des nouvelles
+conversations du projet ; les binaires ne sont pas conservés. La
+**Bibliothèque** rassemble ces fichiers pour les retrouver rapidement.
+
+Un **Artifact** est un contenu autonome, éditable et persistant : Markdown,
+texte, code ou HTML. Il se crée depuis une réponse par le bouton « ✦ Artifact »
+ou directement depuis la bibliothèque Artifacts. Les artifacts HTML ont une
+prévisualisation sandboxée : aucun script ne peut atteindre la session PinAI.
+
+Le menu « ⋯ » d'une conversation peut créer un lien de partage en lecture seule
+et le copier. « Désactiver le partage » révoque immédiatement ce lien. Les
+projets, fichiers et artifacts figurent aussi dans l'export personnel.
+
+La commande **Web** du composeur active, pour le message, la recherche Web
+d'OpenRouter (trois résultats au plus). Elle n'est transmise qu'aux assistants
+OpenRouter : les assistants SaladCloud continuent à répondre depuis leur modèle
+et le contexte déjà fourni.
+
+La commande **Image** appelle l'API dédiée `/images` d'OpenRouter, puis range
+l'image obtenue dans la réponse assistant. Configurez au préalable
+`OPENROUTER_IMAGE_MODEL` avec le slug d'un modèle image disponible dans votre
+compte OpenRouter ; sans cette variable, la génération est refusée proprement
+plutôt que de choisir un modèle facturable à votre place.
+
 ### Les pièces jointes
 
 `src/lib/documents.ts`, `POST /api/files`.

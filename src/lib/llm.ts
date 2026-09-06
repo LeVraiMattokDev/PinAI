@@ -23,6 +23,8 @@ export type ChatOptions = {
   messages: ChatMessage[];
   temperature?: number;
   maxTokens?: number;
+  /** Recherche Web OpenRouter activée explicitement par l'utilisateur. */
+  webSearch?: boolean;
   /** Fournisseur imposé chez OpenRouter (Groq, Together…). */
   provider?: string | null;
   effort?: Effort | string | null;
@@ -35,6 +37,12 @@ export type Usage = {
   totalTokens: number;
   /** true quand le fournisseur n'a rien renvoyé et qu'on a estimé. */
   estimated: boolean;
+};
+
+export type GeneratedImage = {
+  dataUrl: string;
+  model: string;
+  usage: Usage;
 };
 
 export type StreamChunk =
@@ -167,6 +175,38 @@ export function defaultMaxTokensForProvider(provider = llmProvider()) {
   return config(provider).defaultMaxTokens;
 }
 
+/** Génération d'image dédiée OpenRouter, distincte du chat textuel. */
+export async function generateImage(prompt: string): Promise<GeneratedImage> {
+  const baseUrl = texteEnv("OPENROUTER_BASE_URL") ?? "https://openrouter.ai/api/v1";
+  const model = requireEnv(
+    "OPENROUTER_IMAGE_MODEL",
+    "Renseignez un modèle image OpenRouter dans OPENROUTER_IMAGE_MODEL.",
+  );
+  const res = await fetch(`${baseUrl.replace(/\/$/, "")}/images`, {
+    method: "POST",
+    headers: openRouterConfig().headers(),
+    body: JSON.stringify({ model, prompt, n: 1, output_format: "png" }),
+  });
+  await assertOk(res);
+  const json = await res.json();
+  const image = json?.data?.[0] as
+    | { b64_json?: string; media_type?: string }
+    | undefined;
+  if (!image?.b64_json) {
+    throw new ErreurModele(502, "Réponse invalide", "OpenRouter n'a renvoyé aucune image.");
+  }
+  return {
+    dataUrl: `data:${image.media_type ?? "image/png"};base64,${image.b64_json}`,
+    model,
+    usage: readUsage(json) ?? {
+      promptTokens: estimateTokens(prompt),
+      completionTokens: 0,
+      totalTokens: estimateTokens(prompt),
+      estimated: true,
+    },
+  };
+}
+
 function requestBody(current: ProviderConfig, opts: ChatOptions, stream: boolean) {
   const base = {
     model: effectiveModel(opts.model, false, current.id),
@@ -199,6 +239,9 @@ function requestBody(current: ProviderConfig, opts: ChatOptions, stream: boolean
     ...base,
     usage: { include: true },
     ...(effort ? { reasoning: { effort } } : {}),
+    // Le plugin OpenRouter injecte des résultats actualisés et demande au
+    // modèle de les citer. Il ne part jamais vers un provider self-hosted.
+    ...(opts.webSearch ? { plugins: [{ id: "web", max_results: 3 }] } : {}),
     ...(opts.provider ? { provider: { only: [opts.provider], allow_fallbacks: false } } : {}),
   });
 }

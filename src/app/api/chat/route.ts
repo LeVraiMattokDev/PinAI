@@ -15,6 +15,7 @@ import {
   type ContentPart,
   messagePourUtilisateur,
   defaultMaxTokensForProvider,
+  generateImage,
   streamChat,
 } from "@/lib/llm";
 import { mailEnabled } from "@/lib/mail";
@@ -32,6 +33,8 @@ const SALAD_HISTORY_LIMIT = Math.max(
   6,
   Math.min(HISTORY_LIMIT, nombreEnv("SALAD_HISTORY_LIMIT", 16)),
 );
+const MAX_PROJECT_FILES_IN_PROMPT = 5;
+const MAX_PROJECT_FILE_CHARS_IN_PROMPT = 12_000;
 /**
  * Garde-fous sur les images jointes. Elles sont stockées en base : deux
  * images d'un mégaoctet par message suffisent largement pour la vision, et
@@ -49,8 +52,13 @@ const schema = z.object({
   conversationId: z.string().min(1).nullable().optional(),
   /// Assistant choisi. Ignoré si la conversation en a déjà un.
   personaId: z.string().min(1).nullable().optional(),
+  projectId: z.string().min(1).nullable().optional(),
   /** Choix ponctuel de l'utilisateur, prioritaire sur celui de l'assistant. */
   effort: z.enum(EFFORTS).optional(),
+  /** La recherche est disponible via OpenRouter, jamais envoyée à Salad. */
+  webSearch: z.boolean().optional().default(false),
+  /** Rend une image OpenRouter au lieu d'une réponse textuelle. */
+  imageGeneration: z.boolean().optional().default(false),
   content: z
     .string()
     .trim()
@@ -188,6 +196,16 @@ export async function POST(request: Request) {
   }
   const { content, images, documents } = parsed.data;
 
+  const project = parsed.data.projectId
+    ? await prisma.project.findFirst({
+        where: { id: parsed.data.projectId, userId },
+        select: { id: true, instructions: true, files: { select: { name: true, content: true, truncated: true } } },
+      })
+    : null;
+  if (parsed.data.projectId && !project) {
+    return Response.json({ error: "Projet introuvable." }, { status: 404 });
+  }
+
   // ─── Quota ───────────────────────────────────────────────────────────────
   // On ne dit jamais combien de tokens : seulement que le forfait est atteint.
   const quota = await quotaFor(userId);
@@ -229,10 +247,20 @@ export async function POST(request: Request) {
     account?.planId ?? null,
   );
 
+  if (parsed.data.webSearch && persona.llmProvider !== "openrouter") {
+    return Response.json(
+      { error: "La recherche Web est disponible avec les assistants OpenRouter." },
+      { status: 400 },
+    );
+  }
+
   if (!conversation) {
     conversation = await prisma.conversation.create({
-      data: { userId, personaId: persona.id },
+      data: { userId, personaId: persona.id, projectId: project?.id ?? null },
     });
+    if (project) {
+      await prisma.project.update({ where: { id: project.id }, data: { updatedAt: new Date() } });
+    }
   } else if (persona.id && conversation.personaId !== persona.id) {
     // Le fil suit le nouveau choix pour la suite ; les réponses déjà écrites
     // gardent l'assistant qui les a produites.
@@ -296,6 +324,68 @@ export async function POST(request: Request) {
     idQuestion = question.id;
   }
 
+  // ─── Génération d'image OpenRouter ──────────────────────────────────────
+  // C'est une API dédiée, pas une ruse dans le prompt. L'image obtenue devient
+  // une réponse assistant ordinaire : elle reste dans le fil et l'export.
+  if (parsed.data.imageGeneration) {
+    const encoder = new TextEncoder();
+    const stream = new ReadableStream<Uint8Array>({
+      async start(controller) {
+        const send = (event: Record<string, unknown>) => {
+          controller.enqueue(encoder.encode(`${JSON.stringify(event)}\n`));
+        };
+        try {
+          send({ type: "meta", conversationId, questionId: idQuestion });
+          const generated = await generateImage(content);
+          await recordUsage(userId, "CHAT", generated.model, generated.usage);
+          const saved = await prisma.message.create({
+            data: {
+              conversationId,
+              role: "ASSISTANT",
+              content: "",
+              images: [generated.dataUrl],
+              personaId: persona.id,
+            },
+            select: { id: true },
+          });
+          const title = needsTitle ? secours(content) : null;
+          if (title) {
+            await prisma.conversation.update({
+              where: { id: conversationId },
+              data: { title, updatedAt: new Date() },
+            });
+          } else {
+            await prisma.conversation.update({
+              where: { id: conversationId },
+              data: { updatedAt: new Date() },
+            });
+          }
+          send({ type: "saved", messageId: saved.id, images: [generated.dataUrl] });
+          const apres = await quotaFor(userId);
+          send({
+            type: "done",
+            conversationId,
+            title,
+            memoryAdded: 0,
+            quotaPercent: apres.unlimited ? null : apres.percent,
+          });
+        } catch (error) {
+          journal.erreur("Erreur pendant la génération d'image", error);
+          send({ type: "error", message: messagePourUtilisateur(error) });
+        } finally {
+          controller.close();
+        }
+      },
+    });
+    return new Response(stream, {
+      headers: {
+        "Content-Type": "application/x-ndjson; charset=utf-8",
+        "Cache-Control": "no-cache, no-transform",
+        "X-Accel-Buffering": "no",
+      },
+    });
+  }
+
   // ─── Contexte envoyé au modèle ───────────────────────────────────────────
   const history = await prisma.message.findMany({
     where: { conversationId },
@@ -310,7 +400,13 @@ export async function POST(request: Request) {
   const system = buildSystemPrompt(
     memories,
     persona.identity,
-    persona.memoryInstructions,
+    [
+      persona.memoryInstructions,
+      project?.instructions ? `# Projet\n\n${project.instructions}` : "",
+      project?.files.length
+        ? `# Fichiers du projet\n\n${project.files.slice(0, MAX_PROJECT_FILES_IN_PROMPT).map((file) => blocDocument(file.name, file.content.slice(0, MAX_PROJECT_FILE_CHARS_IN_PROMPT), file.truncated || file.content.length > MAX_PROJECT_FILE_CHARS_IN_PROMPT)).join("\n\n")}`
+        : "",
+    ].filter(Boolean).join("\n\n"),
   );
 
   const messages: ChatMessage[] = [
@@ -351,6 +447,8 @@ export async function POST(request: Request) {
           llmProvider: persona.llmProvider,
           model: persona.model,
           maxTokens: defaultMaxTokensForProvider(persona.llmProvider),
+          webSearch:
+            persona.llmProvider === "openrouter" && parsed.data.webSearch,
           provider: persona.provider,
           temperature: persona.temperature,
           // L'utilisateur peut demander une réponse plus rapide ou plus

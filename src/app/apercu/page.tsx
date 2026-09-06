@@ -112,6 +112,8 @@ export default function ApercuPage() {
         },
       ]}
       activePersonaId="p1"
+      projectId={null}
+      projectName={null}
     />
   );
 }
