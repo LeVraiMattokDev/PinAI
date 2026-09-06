@@ -547,22 +547,6 @@ Qwen, « Minimal » ou « Faible » désactive le thinking, « Moyen » ou « É
 l'active, et « Auto » conserve le réglage du worker. Le raisonnement ne quitte
 jamais le serveur, même quand le worker renvoie encore des balises `<think>`.
 
-### Projets, bibliothèque et artifacts
-
-Les **Projets** regroupent des conversations, des consignes et des fichiers de
-référence. Le texte extrait d'un fichier rejoint le contexte des nouvelles
-conversations du projet ; les binaires ne sont pas conservés. La
-**Bibliothèque** rassemble ces fichiers pour les retrouver rapidement.
-
-Un **Artifact** est un contenu autonome, éditable et persistant : Markdown,
-texte, code ou HTML. Il se crée depuis une réponse par le bouton « ✦ Artifact »
-ou directement depuis la bibliothèque Artifacts. Les artifacts HTML ont une
-prévisualisation sandboxée : aucun script ne peut atteindre la session PinAI.
-
-Le menu « ⋯ » d'une conversation peut créer un lien de partage en lecture seule
-et le copier. « Désactiver le partage » révoque immédiatement ce lien. Les
-projets, fichiers et artifacts figurent aussi dans l'export personnel.
-
 La commande **Web** du composeur rend disponible le server tool
 `openrouter:web_search` (trois recherches au plus) et `openrouter:web_fetch`
 pour lire une URL fournie. Le modèle OpenRouter décide s'il doit réellement les

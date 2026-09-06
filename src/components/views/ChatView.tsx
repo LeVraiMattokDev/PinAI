@@ -24,7 +24,6 @@ export type ChatConversation = {
   date: string;
   /** Le passage qui a répondu à la recherche. Nul hors recherche. */
   extrait?: string | null;
-  pinned?: boolean;
 };
 
 export type ChatMessage = {
@@ -72,8 +71,6 @@ type Props = {
   personas: { id: string; name: string; tagline: string | null }[];
   /** Assistant du fil ouvert. Un fil garde le sien. */
   activePersonaId: string | null;
-  projectId: string | null;
-  projectName: string | null;
 };
 
 const MAX_IMAGES = 2;
@@ -504,7 +501,6 @@ export function ChatView(props: Props) {
     await flux({
       conversationId: convId,
       personaId,
-      projectId: props.projectId,
       ...(effort ? { effort } : {}),
       ...(webSearch ? { webSearch: true } : {}),
       ...(imageGeneration ? { imageGeneration: true } : {}),
@@ -535,7 +531,6 @@ export function ChatView(props: Props) {
       conversationId: convId,
       personaId,
       ...(effort ? { effort } : {}),
-      ...(webSearch ? { webSearch: true } : {}),
       content: question.content,
       reprise: question.id,
     });
@@ -559,7 +554,6 @@ export function ChatView(props: Props) {
       conversationId: convId,
       personaId,
       ...(effort ? { effort } : {}),
-      ...(webSearch ? { webSearch: true } : {}),
       content: propre,
       reprise: id,
     });
@@ -665,73 +659,6 @@ export function ChatView(props: Props) {
     await fetch(`/api/conversations/${convId}`, { method: "DELETE" });
     setMenuOpen(false);
     router.push("/chat");
-  }
-
-  async function togglePin() {
-    if (!convId) return;
-    const current = props.conversations.find((conversation) => conversation.id === convId);
-    await fetch(`/api/conversations/${convId}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ pinned: !current?.pinned }),
-    });
-    setMenuOpen(false);
-    router.refresh();
-  }
-
-  async function archiveConversation() {
-    if (!convId) return;
-    await fetch(`/api/conversations/${convId}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ archived: true }),
-    });
-    setMenuOpen(false);
-    router.push("/chat");
-  }
-
-  async function shareConversation() {
-    if (!convId) return;
-    try {
-      const res = await fetch(`/api/conversations/${convId}/share`, { method: "POST" });
-      const json = await res.json().catch(() => null);
-      if (!res.ok || !json?.url) throw new Error(json?.error ?? "Partage impossible.");
-      await navigator.clipboard?.writeText(json.url);
-      setError("Lien de partage copié. Toute personne qui le reçoit peut lire cette conversation.");
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Partage impossible.");
-    } finally {
-      setMenuOpen(false);
-    }
-  }
-
-  async function revokeShare() {
-    if (!convId) return;
-    const res = await fetch(`/api/conversations/${convId}/share`, { method: "DELETE" });
-    setError(res.ok ? "Lien de partage désactivé." : "Le partage n'a pas pu être désactivé.");
-    setMenuOpen(false);
-  }
-
-  async function saveArtifact(message: ChatMessage) {
-    if (!message.content.trim()) return;
-    const kind = /```(?:html|tsx|jsx)\b/i.test(message.content)
-      ? "html"
-      : /```\w+/i.test(message.content)
-        ? "code"
-        : "markdown";
-    const res = await fetch("/api/artifacts", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        title: props.activeTitle === "Nouvelle conversation" ? "Nouvel artifact" : props.activeTitle,
-        kind,
-        content: message.content,
-        projectId: props.projectId,
-        conversationId: convId,
-      }),
-    });
-    if (res.ok) setError("Artifact enregistré. Vous le retrouvez dans Artifacts.");
-    else setError("Artifact impossible à enregistrer.");
   }
 
   // ─── Mémoire ───────────────────────────────────────────────────────────
@@ -955,19 +882,6 @@ export function ChatView(props: Props) {
           </span>
         </HButton>
 
-        <HLink href="/projets" style={{ display: "flex", alignItems: "center", gap: 9, width: "100%", padding: "9px 12px", background: c.card, border: `1.5px solid ${c.ink}`, borderRadius: 10, fontSize: 14, color: c.ink, textAlign: "left" }} hover={{ background: c.blush }}>
-          <span style={{ fontSize: 13 }}>▣</span> Projets
-        </HLink>
-        <HLink href="/artifacts" style={{ display: "flex", alignItems: "center", gap: 9, width: "100%", padding: "9px 12px", background: c.card, border: `1.5px solid ${c.ink}`, borderRadius: 10, fontSize: 14, color: c.ink, textAlign: "left" }} hover={{ background: c.blush }}>
-          <span style={{ fontSize: 13 }}>✦</span> Artifacts
-        </HLink>
-        <HLink href="/bibliotheque" style={{ display: "flex", alignItems: "center", gap: 9, width: "100%", padding: "9px 12px", background: c.card, border: `1.5px solid ${c.ink}`, borderRadius: 10, fontSize: 14, color: c.ink, textAlign: "left" }} hover={{ background: c.blush }}>
-          <span style={{ fontSize: 13 }}>▤</span> Bibliothèque
-        </HLink>
-        <HLink href="/archives" style={{ display: "flex", alignItems: "center", gap: 9, width: "100%", padding: "9px 12px", background: c.card, border: `1.5px solid ${c.ink}`, borderRadius: 10, fontSize: 14, color: c.ink, textAlign: "left" }} hover={{ background: c.blush }}>
-          <span style={{ fontSize: 13 }}>□</span> Archives
-        </HLink>
-
         {/* Les réglages n'étaient accessibles qu'en cliquant sur son propre
             nom, tout en bas : personne ne le devinait. Ils prennent leur place
             ici, nommés, à côté de la mémoire. Le nom du bas y mène toujours,
@@ -1105,7 +1019,7 @@ export function ChatView(props: Props) {
                   maxWidth: "100%",
                 }}
               >
-                {x.pinned ? "★ " : ""}{x.title}
+                {x.title}
               </span>
               {x.extrait ? (
                 <span
@@ -1366,7 +1280,6 @@ export function ChatView(props: Props) {
             <span style={{ fontSize: 12, color: c.faint }}>
               {messages.length} message{messages.length > 1 ? "s" : ""}
               {props.activeDate ? ` · ${props.activeDate}` : ""}
-              {props.projectName ? ` · ${props.projectName}` : ""}
             </span>
           </div>
           <div
@@ -1430,70 +1343,6 @@ export function ChatView(props: Props) {
                   hover={{ background: c.blush }}
                 >
                   Renommer
-                </HButton>
-                <HButton
-                  onClick={() => void togglePin()}
-                  style={{
-                    padding: "10px 14px",
-                    textAlign: "left",
-                    background: "transparent",
-                    border: "none",
-                    borderTop: `1.5px solid ${line(0.18)}`,
-                    cursor: "pointer",
-                    fontSize: 14,
-                    color: c.ink,
-                  }}
-                  hover={{ background: c.blush }}
-                >
-                  Épingler / désépingler
-                </HButton>
-                <HButton
-                  onClick={() => void archiveConversation()}
-                  style={{
-                    padding: "10px 14px",
-                    textAlign: "left",
-                    background: "transparent",
-                    border: "none",
-                    borderTop: `1.5px solid ${line(0.18)}`,
-                    cursor: "pointer",
-                    fontSize: 14,
-                    color: c.ink,
-                  }}
-                  hover={{ background: c.blush }}
-                >
-                  Archiver
-                </HButton>
-                <HButton
-                  onClick={() => void shareConversation()}
-                  style={{
-                    padding: "10px 14px",
-                    textAlign: "left",
-                    background: "transparent",
-                    border: "none",
-                    borderTop: `1.5px solid ${line(0.18)}`,
-                    cursor: "pointer",
-                    fontSize: 14,
-                    color: c.ink,
-                  }}
-                  hover={{ background: c.blush }}
-                >
-                  Partager
-                </HButton>
-                <HButton
-                  onClick={() => void revokeShare()}
-                  style={{
-                    padding: "10px 14px",
-                    textAlign: "left",
-                    background: "transparent",
-                    border: "none",
-                    borderTop: `1.5px solid ${line(0.18)}`,
-                    cursor: "pointer",
-                    fontSize: 14,
-                    color: c.ink,
-                  }}
-                  hover={{ background: c.blush }}
-                >
-                  Désactiver le partage
                 </HButton>
                 <HButton
                   onClick={deleteConversation}
@@ -1745,19 +1594,7 @@ export function ChatView(props: Props) {
                   >
                     {m.images.map((src, i) => (
                       // eslint-disable-next-line @next/next/no-img-element
-                      <img
-                        key={i}
-                        src={src}
-                        alt="Image générée par PinAI"
-                        style={{
-                          width: "100%",
-                          maxHeight: 620,
-                          objectFit: "contain",
-                          background: c.sand,
-                          border: `2px solid ${c.ink}`,
-                          borderRadius: 12,
-                        }}
-                      />
+                      <img key={i} src={src} alt="Image générée par PinAI" style={{ width: "100%", maxHeight: 620, objectFit: "contain", background: c.sand, border: `2px solid ${c.ink}`, borderRadius: 12 }} />
                     ))}
                     {m.content ? <Answer text={m.content} /> : null}
                     <div
@@ -1777,23 +1614,6 @@ export function ChatView(props: Props) {
                         >
                           {m.assistant}
                         </span>
-                      ) : null}
-                      {m.content ? (
-                        <button
-                          type="button"
-                          onClick={() => void saveArtifact(m)}
-                          title="Enregistrer cette réponse comme artifact éditable"
-                          style={{
-                            padding: 0,
-                            border: "none",
-                            background: "transparent",
-                            cursor: "pointer",
-                            fontSize: 12,
-                            color: c.faint,
-                          }}
-                        >
-                          ✦ Artifact
-                        </button>
                       ) : null}
                       {/* Seulement sous la dernière réponse : plus haut, il
                           faudrait effacer tout ce qui suit sans le dire. */}
@@ -2167,45 +1987,8 @@ export function ChatView(props: Props) {
                 }}
               />
 
-              <HButton
-                onClick={() => setWebSearch((enabled) => !enabled)}
-                aria-pressed={webSearch}
-                title="Rechercher des informations récentes sur le Web via OpenRouter"
-                style={{
-                  height: 34,
-                  padding: "0 11px",
-                  background: webSearch ? c.blush : c.sand,
-                  border: `1.5px solid ${c.ink}`,
-                  borderRadius: 9,
-                  cursor: "pointer",
-                  fontSize: 13,
-                  fontWeight: webSearch ? 600 : 500,
-                  color: c.ink,
-                }}
-                hover={{ background: c.blush }}
-              >
-                Web
-              </HButton>
-
-              <HButton
-                onClick={() => setImageGeneration((enabled) => !enabled)}
-                aria-pressed={imageGeneration}
-                title="Générer une image avec le modèle image OpenRouter configuré"
-                style={{
-                  height: 34,
-                  padding: "0 11px",
-                  background: imageGeneration ? c.blush : c.sand,
-                  border: `1.5px solid ${c.ink}`,
-                  borderRadius: 9,
-                  cursor: "pointer",
-                  fontSize: 13,
-                  fontWeight: imageGeneration ? 600 : 500,
-                  color: c.ink,
-                }}
-                hover={{ background: c.blush }}
-              >
-                Image
-              </HButton>
+              <HButton onClick={() => setWebSearch((on) => !on)} aria-pressed={webSearch} style={{ height: 34, padding: "0 11px", background: webSearch ? c.blush : c.sand, border: `1.5px solid ${c.ink}`, borderRadius: 9, cursor: "pointer", fontSize: 13, color: c.ink }} hover={{ background: c.blush }}>Web</HButton>
+              <HButton onClick={() => setImageGeneration((on) => !on)} aria-pressed={imageGeneration} style={{ height: 34, padding: "0 11px", background: imageGeneration ? c.blush : c.sand, border: `1.5px solid ${c.ink}`, borderRadius: 9, cursor: "pointer", fontSize: 13, color: c.ink }} hover={{ background: c.blush }}>Image</HButton>
 
 
               <div className="chat-compose-spacer" style={{ flex: 1 }} />

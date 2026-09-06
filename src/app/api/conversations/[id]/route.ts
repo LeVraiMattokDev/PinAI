@@ -21,7 +21,7 @@ export async function GET(_request: Request, { params }: Params) {
   return Response.json({ conversation });
 }
 
-const renameSchema = z.object({ title: z.string().trim().min(1).max(120).optional(), pinned: z.boolean().optional(), archived: z.boolean().optional() }).refine((data) => data.title !== undefined || data.pinned !== undefined || data.archived !== undefined);
+const renameSchema = z.object({ title: z.string().trim().min(1).max(120) });
 
 export async function PATCH(request: Request, { params }: Params) {
   const userId = await currentUserId();
@@ -33,16 +33,15 @@ export async function PATCH(request: Request, { params }: Params) {
   }
 
   const { id } = await params;
-  const { archived, ...data } = parsed.data;
   const res = await prisma.conversation.updateMany({
     where: { id, userId },
-    data: { ...data, ...(archived === undefined ? {} : { archivedAt: archived ? new Date() : null }) },
+    data: { title: parsed.data.title },
   });
 
   if (res.count === 0) {
     return Response.json({ error: "Conversation introuvable." }, { status: 404 });
   }
-  return Response.json({ ok: true, ...parsed.data });
+  return Response.json({ ok: true, title: parsed.data.title });
 }
 
 export async function DELETE(_request: Request, { params }: Params) {

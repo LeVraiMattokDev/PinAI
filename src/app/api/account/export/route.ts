@@ -56,24 +56,6 @@ export async function GET() {
           },
         },
       },
-      projects: {
-        orderBy: { createdAt: "asc" },
-        select: {
-          name: true,
-          instructions: true,
-          color: true,
-          createdAt: true,
-          updatedAt: true,
-          files: {
-            orderBy: { createdAt: "asc" },
-            select: { name: true, mimeType: true, content: true, truncated: true, createdAt: true, updatedAt: true },
-          },
-        },
-      },
-      artifacts: {
-        orderBy: { createdAt: "asc" },
-        select: { title: true, kind: true, content: true, createdAt: true, updatedAt: true },
-      },
     },
   });
 
@@ -92,8 +74,6 @@ export async function GET() {
     },
     memories: user.memories,
     conversations: user.conversations,
-    projects: user.projects,
-    artifacts: user.artifacts,
   };
 
   const stamp = new Date().toISOString().slice(0, 10);

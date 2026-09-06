@@ -33,8 +33,6 @@ model User {
   accounts      Account[]
   sessions      Session[]
   conversations Conversation[]
-  projects      Project[]
-  artifacts     Artifact[]
   memories      UserMemory[]
   usage         TokenUsage[]
   tokens        AuthToken[]
@@ -154,115 +152,17 @@ model Conversation {
   id        String   @id @default(cuid())
   userId    String
   title     String   @default("Nouvelle conversation")
-  pinned    Boolean  @default(false)
-  archivedAt DateTime?
   /// Assistant utilisé pour ce fil. Nul si l'assistant a été supprimé depuis.
   personaId String?
-  projectId String?
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
   user     User      @relation(fields: [userId], references: [id], onDelete: Cascade)
   persona  Persona?  @relation(fields: [personaId], references: [id], onDelete: SetNull)
-  project  Project?  @relation(fields: [projectId], references: [id], onDelete: SetNull)
   messages Message[]
-  artifacts Artifact[]
-  share    ConversationShare?
 
   @@index([userId, updatedAt(sort: Desc)])
-  @@index([userId, pinned, updatedAt(sort: Desc)])
-  @@index([userId, archivedAt, updatedAt(sort: Desc)])
-  @@index([projectId, updatedAt(sort: Desc)])
   @@map("conversations")
-}
-
-// ─── Espaces de travail ────────────────────────────────────────────────────
-
-/// Un projet isole des conversations, des fichiers de référence et des
-/// consignes durables, comme un dossier de travail plutôt qu'un simple tag.
-model Project {
-  id           String   @id @default(cuid())
-  userId       String
-  name         String
-  instructions String   @default("")
-  color        String?  @default("#D96845")
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
-
-  user          User           @relation(fields: [userId], references: [id], onDelete: Cascade)
-  conversations Conversation[]
-  files         ProjectFile[]
-  artifacts     Artifact[]
-
-  @@index([userId, updatedAt(sort: Desc)])
-  @@map("projects")
-}
-
-/// Texte extrait d'un fichier de projet. Le binaire d'origine n'est pas gardé
-/// dans la base : on réutilise l'extraction sûre déjà appliquée aux pièces jointes.
-model ProjectFile {
-  id        String   @id @default(cuid())
-  projectId String
-  name      String
-  mimeType  String?
-  content   String
-  truncated Boolean  @default(false)
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-
-  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
-
-  @@index([projectId, updatedAt(sort: Desc)])
-  @@map("project_files")
-}
-
-/// Un contenu autonome issu d'un chat : note, code, Markdown ou HTML.
-model Artifact {
-  id             String   @id @default(cuid())
-  userId         String
-  projectId      String?
-  conversationId String?
-  title          String
-  kind           String   @default("markdown")
-  content        String
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
-
-  user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
-  project      Project?      @relation(fields: [projectId], references: [id], onDelete: SetNull)
-  conversation Conversation? @relation(fields: [conversationId], references: [id], onDelete: SetNull)
-  share        ArtifactShare?
-
-  @@index([userId, updatedAt(sort: Desc)])
-  @@index([projectId, updatedAt(sort: Desc)])
-  @@map("artifacts")
-}
-
-model ArtifactShare {
-  id         String   @id @default(cuid())
-  artifactId String   @unique
-  token      String   @unique
-  createdAt  DateTime @default(now())
-  revokedAt  DateTime?
-
-  artifact Artifact @relation(fields: [artifactId], references: [id], onDelete: Cascade)
-
-  @@index([token])
-  @@map("artifact_shares")
-}
-
-/// Lien public révocable, limité à la lecture d'une conversation donnée.
-model ConversationShare {
-  id             String   @id @default(cuid())
-  conversationId String   @unique
-  token          String   @unique
-  createdAt      DateTime @default(now())
-  revokedAt      DateTime?
-
-  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
-
-  @@index([token])
-  @@map("conversation_shares")
 }
 
 enum MessageRole {
