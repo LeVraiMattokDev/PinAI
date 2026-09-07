@@ -122,6 +122,16 @@ select:focus {
   display: none;
 }
 
+.nav-discord:hover {
+  background: #404eed !important;
+  color: #fff !important;
+}
+
+.discord-footer-cta:hover {
+  background: #f3f4ff !important;
+  color: #404eed !important;
+}
+
 @media (max-width: 980px) {
   .nav-username {
     display: none;

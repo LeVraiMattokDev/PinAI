@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { LogoMark } from "@/components/ui/Logo";
+import { DiscordLogo } from "@/components/ui/DiscordLogo";
 import { getDoc } from "@/lib/cms/content";
 import { prisma } from "@/lib/prisma";
 import { SERVICE_STATES, overallLabel, overallState } from "@/lib/status";
@@ -157,9 +158,9 @@ export async function Footer() {
             flexDirection: "column",
             gap: 12,
             padding: "18px",
-            background: c.ink,
+            background: "#5865F2",
             color: c.card,
-            border: `2px solid ${c.ink}`,
+            border: "2px solid #404EED",
             borderRadius: 15,
             boxShadow: `4px 4px 0 ${c.accent}`,
           }}
@@ -170,7 +171,7 @@ export async function Footer() {
               fontSize: 11,
               letterSpacing: "0.1em",
               textTransform: "uppercase",
-              color: c.clay,
+              color: "rgba(255,255,255,0.74)",
             }}
           >
             Communauté
@@ -200,6 +201,7 @@ export async function Footer() {
             href="https://discord.gg/kYfsfvm5tn"
             target="_blank"
             rel="noreferrer"
+            className="discord-footer-cta"
             style={{
               display: "inline-flex",
               alignItems: "center",
@@ -207,15 +209,15 @@ export async function Footer() {
               gap: 8,
               marginTop: 2,
               padding: "9px 11px",
-              background: c.card,
-              color: c.ink,
+              background: "#fff",
+              color: "#404EED",
               border: `1.5px solid ${c.card}`,
               borderRadius: 9,
               fontSize: 13.5,
               fontWeight: 600,
             }}
           >
-            Rejoindre Discord <span aria-hidden>↗</span>
+            <span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}><DiscordLogo size={18} /> Rejoindre Discord</span> <span aria-hidden>↗</span>
           </a>
         </aside>
       </div>

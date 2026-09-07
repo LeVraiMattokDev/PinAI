@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { HLink } from "@/components/ui/interactive";
 import { LogoMark } from "@/components/ui/Logo";
+import { DiscordLogo } from "@/components/ui/DiscordLogo";
 import { c, f, line } from "@/lib/theme";
 
 /**
@@ -61,13 +62,13 @@ export function NavBar({
       <div
         className="nav-bar"
         style={{
-          maxWidth: 1120,
+          maxWidth: 1200,
           margin: "0 auto",
           display: "flex",
           alignItems: "center",
           justifyContent: "space-between",
-          gap: 24,
-          padding: "14px 40px",
+          gap: 16,
+          padding: "12px 40px",
         }}
       >
         <Link
@@ -84,8 +85,8 @@ export function NavBar({
           style={{
             display: "flex",
             alignItems: "center",
-            gap: 4,
-            fontSize: 14.5,
+            gap: 1,
+            fontSize: 14,
           }}
         >
           {links.map((l) => (
@@ -93,11 +94,12 @@ export function NavBar({
               key={l.key}
               href={l.href}
               style={{
-                padding: "7px 12px",
+                padding: "7px 9px",
                 borderRadius: 9,
                 fontWeight: l.key === active ? 600 : 400,
                 background: l.key === active ? c.blush : "transparent",
                 border: `1.5px solid ${l.key === active ? c.ink : "transparent"}`,
+                whiteSpace: "nowrap",
               }}
             >
               {l.label}
@@ -113,17 +115,18 @@ export function NavBar({
           style={{
             display: "inline-flex",
             alignItems: "center",
-            gap: 7,
-            padding: "7px 11px",
-            border: `1.5px solid ${c.ink}`,
+            gap: 6,
+            padding: "8px 11px",
+            border: "1.5px solid #404EED",
             borderRadius: 9,
-            background: c.blush,
+            background: "#5865F2",
+            color: "#fff",
             fontSize: 13.5,
             fontWeight: 600,
             whiteSpace: "nowrap",
           }}
         >
-          <span aria-hidden style={{ fontSize: 15, lineHeight: 1 }}>◌</span>
+          <DiscordLogo size={17} />
           Discord
         </a>
 
@@ -306,12 +309,13 @@ export function NavBar({
               padding: "11px 12px",
               borderRadius: 9,
               border: `1.5px solid ${c.ink}`,
-              background: c.blush,
+              background: "#5865F2",
+              color: "#fff",
               fontSize: 15,
               fontWeight: 600,
             }}
           >
-            <span>Rejoindre le Discord</span>
+            <span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}><DiscordLogo size={18} /> Rejoindre le Discord</span>
             <span aria-hidden>↗</span>
           </a>
           <div
