@@ -23,6 +23,11 @@ const COLUMNS = [
       { label: "Blog", href: "/blog" },
       { label: "Flux RSS", href: "/blog/rss.xml" },
       { label: "Statut des services", href: "/statut" },
+      {
+        label: "Discord",
+        href: "https://discord.gg/kYfsfvm5tn",
+        external: true,
+      },
       { label: "Contact", href: "/contact" },
       { label: "Se connecter", href: "/connexion" },
     ],
@@ -139,15 +144,27 @@ export async function Footer() {
             >
               {col.title}
             </span>
-            {col.links.map((l) => (
-              <Link
-                key={l.label}
-                href={l.href}
-                style={{ fontSize: 14.5, color: c.muted }}
-              >
-                {l.label}
-              </Link>
-            ))}
+            {col.links.map((l) =>
+              "external" in l && l.external ? (
+                <a
+                  key={l.label}
+                  href={l.href}
+                  target="_blank"
+                  rel="noreferrer"
+                  style={{ fontSize: 14.5, color: c.muted }}
+                >
+                  {l.label}
+                </a>
+              ) : (
+                <Link
+                  key={l.label}
+                  href={l.href}
+                  style={{ fontSize: 14.5, color: c.muted }}
+                >
+                  {l.label}
+                </Link>
+              )
+            )}
           </div>
         ))}
       </div>
