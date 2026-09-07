@@ -33,7 +33,7 @@ const selectStyle = {
  * la largeur de ce qu'elles portent.
  */
 const COLONNES =
-  "minmax(240px, 2.4fr) minmax(130px, 0.9fr) minmax(110px, 1fr) minmax(120px, 1fr) minmax(200px, 1.5fr)";
+  "minmax(240px, 2.2fr) minmax(130px, 0.9fr) minmax(110px, 0.8fr) minmax(110px, 1fr) minmax(110px, 0.8fr) minmax(220px, 1.55fr)";
 
 export function UsersPanel({
   users,
@@ -162,6 +162,40 @@ export function UsersPanel({
     }
     // Retrancher de l'usage se dit en positif : on envoie donc l'oppose.
     await call(user.id, { method: "POST", body: JSON.stringify({ tokens: -n }) }, "/usage");
+  }
+
+  /**
+   * Les images se règlent séparément des tokens : un crédit de trois images
+   * ne doit ni gonfler ni réduire le quota conversationnel du compte.
+   */
+  async function ajusterImages(user: AdminUser) {
+    const reponse = window.prompt(
+      `Images de ${user.email} : ${user.imagesUsed} utilisée(s) sur ${user.imageQuota}.\n\n` +
+        "Laissez vide pour remettre le compteur à zéro, ou entrez un nombre " +
+        "d'images à rendre (par exemple 2) ou à déduire (-2).",
+      ""
+    );
+    if (reponse === null) return;
+
+    const brut = reponse.trim();
+    if (brut === "") {
+      await call(
+        user.id,
+        { method: "POST", body: JSON.stringify({ scope: "images", action: "zero" }) },
+        "/usage"
+      );
+      return;
+    }
+    const n = Number(brut);
+    if (!Number.isFinite(n) || !Number.isInteger(n)) {
+      onError("Entrez un nombre entier d'images, ou rien pour remettre à zéro.");
+      return;
+    }
+    await call(
+      user.id,
+      { method: "POST", body: JSON.stringify({ scope: "images", images: -n }) },
+      "/usage"
+    );
   }
 
   async function remove(user: AdminUser) {
@@ -306,6 +340,7 @@ export function UsersPanel({
         >
           <span>Compte</span>
           <span>Consommation</span>
+          <span>Images</span>
           <span>Forfait</span>
           <span>Rôle</span>
           <span>Actions</span>
@@ -406,6 +441,12 @@ export function UsersPanel({
               percent={u.quotaPercent}
             />
 
+            <JaugeImages
+              used={u.imagesUsed}
+              quota={u.imageQuota}
+              remaining={u.imagesRemaining}
+            />
+
             <select
               value={u.planId ?? ""}
               aria-label={`Forfait de ${u.email}`}
@@ -448,6 +489,22 @@ export function UsersPanel({
                 hover={{ background: c.blush }}
               >
                 Usage
+              </HButton>
+              <HButton
+                onClick={() => ajusterImages(u)}
+                title="Remettre le compteur d'images à zéro, créditer ou déduire"
+                style={{
+                  padding: "5px 10px",
+                  fontSize: 12.5,
+                  background: c.card,
+                  border: `1.5px solid ${c.ink}`,
+                  borderRadius: 8,
+                  cursor: "pointer",
+                  color: c.ink,
+                }}
+                hover={{ background: c.blush }}
+              >
+                Images
               </HButton>
               <HButton
                 onClick={() => setPassword(u)}
@@ -505,6 +562,50 @@ export function UsersPanel({
         les sessions déjà ouvertes : suspendez puis réactivez le compte pour
         cela.
       </p>
+    </div>
+  );
+}
+
+function JaugeImages({
+  used,
+  quota,
+  remaining,
+}: {
+  used: number;
+  quota: number;
+  remaining: number;
+}) {
+  const percent = quota === 0 ? 100 : Math.min(100, Math.round((used / quota) * 100));
+  const tone = quota === 0 || remaining === 0 ? c.red : percent >= 70 ? c.amber : c.accent;
+  return (
+    <div
+      style={{ minWidth: 0, display: "flex", flexDirection: "column", gap: 4 }}
+      title={quota === 0 ? "Aucune image incluse" : `${used} sur ${quota} images`}
+    >
+      <div
+        style={{
+          display: "flex",
+          justifyContent: "space-between",
+          gap: 6,
+          fontSize: 11.5,
+          color: c.faint,
+          fontFamily: f.mono,
+        }}
+      >
+        <span>{quota === 0 ? "désactivé" : `${used} / ${quota}`}</span>
+        <span>{quota === 0 ? "" : `${remaining} restantes`}</span>
+      </div>
+      <div
+        style={{
+          height: 7,
+          background: c.sand,
+          border: `1.5px solid ${line(0.25)}`,
+          borderRadius: 99,
+          overflow: "hidden",
+        }}
+      >
+        <div style={{ width: `${percent}%`, height: "100%", background: tone }} />
+      </div>
     </div>
   );
 }

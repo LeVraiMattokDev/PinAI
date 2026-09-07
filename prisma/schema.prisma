@@ -35,6 +35,7 @@ model User {
   conversations Conversation[]
   memories      UserMemory[]
   usage         TokenUsage[]
+  imageQuotaAdjustments ImageQuotaAdjustment[]
   tokens        AuthToken[]
   subscription  Subscription?
   settings      UserSettings?
@@ -482,6 +483,25 @@ model SiteDocument {
   updatedAt DateTime @updatedAt
 
   @@map("site_documents")
+}
+
+/// Correction manuelle du quota d'images depuis la console.
+///
+/// Une génération reste une ligne `TokenUsage` afin de conserver son coût et
+/// son historique. Les corrections vivent à part, car une image se compte en
+/// unités et non en tokens : effacer une génération pour « remettre à zéro »
+/// ferait perdre une information de facturation utile.
+model ImageQuotaAdjustment {
+  id        String   @id @default(cuid())
+  userId    String
+  /// Négatif pour rendre des images, positif pour en déduire.
+  delta     Int
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@map("image_quota_adjustments")
 }
 
 /// Image téléversée depuis la console. Les octets sont conservés avec les

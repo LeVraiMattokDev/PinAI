@@ -15,6 +15,7 @@ import { publishedPosts, toDate } from "@/lib/blog";
 const PAGES: [chemin: string, priorite: number, frequence: "weekly" | "monthly" | "yearly"][] = [
   ["", 1, "weekly"],
   ["/produit", 0.9, "monthly"],
+  ["/documentation", 0.8, "monthly"],
   ["/tarifs", 0.9, "monthly"],
   ["/assistants", 0.8, "monthly"],
   ["/blog", 0.8, "weekly"],

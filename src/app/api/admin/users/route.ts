@@ -2,7 +2,7 @@ import { requireAdmin } from "@/lib/admin";
 import { DEBUT_DE_PERIODE } from "@/lib/cycle-sql";
 import { nombreEnv } from "@/lib/env";
 import { prisma } from "@/lib/prisma";
-import { debutDuCycle } from "@/lib/usage";
+import { debutDuCycle, imageQuotaFor } from "@/lib/usage";
 import { FUSEAU } from "@/lib/dates";
 
 const dayFormat = new Intl.DateTimeFormat("fr-CH", {
@@ -73,7 +73,7 @@ export async function GET(request: Request) {
         blocked: true,
         createdAt: true,
         passwordHash: true,
-        plan: { select: { id: true, name: true, tokenQuota: true } },
+        plan: { select: { id: true, name: true, tokenQuota: true, imageQuota: true } },
         subscription: { select: { createdAt: true } },
         _count: { select: { conversations: true, memories: true } },
       },
@@ -94,6 +94,11 @@ export async function GET(request: Request) {
         });
         return [u.id, somme._sum.billedTokens ?? 0] as const;
       }),
+    ),
+  );
+  const imagesBy = new Map(
+    await Promise.all(
+      users.map(async (u) => [u.id, await imageQuotaFor(u.id)] as const),
     ),
   );
 
@@ -145,6 +150,9 @@ export async function GET(request: Request) {
           tokenQuota: limit,
           quotaPercent:
             limit === 0 ? 0 : Math.min(100, Math.round((used / limit) * 100)),
+          imageQuota: imagesBy.get(u.id)?.limit ?? 0,
+          imagesUsed: imagesBy.get(u.id)?.used ?? 0,
+          imagesRemaining: imagesBy.get(u.id)?.remaining ?? 0,
         };
       },
     ),

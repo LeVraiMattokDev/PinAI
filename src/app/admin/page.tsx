@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { startOfMonth } from "@/lib/usage";
+import { imageQuotaFor, startOfMonth } from "@/lib/usage";
 import { getAllDocs } from "@/lib/cms/content";
 import { etatDesAnnonces } from "@/lib/admin/annonces";
 import { siteStats } from "@/lib/admin/stats";
@@ -151,7 +151,7 @@ export default async function AdminPage() {
         role: true,
         blocked: true,
         createdAt: true,
-        plan: { select: { id: true, name: true, tokenQuota: true } },
+        plan: { select: { id: true, name: true, tokenQuota: true, imageQuota: true } },
         _count: { select: { conversations: true, memories: true } },
       },
     }),
@@ -186,6 +186,9 @@ export default async function AdminPage() {
 
   const usedByUser = new Map(
     usageByUser.map((r) => [r.userId, r._sum.totalTokens ?? 0])
+  );
+  const imageUsageByUser = new Map(
+    await Promise.all(users.map(async (u) => [u.id, await imageQuotaFor(u.id)] as const)),
   );
   const fallbackQuota = Number(process.env.MONTHLY_TOKEN_QUOTA ?? 2_000_000);
 
@@ -267,6 +270,9 @@ export default async function AdminPage() {
           tokenQuota: limit,
           quotaPercent:
             limit === 0 ? 0 : Math.min(100, Math.round((used / limit) * 100)),
+          imageQuota: imageUsageByUser.get(u.id)?.limit ?? 0,
+          imagesUsed: imageUsageByUser.get(u.id)?.used ?? 0,
+          imagesRemaining: imageUsageByUser.get(u.id)?.remaining ?? 0,
         };
       })}
       services={services.map((s) => ({

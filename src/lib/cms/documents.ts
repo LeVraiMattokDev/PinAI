@@ -64,43 +64,43 @@ const landing: DocSpec = {
     { kind: "text", key: "closingCta", label: "Bouton de clôture" },
   ],
   defaults: {
-    badge: "Un assistant, suisse et utile",
-    title: "Rabbit 1, un modèle surpuissant qui se souviendra de vous",
+    badge: "Votre espace de travail avec l'IA",
+    title: "Une IA qui comprend votre travail, pas seulement votre dernier message.",
     subtitle:
-      "Rabbit se souvient de vos conversations et note les informations importantes dans sa mémoire. Plus besoin de tout réexpliquer.",
-    ctaPrimary: "Créer un compte",
-    ctaSecondary: "Voir à quoi ça ressemble",
-    note: "Gratuit et sans carte bancaire.",
-    captionLabel: "capture, une conversation avec Rabbit",
-    featuresTitle: "Pourquoi PinAI ?",
+      "Écrivez, cherchez, analysez des documents et revenez au cœur du sujet : PinAI garde le contexte que vous décidez de lui confier.",
+    ctaPrimary: "Commencer gratuitement",
+    ctaSecondary: "Découvrir le produit",
+    note: "Sans carte bancaire. Vous gardez le contrôle sur votre mémoire.",
+    captionLabel: "Une conversation dans PinAI",
+    featuresTitle: "Pensé pour suivre vos idées",
     features: [
       {
         n: "01",
-        title: "Son modèle Rabbit 1",
-        body: "Que vous travailliez en Rust ou que vous écriviez pour des enfants, Rabbit 1 est fait pour vous.",
+        title: "Un espace clair pour penser",
+        body: "Une conversation qui reste lisible, des réponses qui arrivent en direct et des outils disponibles seulement quand vous en avez besoin.",
       },
       {
         n: "02",
-        title: "Données confidentielles",
-        body: "Vos messages partent chez notre prestataire sans votre nom ni votre adresse e-mail, et vos conversations ne servent pas à entraîner Rabbit ni ses futurs modèles.",
+        title: "Une mémoire que vous pilotez",
+        body: "PinAI peut retenir ce qui rend les échanges plus utiles. Chaque note reste visible, modifiable, supprimable — et la mémoire se désactive en un geste.",
       },
       {
         n: "03",
-        title: "Support de la vision",
-        body: "Que ce soit une capture d'écran, un rapport comptable ou un fichier Word, Rabbit sait le lire et en parler avec vous.",
+        title: "Le bon niveau de détail",
+        body: "Choisissez un assistant et le niveau d'effort pour privilégier la rapidité ou une réponse plus approfondie, sans quitter votre fil.",
       },
     ],
     featuresLink: "Le produit en détail →",
     memoryNotes: [
-      "Il préside une association valaisanne.",
-      "Il préfère des réponses courtes, quitte à demander la suite.",
-      "Il travaille surtout en TypeScript.",
-      "Il écrit aussi pour des enfants de dix ans.",
+      "Elle préfère des réponses concises et structurées.",
+      "Elle travaille quotidiennement avec TypeScript.",
+      "Elle prépare une présentation importante cette semaine.",
+      "Elle souhaite que les sources soient citées pour les recherches.",
     ],
     memoryFoot: "Rien ne se décide dans votre dos.",
-    closingTitle: "Essayez-le, c'est gratuit !",
-    closingBody: "Posez-lui une question et admirez le résultat.",
-    closingCta: "Créer un compte",
+    closingTitle: "L'IA est plus utile quand elle vous connaît.",
+    closingBody: "Ouvrez une conversation, donnez-lui un vrai sujet et ajustez votre mémoire selon vos règles.",
+    closingCta: "Ouvrir PinAI",
   },
 };
 
@@ -383,6 +383,94 @@ const site: DocSpec = {
     footerTagline:
       "L'assistant de conversation qui ne repart pas de zéro. Fait en Valais, hébergé chez nous.",
     copyright: "© 2026 PinAI by PinStudio",
+  },
+};
+
+/**
+ * Documentation publique, volontairement structurée en sections courtes.
+ * L'éditeur de contenu sait déjà gérer les listes, le texte riche léger et
+ * les images téléversées : on garde donc le même CMS que le reste du site.
+ */
+const documentation: DocSpec = {
+  key: "documentation",
+  title: "Documentation",
+  description:
+    "Le guide public : introduction, sections, images et date de dernière mise à jour.",
+  fields: [
+    { kind: "text", key: "eyebrow", label: "Surtitre" },
+    { kind: "text", key: "title", label: "Titre" },
+    { kind: "textarea", key: "intro", label: "Introduction", rows: 4 },
+    {
+      kind: "list",
+      key: "sections",
+      label: "Sections du guide",
+      itemLabel: "section",
+      fields: [
+        { kind: "text", key: "eyebrow", label: "Étiquette" },
+        { kind: "text", key: "title", label: "Titre" },
+        {
+          kind: "textarea",
+          key: "body",
+          label: "Texte",
+          rows: 5,
+          hint: "Les retours à la ligne créent des paragraphes.",
+        },
+        { kind: "image", key: "image", label: "Image (facultative)" },
+        {
+          kind: "choix",
+          key: "imageSize",
+          label: "Taille de l'image",
+          options: [
+            { valeur: "normal", label: "Normale" },
+            { valeur: "wide", label: "Large" },
+            { valeur: "compact", label: "Compacte" },
+          ],
+          hint: "Redimensionne l'affichage sans modifier le fichier original.",
+        },
+        { kind: "text", key: "imageAlt", label: "Description de l'image" },
+      ],
+    },
+    { kind: "text", key: "closingTitle", label: "Titre de clôture" },
+    { kind: "textarea", key: "closingBody", label: "Texte de clôture", rows: 3 },
+    { kind: "text", key: "closingCta", label: "Bouton de clôture" },
+  ],
+  defaults: {
+    eyebrow: "Documentation",
+    title: "Bien démarrer avec PinAI",
+    intro:
+      "PinAI est un espace de travail avec une IA qui comprend votre contexte au fil du temps. Ce guide explique les gestes essentiels, sans jargon.",
+    sections: [
+      {
+        eyebrow: "01 · Conversation",
+        title: "Commencez simplement",
+        body:
+          "Ouvrez une nouvelle conversation et posez votre question comme vous la formuleriez à une personne. PinAI répond au fur et à mesure, afin que vous puissiez suivre, préciser ou arrêter la réponse.\n\nVous pouvez joindre une image ou un document lorsque le contexte se lit mieux qu'il ne se raconte.",
+        image: "",
+        imageSize: "normal",
+        imageAlt: "",
+      },
+      {
+        eyebrow: "02 · Mémoire",
+        title: "Votre contexte, sans tout répéter",
+        body:
+          "Lorsque la mémoire est active, PinAI retient les informations utiles qui reviennent : vos préférences, vos outils ou la façon dont vous aimez travailler. Vous gardez la main : chaque note est visible, modifiable ou supprimable depuis l'application.\n\nCoupez la mémoire à tout moment depuis les réglages si vous préférez une conversation sans continuité.",
+        image: "",
+        imageSize: "normal",
+        imageAlt: "",
+      },
+      {
+        eyebrow: "03 · Assistants",
+        title: "Choisissez la façon de répondre",
+        body:
+          "Le sélecteur sous la zone de saisie permet de choisir l'assistant adapté à votre besoin. Le réglage d'effort permet ensuite de privilégier une réponse rapide ou plus approfondie, message par message.\n\nVotre conversation et votre mémoire restent les mêmes : seul le style de réponse change.",
+        image: "",
+        imageSize: "normal",
+        imageAlt: "",
+      },
+    ],
+    closingTitle: "Prêt à commencer ?",
+    closingBody: "La meilleure façon de découvrir PinAI est de lui confier votre première question.",
+    closingCta: "Ouvrir l'application",
   },
 };
 
@@ -810,6 +898,7 @@ const emails: DocSpec = {
 
 export const DOCUMENTS: DocSpec[] = [
   landing,
+  documentation,
   produit,
   tarifs,
   assistants,

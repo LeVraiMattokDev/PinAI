@@ -45,6 +45,12 @@ export type AdminUser = {
   /** Quota du forfait, ou quota de repli si le compte n'en a pas. 0 = illimité. */
   tokenQuota: number;
   quotaPercent: number;
+  /** Images générées dans le cycle courant, corrections administratives incluses. */
+  imagesUsed: number;
+  /** Images encore comprises dans le forfait. */
+  imagesRemaining: number;
+  /** Images incluses dans le cycle. 0 = aucune génération incluse. */
+  imageQuota: number;
 };
 
 /** Champs éditables d'un forfait, tels qu'attendus par l'API. */

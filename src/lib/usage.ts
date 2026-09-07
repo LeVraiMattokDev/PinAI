@@ -5,7 +5,11 @@ import { unstable_cache } from "next/cache";
 import type { UsageKind } from "@/generated/prisma/enums";
 import { TAGS } from "@/lib/cache";
 import type { Usage } from "@/lib/llm";
-import { imageQuotaState, type ImageQuota } from "@/lib/image-quota";
+import {
+  imageQuotaState,
+  imageUsageWithAdjustments,
+  type ImageQuota,
+} from "@/lib/image-quota";
 import { debutDuCycle, finDuCycle } from "@/lib/dates";
 import { nombreEnv } from "@/lib/env";
 import { prisma } from "@/lib/prisma";
@@ -21,7 +25,11 @@ import { journal } from "@/lib/journal";
  */
 
 export { debutDuCycle, finDuCycle };
-export { imageQuotaState, type ImageQuota } from "@/lib/image-quota";
+export {
+  imageQuotaState,
+  imageUsageWithAdjustments,
+  type ImageQuota,
+} from "@/lib/image-quota";
 
 /**
  * Dernier recours pour un compte sans forfait, quand aucun forfait n'est
@@ -123,9 +131,19 @@ export async function imageQuotaFor(userId: string): Promise<ImageQuota> {
   });
   const anchor = account?.subscription?.createdAt ?? account?.createdAt ?? new Date();
   const periodStart = debutDuCycle(anchor);
-  const used = await prisma.tokenUsage.count({
-    where: { userId, kind: "IMAGE", createdAt: { gte: periodStart } },
-  });
+  const [generated, adjustments] = await Promise.all([
+    prisma.tokenUsage.count({
+      where: { userId, kind: "IMAGE", createdAt: { gte: periodStart } },
+    }),
+    prisma.imageQuotaAdjustment.aggregate({
+      where: { userId, createdAt: { gte: periodStart } },
+      _sum: { delta: true },
+    }),
+  ]);
+  // Un administrateur peut rendre une ou plusieurs générations. Le compteur
+  // ne descend jamais sous zéro : un crédit en trop reste un crédit futur,
+  // il ne transforme pas l'interface en « -3 images consommées ».
+  const used = imageUsageWithAdjustments(generated, adjustments._sum.delta ?? 0);
   const free = account?.plan ? null : await forfaitGratuit();
   const limit = account?.plan?.imageQuota ?? free?.imageQuota ?? 0;
   return imageQuotaState(limit, used);

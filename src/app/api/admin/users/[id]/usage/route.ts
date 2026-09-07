@@ -2,7 +2,12 @@ import { z } from "zod";
 
 import { requireAdmin } from "@/lib/admin";
 import { prisma } from "@/lib/prisma";
-import { ancreDuCycle, debutDuCycle, quotaFor } from "@/lib/usage";
+import {
+  ancreDuCycle,
+  debutDuCycle,
+  imageUsageWithAdjustments,
+  quotaFor,
+} from "@/lib/usage";
 
 /**
  * Correction de l'usage du mois d'un compte.
@@ -16,11 +21,21 @@ import { ancreDuCycle, debutDuCycle, quotaFor } from "@/lib/usage";
  * reprendre) un nombre précis de tokens.
  */
 
-const schema = z.union([
-  z.object({ action: z.literal("zero") }),
+const tokenSchema = z.union([
+  z.object({ scope: z.literal("tokens").optional(), action: z.literal("zero") }),
   z.object({
     /** Négatif pour rendre du quota, positif pour en consommer. */
+    scope: z.literal("tokens").optional(),
     tokens: z.number().int().min(-1_000_000_000).max(1_000_000_000),
+  }),
+]);
+
+const imageSchema = z.union([
+  z.object({ scope: z.literal("images"), action: z.literal("zero") }),
+  z.object({
+    scope: z.literal("images"),
+    /** Négatif pour rendre du quota, positif pour le déduire. */
+    images: z.number().int().min(-1_000_000).max(1_000_000),
   }),
 ]);
 
@@ -30,8 +45,10 @@ export async function POST(request: Request, { params }: Params) {
   const guard = await requireAdmin();
   if (guard.error) return guard.error;
 
-  const parsed = schema.safeParse(await request.json().catch(() => null));
-  if (!parsed.success) {
+  const body = await request.json().catch(() => null);
+  const parsed = tokenSchema.safeParse(body);
+  const parsedImages = imageSchema.safeParse(body);
+  if (!parsed.success && !parsedImages.success) {
     return Response.json({ error: "Ajustement invalide." }, { status: 400 });
   }
 
@@ -42,6 +59,31 @@ export async function POST(request: Request, { params }: Params) {
   });
   if (!compte) {
     return Response.json({ error: "Compte introuvable." }, { status: 404 });
+  }
+
+  if (parsedImages.success) {
+    const debut = debutDuCycle(await ancreDuCycle(id));
+    const [generated, corrections] = await Promise.all([
+      prisma.tokenUsage.count({
+        where: { userId: id, kind: "IMAGE", createdAt: { gte: debut } },
+      }),
+      prisma.imageQuotaAdjustment.aggregate({
+        where: { userId: id, createdAt: { gte: debut } },
+        _sum: { delta: true },
+      }),
+    ]);
+    const used = imageUsageWithAdjustments(generated, corrections._sum.delta ?? 0);
+    const delta = "action" in parsedImages.data ? -used : parsedImages.data.images;
+    if (delta !== 0) {
+      await prisma.imageQuotaAdjustment.create({ data: { userId: id, delta } });
+    }
+    return Response.json({ applique: delta });
+  }
+
+  // Le premier parse a validé le corps ; TypeScript ne le déduit pas après
+  // l'embranchement des ajustements d'images.
+  if (!parsed.success) {
+    return Response.json({ error: "Ajustement invalide." }, { status: 400 });
   }
 
   let delta: number;

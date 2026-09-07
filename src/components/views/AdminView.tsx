@@ -19,6 +19,7 @@ import { StatsPanel } from "@/components/admin/StatsPanel";
 import type { EtatAnnonces } from "@/lib/admin/annonces";
 import { StatusPanel } from "@/components/admin/StatusPanel";
 import { UsersPanel } from "@/components/admin/UsersPanel";
+import { ConversationsPanel } from "@/components/admin/ConversationsPanel";
 import type {
   AdminIncident,
   AdminPlan,
@@ -89,6 +90,12 @@ const NAV = [
     label: "Comptes",
     title: "Comptes",
     sub: "Rôles, forfaits, mots de passe et suspensions",
+  },
+  {
+    key: "conversations",
+    label: "Conversations",
+    title: "Conversations",
+    sub: "Consulter les échanges utilisateurs depuis la console",
   },
   {
     key: "plans",
@@ -735,6 +742,8 @@ export function AdminView(props: Props) {
               onError={setError}
             />
           ) : null}
+
+          {page === "conversations" ? <ConversationsPanel onError={setError} /> : null}
 
           {page === "etudiants" ? (
             <EtudiantsPanel

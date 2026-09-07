@@ -22,6 +22,17 @@ const readDocument = unstable_cache(
 export async function getDoc<T = Record<string, unknown>>(
   key: string
 ): Promise<T> {
+  return (await getDocWithMeta<T>(key)).data;
+}
+
+/**
+ * Variante de lecture qui conserve la date éditoriale. Les pages publiques
+ * n'en ont généralement pas besoin ; la documentation, elle, affiche une
+ * indication transparente de sa dernière révision.
+ */
+export async function getDocWithMeta<T = Record<string, unknown>>(
+  key: string
+): Promise<{ data: T; updatedAt: Date | null }> {
   const spec = docSpec(key);
   const defaults = (spec?.defaults ?? {}) as Record<string, unknown>;
 
@@ -40,7 +51,7 @@ export async function getDoc<T = Record<string, unknown>>(
     if (Array.isArray(v) && v.length === 0 && Array.isArray(defaults[k])) continue;
     merged[k] = v;
   }
-  return merged as T;
+  return { data: merged as T, updatedAt: row?.updatedAt ?? null };
 }
 
 /** Tous les documents, tels que la console doit les éditer. */

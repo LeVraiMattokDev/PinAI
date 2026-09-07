@@ -112,6 +112,18 @@ export default async function LandingPage() {
         <span style={{ fontSize: 13, color: c.faint, fontFamily: f.mono }}>
           {d.note}
         </span>
+        <Link
+          href="/documentation"
+          style={{
+            marginTop: -8,
+            fontSize: 13.5,
+            fontWeight: 600,
+            color: c.ink,
+            borderBottom: `1.5px solid ${c.accent}`,
+          }}
+        >
+          Lire la documentation →
+        </Link>
       </section>
 
       <section
