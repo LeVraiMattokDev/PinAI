@@ -135,7 +135,8 @@ select:focus {
   }
 
   .nav-links,
-  .nav-actions {
+  .nav-actions,
+  .nav-discord {
     display: none !important;
   }
 

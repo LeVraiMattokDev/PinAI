@@ -105,6 +105,28 @@ export function NavBar({
           ))}
         </nav>
 
+        <a
+          href="https://discord.gg/kYfsfvm5tn"
+          target="_blank"
+          rel="noreferrer"
+          className="nav-discord"
+          style={{
+            display: "inline-flex",
+            alignItems: "center",
+            gap: 7,
+            padding: "7px 11px",
+            border: `1.5px solid ${c.ink}`,
+            borderRadius: 9,
+            background: c.blush,
+            fontSize: 13.5,
+            fontWeight: 600,
+            whiteSpace: "nowrap",
+          }}
+        >
+          <span aria-hidden style={{ fontSize: 15, lineHeight: 1 }}>◌</span>
+          Discord
+        </a>
+
         <div
           className="nav-actions"
           style={{ display: "flex", alignItems: "center", gap: 10, flex: "none" }}
@@ -271,6 +293,27 @@ export function NavBar({
               {l.label}
             </Link>
           ))}
+          <a
+            href="https://discord.gg/kYfsfvm5tn"
+            target="_blank"
+            rel="noreferrer"
+            onClick={() => setOpen(false)}
+            style={{
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "space-between",
+              marginTop: 8,
+              padding: "11px 12px",
+              borderRadius: 9,
+              border: `1.5px solid ${c.ink}`,
+              background: c.blush,
+              fontSize: 15,
+              fontWeight: 600,
+            }}
+          >
+            <span>Rejoindre le Discord</span>
+            <span aria-hidden>↗</span>
+          </a>
           <div
             style={{
               display: "flex",

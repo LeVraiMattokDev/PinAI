@@ -5,57 +5,72 @@ import { prisma } from "@/lib/prisma";
 import { SERVICE_STATES, overallLabel, overallState } from "@/lib/status";
 import { c, f, line } from "@/lib/theme";
 
-const COLUMNS = [
-  {
-    title: "Produit",
-    links: [
-      { label: "Fonctionnalités", href: "/produit" },
-      { label: "Documentation", href: "/documentation" },
-      { label: "Assistants", href: "/assistants" },
-      { label: "Tarifs", href: "/tarifs" },
-      { label: "Mises à jour", href: "/changelog" },
-      { label: "Ouvrir l'app", href: "/chat" },
-    ],
-  },
-  {
-    title: "Ressources",
-    links: [
-      { label: "Blog", href: "/blog" },
-      { label: "Flux RSS", href: "/blog/rss.xml" },
-      { label: "Statut des services", href: "/statut" },
-      {
-        label: "Discord",
-        href: "https://discord.gg/kYfsfvm5tn",
-        external: true,
-      },
-      { label: "Contact", href: "/contact" },
-      { label: "Se connecter", href: "/connexion" },
-    ],
-  },
-  {
-    title: "Légal",
-    links: [
-      { label: "Confidentialité", href: "/legal?doc=privacy" },
-      { label: "Conditions d'utilisation", href: "/legal?doc=terms" },
-      { label: "Mentions légales", href: "/legal?doc=imprint" },
-      { label: "Sous-traitants", href: "/legal?doc=subprocessors" },
-    ],
-  },
+const PRODUCT_LINKS = [
+  { label: "Produit", href: "/produit" },
+  { label: "Documentation", href: "/documentation" },
+  { label: "Assistants", href: "/assistants" },
+  { label: "Tarifs", href: "/tarifs" },
+  { label: "Mises à jour", href: "/changelog" },
 ];
 
+const RESOURCE_LINKS = [
+  { label: "Blog", href: "/blog" },
+  { label: "Statut des services", href: "/statut" },
+  { label: "Contact", href: "/contact" },
+  { label: "Se connecter", href: "/connexion" },
+];
+
+const LEGAL_LINKS = [
+  { label: "Confidentialité", href: "/legal?doc=privacy" },
+  { label: "Conditions", href: "/legal?doc=terms" },
+  { label: "Mentions légales", href: "/legal?doc=imprint" },
+  { label: "Sous-traitants", href: "/legal?doc=subprocessors" },
+];
+
+function FooterColumn({
+  title,
+  links,
+}: {
+  title: string;
+  links: { label: string; href: string }[];
+}) {
+  return (
+    <nav
+      aria-label={title}
+      style={{ display: "flex", flexDirection: "column", gap: 10 }}
+    >
+      <span
+        style={{
+          fontSize: 11,
+          fontWeight: 600,
+          letterSpacing: "0.12em",
+          textTransform: "uppercase",
+          color: c.faint,
+        }}
+      >
+        {title}
+      </span>
+      {links.map((link) => (
+        <Link
+          key={link.href}
+          href={link.href}
+          style={{ width: "fit-content", fontSize: 14, color: c.muted }}
+        >
+          {link.label}
+        </Link>
+      ))}
+    </nav>
+  );
+}
+
+/** Pied de page : la communauté devient un appel à l'action, pas un lien noyé parmi les ressources. */
 export async function Footer() {
-  // La pastille suit l'état réel des services, réglé depuis la console.
-  //
-  // La version n'est plus saisie : c'est celle de la dernière livraison de la
-  // page « Mises à jour ». Une seule source, donc rien à tenir à jour deux
-  // fois — et un pied de page qui ne peut plus annoncer une version que le
-  // journal contredit.
   const [services, site, journal] = await Promise.all([
     prisma.service.findMany({ select: { state: true } }),
     getDoc<{ footerTagline: string; copyright: string }>("site"),
     getDoc<{ releases: { version?: string }[] }>("changelog"),
   ]);
-  const overall = overallState(services.map((s) => s.state));
+  const overall = overallState(services.map((service) => service.state));
   const version = journal.releases?.[0]?.version?.trim() ?? "";
 
   return (
@@ -71,31 +86,35 @@ export async function Footer() {
         style={{
           maxWidth: 1120,
           margin: "0 auto",
-          padding: "52px 40px 24px",
+          padding: "56px 40px 42px",
           display: "grid",
-          gridTemplateColumns: "1.4fr 1fr 1fr 1fr",
+          gridTemplateColumns: "1.15fr 0.58fr 0.58fr 0.9fr",
           gap: 36,
+          alignItems: "start",
         }}
       >
-        <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+        <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
           <Link
             href="/"
+            className="pinai-mark"
             style={{
               display: "flex",
               alignItems: "center",
               gap: 9,
+              width: "fit-content",
               color: c.ink,
             }}
           >
-            <LogoMark size={30} bouncing={false} />
-            <span style={{ fontFamily: f.serif, fontSize: 19 }}>PinAI</span>
+            <LogoMark size={32} bouncing={false} />
+            <span style={{ fontFamily: f.serif, fontSize: 22 }}>PinAI</span>
           </Link>
           <p
             style={{
               margin: 0,
-              fontSize: 14,
-              color: c.muted,
               maxWidth: "30ch",
+              fontSize: 14.5,
+              color: c.muted,
+              textWrap: "pretty",
             }}
           >
             {site.footerTagline}
@@ -106,16 +125,17 @@ export async function Footer() {
               display: "inline-flex",
               alignItems: "center",
               gap: 8,
-              fontSize: 13,
-              fontFamily: f.mono,
-              padding: "5px 10px",
-              background: c.card,
-              border: `1.5px solid ${c.ink}`,
-              borderRadius: 99,
               width: "fit-content",
+              padding: "6px 10px",
+              background: c.card,
+              border: `1.5px solid ${line(0.35)}`,
+              borderRadius: 99,
+              fontSize: 12.5,
+              fontFamily: f.mono,
             }}
           >
             <span
+              aria-hidden
               style={{
                 width: 8,
                 height: 8,
@@ -128,66 +148,105 @@ export async function Footer() {
           </Link>
         </div>
 
-        {COLUMNS.map((col) => (
-          <div
-            key={col.title}
-            style={{ display: "flex", flexDirection: "column", gap: 10 }}
+        <FooterColumn title="Produit" links={PRODUCT_LINKS} />
+        <FooterColumn title="Ressources" links={RESOURCE_LINKS} />
+
+        <aside
+          style={{
+            display: "flex",
+            flexDirection: "column",
+            gap: 12,
+            padding: "18px",
+            background: c.ink,
+            color: c.card,
+            border: `2px solid ${c.ink}`,
+            borderRadius: 15,
+            boxShadow: `4px 4px 0 ${c.accent}`,
+          }}
+        >
+          <span
+            style={{
+              fontFamily: f.mono,
+              fontSize: 11,
+              letterSpacing: "0.1em",
+              textTransform: "uppercase",
+              color: c.clay,
+            }}
           >
-            <span
-              style={{
-                fontSize: 11,
-                fontWeight: 600,
-                letterSpacing: "0.12em",
-                textTransform: "uppercase",
-                color: c.faint,
-              }}
-            >
-              {col.title}
-            </span>
-            {col.links.map((l) =>
-              "external" in l && l.external ? (
-                <a
-                  key={l.label}
-                  href={l.href}
-                  target="_blank"
-                  rel="noreferrer"
-                  style={{ fontSize: 14.5, color: c.muted }}
-                >
-                  {l.label}
-                </a>
-              ) : (
-                <Link
-                  key={l.label}
-                  href={l.href}
-                  style={{ fontSize: 14.5, color: c.muted }}
-                >
-                  {l.label}
-                </Link>
-              )
-            )}
-          </div>
-        ))}
+            Communauté
+          </span>
+          <h2
+            style={{
+              margin: 0,
+              fontFamily: f.serif,
+              fontWeight: 500,
+              fontSize: 24,
+              lineHeight: 1.08,
+            }}
+          >
+            Construisons PinAI ensemble.
+          </h2>
+          <p
+            style={{
+              margin: 0,
+              fontSize: 13.5,
+              lineHeight: 1.5,
+              color: "rgba(255,255,255,0.76)",
+            }}
+          >
+            Questions, idées ou retours : retrouvez la communauté sur Discord.
+          </p>
+          <a
+            href="https://discord.gg/kYfsfvm5tn"
+            target="_blank"
+            rel="noreferrer"
+            style={{
+              display: "inline-flex",
+              alignItems: "center",
+              justifyContent: "space-between",
+              gap: 8,
+              marginTop: 2,
+              padding: "9px 11px",
+              background: c.card,
+              color: c.ink,
+              border: `1.5px solid ${c.card}`,
+              borderRadius: 9,
+              fontSize: 13.5,
+              fontWeight: 600,
+            }}
+          >
+            Rejoindre Discord <span aria-hidden>↗</span>
+          </a>
+        </aside>
       </div>
 
       <div
         style={{
           maxWidth: 1120,
           margin: "0 auto",
-          padding: "18px 40px 32px",
+          padding: "17px 40px 27px",
           borderTop: `1.5px solid ${line(0.2)}`,
           display: "flex",
           alignItems: "center",
           justifyContent: "space-between",
-          gap: 20,
+          gap: 16,
           flexWrap: "wrap",
-          fontSize: 13.5,
+          fontSize: 12.5,
           color: c.faint,
         }}
       >
         <span>{site.copyright}</span>
-        {version ? (
-          <span style={{ fontFamily: f.mono }}>{version}</span>
-        ) : null}
+        <nav
+          aria-label="Informations légales"
+          style={{ display: "flex", flexWrap: "wrap", gap: "5px 14px" }}
+        >
+          {LEGAL_LINKS.map((link) => (
+            <Link key={link.href} href={link.href}>
+              {link.label}
+            </Link>
+          ))}
+        </nav>
+        {version ? <span style={{ fontFamily: f.mono }}>{version}</span> : null}
       </div>
     </footer>
   );
