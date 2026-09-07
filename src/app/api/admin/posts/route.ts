@@ -15,7 +15,11 @@ export const postSchema = z.object({
   title: z.string().trim().min(3).max(200),
   excerpt: z.string().trim().max(600),
   author: z.string().trim().max(80).default("PinAI"),
-  lead: z.string().trim().max(600).nullable().optional(),
+  // Le chapô ouvre l'article : une limite de 600 caractères le forçait à
+  // devenir un résumé artificiellement court. La colonne Postgres est TEXT.
+  lead: z.string().trim().nullable().optional(),
+  coverImage: z.string().trim().max(512).nullable().optional(),
+  coverSize: z.enum(["compact", "normal", "wide"]).nullable().optional(),
   body: z
     .array(
       z.object({
@@ -33,11 +37,18 @@ export const postSchema = z.object({
   publishedAt: z.string().datetime().nullable().optional(),
 });
 
-export async function GET() {
+function kindFor(request: Request) {
+  return new URL(request.url).searchParams.get("kind") === "documentation"
+    ? "documentation"
+    : "blog";
+}
+
+export async function GET(request: Request) {
   const guard = await requireAdmin();
   if (guard.error) return guard.error;
 
   const posts = await prisma.blogPost.findMany({
+    where: { kind: kindFor(request) },
     orderBy: [{ publishedAt: "desc" }, { createdAt: "desc" }],
   });
   return Response.json({ posts });
@@ -70,6 +81,7 @@ export async function POST(request: Request) {
   const post = await prisma.blogPost.create({
     data: {
       ...rest,
+      kind: kindFor(request),
       publishedAt: publishedAt ? new Date(publishedAt) : new Date(),
     },
   });

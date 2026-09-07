@@ -34,7 +34,9 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
       description: post.excerpt,
       url: `/blog/${post.slug}`,
       publishedTime: toDate(post.publishedAt)?.toISOString(),
-      modifiedTime: post.updatedAt.toISOString(),
+      // `postBySlug` est mis en cache côté Next : après sérialisation,
+      // `updatedAt` revient comme chaîne et non plus comme Date.
+      modifiedTime: toDate(post.updatedAt)?.toISOString(),
       authors: [post.author],
       tags: [post.tag],
       images: [IMAGE_APERCU],

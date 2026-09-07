@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { HButton } from "@/components/ui/interactive";
 import { ChampLignes } from "@/components/admin/champs";
+import { ChampImage } from "@/components/admin/ContentPanel";
 import { c, f, line } from "@/lib/theme";
 
 export type AdminPost = {
@@ -14,6 +15,8 @@ export type AdminPost = {
   excerpt: string;
   author: string;
   lead: string | null;
+  coverImage: string | null;
+  coverSize: "compact" | "normal" | "wide" | null;
   body: { kind: "h" | "p" | "quote"; text: string }[];
   toc: string[];
   readingTime: string | null;
@@ -58,6 +61,8 @@ const blank: Draft = {
   excerpt: "",
   author: "PinAI",
   lead: "",
+  coverImage: "",
+  coverSize: "normal",
   body: [],
   toc: [],
   readingTime: "",
@@ -92,6 +97,7 @@ function PostForm({
   onCancel,
   submitLabel,
   busy,
+  documentation,
 }: {
   draft: Draft;
   setDraft: (next: Draft) => void;
@@ -99,6 +105,7 @@ function PostForm({
   onCancel: () => void;
   submitLabel: string;
   busy: boolean;
+  documentation: boolean;
 }) {
   const set = <K extends keyof Draft>(key: K, value: Draft[K]) =>
     setDraft({ ...draft, [key]: value });
@@ -130,7 +137,7 @@ function PostForm({
         />
       </Field>
 
-      <div style={{ display: "grid", gridTemplateColumns: "2fr 1fr 1fr", gap: 14 }}>
+      <div style={{ display: "grid", gridTemplateColumns: documentation ? "2fr 1fr" : "2fr 1fr 1fr", gap: 14 }}>
         <Field title="Slug (dans l'URL)">
           <input
             value={draft.slug}
@@ -138,23 +145,25 @@ function PostForm({
             style={{ ...field, fontFamily: f.mono }}
           />
         </Field>
-        <Field title="Rubrique">
+        <Field title={documentation ? "Catégorie" : "Rubrique"}>
           <input
             value={draft.tag}
             onChange={(e) => set("tag", e.target.value)}
             style={field}
           />
         </Field>
-        <Field title="Auteur">
-          <input
-            value={draft.author}
-            onChange={(e) => set("author", e.target.value)}
-            style={field}
-          />
-        </Field>
+        {!documentation ? (
+          <Field title="Auteur">
+            <input
+              value={draft.author}
+              onChange={(e) => set("author", e.target.value)}
+              style={field}
+            />
+          </Field>
+        ) : null}
       </div>
 
-      <Field title="Résumé — affiché sur la liste du blog">
+      <Field title={documentation ? "Résumé — affiché dans la catégorie" : "Résumé — affiché sur la liste du blog"}>
         <textarea
           value={draft.excerpt}
           onChange={(e) => set("excerpt", e.target.value)}
@@ -163,7 +172,7 @@ function PostForm({
         />
       </Field>
 
-      <Field title="Chapô — le grand paragraphe sous l'image d'ouverture">
+      <Field title="Chapô — le grand paragraphe sous le titre">
         <textarea
           value={draft.lead ?? ""}
           onChange={(e) => set("lead", e.target.value)}
@@ -171,6 +180,24 @@ function PostForm({
           style={{ ...field, lineHeight: 1.6, resize: "vertical" }}
         />
       </Field>
+
+      {documentation ? (
+        <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr) 180px", gap: 14, alignItems: "end" }}>
+          <Field title="Illustration du guide">
+            <ChampImage
+              value={draft.coverImage ?? ""}
+              onChange={(value) => set("coverImage", typeof value === "string" ? value : "")}
+            />
+          </Field>
+          <Field title="Taille d'affichage">
+            <select value={draft.coverSize ?? "normal"} onChange={(event) => set("coverSize", event.target.value as Draft["coverSize"])} style={{ ...field, cursor: "pointer" }}>
+              <option value="compact">Compacte</option>
+              <option value="normal">Normale</option>
+              <option value="wide">Large</option>
+            </select>
+          </Field>
+        </div>
+      ) : null}
 
       <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
         <span style={label}>Corps de l&apos;article</span>
@@ -370,7 +397,7 @@ function PostForm({
             ["featured", "À la une"],
             ["isPublic", "Publié"],
           ] as const
-        ).map(([key, text]) => (
+        ).filter(([key]) => !documentation || key !== "featured").map(([key, text]) => (
           <label
             key={key}
             style={{
@@ -433,15 +460,23 @@ function PostForm({
 export function PostsPanel({
   posts,
   onError,
+  kind = "blog",
 }: {
   posts: AdminPost[];
   onError: (message: string | null) => void;
+  kind?: "blog" | "documentation";
 }) {
   const router = useRouter();
   const [editing, setEditing] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
   const [draft, setDraft] = useState<Draft>(blank);
   const [busy, setBusy] = useState(false);
+  const documentation = kind === "documentation";
+  const query = documentation ? "?kind=documentation" : "";
+  const endpoint = `/api/admin/posts${query}`;
+  const itemEndpoint = (id: string) => `/api/admin/posts/${id}${query}`;
+  const singular = documentation ? "guide" : "article";
+  const plural = documentation ? "guides" : "articles";
 
   async function save(url: string, method: "POST" | "PATCH") {
     setBusy(true);
@@ -453,6 +488,7 @@ export function PostsPanel({
         body: JSON.stringify({
           ...draft,
           lead: draft.lead?.trim() || null,
+          coverImage: draft.coverImage?.trim() || null,
           readingTime: draft.readingTime?.trim() || null,
         }),
       });
@@ -472,7 +508,7 @@ export function PostsPanel({
   async function remove(post: AdminPost) {
     if (!window.confirm(`Supprimer « ${post.title} » ?`)) return;
     onError(null);
-    const res = await fetch(`/api/admin/posts/${post.id}`, { method: "DELETE" });
+    const res = await fetch(itemEndpoint(post.id), { method: "DELETE" });
     if (!res.ok) {
       onError("La suppression a échoué.");
       return;
@@ -484,7 +520,7 @@ export function PostsPanel({
     <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
       <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
         <span style={{ fontSize: 13.5, color: c.muted }}>
-          {posts.length} article{posts.length > 1 ? "s" : ""}
+          {posts.length} {posts.length > 1 ? plural : singular}
         </span>
         <div style={{ flex: 1 }} />
         <HButton
@@ -510,7 +546,7 @@ export function PostsPanel({
           hover={{ background: c.accentHover }}
         >
           <span style={{ fontSize: 16, lineHeight: 1 }}>+</span>
-          Nouvel article
+          Nouveau {singular}
         </HButton>
       </div>
 
@@ -518,10 +554,11 @@ export function PostsPanel({
         <PostForm
           draft={draft}
           setDraft={setDraft}
-          onSubmit={() => save("/api/admin/posts", "POST")}
+          onSubmit={() => save(endpoint, "POST")}
           onCancel={() => setCreating(false)}
-          submitLabel="Créer l'article"
+          submitLabel={`Créer le ${singular}`}
           busy={busy}
+          documentation={documentation}
         />
       ) : null}
 
@@ -531,10 +568,11 @@ export function PostsPanel({
             key={post.id}
             draft={draft}
             setDraft={setDraft}
-            onSubmit={() => save(`/api/admin/posts/${post.id}`, "PATCH")}
+            onSubmit={() => save(itemEndpoint(post.id), "PATCH")}
             onCancel={() => setEditing(null)}
             submitLabel="Enregistrer"
             busy={busy}
+            documentation={documentation}
           />
         ) : (
           <div
@@ -569,7 +607,7 @@ export function PostsPanel({
                 <span style={{ fontFamily: f.serif, fontSize: 19 }}>
                   {post.title || "Sans titre"}
                 </span>
-                {post.featured ? (
+                {!documentation && post.featured ? (
                   <span
                     style={{
                       padding: "2px 9px",
@@ -615,6 +653,8 @@ export function PostsPanel({
                     excerpt: post.excerpt,
                     author: post.author,
                     lead: post.lead ?? "",
+                    coverImage: post.coverImage ?? "",
+                    coverSize: post.coverSize ?? "normal",
                     body: post.body,
                     toc: post.toc,
                     readingTime: post.readingTime ?? "",
@@ -661,9 +701,9 @@ export function PostsPanel({
 
       {posts.length === 0 && !creating ? (
         <p style={{ margin: 0, fontSize: 14, color: c.faint }}>
-          Aucun article. La page Blog restera vide tant qu&apos;il n&apos;y en a
-          pas. <code style={{ fontFamily: f.mono }}>npm run db:seed</code> crée
-          les articles d&apos;origine.
+          {documentation
+            ? "Aucun guide. Créez le premier article de documentation pour faire apparaître sa catégorie."
+            : <>Aucun article. La page Blog restera vide tant qu&apos;il n&apos;y en a pas. <code style={{ fontFamily: f.mono }}>npm run db:seed</code> crée les articles d&apos;origine.</>}
         </p>
       ) : null}
     </div>

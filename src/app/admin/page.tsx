@@ -106,6 +106,7 @@ export default async function AdminPage() {
     usageByUser,
     docs,
     posts,
+    documentationPosts,
     personas,
     stats,
     annonces,
@@ -171,7 +172,12 @@ export default async function AdminPage() {
     }),
     getAllDocs(),
     prisma.blogPost.findMany({
+      where: { kind: "blog" },
       orderBy: [{ publishedAt: "desc" }, { createdAt: "desc" }],
+    }),
+    prisma.blogPost.findMany({
+      where: { kind: "documentation" },
+      orderBy: [{ tag: "asc" }, { publishedAt: "desc" }, { createdAt: "desc" }],
     }),
     prisma.persona.findMany({
       orderBy: [{ position: "asc" }, { createdAt: "asc" }],
@@ -312,10 +318,36 @@ export default async function AdminPage() {
         excerpt: p.excerpt,
         author: p.author,
         lead: p.lead,
+        coverImage: p.coverImage,
+        coverSize:
+          p.coverSize === "compact" || p.coverSize === "wide" || p.coverSize === "normal"
+            ? p.coverSize
+            : null,
         body: readBody(p.body),
         toc: p.toc,
         readingTime: p.readingTime,
         featured: p.featured,
+        isPublic: p.isPublic,
+        publishedAt: p.publishedAt ? p.publishedAt.toISOString() : null,
+        publishedLabel: formatDate(p.publishedAt),
+      }))}
+      documentationPosts={documentationPosts.map((p) => ({
+        id: p.id,
+        slug: p.slug,
+        tag: p.tag,
+        title: p.title,
+        excerpt: p.excerpt,
+        author: p.author,
+        lead: p.lead,
+        coverImage: p.coverImage,
+        coverSize:
+          p.coverSize === "compact" || p.coverSize === "wide" || p.coverSize === "normal"
+            ? p.coverSize
+            : null,
+        body: readBody(p.body),
+        toc: p.toc,
+        readingTime: p.readingTime,
+        featured: false,
         isPublic: p.isPublic,
         publishedAt: p.publishedAt ? p.publishedAt.toISOString() : null,
         publishedLabel: formatDate(p.publishedAt),

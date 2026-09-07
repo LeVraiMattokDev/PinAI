@@ -530,7 +530,7 @@ export function ContentPanel({
  * est enregistrée dans le document. On voit ce qu'on a mis : un champ d'URL
  * seul obligerait à ouvrir un autre onglet pour savoir de quoi il s'agit.
  */
-function ChampImage({
+export function ChampImage({
   value,
   onChange,
 }: {

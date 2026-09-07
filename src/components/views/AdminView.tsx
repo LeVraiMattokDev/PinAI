@@ -62,6 +62,7 @@ type Props = {
   incidents: AdminIncident[];
   content: Record<string, Record<string, unknown> | undefined>;
   posts: AdminPost[];
+  documentationPosts: AdminPost[];
   annonces: EtatAnnonces;
   personas: AdminPersona[];
   /** Les demandes de tarif étudiant, celles qui attendent en tête. */
@@ -132,6 +133,12 @@ const NAV = [
     label: "Blog",
     title: "Blog",
     sub: "Rédaction, brouillons et publication",
+  },
+  {
+    key: "documentation",
+    label: "Documentation",
+    title: "Documentation",
+    sub: "Catégories, guides, brouillons et publication",
   },
   {
     key: "emails",
@@ -784,6 +791,14 @@ export function AdminView(props: Props) {
 
           {page === "posts" ? (
             <PostsPanel posts={props.posts} onError={setError} />
+          ) : null}
+
+          {page === "documentation" ? (
+            <PostsPanel
+              posts={props.documentationPosts}
+              kind="documentation"
+              onError={setError}
+            />
           ) : null}
 
           {page === "emails" ? (

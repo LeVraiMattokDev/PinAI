@@ -523,12 +523,19 @@ model MediaAsset {
 model BlogPost {
   id      String  @id @default(cuid())
   slug    String  @unique
+  /// Sépare les articles éditoriaux des guides d'aide sans dupliquer leur
+  /// structure, leur éditeur ni leurs brouillons.
+  kind    String  @default("blog")
   tag     String
   title   String
   excerpt String
   author  String  @default("PinAI")
   /// Chapô affiché en gros sous l'image d'ouverture.
   lead    String?
+  /// Illustration optionnelle, téléversée par la console via /media/.
+  coverImage String?
+  /// Taille d'affichage de l'illustration : compacte, normale ou large.
+  coverSize  String?
   /// Corps de l'article : [{ "kind": "h" | "p" | "quote", "text": "…" }]
   body    Json    @default("[]")
   toc     String[] @default([])
@@ -541,7 +548,7 @@ model BlogPost {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  @@index([isPublic, publishedAt(sort: Desc)])
+  @@index([kind, isPublic, publishedAt(sort: Desc)])
   @@map("blog_posts")
 }
 

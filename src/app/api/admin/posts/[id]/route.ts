@@ -6,6 +6,12 @@ import { prisma } from "@/lib/prisma";
 
 type Params = { params: Promise<{ id: string }> };
 
+function kindFor(request: Request) {
+  return new URL(request.url).searchParams.get("kind") === "documentation"
+    ? "documentation"
+    : "blog";
+}
+
 export async function PATCH(request: Request, { params }: Params) {
   const guard = await requireAdmin();
   if (guard.error) return guard.error;
@@ -36,7 +42,7 @@ export async function PATCH(request: Request, { params }: Params) {
 
   const { publishedAt, ...rest } = parsed.data;
   const updated = await prisma.blogPost.updateMany({
-    where: { id },
+    where: { id, kind: kindFor(request) },
     data: {
       ...rest,
       ...(publishedAt === undefined
@@ -54,12 +60,14 @@ export async function PATCH(request: Request, { params }: Params) {
   return Response.json({ ok: true });
 }
 
-export async function DELETE(_request: Request, { params }: Params) {
+export async function DELETE(request: Request, { params }: Params) {
   const guard = await requireAdmin();
   if (guard.error) return guard.error;
 
   const { id } = await params;
-  const deleted = await prisma.blogPost.deleteMany({ where: { id } });
+  const deleted = await prisma.blogPost.deleteMany({
+    where: { id, kind: kindFor(request) },
+  });
   if (deleted.count === 0) {
     return Response.json({ error: "Article introuvable." }, { status: 404 });
   }

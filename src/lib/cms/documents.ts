@@ -386,94 +386,6 @@ const site: DocSpec = {
   },
 };
 
-/**
- * Documentation publique, volontairement structurée en sections courtes.
- * L'éditeur de contenu sait déjà gérer les listes, le texte riche léger et
- * les images téléversées : on garde donc le même CMS que le reste du site.
- */
-const documentation: DocSpec = {
-  key: "documentation",
-  title: "Documentation",
-  description:
-    "Le guide public : introduction, sections, images et date de dernière mise à jour.",
-  fields: [
-    { kind: "text", key: "eyebrow", label: "Surtitre" },
-    { kind: "text", key: "title", label: "Titre" },
-    { kind: "textarea", key: "intro", label: "Introduction", rows: 4 },
-    {
-      kind: "list",
-      key: "sections",
-      label: "Sections du guide",
-      itemLabel: "section",
-      fields: [
-        { kind: "text", key: "eyebrow", label: "Étiquette" },
-        { kind: "text", key: "title", label: "Titre" },
-        {
-          kind: "textarea",
-          key: "body",
-          label: "Texte",
-          rows: 5,
-          hint: "Les retours à la ligne créent des paragraphes.",
-        },
-        { kind: "image", key: "image", label: "Image (facultative)" },
-        {
-          kind: "choix",
-          key: "imageSize",
-          label: "Taille de l'image",
-          options: [
-            { valeur: "normal", label: "Normale" },
-            { valeur: "wide", label: "Large" },
-            { valeur: "compact", label: "Compacte" },
-          ],
-          hint: "Redimensionne l'affichage sans modifier le fichier original.",
-        },
-        { kind: "text", key: "imageAlt", label: "Description de l'image" },
-      ],
-    },
-    { kind: "text", key: "closingTitle", label: "Titre de clôture" },
-    { kind: "textarea", key: "closingBody", label: "Texte de clôture", rows: 3 },
-    { kind: "text", key: "closingCta", label: "Bouton de clôture" },
-  ],
-  defaults: {
-    eyebrow: "Documentation",
-    title: "Bien démarrer avec PinAI",
-    intro:
-      "PinAI est un espace de travail avec une IA qui comprend votre contexte au fil du temps. Ce guide explique les gestes essentiels, sans jargon.",
-    sections: [
-      {
-        eyebrow: "01 · Conversation",
-        title: "Commencez simplement",
-        body:
-          "Ouvrez une nouvelle conversation et posez votre question comme vous la formuleriez à une personne. PinAI répond au fur et à mesure, afin que vous puissiez suivre, préciser ou arrêter la réponse.\n\nVous pouvez joindre une image ou un document lorsque le contexte se lit mieux qu'il ne se raconte.",
-        image: "",
-        imageSize: "normal",
-        imageAlt: "",
-      },
-      {
-        eyebrow: "02 · Mémoire",
-        title: "Votre contexte, sans tout répéter",
-        body:
-          "Lorsque la mémoire est active, PinAI retient les informations utiles qui reviennent : vos préférences, vos outils ou la façon dont vous aimez travailler. Vous gardez la main : chaque note est visible, modifiable ou supprimable depuis l'application.\n\nCoupez la mémoire à tout moment depuis les réglages si vous préférez une conversation sans continuité.",
-        image: "",
-        imageSize: "normal",
-        imageAlt: "",
-      },
-      {
-        eyebrow: "03 · Assistants",
-        title: "Choisissez la façon de répondre",
-        body:
-          "Le sélecteur sous la zone de saisie permet de choisir l'assistant adapté à votre besoin. Le réglage d'effort permet ensuite de privilégier une réponse rapide ou plus approfondie, message par message.\n\nVotre conversation et votre mémoire restent les mêmes : seul le style de réponse change.",
-        image: "",
-        imageSize: "normal",
-        imageAlt: "",
-      },
-    ],
-    closingTitle: "Prêt à commencer ?",
-    closingBody: "La meilleure façon de découvrir PinAI est de lui confier votre première question.",
-    closingCta: "Ouvrir l'application",
-  },
-};
-
 const assistants: DocSpec = {
   key: "assistants",
   title: "Page Assistants",
@@ -898,7 +810,6 @@ const emails: DocSpec = {
 
 export const DOCUMENTS: DocSpec[] = [
   landing,
-  documentation,
   produit,
   tarifs,
   assistants,

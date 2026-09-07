@@ -4,6 +4,9 @@ import { unstable_cache } from "next/cache";
 import { TAGS } from "@/lib/cache";
 import { prisma } from "@/lib/prisma";
 import { FUSEAU } from "@/lib/dates";
+import { toDate, type MaybeDate } from "@/lib/serialized-date";
+
+export { toDate, type MaybeDate } from "@/lib/serialized-date";
 
 /** Bloc de contenu d'un article, tel que stocké en JSON. */
 export type BodyBlock = { kind: "h" | "p" | "quote"; text: string };
@@ -35,14 +38,6 @@ const dayFormat = new Intl.DateTimeFormat("fr-CH", {
  * deuxième appel, une date revient sous forme de chaîne. Tout ce qui manipule
  * une date issue du cache doit donc la reconstruire.
  */
-export type MaybeDate = Date | string | null;
-
-export function toDate(value: MaybeDate): Date | null {
-  if (!value) return null;
-  const d = value instanceof Date ? value : new Date(value);
-  return Number.isNaN(d.getTime()) ? null : d;
-}
-
 /** Ligne de métadonnées affichée sous un titre d'article. */
 export function metaLine(post: {
   publishedAt: MaybeDate;
@@ -63,7 +58,7 @@ export function formatDate(date: MaybeDate) {
 export const publishedPosts = unstable_cache(
   async () =>
     prisma.blogPost.findMany({
-      where: { isPublic: true, publishedAt: { not: null } },
+      where: { kind: "blog", isPublic: true, publishedAt: { not: null } },
       orderBy: [{ featured: "desc" }, { publishedAt: "desc" }],
     }),
   ["blog-published"],
@@ -73,8 +68,37 @@ export const publishedPosts = unstable_cache(
 export const postBySlug = unstable_cache(
   async (slug: string) =>
     prisma.blogPost.findFirst({
-      where: { slug, isPublic: true, publishedAt: { not: null } },
+      where: { slug, kind: "blog", isPublic: true, publishedAt: { not: null } },
     }),
   ["blog-post"],
+  { tags: [TAGS.blog] }
+);
+
+/** Articles du centre d'aide. `tag` est leur catégorie éditoriale. */
+export const publishedDocumentation = unstable_cache(
+  async () =>
+    prisma.blogPost.findMany({
+      where: {
+        kind: "documentation",
+        isPublic: true,
+        publishedAt: { not: null },
+      },
+      orderBy: [{ tag: "asc" }, { publishedAt: "desc" }],
+    }),
+  ["documentation-published"],
+  { tags: [TAGS.blog] }
+);
+
+export const documentationBySlug = unstable_cache(
+  async (slug: string) =>
+    prisma.blogPost.findFirst({
+      where: {
+        slug,
+        kind: "documentation",
+        isPublic: true,
+        publishedAt: { not: null },
+      },
+    }),
+  ["documentation-article"],
   { tags: [TAGS.blog] }
 );

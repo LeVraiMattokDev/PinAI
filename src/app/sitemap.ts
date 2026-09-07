@@ -1,6 +1,6 @@
 import type { MetadataRoute } from "next";
 import { appUrl } from "@/lib/app-url";
-import { publishedPosts, toDate } from "@/lib/blog";
+import { publishedDocumentation, publishedPosts, toDate } from "@/lib/blog";
 
 /**
  * Le plan du site, pour les moteurs.
@@ -31,7 +31,10 @@ export const dynamic = "force-dynamic";
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const base = appUrl();
-  const posts = await publishedPosts();
+  const [posts, documentation] = await Promise.all([
+    publishedPosts(),
+    publishedDocumentation(),
+  ]);
 
   // La date du billet le plus récent vaut pour la liste : sans elle, /blog
   // paraîtrait figé alors qu'il change à chaque publication.
@@ -50,6 +53,12 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     ...posts.map((p) => ({
       url: `${base}/blog/${p.slug}`,
       lastModified: toDate(p.updatedAt) ?? toDate(p.publishedAt) ?? undefined,
+      changeFrequency: "yearly" as const,
+      priority: 0.7,
+    })),
+    ...documentation.map((article) => ({
+      url: `${base}/documentation/${article.slug}`,
+      lastModified: toDate(article.updatedAt) ?? toDate(article.publishedAt) ?? undefined,
       changeFrequency: "yearly" as const,
       priority: 0.7,
     })),
