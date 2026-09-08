@@ -280,6 +280,10 @@ select:focus {
   display: none;
 }
 
+.chat-compose-box {
+  position: relative;
+}
+
 .chat-compose-mobile-menu-label {
   margin: 0 0 6px;
   color: #96867c;
@@ -317,10 +321,15 @@ select:focus {
   .chat-compose-mobile-options {
     display: block;
     min-width: 0;
+    position: static !important;
   }
 
   .chat-compose-mobile-menu {
-    width: min(340px, calc(100vw - 48px));
+    position: absolute !important;
+    right: 15px !important;
+    bottom: 58px !important;
+    left: 15px;
+    width: auto !important;
     max-height: min(470px, calc(100dvh - 170px));
     overflow-y: auto;
   }

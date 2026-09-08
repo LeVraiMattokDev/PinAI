@@ -1769,6 +1769,7 @@ export function ChatView(props: Props) {
             </div>
           ) : null}
           <div
+            className="chat-compose-box"
             onDragOver={(e) => {
               e.preventDefault();
               setSurvol(true);
