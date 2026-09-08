@@ -1,0 +1,13 @@
+import type { Metadata } from "next";
+import { auth } from "@/lib/auth";
+import { SiteShell } from "@/components/site/SiteShell";
+import { TeamsView } from "@/components/views/TeamsView";
+import { formatPrice } from "@/lib/format";
+import { prisma } from "@/lib/prisma";
+
+export const metadata: Metadata = { title: "Teams", description: "Une IA qui connaît votre équipe." };
+export const dynamic = "force-dynamic";
+export default async function TeamsPage() {
+  const [session, plans] = await Promise.all([auth(), prisma.plan.findMany({ where: { isPublic: true }, orderBy: [{ position: "asc" }, { createdAt: "asc" }], select: { id: true, name: true, priceMonthlyCents: true, currency: true, stripePriceMonthly: true } })]);
+  return <SiteShell active="teams"><TeamsView authenticated={Boolean(session?.user?.id)} plans={plans.map((plan) => ({ ...plan, price: formatPrice(plan.priceMonthlyCents, plan.currency), purchasable: Boolean(plan.stripePriceMonthly) || plan.priceMonthlyCents === 0 }))} /></SiteShell>;
+}

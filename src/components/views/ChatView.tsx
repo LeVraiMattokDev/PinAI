@@ -35,6 +35,8 @@ export type ChatMessage = {
   assistant?: string | null;
   /** Documents joints au message, réduits à ce qui s'affiche. */
   documents?: { nom: string; tronque?: boolean }[];
+  /** Références d'équipe qui ont réellement nourri cette réponse. */
+  sources?: { name: string; page: number | null }[];
 };
 
 export type ChatMemory = {
@@ -134,7 +136,7 @@ const MAX_IMAGE_BYTES = 12 * 1024 * 1024;
 type StreamEvent =
   | { type: "meta"; conversationId: string; questionId: string }
   | { type: "text"; value: string }
-  | { type: "saved"; messageId: string; images?: string[] }
+  | { type: "saved"; messageId: string; images?: string[]; sources?: { name: string; page: number | null }[] }
   | {
       type: "done";
       conversationId: string;
@@ -435,6 +437,7 @@ export function ChatView(props: Props) {
                       role: "ASSISTANT",
                       content: p.text,
                       images: event.images ?? [],
+                      sources: event.sources ?? [],
                     },
                   ]);
                 }
@@ -1614,6 +1617,28 @@ export function ChatView(props: Props) {
                       <img key={i} src={src} alt="Image générée par PinAI" style={{ width: "100%", maxHeight: 620, objectFit: "contain", background: c.sand, border: `2px solid ${c.ink}`, borderRadius: 12 }} />
                     ))}
                     {m.content ? <Answer text={m.content} /> : null}
+                    {m.sources?.length ? (
+                      <aside
+                        aria-label="Sources d'équipe"
+                        style={{
+                          padding: "10px 12px",
+                          background: c.sand,
+                          border: `1.5px solid ${line(0.3)}`,
+                          borderRadius: 10,
+                          fontSize: 12.5,
+                          color: c.muted,
+                        }}
+                      >
+                        <strong style={{ color: c.ink }}>Sources</strong>
+                        <ul style={{ margin: "5px 0 0", paddingLeft: 18 }}>
+                          {m.sources.map((source, index) => (
+                            <li key={`${source.name}-${source.page}-${index}`}>
+                              {source.name}{source.page ? `, page ${source.page}` : ""}
+                            </li>
+                          ))}
+                        </ul>
+                      </aside>
+                    ) : null}
                     <div
                       style={{
                         display: "flex",

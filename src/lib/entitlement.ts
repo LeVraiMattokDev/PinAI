@@ -1,0 +1,74 @@
+import "server-only";
+
+import { prisma } from "@/lib/prisma";
+import { betterPlan } from "@/lib/entitlement-rules";
+export { betterPlan } from "@/lib/entitlement-rules";
+
+/**
+ * Résolution unique des droits d'un compte.
+ *
+ * Un abonnement personnel et un siège ne modifient jamais `User.planId` : ce
+ * champ continue de représenter le contrat personnel. Tous les consommateurs
+ * (chat, API, images, futur PinCode) appellent donc ce module plutôt que de
+ * lire le champ directement.
+ */
+export type UserEntitlement = {
+  planId: string | null;
+  plan: {
+    id: string;
+    name: string;
+    tokenQuota: number;
+    imageQuota: number;
+    priceMonthlyCents: number;
+  } | null;
+  source: "personal" | "organization" | "none";
+  organizationId: string | null;
+};
+
+const ACTIVE_BILLING = new Set(["active", "trialing", "past_due"]);
+
+export async function resolveUserEntitlement(userId: string): Promise<UserEntitlement> {
+  const user = await prisma.user.findUnique({
+    where: { id: userId },
+    select: {
+      plan: {
+        select: { id: true, name: true, tokenQuota: true, imageQuota: true, priceMonthlyCents: true },
+      },
+      organizationMemberships: { select: { organizationId: true } },
+      assignedOrganizationSeats: {
+        select: {
+          organizationId: true,
+          plan: { select: { id: true, name: true, tokenQuota: true, imageQuota: true, priceMonthlyCents: true } },
+          organization: { select: { billing: { select: { status: true } } } },
+        },
+      },
+    },
+  });
+  if (!user) return { planId: null, plan: null, source: "none", organizationId: null };
+
+  const memberships = new Set(user.organizationMemberships.map((m) => m.organizationId));
+  let selected = user.plan;
+  let selectedSource: UserEntitlement["source"] = user.plan ? "personal" : "none";
+  let selectedOrganizationId: string | null = null;
+
+  for (const seat of user.assignedOrganizationSeats) {
+    // Défense en profondeur : une affectation orpheline ou une organisation
+    // non réglée ne procure aucun droit, même si une route avait un bug.
+    if (!memberships.has(seat.organizationId)) continue;
+    const billingStatus = seat.organization.billing?.status;
+    if (billingStatus && !ACTIVE_BILLING.has(billingStatus)) continue;
+    const choice = betterPlan(selected, seat.plan);
+    if (choice === seat.plan) {
+      selected = seat.plan;
+      selectedSource = "organization";
+      selectedOrganizationId = seat.organizationId;
+    }
+  }
+
+  return {
+    planId: selected?.id ?? null,
+    plan: selected,
+    source: selectedSource,
+    organizationId: selectedOrganizationId,
+  };
+}

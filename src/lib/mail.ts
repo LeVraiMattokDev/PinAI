@@ -159,6 +159,24 @@ export async function sendEmailVerification(to: string, token: string) {
   });
 }
 
+/** Invitation d'équipe transactionnelle. Le secret ne vit que dans le lien
+ * envoyé ; la base ne conserve que son empreinte. */
+export async function sendOrganizationInvitation(
+  to: string,
+  invitation: { organizationName: string; acceptUrl: string },
+) {
+  return send({
+    to,
+    subject: `Invitation à rejoindre ${invitation.organizationName} sur PinAI`,
+    heading: `Vous êtes invité·e dans ${invitation.organizationName}`,
+    body: [
+      "Vous avez reçu un accès à l'équipe et à ses connaissances partagées.",
+      "Connectez-vous avec cette adresse e-mail, ou créez votre compte PinAI, puis acceptez l'invitation.",
+    ],
+    cta: { label: "Rejoindre l'équipe", href: invitation.acceptUrl },
+  });
+}
+
 /**
  * Prévient qu'un appareil inconnu vient d'ouvrir le compte.
  *

@@ -1,6 +1,7 @@
 import { currentUserId } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { rateLimit, tooManyRequests } from "@/lib/ratelimit";
+import { resolveUserEntitlement } from "@/lib/entitlement";
 
 /**
  * Export des données personnelles, en JSON, téléchargé directement.
@@ -21,7 +22,7 @@ export async function GET() {
     );
   }
 
-  const user = await prisma.user.findUnique({
+  const [user, entitlement] = await Promise.all([prisma.user.findUnique({
     where: { id: userId },
     select: {
       id: true,
@@ -57,7 +58,7 @@ export async function GET() {
         },
       },
     },
-  });
+  }), resolveUserEntitlement(userId)]);
 
   if (!user) {
     return Response.json({ error: "Compte introuvable." }, { status: 404 });
@@ -70,7 +71,7 @@ export async function GET() {
       name: user.name,
       email: user.email,
       createdAt: user.createdAt,
-      plan: user.plan?.name ?? null,
+      plan: entitlement.plan?.name ?? null,
     },
     memories: user.memories,
     conversations: user.conversations,

@@ -1,5 +1,5 @@
 import type Stripe from "stripe";
-import { applySubscription, stripe, stripeEnabled } from "@/lib/stripe";
+import { applyOrganizationSubscription, applySubscription, stripe, stripeEnabled } from "@/lib/stripe";
 import { journal } from "@/lib/journal";
 
 /**
@@ -47,7 +47,9 @@ export async function POST(request: Request) {
               ? session.subscription
               : session.subscription.id;
           const subscription = await stripe().subscriptions.retrieve(id);
-          await applySubscription(subscription);
+          if (!(await applyOrganizationSubscription(subscription))) {
+            await applySubscription(subscription);
+          }
         }
         break;
       }
@@ -55,7 +57,9 @@ export async function POST(request: Request) {
       case "customer.subscription.created":
       case "customer.subscription.updated":
       case "customer.subscription.deleted":
-        await applySubscription(event.data.object);
+        if (!(await applyOrganizationSubscription(event.data.object))) {
+          await applySubscription(event.data.object);
+        }
         break;
 
       default:

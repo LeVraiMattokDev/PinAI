@@ -8,6 +8,7 @@ import { offreEtudiante } from "@/lib/etudiant";
 import { demandeDe } from "@/lib/etudiant-demande";
 import { etatDemande } from "@/lib/etudiant-etat";
 import { prisma } from "@/lib/prisma";
+import { resolveUserEntitlement } from "@/lib/entitlement";
 import {
   TarifsView,
   type TarifsContent,
@@ -26,18 +27,13 @@ export const dynamic = "force-dynamic";
 export default async function TarifsPage() {
   const session = await auth();
 
-  const [content, plans, account, offre, demande] = await Promise.all([
+  const [content, plans, entitlement, offre, demande] = await Promise.all([
     getDoc<TarifsContent>("tarifs"),
     prisma.plan.findMany({
       where: { isPublic: true },
       orderBy: [{ position: "asc" }, { createdAt: "asc" }],
     }),
-    session?.user?.id
-      ? prisma.user.findUnique({
-          where: { id: session.user.id },
-          select: { planId: true },
-        })
-      : null,
+    session?.user?.id ? resolveUserEntitlement(session.user.id) : null,
     offreEtudiante(),
     session?.user?.id ? demandeDe(session.user.id) : null,
   ]);
@@ -47,7 +43,7 @@ export default async function TarifsPage() {
       <TarifsView
         content={content}
         isAuthenticated={Boolean(session?.user?.id)}
-        currentPlanId={account?.planId ?? null}
+        currentPlanId={entitlement?.planId ?? null}
         offre={offre}
         demande={etatDemande(demande)}
         motifRefus={demande?.motif ?? null}

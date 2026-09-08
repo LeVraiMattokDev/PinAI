@@ -5,6 +5,7 @@ import { listMemories } from "@/lib/memory";
 import { prisma } from "@/lib/prisma";
 import { imageQuotaFor, quotaFor } from "@/lib/usage";
 import { availablePersonas } from "@/lib/personas";
+import { resolveUserEntitlement } from "@/lib/entitlement";
 import { ChatView } from "@/components/views/ChatView";
 import { FUSEAU } from "@/lib/dates";
 
@@ -58,7 +59,7 @@ export default async function ChatPage({
 
   const { c: requestedId } = await searchParams;
 
-  const [conversations, active, memories, settings, quota, imageQuota, account] =
+  const [conversations, active, memories, settings, quota, imageQuota, entitlement] =
     await Promise.all([
     prisma.conversation.findMany({
       where: { userId },
@@ -84,13 +85,10 @@ export default async function ChatPage({
     }),
     quotaFor(userId),
     imageQuotaFor(userId),
-    prisma.user.findUnique({
-      where: { id: userId },
-      select: { planId: true },
-    }),
+    resolveUserEntitlement(userId),
   ]);
 
-  const personas = await availablePersonas(account?.planId ?? null);
+  const personas = await availablePersonas(entitlement.planId);
 
   // Historique désactivé : on purge ce qui dépasse trente jours. Fait ici
   // plutôt que par une tâche planifiée, pour ne dépendre d'aucun ordonnanceur.
@@ -136,6 +134,14 @@ export default async function ChatPage({
             ? (m.documents as { nom?: string; tronque?: boolean }[])
                 .filter((d) => typeof d?.nom === "string")
                 .map((d) => ({ nom: d.nom as string, tronque: d.tronque }))
+            : [],
+          sources: Array.isArray(m.sources)
+            ? (m.sources as { name?: unknown; page?: unknown }[])
+                .filter((source) => typeof source?.name === "string")
+                .map((source) => ({
+                  name: source.name as string,
+                  page: typeof source.page === "number" ? source.page : null,
+                }))
             : [],
         })) ?? []
       }

@@ -139,6 +139,10 @@ select:focus {
 }
 
 @media (max-width: 860px) {
+  .teams-hero { grid-template-columns: 1fr !important; padding: 48px 20px !important; gap: 36px !important; }
+  .teams-hero h1 { font-size: 45px !important; }
+  .teams-benefits { grid-template-columns: 1fr !important; }
+  .team-overview-grid { grid-template-columns: 1fr !important; }
   .nav-bar {
     padding-left: 20px !important;
     padding-right: 20px !important;

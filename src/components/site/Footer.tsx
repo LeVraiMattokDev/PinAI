@@ -10,12 +10,14 @@ const PRODUCT_LINKS = [
   { label: "Produit", href: "/produit" },
   { label: "Documentation", href: "/documentation" },
   { label: "Assistants", href: "/assistants" },
+  { label: "Teams", href: "/teams" },
   { label: "Tarifs", href: "/tarifs" },
   { label: "Mises à jour", href: "/changelog" },
 ];
 
 const RESOURCE_LINKS = [
   { label: "Blog", href: "/blog" },
+  { label: "API développeurs", href: "/developpeurs" },
   { label: "Statut des services", href: "/statut" },
   { label: "Contact", href: "/contact" },
   { label: "Se connecter", href: "/connexion" },

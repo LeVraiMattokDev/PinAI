@@ -2,7 +2,7 @@ import "server-only";
 
 import { unstable_cache } from "next/cache";
 
-import type { UsageKind } from "@/generated/prisma/enums";
+import type { UsageKind, UsageSource } from "@/generated/prisma/enums";
 import { TAGS } from "@/lib/cache";
 import type { Usage } from "@/lib/llm";
 import {
@@ -14,6 +14,7 @@ import { debutDuCycle, finDuCycle } from "@/lib/dates";
 import { nombreEnv } from "@/lib/env";
 import { prisma } from "@/lib/prisma";
 import { journal } from "@/lib/journal";
+import { resolveUserEntitlement } from "@/lib/entitlement";
 
 /**
  * Consommation de tokens et quotas.
@@ -83,6 +84,7 @@ export async function recordUsage(
    * quatre fois plus vite, sans jamais savoir pourquoi.
    */
   coefficient = 1,
+  source: UsageSource = "PINAI",
 ) {
   try {
     await prisma.tokenUsage.create({
@@ -97,6 +99,7 @@ export async function recordUsage(
         // plus dire si une semaine chère vient du volume ou de la pondération.
         billedTokens: Math.round(usage.totalTokens * Math.max(0, coefficient)),
         estimated: usage.estimated,
+        source,
       },
     });
   } catch (error) {
@@ -121,14 +124,14 @@ export type Quota = {
 
 /** Images disponibles pour le cycle courant. 0 signifie que le forfait n'en inclut aucune. */
 export async function imageQuotaFor(userId: string): Promise<ImageQuota> {
-  const account = await prisma.user.findUnique({
+  const [account, entitlement] = await Promise.all([prisma.user.findUnique({
     where: { id: userId },
     select: {
       createdAt: true,
       plan: { select: { imageQuota: true } },
       subscription: { select: { createdAt: true } },
     },
-  });
+  }), resolveUserEntitlement(userId)]);
   const anchor = account?.subscription?.createdAt ?? account?.createdAt ?? new Date();
   const periodStart = debutDuCycle(anchor);
   const [generated, adjustments] = await Promise.all([
@@ -144,8 +147,8 @@ export async function imageQuotaFor(userId: string): Promise<ImageQuota> {
   // ne descend jamais sous zéro : un crédit en trop reste un crédit futur,
   // il ne transforme pas l'interface en « -3 images consommées ».
   const used = imageUsageWithAdjustments(generated, adjustments._sum.delta ?? 0);
-  const free = account?.plan ? null : await forfaitGratuit();
-  const limit = account?.plan?.imageQuota ?? free?.imageQuota ?? 0;
+  const free = entitlement.plan ? null : await forfaitGratuit();
+  const limit = entitlement.plan?.imageQuota ?? free?.imageQuota ?? 0;
   return imageQuotaState(limit, used);
 }
 
@@ -162,14 +165,14 @@ export async function ancreDuCycle(userId: string): Promise<Date> {
 }
 
 export async function quotaFor(userId: string): Promise<Quota> {
-  const account = await prisma.user.findUnique({
+  const [account, entitlement] = await Promise.all([prisma.user.findUnique({
     where: { id: userId },
     select: {
       createdAt: true,
       plan: { select: { name: true, tokenQuota: true } },
       subscription: { select: { createdAt: true } },
     },
-  });
+  }), resolveUserEntitlement(userId)]);
 
   const ancre =
     account?.subscription?.createdAt ?? account?.createdAt ?? new Date();
@@ -182,8 +185,8 @@ export async function quotaFor(userId: string): Promise<Quota> {
     })
     .then((r) => r._sum.billedTokens ?? 0);
 
-  const gratuit = account?.plan ? null : await forfaitGratuit();
-  const forfait = account?.plan ?? gratuit;
+  const gratuit = entitlement.plan ? null : await forfaitGratuit();
+  const forfait = entitlement.plan ?? gratuit;
 
   const limit = forfait?.tokenQuota ?? FALLBACK_QUOTA;
   const unlimited = limit === 0;

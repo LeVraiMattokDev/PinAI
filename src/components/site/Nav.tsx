@@ -5,6 +5,7 @@ const LINKS = [
   { key: "produit", label: "Produit", href: "/produit" },
   { key: "documentation", label: "Documentation", href: "/documentation" },
   { key: "assistants", label: "Assistants", href: "/assistants" },
+  { key: "teams", label: "Teams", href: "/teams" },
   { key: "tarifs", label: "Tarifs", href: "/tarifs" },
   { key: "blog", label: "Blog", href: "/blog" },
   { key: "changelog", label: "Mises à jour", href: "/changelog" },

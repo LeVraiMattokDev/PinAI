@@ -1,0 +1,126 @@
+import "server-only";
+
+import { randomBytes } from "node:crypto";
+import type { Prisma } from "@/generated/prisma/client";
+export { hashSecret } from "@/lib/api-key-rules";
+import { prisma } from "@/lib/prisma";
+
+export const TEAM_ROLES = ["OWNER", "ADMIN", "MEMBER"] as const;
+export type TeamRole = (typeof TEAM_ROLES)[number];
+
+export class OrganizationAccessError extends Error {
+  constructor(message = "Vous n'avez pas les droits nécessaires dans cette équipe.") {
+    super(message);
+    this.name = "OrganizationAccessError";
+  }
+}
+
+export function normalizeTeamEmail(email: string) {
+  return email.trim().toLowerCase();
+}
+
+export function invitationToken() {
+  return randomBytes(32).toString("base64url");
+}
+
+export async function membershipFor(organizationId: string, userId: string) {
+  return prisma.organizationMember.findUnique({
+    where: { organizationId_userId: { organizationId, userId } },
+    select: { id: true, role: true, organizationId: true, userId: true },
+  });
+}
+
+export async function requireOrganizationRole(
+  organizationId: string,
+  userId: string,
+  minimum: "MEMBER" | "ADMIN" | "OWNER" = "MEMBER",
+) {
+  const membership = await membershipFor(organizationId, userId);
+  if (!membership) throw new OrganizationAccessError();
+  const rank: Record<TeamRole, number> = { MEMBER: 1, ADMIN: 2, OWNER: 3 };
+  if (rank[membership.role] < rank[minimum]) throw new OrganizationAccessError();
+  return membership;
+}
+
+export async function auditOrganization(
+  organizationId: string,
+  actorId: string | null,
+  action: string,
+  target?: { type: string; id: string; metadata?: Record<string, unknown> },
+) {
+  // Un audit ne doit jamais faire échouer une gestion de membres valide.
+  await prisma.organizationAuditEvent.create({
+    data: {
+      organizationId,
+      actorId,
+      action,
+      targetType: target?.type,
+      targetId: target?.id,
+      metadata: target?.metadata as Prisma.InputJsonValue | undefined,
+    },
+  }).catch(() => undefined);
+}
+
+export async function createOrganization(
+  ownerId: string,
+  input: { name: string; seats: { planId: string; quantity: number }[] },
+) {
+  return prisma.$transaction(async (tx) => {
+    const organization = await tx.organization.create({
+      data: { name: input.name.trim(), ownerId },
+      select: { id: true, name: true },
+    });
+    await tx.organizationMember.create({
+      data: { organizationId: organization.id, userId: ownerId, role: "OWNER" },
+    });
+    await tx.organizationWorkspace.create({
+      data: { organizationId: organization.id, name: "Général", isDefault: true },
+    });
+    await tx.organizationBilling.create({ data: { organizationId: organization.id } });
+    for (const seat of input.seats) {
+      await tx.organizationSeat.createMany({
+        data: Array.from({ length: seat.quantity }, () => ({
+          organizationId: organization.id,
+          planId: seat.planId,
+        })),
+      });
+    }
+    await tx.organizationAuditEvent.create({
+      data: { organizationId: organization.id, actorId: ownerId, action: "organization.created" },
+    });
+    return organization;
+  });
+}
+
+export async function assignSeat(
+  organizationId: string,
+  seatId: string,
+  userId: string,
+  actorId: string,
+) {
+  await requireOrganizationRole(organizationId, actorId, "ADMIN");
+  const member = await membershipFor(organizationId, userId);
+  if (!member) throw new OrganizationAccessError("Cette personne n'est pas membre de l'équipe.");
+  const seat = await prisma.organizationSeat.findFirst({
+    where: { id: seatId, organizationId },
+    select: { id: true, userId: true },
+  });
+  if (!seat) throw new OrganizationAccessError("Siège introuvable.");
+  if (seat.userId && seat.userId !== userId) {
+    throw new OrganizationAccessError("Ce siège est déjà attribué.");
+  }
+  const other = await prisma.organizationSeat.findFirst({ where: { userId }, select: { id: true } });
+  if (other && other.id !== seat.id) {
+    throw new OrganizationAccessError("Cette personne possède déjà un siège.");
+  }
+  await prisma.organizationSeat.update({ where: { id: seat.id }, data: { userId } });
+  await auditOrganization(organizationId, actorId, "seat.assigned", { type: "seat", id: seat.id, metadata: { userId } });
+}
+
+export async function unassignSeat(organizationId: string, seatId: string, actorId: string) {
+  await requireOrganizationRole(organizationId, actorId, "ADMIN");
+  const seat = await prisma.organizationSeat.findFirst({ where: { id: seatId, organizationId }, select: { id: true } });
+  if (!seat) throw new OrganizationAccessError("Siège introuvable.");
+  await prisma.organizationSeat.update({ where: { id: seat.id }, data: { userId: null } });
+  await auditOrganization(organizationId, actorId, "seat.unassigned", { type: "seat", id: seat.id });
+}

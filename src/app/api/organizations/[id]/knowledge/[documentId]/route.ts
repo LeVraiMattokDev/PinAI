@@ -1,0 +1,19 @@
+import { currentUserId } from "@/lib/auth";
+import { auditOrganization, OrganizationAccessError, requireOrganizationRole } from "@/lib/organizations";
+import { prisma } from "@/lib/prisma";
+
+type Context = { params: Promise<{ id: string; documentId: string }> };
+
+export async function DELETE(_: Request, { params }: Context) {
+  const userId = await currentUserId();
+  if (!userId) return Response.json({ error: "Non connecté." }, { status: 401 });
+  const { id, documentId } = await params;
+  try {
+    await requireOrganizationRole(id, userId, "ADMIN");
+    const document = await prisma.organizationKnowledgeDocument.findFirst({ where: { id: documentId, organizationId: id }, select: { id: true } });
+    if (!document) return Response.json({ error: "Document introuvable." }, { status: 404 });
+    await prisma.organizationKnowledgeDocument.delete({ where: { id: document.id } });
+    await auditOrganization(id, userId, "knowledge.deleted", { type: "knowledge_document", id: document.id });
+    return Response.json({ ok: true });
+  } catch (error) { return Response.json({ error: error instanceof Error ? error.message : "Suppression impossible." }, { status: error instanceof OrganizationAccessError ? 403 : 400 }); }
+}
