@@ -2,6 +2,7 @@ import "server-only";
 
 import { prisma } from "@/lib/prisma";
 import { betterPlan } from "@/lib/entitlement-rules";
+import { teamBillingGrantsAccess } from "@/lib/organization-billing-rules";
 export { betterPlan } from "@/lib/entitlement-rules";
 
 /**
@@ -24,8 +25,6 @@ export type UserEntitlement = {
   source: "personal" | "organization" | "none";
   organizationId: string | null;
 };
-
-const ACTIVE_BILLING = new Set(["active", "trialing", "past_due"]);
 
 export async function resolveUserEntitlement(userId: string): Promise<UserEntitlement> {
   const user = await prisma.user.findUnique({
@@ -56,7 +55,7 @@ export async function resolveUserEntitlement(userId: string): Promise<UserEntitl
     // non réglée ne procure aucun droit, même si une route avait un bug.
     if (!memberships.has(seat.organizationId)) continue;
     const billingStatus = seat.organization.billing?.status;
-    if (billingStatus && !ACTIVE_BILLING.has(billingStatus)) continue;
+    if (!teamBillingGrantsAccess(billingStatus)) continue;
     const choice = betterPlan(selected, seat.plan);
     if (choice === seat.plan) {
       selected = seat.plan;

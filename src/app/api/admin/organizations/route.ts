@@ -2,6 +2,7 @@ import { z } from "zod";
 import { requireAdmin } from "@/lib/admin";
 import { createOrganization } from "@/lib/organizations";
 import { prisma } from "@/lib/prisma";
+import { stripeEnabled } from "@/lib/stripe";
 
 const createSchema = z.object({
   name: z.string().trim().min(2).max(100),
@@ -23,6 +24,7 @@ export async function GET(request: Request) {
   if (guard.error) return guard.error;
 
   const query = new URL(request.url).searchParams.get("q")?.trim() ?? "";
+  const now = new Date();
   const organizations = await prisma.organization.findMany({
     where: query
       ? {
@@ -49,7 +51,14 @@ export async function GET(request: Request) {
           cancelAtPeriodEnd: true,
         },
       },
-      _count: { select: { members: true, seats: true, invitations: true, knowledgeDocuments: true } },
+      _count: {
+        select: {
+          members: true,
+          seats: true,
+          invitations: { where: { status: "PENDING", expiresAt: { gt: now } } },
+          knowledgeDocuments: true,
+        },
+      },
       seats: { select: { userId: true } },
     },
   });
@@ -80,8 +89,8 @@ export async function POST(request: Request) {
     return Response.json({ error: "Équipe, propriétaire ou sièges invalides." }, { status: 400 });
   }
 
-  const owner = await prisma.user.findUnique({
-    where: { email: parsed.data.ownerEmail.toLowerCase() },
+  const owner = await prisma.user.findFirst({
+    where: { email: { equals: parsed.data.ownerEmail, mode: "insensitive" } },
     select: { id: true, blocked: true },
   });
   if (!owner || owner.blocked) {
@@ -93,18 +102,29 @@ export async function POST(request: Request) {
     quantities.set(seat.planId, (quantities.get(seat.planId) ?? 0) + seat.quantity);
   }
   const plans = await prisma.plan.findMany({
-    where: { id: { in: [...quantities.keys()] }, isPublic: true },
+    where: {
+      id: { in: [...quantities.keys()] },
+      isPublic: true,
+      OR: [{ priceMonthlyCents: 0 }, { stripePriceMonthly: { not: null } }],
+    },
     select: { id: true, priceMonthlyCents: true },
   });
   if (plans.length !== quantities.size) {
     return Response.json({ error: "Un forfait sélectionné est introuvable." }, { status: 404 });
   }
 
+  const paid = plans.some((plan) => plan.priceMonthlyCents > 0);
+  if (paid && !stripeEnabled) {
+    return Response.json(
+      { error: "Le paiement Stripe doit être configuré avant de créer une équipe payante." },
+      { status: 503 },
+    );
+  }
+
   const organization = await createOrganization(owner.id, {
     name: parsed.data.name,
     seats: [...quantities.entries()].map(([planId, quantity]) => ({ planId, quantity })),
   });
-  const paid = plans.some((plan) => plan.priceMonthlyCents > 0);
   if (!paid) {
     await prisma.organizationBilling.update({
       where: { organizationId: organization.id },

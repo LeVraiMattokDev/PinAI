@@ -127,18 +127,25 @@ export async function GET(request: Request) {
     pageSize: PAGE_SIZE,
     users: ordonnes.map(
       ({
+        id,
+        name,
+        email,
+        role,
+        blocked,
         passwordHash,
         _count,
         plan,
         createdAt,
-        subscription: _abo,
-        ...u
       }) => {
-        const used = usedBy.get(u.id) ?? 0;
+        const used = usedBy.get(id) ?? 0;
         const forfait = plan ?? gratuit;
         const limit = forfait?.tokenQuota ?? fallbackQuota;
         return {
-          ...u,
+          id,
+          name,
+          email,
+          role,
+          blocked,
           // On expose l'existence d'un mot de passe, jamais son empreinte.
           hasPassword: passwordHash !== null,
           planId: plan?.id ?? null,
@@ -150,9 +157,9 @@ export async function GET(request: Request) {
           tokenQuota: limit,
           quotaPercent:
             limit === 0 ? 0 : Math.min(100, Math.round((used / limit) * 100)),
-          imageQuota: imagesBy.get(u.id)?.limit ?? 0,
-          imagesUsed: imagesBy.get(u.id)?.used ?? 0,
-          imagesRemaining: imagesBy.get(u.id)?.remaining ?? 0,
+          imageQuota: imagesBy.get(id)?.limit ?? 0,
+          imagesUsed: imagesBy.get(id)?.used ?? 0,
+          imagesRemaining: imagesBy.get(id)?.remaining ?? 0,
         };
       },
     ),

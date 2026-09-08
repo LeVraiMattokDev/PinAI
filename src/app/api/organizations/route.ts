@@ -1,8 +1,9 @@
 import { z } from "zod";
 import { currentUserId } from "@/lib/auth";
-import { createOrganization } from "@/lib/organizations";
+import { createOrganization, listUserOrganizations } from "@/lib/organizations";
+import { journal } from "@/lib/journal";
 import { prisma } from "@/lib/prisma";
-import { appUrl, customerFor, stripe, stripeEnabled } from "@/lib/stripe";
+import { createOrganizationCheckoutSession, stripeEnabled } from "@/lib/stripe";
 
 const createSchema = z.object({
   name: z.string().trim().min(2).max(100),
@@ -12,28 +13,7 @@ const createSchema = z.object({
 export async function GET() {
   const userId = await currentUserId();
   if (!userId) return Response.json({ error: "Non connecté." }, { status: 401 });
-  const memberships = await prisma.organizationMember.findMany({
-    where: { userId },
-    orderBy: { organization: { updatedAt: "desc" } },
-    select: {
-      role: true,
-      organization: {
-        select: {
-          id: true, name: true,
-          _count: { select: { members: true, seats: true } },
-          seats: { select: { userId: true } },
-        },
-      },
-    },
-  });
-  return Response.json({ organizations: memberships.map(({ role, organization }) => ({
-    id: organization.id,
-    name: organization.name,
-    role,
-    members: organization._count.members,
-    seats: organization._count.seats,
-    usedSeats: organization.seats.filter((seat) => seat.userId).length,
-  })) });
+  return Response.json({ organizations: await listUserOrganizations(userId) });
 }
 
 /** Crée l'équipe et ouvre Checkout pour les sièges payants. */
@@ -60,21 +40,18 @@ export async function POST(request: Request) {
     name: parsed.data.name,
     seats: [...unique.entries()].map(([planId, quantity]) => ({ planId, quantity })),
   });
-  if (!paid.length) {
-    await prisma.organizationBilling.update({ where: { organizationId: organization.id }, data: { status: "active" } });
-    return Response.json({ organizationId: organization.id, url: `${appUrl()}/teams/${organization.id}` });
+  try {
+    const checkout = await createOrganizationCheckoutSession(organization.id, userId);
+    return Response.json({ organizationId: organization.id, url: checkout.url });
+  } catch (error) {
+    // Sans page de paiement, l'intention de création n'a pas abouti. On ne
+    // laisse donc pas une équipe fantôme dans le compte.
+    await prisma.organization.delete({ where: { id: organization.id } }).catch((cleanupError) => {
+      journal.erreur(`Nettoyage de l'équipe ${organization.id} impossible`, cleanupError);
+    });
+    return Response.json(
+      { error: error instanceof Error ? error.message : "Le paiement n'a pas pu être préparé." },
+      { status: 502 },
+    );
   }
-  const customer = await customerFor(userId);
-  const session = await stripe().checkout.sessions.create({
-    mode: "subscription",
-    customer,
-    line_items: paid.map((plan) => ({ price: plan.stripePriceMonthly as string, quantity: unique.get(plan.id) ?? 0 })),
-    success_url: `${appUrl()}/teams/${organization.id}?paiement=ok`,
-    cancel_url: `${appUrl()}/teams/${organization.id}?paiement=annule`,
-    billing_address_collection: "auto",
-    locale: "fr",
-    subscription_data: { metadata: { pinai_organization_id: organization.id } },
-  });
-  if (!session.url) return Response.json({ error: "Stripe n'a pas renvoyé d'URL de paiement." }, { status: 502 });
-  return Response.json({ organizationId: organization.id, url: session.url });
 }

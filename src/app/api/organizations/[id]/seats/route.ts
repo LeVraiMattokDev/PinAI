@@ -1,8 +1,8 @@
 import { z } from "zod";
 import { currentUserId } from "@/lib/auth";
 import { assignSeat, auditOrganization, OrganizationAccessError, requireOrganizationRole, unassignSeat } from "@/lib/organizations";
+import { addOrganizationSeats, OrganizationBillingSyncError, removeOrganizationSeat } from "@/lib/organization-seats";
 import { prisma } from "@/lib/prisma";
-import { syncOrganizationSubscription } from "@/lib/stripe";
 
 type Context = { params: Promise<{ id: string }> };
 const schema = z.discriminatedUnion("action", [
@@ -26,21 +26,29 @@ export async function POST(request: Request, { params }: Context) {
     } else {
       await requireOrganizationRole(id, userId, "ADMIN");
       if (parsed.data.action === "add") {
-        const plan = await prisma.plan.findFirst({ where: { id: parsed.data.planId, isPublic: true }, select: { id: true } });
-        if (!plan) return Response.json({ error: "Forfait introuvable." }, { status: 404 });
-        await prisma.organizationSeat.createMany({ data: Array.from({ length: parsed.data.quantity }, () => ({ organizationId: id, planId: plan.id })) });
+        const plan = await prisma.plan.findFirst({
+          where: {
+            id: parsed.data.planId,
+            isPublic: true,
+            OR: [{ priceMonthlyCents: 0 }, { stripePriceMonthly: { not: null } }],
+          },
+          select: { id: true },
+        });
+        if (!plan) return Response.json({ error: "Ce forfait n'est pas disponible pour les équipes." }, { status: 404 });
+        await addOrganizationSeats(id, plan.id, parsed.data.quantity);
         await auditOrganization(id, userId, "seat.added", { type: "plan", id: plan.id, metadata: { quantity: parsed.data.quantity } });
       } else {
-        const seat = await prisma.organizationSeat.findFirst({ where: { id: parsed.data.seatId, organizationId: id }, select: { id: true, userId: true } });
-        if (!seat) return Response.json({ error: "Siège introuvable." }, { status: 404 });
-        if (seat.userId) return Response.json({ error: "Retirez d'abord ce siège de son membre." }, { status: 409 });
-        await prisma.organizationSeat.delete({ where: { id: seat.id } });
+        const seat = await removeOrganizationSeat(id, parsed.data.seatId);
         await auditOrganization(id, userId, "seat.removed", { type: "seat", id: seat.id });
       }
-      await syncOrganizationSubscription(id);
     }
     return Response.json({ ok: true });
   } catch (error) {
-    return Response.json({ error: error instanceof Error ? error.message : "Action impossible." }, { status: error instanceof OrganizationAccessError ? 403 : 400 });
+    const status = error instanceof OrganizationAccessError
+      ? 403
+      : error instanceof OrganizationBillingSyncError
+        ? 502
+        : 400;
+    return Response.json({ error: error instanceof Error ? error.message : "Action impossible." }, { status });
   }
 }

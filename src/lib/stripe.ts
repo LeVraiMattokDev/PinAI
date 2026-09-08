@@ -1,9 +1,11 @@
 import "server-only";
 
+import { createHash } from "node:crypto";
 import { appUrl } from "@/lib/app-url";
 import Stripe from "stripe";
 import { prisma } from "@/lib/prisma";
 import { journal } from "@/lib/journal";
+import { teamBillingGrantsAccess, teamCheckoutItems } from "@/lib/organization-billing-rules";
 
 /**
  * Paiement par Stripe Checkout.
@@ -165,14 +167,157 @@ export async function applyOrganizationSubscription(subscription: Stripe.Subscri
   return true;
 }
 
+/**
+ * Ouvre ou reprend le paiement d'une équipe. Cette fonction est la seule qui
+ * construit les lignes Stripe : la création publique, l'espace Team et la
+ * console admin utilisent donc exactement les mêmes règles.
+ */
+export async function createOrganizationCheckoutSession(
+  organizationId: string,
+  ownerId: string,
+) {
+  const organization = await prisma.organization.findUnique({
+    where: { id: organizationId },
+    select: {
+      id: true,
+      name: true,
+      ownerId: true,
+      owner: { select: { blocked: true } },
+      billing: { select: { status: true, stripeSubscriptionId: true } },
+      seats: {
+        select: {
+          plan: {
+            select: {
+              name: true,
+              priceMonthlyCents: true,
+              stripePriceMonthly: true,
+            },
+          },
+        },
+      },
+    },
+  });
+  if (!organization || organization.ownerId !== ownerId) {
+    throw new Error("Équipe introuvable.");
+  }
+  if (organization.owner.blocked) {
+    throw new Error("Le compte propriétaire de cette équipe est suspendu.");
+  }
+  if (!organization.seats.length) {
+    throw new Error("Ajoutez au moins un siège avant de préparer le paiement.");
+  }
+
+  const checkout = teamCheckoutItems(organization.seats);
+  if (checkout.unavailablePlans.length) {
+    throw new Error(
+      `Paiement indisponible pour : ${checkout.unavailablePlans.join(", ")}. Configurez d'abord leur prix Stripe.`,
+    );
+  }
+  if (!checkout.items.length) {
+    await prisma.organizationBilling.update({
+      where: { organizationId },
+      data: { status: "active" },
+    });
+    return { paymentRequired: false, url: `${appUrl()}/teams/${organizationId}` };
+  }
+  if (!stripeEnabled) {
+    throw new Error("Le paiement n'est pas encore configuré.");
+  }
+  if (
+    organization.billing?.stripeSubscriptionId &&
+    teamBillingGrantsAccess(organization.billing.status)
+  ) {
+    throw new Error("La facturation de cette équipe est déjà active.");
+  }
+
+  let customer: string;
+  try {
+    customer = await customerFor(ownerId);
+  } catch (error) {
+    journal.erreur(`Préparation du client Stripe Team impossible pour ${organizationId}`, error);
+    throw new Error("Le paiement de l'équipe n'a pas pu être préparé. Réessayez dans un instant.");
+  }
+  const expectedItems = checkout.items
+    .map((item) => `${item.price}:${item.quantity}`)
+    .sort();
+  const fingerprint = createHash("sha256")
+    .update(expectedItems.join("|"))
+    .digest("hex")
+    .slice(0, 20);
+
+  try {
+    const sessions = await stripe().checkout.sessions.list({
+      customer,
+      limit: 100,
+      expand: ["data.line_items"],
+    });
+    const organizationSessions = sessions.data.filter(
+      (session) => session.metadata?.pinai_organization_id === organizationId,
+    );
+    for (const open of organizationSessions) {
+      if (open.status !== "open") continue;
+      const currentItems = (open.line_items?.data ?? [])
+        .map((item) => `${item.price?.id ?? ""}:${item.quantity ?? 0}`)
+        .sort();
+      if (open.url && currentItems.join("|") === expectedItems.join("|")) {
+        return { paymentRequired: true, url: open.url };
+      }
+      await stripe().checkout.sessions.expire(open.id);
+    }
+
+    const latestSessionId = organizationSessions[0]?.id ?? "initial";
+    let session: Stripe.Checkout.Session;
+    try {
+      session = await stripe().checkout.sessions.create(
+        {
+          mode: "subscription",
+          customer,
+          client_reference_id: organization.id,
+          line_items: checkout.items,
+          success_url: `${appUrl()}/teams/${organization.id}?paiement=ok`,
+          cancel_url: `${appUrl()}/teams/${organization.id}?paiement=annule`,
+          billing_address_collection: "auto",
+          locale: "fr",
+          metadata: { pinai_organization_id: organization.id },
+          subscription_data: { metadata: { pinai_organization_id: organization.id } },
+        },
+        {
+          // Deux clics concurrents voient la même dernière session et Stripe
+          // ne crée donc qu'un Checkout. Une session plus récente change la
+          // clé, ce qui évite de ressusciter un ancien lien expiré.
+          idempotencyKey: `pinai-team-${organizationId}-${fingerprint}-${latestSessionId}`,
+        },
+      );
+    } catch (error) {
+      journal.erreur(`Création du paiement Team impossible pour ${organizationId}`, error);
+      throw new Error("Le paiement de l'équipe n'a pas pu être préparé. Réessayez dans un instant.");
+    }
+    if (!session.url) {
+      await stripe().checkout.sessions.expire(session.id).catch(() => undefined);
+      throw new Error("Stripe n'a pas renvoyé de lien de paiement.");
+    }
+    return { paymentRequired: true, url: session.url };
+  } catch (error) {
+    if (error instanceof Error && error.message.startsWith("Le paiement de l'équipe")) {
+      throw error;
+    }
+    journal.erreur(`Vérification du paiement Team impossible pour ${organizationId}`, error);
+    throw new Error("Le paiement de l'équipe n'a pas pu être préparé. Réessayez dans un instant.");
+  }
+}
+
 /** Répercute le nombre de sièges par plan dans les items de l'abonnement.
  * Les changements sont proratisés par Stripe, qui reste la source de vérité
  * de facturation. */
 export async function syncOrganizationSubscription(organizationId: string) {
   const billing = await prisma.organizationBilling.findUnique({
-    where: { organizationId }, select: { stripeSubscriptionId: true },
+    where: { organizationId }, select: { stripeSubscriptionId: true, status: true },
   });
-  if (!billing?.stripeSubscriptionId || !stripeEnabled) return;
+  if (
+    !billing?.stripeSubscriptionId ||
+    !stripeEnabled ||
+    !teamBillingGrantsAccess(billing.status)
+  ) return;
   const [subscription, seats] = await Promise.all([
     stripe().subscriptions.retrieve(billing.stripeSubscriptionId),
     prisma.organizationSeat.findMany({

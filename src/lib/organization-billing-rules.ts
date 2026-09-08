@@ -1,0 +1,40 @@
+/** Statuts Stripe qui donnent effectivement les droits d'un siège Team. */
+const ACTIVE_TEAM_BILLING_STATUSES = new Set(["active", "trialing", "past_due"]);
+
+export function teamBillingGrantsAccess(status: string | null | undefined) {
+  return Boolean(status && ACTIVE_TEAM_BILLING_STATUSES.has(status));
+}
+
+type BillableSeat = {
+  plan: {
+    name: string;
+    priceMonthlyCents: number;
+    stripePriceMonthly: string | null;
+  };
+};
+
+/**
+ * Regroupe les sièges par prix Stripe. Les sièges gratuits restent bien des
+ * sièges, mais ne deviennent jamais une ligne de facturation artificielle.
+ */
+export function teamCheckoutItems(seats: BillableSeat[]) {
+  const quantities = new Map<string, number>();
+  const unavailablePlans = new Set<string>();
+
+  for (const seat of seats) {
+    if (seat.plan.priceMonthlyCents <= 0) continue;
+    if (!seat.plan.stripePriceMonthly) {
+      unavailablePlans.add(seat.plan.name);
+      continue;
+    }
+    quantities.set(
+      seat.plan.stripePriceMonthly,
+      (quantities.get(seat.plan.stripePriceMonthly) ?? 0) + 1,
+    );
+  }
+
+  return {
+    items: [...quantities.entries()].map(([price, quantity]) => ({ price, quantity })),
+    unavailablePlans: [...unavailablePlans],
+  };
+}

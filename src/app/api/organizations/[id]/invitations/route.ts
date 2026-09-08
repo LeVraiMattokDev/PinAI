@@ -24,7 +24,21 @@ export async function POST(request: Request, { params }: Context) {
       return Response.json({ error: "Cette personne est déjà membre." }, { status: 409 });
     }
     if (parsed.data.seatId) {
-      const seat = await prisma.organizationSeat.findFirst({ where: { id: parsed.data.seatId, organizationId: id, userId: null }, select: { id: true } });
+      const seat = await prisma.organizationSeat.findFirst({
+        where: {
+          id: parsed.data.seatId,
+          organizationId: id,
+          userId: null,
+          plannedInvitations: {
+            none: {
+              status: "PENDING",
+              expiresAt: { gt: new Date() },
+              email: { not: email },
+            },
+          },
+        },
+        select: { id: true },
+      });
       if (!seat) return Response.json({ error: "Le siège choisi n'est pas disponible." }, { status: 409 });
     }
     await prisma.organizationInvitation.updateMany({ where: { organizationId: id, email, status: "PENDING" }, data: { status: "REVOKED" } });

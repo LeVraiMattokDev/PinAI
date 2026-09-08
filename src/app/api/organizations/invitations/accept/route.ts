@@ -24,9 +24,18 @@ export async function POST(request: Request) {
     await prisma.$transaction(async (tx) => {
       await tx.organizationMember.upsert({ where: { organizationId_userId: { organizationId: invitation.organizationId, userId } }, create: { organizationId: invitation.organizationId, userId, role: invitation.role }, update: { role: invitation.role } });
       if (invitation.plannedSeatId) {
+        const existingSeat = await tx.organizationSeat.findUnique({
+          where: { userId },
+          select: { id: true },
+        });
+        if (existingSeat && existingSeat.id !== invitation.plannedSeatId) {
+          throw new Error("Votre compte possède déjà un siège dans une autre équipe.");
+        }
         const occupied = await tx.organizationSeat.findUnique({ where: { id: invitation.plannedSeatId }, select: { organizationId: true, userId: true } });
-        if (!occupied || occupied.organizationId !== invitation.organizationId || occupied.userId) throw new Error("Le siège prévu n'est plus disponible.");
-        await tx.organizationSeat.update({ where: { id: invitation.plannedSeatId }, data: { userId } });
+        if (!occupied || occupied.organizationId !== invitation.organizationId || (occupied.userId && occupied.userId !== userId)) throw new Error("Le siège prévu n'est plus disponible.");
+        if (!occupied.userId) {
+          await tx.organizationSeat.update({ where: { id: invitation.plannedSeatId }, data: { userId } });
+        }
       }
       await tx.organizationInvitation.update({ where: { id: invitation.id }, data: { status: "ACCEPTED", acceptedAt: new Date(), acceptedById: userId } });
     });

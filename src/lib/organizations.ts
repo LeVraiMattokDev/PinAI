@@ -23,6 +23,33 @@ export function invitationToken() {
   return randomBytes(32).toString("base64url");
 }
 
+/** Liste légère utilisée par la page Teams et son API, sans dupliquer le tri. */
+export async function listUserOrganizations(userId: string) {
+  const memberships = await prisma.organizationMember.findMany({
+    where: { userId },
+    orderBy: { organization: { updatedAt: "desc" } },
+    select: {
+      role: true,
+      organization: {
+        select: {
+          id: true,
+          name: true,
+          _count: { select: { members: true, seats: true } },
+          seats: { select: { userId: true } },
+        },
+      },
+    },
+  });
+  return memberships.map(({ role, organization }) => ({
+    id: organization.id,
+    name: organization.name,
+    role,
+    members: organization._count.members,
+    seats: organization._count.seats,
+    usedSeats: organization.seats.filter((seat) => seat.userId).length,
+  }));
+}
+
 export async function membershipFor(organizationId: string, userId: string) {
   return prisma.organizationMember.findUnique({
     where: { organizationId_userId: { organizationId, userId } },
@@ -77,13 +104,33 @@ export async function createOrganization(
       data: { organizationId: organization.id, name: "Général", isDefault: true },
     });
     await tx.organizationBilling.create({ data: { organizationId: organization.id } });
+    const existingSeat = await tx.organizationSeat.findUnique({
+      where: { userId: ownerId },
+      select: { id: true },
+    });
+    let ownerNeedsSeat = !existingSeat;
     for (const seat of input.seats) {
-      await tx.organizationSeat.createMany({
-        data: Array.from({ length: seat.quantity }, () => ({
-          organizationId: organization.id,
-          planId: seat.planId,
-        })),
-      });
+      let assignedOwnerInThisPlan = false;
+      if (ownerNeedsSeat && seat.quantity > 0) {
+        await tx.organizationSeat.create({
+          data: {
+            organizationId: organization.id,
+            planId: seat.planId,
+            userId: ownerId,
+          },
+        });
+        ownerNeedsSeat = false;
+        assignedOwnerInThisPlan = true;
+      }
+      const remaining = seat.quantity - (assignedOwnerInThisPlan ? 1 : 0);
+      if (remaining > 0) {
+        await tx.organizationSeat.createMany({
+          data: Array.from({ length: remaining }, () => ({
+            organizationId: organization.id,
+            planId: seat.planId,
+          })),
+        });
+      }
     }
     await tx.organizationAuditEvent.create({
       data: { organizationId: organization.id, actorId: ownerId, action: "organization.created" },
@@ -103,11 +150,22 @@ export async function assignSeat(
   if (!member) throw new OrganizationAccessError("Cette personne n'est pas membre de l'équipe.");
   const seat = await prisma.organizationSeat.findFirst({
     where: { id: seatId, organizationId },
-    select: { id: true, userId: true },
+    select: {
+      id: true,
+      userId: true,
+      plannedInvitations: {
+        where: { status: "PENDING", expiresAt: { gt: new Date() } },
+        take: 1,
+        select: { id: true },
+      },
+    },
   });
   if (!seat) throw new OrganizationAccessError("Siège introuvable.");
   if (seat.userId && seat.userId !== userId) {
     throw new OrganizationAccessError("Ce siège est déjà attribué.");
+  }
+  if (seat.plannedInvitations.length && seat.userId !== userId) {
+    throw new OrganizationAccessError("Ce siège est réservé par une invitation en attente.");
   }
   const other = await prisma.organizationSeat.findFirst({ where: { userId }, select: { id: true } });
   if (other && other.id !== seat.id) {

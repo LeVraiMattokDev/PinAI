@@ -8,8 +8,9 @@ import {
   invitationToken,
   normalizeTeamEmail,
 } from "@/lib/organizations";
+import { addOrganizationSeats, OrganizationBillingSyncError, removeOrganizationSeat } from "@/lib/organization-seats";
 import { prisma } from "@/lib/prisma";
-import { syncOrganizationSubscription } from "@/lib/stripe";
+import { createOrganizationCheckoutSession } from "@/lib/stripe";
 
 type Context = { params: Promise<{ id: string }> };
 
@@ -23,6 +24,7 @@ const schema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("invitation.create"), email: z.string().email(), role: z.enum(["ADMIN", "MEMBER"]).default("MEMBER"), seatId: z.string().min(1).nullable().optional() }),
   z.object({ action: z.literal("invitation.revoke"), invitationId: z.string().min(1) }),
   z.object({ action: z.literal("knowledge.delete"), documentId: z.string().min(1) }),
+  z.object({ action: z.literal("billing.checkout") }),
 ]);
 
 async function existingOrganization(id: string) {
@@ -69,33 +71,45 @@ export async function POST(request: Request, { params }: Context) {
         break;
       }
       case "seat.add": {
-        const plan = await prisma.plan.findFirst({ where: { id: parsed.data.planId, isPublic: true }, select: { id: true } });
-        if (!plan) return Response.json({ error: "Forfait introuvable." }, { status: 404 });
-        await prisma.organizationSeat.createMany({
-          data: Array.from({ length: parsed.data.quantity }, () => ({ organizationId: id, planId: plan.id })),
+        const plan = await prisma.plan.findFirst({
+          where: {
+            id: parsed.data.planId,
+            isPublic: true,
+            OR: [{ priceMonthlyCents: 0 }, { stripePriceMonthly: { not: null } }],
+          },
+          select: { id: true },
         });
-        await syncOrganizationSubscription(id);
+        if (!plan) return Response.json({ error: "Ce forfait n'est pas disponible pour les équipes." }, { status: 404 });
+        await addOrganizationSeats(id, plan.id, parsed.data.quantity);
         await auditOrganization(id, guard.adminId, "seat.added_by_admin", { type: "plan", id: plan.id, metadata: { quantity: parsed.data.quantity } });
         break;
       }
       case "seat.remove": {
-        const seat = await prisma.organizationSeat.findFirst({ where: { id: parsed.data.seatId, organizationId: id }, select: { id: true, userId: true } });
-        if (!seat) return Response.json({ error: "Siège introuvable." }, { status: 404 });
-        if (seat.userId) return Response.json({ error: "Libérez ce siège avant de le supprimer." }, { status: 409 });
-        await prisma.organizationSeat.delete({ where: { id: seat.id } });
-        await syncOrganizationSubscription(id);
+        const seat = await removeOrganizationSeat(id, parsed.data.seatId);
         await auditOrganization(id, guard.adminId, "seat.removed_by_admin", { type: "seat", id: seat.id });
         break;
       }
       case "seat.assign": {
         const [seat, member, anotherSeat] = await Promise.all([
-          prisma.organizationSeat.findFirst({ where: { id: parsed.data.seatId, organizationId: id }, select: { id: true, userId: true } }),
+          prisma.organizationSeat.findFirst({
+            where: { id: parsed.data.seatId, organizationId: id },
+            select: {
+              id: true,
+              userId: true,
+              plannedInvitations: {
+                where: { status: "PENDING", expiresAt: { gt: new Date() } },
+                take: 1,
+                select: { id: true },
+              },
+            },
+          }),
           prisma.organizationMember.findUnique({ where: { organizationId_userId: { organizationId: id, userId: parsed.data.userId } }, select: { id: true } }),
           prisma.organizationSeat.findFirst({ where: { userId: parsed.data.userId }, select: { id: true } }),
         ]);
         if (!seat) return Response.json({ error: "Siège introuvable." }, { status: 404 });
         if (!member) return Response.json({ error: "Cette personne n'est pas membre de l'équipe." }, { status: 409 });
         if (seat.userId && seat.userId !== parsed.data.userId) return Response.json({ error: "Ce siège est déjà attribué." }, { status: 409 });
+        if (seat.plannedInvitations.length && seat.userId !== parsed.data.userId) return Response.json({ error: "Ce siège est réservé par une invitation en attente." }, { status: 409 });
         if (anotherSeat && anotherSeat.id !== seat.id) return Response.json({ error: "Cette personne possède déjà un siège." }, { status: 409 });
         await prisma.organizationSeat.update({ where: { id: seat.id }, data: { userId: parsed.data.userId } });
         await auditOrganization(id, guard.adminId, "seat.assigned_by_admin", { type: "seat", id: seat.id, metadata: { userId: parsed.data.userId } });
@@ -116,7 +130,21 @@ export async function POST(request: Request, { params }: Context) {
           if (member) return Response.json({ error: "Cette personne est déjà membre." }, { status: 409 });
         }
         if (parsed.data.seatId) {
-          const seat = await prisma.organizationSeat.findFirst({ where: { id: parsed.data.seatId, organizationId: id, userId: null }, select: { id: true } });
+          const seat = await prisma.organizationSeat.findFirst({
+            where: {
+              id: parsed.data.seatId,
+              organizationId: id,
+              userId: null,
+              plannedInvitations: {
+                none: {
+                  status: "PENDING",
+                  expiresAt: { gt: new Date() },
+                  email: { not: email },
+                },
+              },
+            },
+            select: { id: true },
+          });
           if (!seat) return Response.json({ error: "Le siège choisi n'est plus disponible." }, { status: 409 });
         }
         await prisma.organizationInvitation.updateMany({ where: { organizationId: id, email, status: "PENDING" }, data: { status: "REVOKED" } });
@@ -145,9 +173,20 @@ export async function POST(request: Request, { params }: Context) {
         await auditOrganization(id, guard.adminId, "knowledge.deleted_by_admin", { type: "knowledge_document", id: document.id });
         break;
       }
+      case "billing.checkout": {
+        const owner = await prisma.organization.findUnique({ where: { id }, select: { ownerId: true } });
+        if (!owner) return Response.json({ error: "Équipe introuvable." }, { status: 404 });
+        const checkout = await createOrganizationCheckoutSession(id, owner.ownerId);
+        await auditOrganization(id, guard.adminId, "billing.checkout_created_by_admin", { type: "organization", id });
+        return Response.json({ ok: true, url: checkout.url, paymentRequired: checkout.paymentRequired });
+      }
     }
-  } catch {
-    return Response.json({ error: "L'action sur l'équipe a échoué." }, { status: 500 });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "L'action sur l'équipe a échoué.";
+    return Response.json(
+      { error: message },
+      { status: error instanceof OrganizationBillingSyncError ? 502 : 500 },
+    );
   }
 
   return Response.json({ ok: true });
