@@ -20,6 +20,7 @@ import type { EtatAnnonces } from "@/lib/admin/annonces";
 import { StatusPanel } from "@/components/admin/StatusPanel";
 import { UsersPanel } from "@/components/admin/UsersPanel";
 import { ConversationsPanel } from "@/components/admin/ConversationsPanel";
+import { TeamsPanel } from "@/components/admin/TeamsPanel";
 import type {
   AdminIncident,
   AdminPlan,
@@ -97,6 +98,12 @@ const NAV = [
     label: "Conversations",
     title: "Conversations",
     sub: "Consulter les échanges utilisateurs depuis la console",
+  },
+  {
+    key: "teams",
+    label: "Équipes",
+    title: "Équipes",
+    sub: "Créer et administrer les équipes, sièges et connaissances",
   },
   {
     key: "plans",
@@ -751,6 +758,10 @@ export function AdminView(props: Props) {
           ) : null}
 
           {page === "conversations" ? <ConversationsPanel onError={setError} /> : null}
+
+          {page === "teams" ? (
+            <TeamsPanel plans={props.plans} onError={setError} />
+          ) : null}
 
           {page === "etudiants" ? (
             <EtudiantsPanel

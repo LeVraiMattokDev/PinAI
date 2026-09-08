@@ -1,0 +1,154 @@
+import { z } from "zod";
+import { requireAdmin } from "@/lib/admin";
+import { appUrl } from "@/lib/app-url";
+import { sendOrganizationInvitation } from "@/lib/mail";
+import {
+  auditOrganization,
+  hashSecret,
+  invitationToken,
+  normalizeTeamEmail,
+} from "@/lib/organizations";
+import { prisma } from "@/lib/prisma";
+import { syncOrganizationSubscription } from "@/lib/stripe";
+
+type Context = { params: Promise<{ id: string }> };
+
+const schema = z.discriminatedUnion("action", [
+  z.object({ action: z.literal("member.role"), userId: z.string().min(1), role: z.enum(["ADMIN", "MEMBER"]) }),
+  z.object({ action: z.literal("member.remove"), userId: z.string().min(1) }),
+  z.object({ action: z.literal("seat.add"), planId: z.string().min(1), quantity: z.number().int().min(1).max(100) }),
+  z.object({ action: z.literal("seat.remove"), seatId: z.string().min(1) }),
+  z.object({ action: z.literal("seat.assign"), seatId: z.string().min(1), userId: z.string().min(1) }),
+  z.object({ action: z.literal("seat.unassign"), seatId: z.string().min(1) }),
+  z.object({ action: z.literal("invitation.create"), email: z.string().email(), role: z.enum(["ADMIN", "MEMBER"]).default("MEMBER"), seatId: z.string().min(1).nullable().optional() }),
+  z.object({ action: z.literal("invitation.revoke"), invitationId: z.string().min(1) }),
+  z.object({ action: z.literal("knowledge.delete"), documentId: z.string().min(1) }),
+]);
+
+async function existingOrganization(id: string) {
+  return prisma.organization.findUnique({ where: { id }, select: { id: true, name: true } });
+}
+
+export async function POST(request: Request, { params }: Context) {
+  const guard = await requireAdmin();
+  if (guard.error) return guard.error;
+  const parsed = schema.safeParse(await request.json().catch(() => null));
+  if (!parsed.success) return Response.json({ error: "Action d'équipe invalide." }, { status: 400 });
+  const { id } = await params;
+  const organization = await existingOrganization(id);
+  if (!organization) return Response.json({ error: "Équipe introuvable." }, { status: 404 });
+
+  try {
+    switch (parsed.data.action) {
+      case "member.role": {
+        const target = await prisma.organizationMember.findUnique({
+          where: { organizationId_userId: { organizationId: id, userId: parsed.data.userId } },
+          select: { role: true },
+        });
+        if (!target) return Response.json({ error: "Membre introuvable." }, { status: 404 });
+        if (target.role === "OWNER") return Response.json({ error: "Le propriétaire ne peut pas être modifié ici." }, { status: 409 });
+        await prisma.organizationMember.update({
+          where: { organizationId_userId: { organizationId: id, userId: parsed.data.userId } },
+          data: { role: parsed.data.role },
+        });
+        await auditOrganization(id, guard.adminId, "role.changed_by_admin", { type: "member", id: parsed.data.userId, metadata: { role: parsed.data.role } });
+        break;
+      }
+      case "member.remove": {
+        const target = await prisma.organizationMember.findUnique({
+          where: { organizationId_userId: { organizationId: id, userId: parsed.data.userId } },
+          select: { role: true },
+        });
+        if (!target) return Response.json({ error: "Membre introuvable." }, { status: 404 });
+        if (target.role === "OWNER") return Response.json({ error: "Le propriétaire ne peut pas être retiré ici." }, { status: 409 });
+        await prisma.$transaction([
+          prisma.organizationSeat.updateMany({ where: { organizationId: id, userId: parsed.data.userId }, data: { userId: null } }),
+          prisma.organizationMember.delete({ where: { organizationId_userId: { organizationId: id, userId: parsed.data.userId } } }),
+        ]);
+        await auditOrganization(id, guard.adminId, "member.removed_by_admin", { type: "member", id: parsed.data.userId });
+        break;
+      }
+      case "seat.add": {
+        const plan = await prisma.plan.findFirst({ where: { id: parsed.data.planId, isPublic: true }, select: { id: true } });
+        if (!plan) return Response.json({ error: "Forfait introuvable." }, { status: 404 });
+        await prisma.organizationSeat.createMany({
+          data: Array.from({ length: parsed.data.quantity }, () => ({ organizationId: id, planId: plan.id })),
+        });
+        await syncOrganizationSubscription(id);
+        await auditOrganization(id, guard.adminId, "seat.added_by_admin", { type: "plan", id: plan.id, metadata: { quantity: parsed.data.quantity } });
+        break;
+      }
+      case "seat.remove": {
+        const seat = await prisma.organizationSeat.findFirst({ where: { id: parsed.data.seatId, organizationId: id }, select: { id: true, userId: true } });
+        if (!seat) return Response.json({ error: "Siège introuvable." }, { status: 404 });
+        if (seat.userId) return Response.json({ error: "Libérez ce siège avant de le supprimer." }, { status: 409 });
+        await prisma.organizationSeat.delete({ where: { id: seat.id } });
+        await syncOrganizationSubscription(id);
+        await auditOrganization(id, guard.adminId, "seat.removed_by_admin", { type: "seat", id: seat.id });
+        break;
+      }
+      case "seat.assign": {
+        const [seat, member, anotherSeat] = await Promise.all([
+          prisma.organizationSeat.findFirst({ where: { id: parsed.data.seatId, organizationId: id }, select: { id: true, userId: true } }),
+          prisma.organizationMember.findUnique({ where: { organizationId_userId: { organizationId: id, userId: parsed.data.userId } }, select: { id: true } }),
+          prisma.organizationSeat.findFirst({ where: { userId: parsed.data.userId }, select: { id: true } }),
+        ]);
+        if (!seat) return Response.json({ error: "Siège introuvable." }, { status: 404 });
+        if (!member) return Response.json({ error: "Cette personne n'est pas membre de l'équipe." }, { status: 409 });
+        if (seat.userId && seat.userId !== parsed.data.userId) return Response.json({ error: "Ce siège est déjà attribué." }, { status: 409 });
+        if (anotherSeat && anotherSeat.id !== seat.id) return Response.json({ error: "Cette personne possède déjà un siège." }, { status: 409 });
+        await prisma.organizationSeat.update({ where: { id: seat.id }, data: { userId: parsed.data.userId } });
+        await auditOrganization(id, guard.adminId, "seat.assigned_by_admin", { type: "seat", id: seat.id, metadata: { userId: parsed.data.userId } });
+        break;
+      }
+      case "seat.unassign": {
+        const seat = await prisma.organizationSeat.findFirst({ where: { id: parsed.data.seatId, organizationId: id }, select: { id: true } });
+        if (!seat) return Response.json({ error: "Siège introuvable." }, { status: 404 });
+        await prisma.organizationSeat.update({ where: { id: seat.id }, data: { userId: null } });
+        await auditOrganization(id, guard.adminId, "seat.unassigned_by_admin", { type: "seat", id: seat.id });
+        break;
+      }
+      case "invitation.create": {
+        const email = normalizeTeamEmail(parsed.data.email);
+        const existingUser = await prisma.user.findUnique({ where: { email }, select: { id: true } });
+        if (existingUser) {
+          const member = await prisma.organizationMember.findUnique({ where: { organizationId_userId: { organizationId: id, userId: existingUser.id } }, select: { id: true } });
+          if (member) return Response.json({ error: "Cette personne est déjà membre." }, { status: 409 });
+        }
+        if (parsed.data.seatId) {
+          const seat = await prisma.organizationSeat.findFirst({ where: { id: parsed.data.seatId, organizationId: id, userId: null }, select: { id: true } });
+          if (!seat) return Response.json({ error: "Le siège choisi n'est plus disponible." }, { status: 409 });
+        }
+        await prisma.organizationInvitation.updateMany({ where: { organizationId: id, email, status: "PENDING" }, data: { status: "REVOKED" } });
+        const token = invitationToken();
+        const invitation = await prisma.organizationInvitation.create({
+          data: { organizationId: id, email, role: parsed.data.role, plannedSeatId: parsed.data.seatId ?? null, tokenHash: hashSecret(token), expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000) },
+          select: { id: true },
+        });
+        await sendOrganizationInvitation(email, { organizationName: organization.name, acceptUrl: `${appUrl()}/teams/invitation?token=${encodeURIComponent(token)}` });
+        await auditOrganization(id, guard.adminId, "member.invited_by_admin", { type: "invitation", id: invitation.id, metadata: { email, role: parsed.data.role } });
+        break;
+      }
+      case "invitation.revoke": {
+        const invitation = await prisma.organizationInvitation.updateMany({
+          where: { id: parsed.data.invitationId, organizationId: id, status: "PENDING" },
+          data: { status: "REVOKED" },
+        });
+        if (!invitation.count) return Response.json({ error: "Invitation introuvable ou déjà fermée." }, { status: 404 });
+        await auditOrganization(id, guard.adminId, "invitation.revoked_by_admin", { type: "invitation", id: parsed.data.invitationId });
+        break;
+      }
+      case "knowledge.delete": {
+        const document = await prisma.organizationKnowledgeDocument.findFirst({ where: { id: parsed.data.documentId, organizationId: id }, select: { id: true } });
+        if (!document) return Response.json({ error: "Document introuvable." }, { status: 404 });
+        await prisma.organizationKnowledgeDocument.delete({ where: { id: document.id } });
+        await auditOrganization(id, guard.adminId, "knowledge.deleted_by_admin", { type: "knowledge_document", id: document.id });
+        break;
+      }
+    }
+  } catch {
+    return Response.json({ error: "L'action sur l'équipe a échoué." }, { status: 500 });
+  }
+
+  return Response.json({ ok: true });
+}
