@@ -14,6 +14,13 @@ body {
 body {
   font-family: var(--font-sans), system-ui, sans-serif;
   color: #3a281e;
+  min-width: 320px;
+  overflow-x: hidden;
+}
+
+img,
+video {
+  max-width: 100%;
 }
 
 a {
@@ -132,13 +139,315 @@ select:focus {
   color: #404eed !important;
 }
 
-@media (max-width: 980px) {
+/* Etat intermediaire pour les petits portables et les fenetres partagees.
+   Jusqu'ici, la plupart des pages restaient en version grand ecran jusqu'a
+   860 px. A 1024 px, la navigation sortait deja de la page et les grilles de
+   trois ou quatre colonnes devenaient trop etroites. */
+@media (max-width: 1280px) {
+  .nav-bar {
+    padding-left: 24px !important;
+    padding-right: 24px !important;
+  }
+
   .nav-username {
     display: none;
   }
+
+  .site-page > section,
+  .site-page > main,
+  .site-page > article,
+  .site-page > footer > div,
+  .developer-page > main,
+  .team-dashboard-shell {
+    padding-left: 28px !important;
+    padding-right: 28px !important;
+  }
+
+  .teams-hero {
+    gap: 36px !important;
+  }
+
+  .admin-nav {
+    width: 212px !important;
+    gap: 16px !important;
+    padding: 16px 12px !important;
+    overflow-y: auto;
+  }
+
+  .admin-contenu > header,
+  .param-contenu > header {
+    padding-left: 22px !important;
+    padding-right: 22px !important;
+  }
+
+  .admin-contenu > div,
+  .param-contenu > div {
+    padding-left: 22px !important;
+    padding-right: 22px !important;
+  }
+
+  .param-nav {
+    width: 220px !important;
+    gap: 16px !important;
+    padding: 16px 12px !important;
+    overflow-y: auto;
+  }
+
+  .chat-tiroir {
+    width: 260px !important;
+    gap: 16px !important;
+    padding: 16px 14px !important;
+  }
+
+  .chat-entete {
+    padding-left: 22px !important;
+    padding-right: 22px !important;
+  }
+
+  .chat-scope main > div {
+    padding-left: 22px !important;
+    padding-right: 22px !important;
+  }
 }
 
-@media (max-width: 860px) {
+@media (max-width: 900px) {
+  .auth-login-shell {
+    grid-template-columns: 1fr !important;
+  }
+
+  .auth-login-form-pane {
+    min-height: 100vh;
+    padding: 28px max(24px, calc((100vw - 520px) / 2)) !important;
+    border-right: none !important;
+  }
+
+  .auth-login-visual {
+    display: none !important;
+  }
+
+  .developer-page > main,
+  .team-dashboard-shell {
+    padding: 36px 20px 64px !important;
+  }
+
+  .team-dashboard-shell h1,
+  .developer-page h1 {
+    font-size: 36px !important;
+    line-height: 1.12 !important;
+  }
+
+  .team-dashboard-shell input,
+  .team-dashboard-shell select,
+  .team-dashboard-shell textarea {
+    max-width: 100%;
+  }
+
+  .team-tabs {
+    flex-wrap: nowrap !important;
+    overflow-x: auto;
+    padding-bottom: 10px !important;
+    scrollbar-width: thin;
+  }
+
+  .team-tabs > button {
+    flex: none;
+    white-space: nowrap;
+  }
+}
+
+@media (max-width: 560px) {
+  .auth-shell {
+    padding: 28px 16px !important;
+  }
+
+  .auth-card {
+    padding: 24px 20px !important;
+  }
+
+  .auth-login-form-pane {
+    padding: 24px 20px !important;
+  }
+}
+
+/* Les ecrans 1280 x 720 sont aussi contraints en hauteur. Les listes restent
+   accessibles sans faire disparaitre les actions situees en bas. */
+@media (min-width: 1181px) and (max-height: 760px) {
+  .admin-nav,
+  .param-nav,
+  .chat-tiroir {
+    gap: 11px !important;
+    padding-top: 12px !important;
+    padding-bottom: 12px !important;
+  }
+
+  .admin-liens,
+  .param-liens {
+    gap: 2px !important;
+  }
+
+  .admin-liens > button,
+  .param-liens > button {
+    padding-top: 6px !important;
+    padding-bottom: 6px !important;
+  }
+}
+
+@media (max-width: 1120px) {
+  .nav-links,
+  .nav-actions,
+  .nav-discord {
+    display: none !important;
+  }
+
+  .nav-burger {
+    display: flex !important;
+  }
+
+  .nav-panel {
+    display: flex !important;
+  }
+
+  .site-page > footer > div:first-child {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+
+  .site-page [style*="grid-template-columns: repeat(4"],
+  .site-page [style*="grid-template-columns: repeat(3"] {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+}
+
+/* Les applications a barre laterale gagnent toute la largeur plus tot que
+   le site public. Cela garde le chat, les reglages et les tableaux admin
+   confortables dans une fenetre de 1024 px. */
+@media (max-width: 1180px) {
+  .chat-tiroir {
+    position: fixed !important;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 40;
+    width: 84vw !important;
+    max-width: 320px;
+    transform: translateX(-102%);
+    transition: transform 200ms ease;
+  }
+
+  .chat-tiroir.ouvert {
+    transform: none;
+  }
+
+  .chat-bouton-tiroir {
+    display: flex !important;
+  }
+
+  .chat-entete {
+    padding-left: 18px !important;
+    padding-right: 18px !important;
+  }
+
+  .chat-scope main > div {
+    padding-left: 18px !important;
+    padding-right: 18px !important;
+  }
+
+  .admin-shell,
+  .param-shell {
+    flex-direction: column !important;
+    height: auto !important;
+    min-height: 100vh !important;
+    overflow: visible !important;
+  }
+
+  .admin-nav {
+    display: grid !important;
+    grid-template-columns: 1fr auto;
+    align-items: center;
+    width: auto !important;
+    padding: 12px 16px !important;
+    gap: 10px 14px !important;
+    border-right: none !important;
+    border-bottom: 2px solid #3a281e !important;
+    overflow: visible;
+  }
+
+  .admin-marque {
+    order: 1;
+  }
+
+  .admin-pied {
+    order: 2;
+    margin-top: 0 !important;
+    flex-direction: row !important;
+    align-items: center;
+    gap: 10px !important;
+  }
+
+  .admin-pied > div:first-child {
+    display: none !important;
+  }
+
+  .admin-liens {
+    order: 3;
+    grid-column: 1 / -1;
+    flex-direction: row !important;
+    flex-wrap: wrap;
+    gap: 5px !important;
+  }
+
+  .admin-liens > button {
+    flex: none !important;
+    width: auto !important;
+    white-space: nowrap;
+    padding: 7px 10px !important;
+    font-size: 12.5px !important;
+  }
+
+  .admin-contenu,
+  .param-contenu {
+    overflow: visible !important;
+  }
+
+  .param-nav {
+    width: auto !important;
+    flex-direction: row !important;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 10px !important;
+    padding: 12px 16px !important;
+    border-right: none !important;
+    border-bottom: 2px solid #3a281e !important;
+    overflow: visible;
+  }
+
+  .param-liens {
+    order: 3;
+    width: 100%;
+    flex-direction: row !important;
+    flex-wrap: wrap;
+    gap: 5px !important;
+  }
+
+  .param-liens > span {
+    display: none !important;
+  }
+
+  .param-liens > button {
+    flex: none !important;
+    width: auto !important;
+    white-space: nowrap;
+    padding: 7px 11px !important;
+    font-size: 13px !important;
+  }
+
+  .param-pied {
+    order: 2;
+    margin-top: 0 !important;
+    margin-left: auto;
+  }
+}
+
+@media (max-width: 900px) {
   .teams-hero { grid-template-columns: 1fr !important; padding: 48px 20px !important; gap: 36px !important; }
   .teams-hero h1 { font-size: 45px !important; }
   .teams-benefits { grid-template-columns: 1fr !important; }
@@ -170,7 +479,7 @@ select:focus {
    règle et non l'exception. La classe `.site-page` est posée une fois par
    SiteShell, ce qui couvre toutes les pages publiques d'un coup. */
 
-@media (max-width: 860px) {
+@media (max-width: 900px) {
   /* Les sections sont taillées pour 1120 px de large : elles étouffent le
      texte sur un téléphone. */
   .site-page section,
@@ -298,7 +607,7 @@ select:focus {
   text-transform: uppercase;
 }
 
-@media (max-width: 560px) {
+@media (max-width: 680px) {
   .chat-compose-controls {
     flex-wrap: nowrap !important;
     align-items: center !important;
@@ -356,7 +665,7 @@ select:focus {
    barre en `row` ne suffisait pas — ses trois blocs internes restaient en
    colonne et se retrouvaient côte à côte, illisibles. */
 
-@media (max-width: 860px) {
+@media (max-width: 960px) {
   .admin-shell {
     flex-direction: column !important;
     height: auto !important;
@@ -496,7 +805,7 @@ select:focus {
    empêchait même d'aller les chercher. Elle devient un bandeau, ses sections
    une rangée qui défile. */
 
-@media (max-width: 860px) {
+@media (max-width: 900px) {
   .param-shell {
     flex-direction: column !important;
     height: auto !important;

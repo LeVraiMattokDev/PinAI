@@ -79,6 +79,7 @@ export function ConnexionView({
 
   return (
     <div
+      className="auth-login-shell"
       style={{
         display: "grid",
         gridTemplateColumns: "1fr 1fr",
@@ -91,6 +92,7 @@ export function ConnexionView({
       }}
     >
       <div
+        className="auth-login-form-pane"
         style={{
           display: "flex",
           flexDirection: "column",
@@ -360,6 +362,7 @@ export function ConnexionView({
       </div>
 
       <div
+        className="auth-login-visual"
         style={{
           background: c.sand,
           display: "flex",

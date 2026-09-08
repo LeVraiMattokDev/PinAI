@@ -85,14 +85,14 @@ export function TeamDashboard({ organizationId }: { organizationId: string }) {
       setBusy(false);
     }
   }
-  if (!data) return <main style={shell}><p style={{ color: c.muted }}>{error ?? "Chargement de l'équipe…"}</p></main>;
+  if (!data) return <main className="team-dashboard-shell" style={shell}><p style={{ color: c.muted }}>{error ?? "Chargement de l'équipe…"}</p></main>;
   const { organization, membership } = data;
   const canManage = membership.role !== "MEMBER";
   const billingActive = teamBillingGrantsAccess(organization.billing?.status);
   const complimentary = billingActive && !organization.billing?.stripeSubscriptionId && organization.seats.some((seat) => seat.plan.priceMonthlyCents > 0);
   const byPlan = new Map<string, typeof organization.seats>();
   for (const seat of organization.seats) byPlan.set(seat.plan.id, [...(byPlan.get(seat.plan.id) ?? []), seat]);
-  return <main style={shell}>
+  return <main className="team-dashboard-shell" style={shell}>
     <header style={{ display: "flex", justifyContent: "space-between", gap: 20, alignItems: "flex-start", flexWrap: "wrap", paddingBottom: 24, borderBottom: `2px solid ${c.ink}` }}><div><Link href="/teams" style={{ fontSize: 13, color: c.muted }}>← Toutes les équipes</Link><h1 style={{ margin: "8px 0 4px", fontFamily: f.serif, fontSize: 44, fontWeight: 500 }}>{organization.name}</h1><p style={{ margin: 0, color: c.muted }}>Votre espace d&apos;équipe PinAI.</p></div><span style={{ padding: "7px 10px", border: `1.5px solid ${c.ink}`, borderRadius: 99, background: billingActive ? c.greenBg : c.blush, fontFamily: f.mono, fontSize: 12 }}>{complimentary ? "Offre PinAI" : billingActive ? "Facturation active" : "Paiement à finaliser"}</span></header>
     <nav aria-label="Sections de l'équipe" className="team-tabs" style={{ display: "flex", flexWrap: "wrap", gap: 8, padding: "20px 0" }}>{([['overview','Vue d’ensemble'],['members','Membres'],['seats','Sièges'],['knowledge','Connaissances'],['billing','Facturation'],['settings','Paramètres']] as [Tab,string][]).map(([key,label]) => <button key={key} onClick={() => setTab(key)} style={{ padding: "8px 11px", background: tab === key ? c.blush : c.card, border: `1.5px solid ${c.ink}`, borderRadius: 8, cursor: "pointer", font: "inherit", fontSize: 13, fontWeight: tab === key ? 700 : 500 }}>{label}</button>)}</nav>
     {error ? <p style={{ padding: "10px 12px", background: c.redBg, color: c.red, borderRadius: 8 }}>{error}</p> : null}

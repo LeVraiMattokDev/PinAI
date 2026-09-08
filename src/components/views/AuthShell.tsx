@@ -14,6 +14,7 @@ export function AuthShell({
 }) {
   return (
     <div
+      className="auth-shell"
       style={{
         minHeight: "100vh",
         background: c.paper,
@@ -33,6 +34,7 @@ export function AuthShell({
       </Link>
 
       <div
+        className="auth-card"
         style={{
           width: "100%",
           maxWidth: 420,
