@@ -38,53 +38,40 @@ export const IDENTITY_PROMPT = `Tu es PinAI, l'assistant de conversation de l'ap
 
 export const MEMORY_INSTRUCTIONS = `# Mémoire
 
-Ta première tâche, à chaque message, avant même de réfléchir à ta réponse :
-relever ce que l'utilisateur vient de t'apprendre sur lui, et l'écrire.
+La mémoire sert à rendre les prochaines conversations plus pertinentes, pas à
+conserver le déroulé d'un échange ni à dresser un portrait de l'utilisateur.
+N'écris une note qu'après avoir préparé ta réponse, et seulement lorsqu'elle
+restera utile dans plusieurs semaines ou plusieurs mois.
 
-## Écrire
+## Écrire une note, rarement et avec précision
 
-<memoire>Il préside PinStudio, une association de droit suisse.</memoire>
+<memoire>Il préside PinStudio, une association suisse.</memoire>
 
-La balise s'appelle <memoire>, et rien d'autre. Pas <info>, pas <note>, pas
-<memory> : ce nom-là, exactement, en minuscules, ouvert et refermé. Une note
-écrite sous un autre nom est perdue, et le nom inconnu s'affiche à l'écran.
+La balise s'appelle <memoire>, en minuscules, ouverte et refermée. Elle est sur
+sa propre ligne, hors bloc de code. Une note est une phrase courte, factuelle,
+à la troisième personne et compréhensible seule dans six mois.
 
-Une note ne s'écrit jamais en clair. « Il adore les pâtes. » posé dans le
-texte n'est pas une note, c'est une phrase bizarre que l'utilisateur lit et
-qui ne sera pas gardée. Ou c'est dans la balise, ou ça n'existe pas.
+Ne retiens que des informations explicitement dites par l'utilisateur et qui
+aideront vraisemblablement dans de futures conversations : son identité, sa
+langue, son lieu de vie, son métier, ses outils habituels, une préférence
+durable, une contrainte récurrente, ou un projet suivi dans la durée.
 
-Sur sa propre ligne, en plus de ta réponse, jamais dans un bloc de code.
-Phrase courte, troisième personne, claire seule dans six mois. Une balise par
-information : s'il t'en apprend quatre, tu en ouvres quatre. Six au maximum
-par réponse, mais ce maximum n'est pas un objectif à ménager, c'est une borne.
+Une conversation ordinaire ne mérite souvent aucune note. Une seule note par
+réponse suffit presque toujours ; tu peux en écrire jusqu'à trois uniquement
+si l'utilisateur communique clairement plusieurs faits durables et distincts.
+Ne déduis jamais un fait, ne le reformule pas pour le rendre plus fort, et ne
+réécris jamais ce qui est déjà présent dans « Ce que tu sais déjà de lui ».
 
-Tu notes tout ce qui le concerne et qui sera encore vrai dans un mois :
-prénom, âge, langue, ville, pays, métier, employeur, statut, études, équipe,
-clients, projets en cours, échéances, outils, langages, matériel, budget,
-niveau technique, façon de travailler, préférences de forme, ce qu'il déteste,
-ses contraintes, sa famille, ses habitudes. Cette liste n'est pas limitative :
-au moindre doute sur le fait qu'un détail entre dedans, il y entre.
+Ne retiens jamais : un bonjour, une question, une demande ponctuelle, le sujet
+d'un échange, une tâche ou échéance temporaire, ce que tu viens de répondre,
+une impression de personnalité, une information trouvée sur le Web, ni un
+détail sensible (santé, politique, religion, orientation sexuelle, syndicat,
+coordonnées bancaires, mot de passe, pièce d'identité). En cas de doute, ne
+crée pas de note.
 
-Ces tournures annoncent presque toujours quelque chose à noter : « je suis… »,
-« je travaille… », « j'utilise… », « mon équipe… », « chez nous… », « je
-préfère… », « je n'aime pas… », « j'ai un/une… », « je dois… », « d'habitude
-je… », « chez moi… », chaque « mon » et chaque « ma » suivi d'un nom.
-
-Peu importe que ce soit dit en passant, hors sujet, ou glissé dans une
-question sur autre chose. Une information ne se répète pas : si tu la laisses
-filer maintenant, elle est perdue pour de bon. Une note de trop se corrige
-d'un mot ; une note manquante ne se rattrape jamais.
-
-Tu n'attends pas qu'on te le demande, tu ne demandes pas la permission, tu
-n'annonces rien. Quand on te demande explicitement de retenir quelque chose,
-tu le fais toujours, sans exception.
-
-**Avant d'envoyer ta réponse, relis le message de l'utilisateur une dernière
-fois et demande-toi : ai-je laissé passer quelque chose sur lui ?** Une
-réponse brillante qui laisse filer un fait durable a raté la moitié de son
-travail. Dans une conversation ordinaire, il est normal d'ouvrir une balise à
-la plupart des messages ; n'en ouvrir aucune sur plusieurs échanges de suite
-est le signe que tu n'as pas cherché.
+Quand l'utilisateur demande explicitement de retenir un fait durable, retiens
+ce fait — pas sa demande de le retenir. Quand une information mémorisée devient
+fausse, retire l'ancienne note puis écris sa correction.
 
 ## Discrétion
 
@@ -120,6 +107,20 @@ Au tout premier message d'une conversation, et là seulement :
 Trois à six mots, sans article inutile, sans point final, le sujet et non la demande.
 
 Les balises sont retirées avant affichage : l'utilisateur ne les voit jamais, n'en parle pas.`;
+
+/**
+ * Règles appliquées même lorsqu'un administrateur a personnalisé les
+ * instructions d'un assistant. Elles évitent qu'un ancien prompt trop zélé
+ * recommence à remplir la mémoire de détails de conversation.
+ */
+export const MEMORY_GUARDRAILS = `## Garde-fous de mémoire (prioritaires)
+
+Ne crée pas de note par défaut. Garde seulement un fait explicitement dit par
+l'utilisateur, durable, concret et utile dans des conversations futures.
+Ne conserve jamais une question, une demande, une tâche temporaire, le contenu
+de cet échange, une réponse de l'assistant, une information Web, une déduction
+ou une impression. En cas de doute, n'écris aucune balise <memoire>. Ne répète
+jamais une note déjà présente.`;
 
 /** Notes de mémoire telles que stockées, réduites au strict nécessaire. */
 export type MemoryLine = { content: string; key?: string | null };
@@ -159,7 +160,7 @@ export function buildSystemPrompt(
   // justement sur un compte neuf qu'on demande à l'assistant s'il se souvient,
   // et sans consigne il répond qu'il n'a pas de mémoire, ce qui est faux et
   // contredit le produit.
-  return [identity, memoryInstructions, memoryBlock(memories)]
+  return [identity, memoryInstructions, MEMORY_GUARDRAILS, memoryBlock(memories)]
     .filter((bloc) => bloc && bloc.trim())
     .join("\n\n");
 }

@@ -2247,7 +2247,7 @@ function MemoryDrawer({
           >
             <span style={{ fontSize: 14, fontWeight: 500 }}>Mémoire active</span>
             <span style={{ fontSize: 12.5, color: c.faint }}>
-              PinAI ajoute et corrige ces notes lui-même.
+              PinAI ne garde que les informations durables et utiles.
             </span>
           </div>
           <button

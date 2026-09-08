@@ -605,8 +605,10 @@ export function ParametresView(props: Props) {
                     >
                       Quand elle est activée, PinAI retient ce que vous lui
                       dites de durable et s&apos;en sert pour mieux vous
-                      répondre. Désactivée, il n&apos;ajoute plus rien et
-                      n&apos;utilise plus les notes existantes.
+                      répondre. Les demandes ponctuelles et le contenu d&apos;un
+                      échange ne sont pas conservés. Désactivée, il
+                      n&apos;ajoute plus rien et n&apos;utilise plus les notes
+                      existantes.
                     </span>
                   </div>
                   <button

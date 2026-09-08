@@ -8,6 +8,7 @@ import {
   memoriesForPrompt,
   oublierMemoire,
 } from "@/lib/memory";
+import { automaticMemoryLimit } from "@/lib/memory-quality";
 import { lireBalises, longueurSure, sansBalises } from "@/lib/balises";
 import { MAX_CARACTERES, blocDocument } from "@/lib/documents";
 import {
@@ -465,7 +466,7 @@ export async function POST(request: Request) {
             journal.erreur("Oubli impossible", error);
           }
         }
-        for (const note of balises.memoires) {
+        for (const note of balises.memoires.slice(0, automaticMemoryLimit(content))) {
           try {
             if (await addMemoryIfNew(userId, note)) memoryAdded += 1;
           } catch (error) {

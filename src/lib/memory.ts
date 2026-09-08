@@ -11,6 +11,7 @@ import {
 import { recordUsage } from "@/lib/usage";
 import { modelSettings } from "@/lib/cms/model";
 import { MEMORY_CONSOLIDATION_PROMPT } from "@/lib/prompt";
+import { automaticMemoryCandidate } from "@/lib/memory-quality";
 import {
   SEUIL_OUBLI,
   estDoublon,
@@ -130,17 +131,52 @@ export async function addMemoryIfNew(
   content: string,
   key?: string | null
 ): Promise<boolean> {
-  const propre = content.trim();
-  if (propre.length < 4) return false;
+  const propre = automaticMemoryCandidate(content);
+  if (!propre) return false;
 
   const existantes = await prisma.userMemory.findMany({
     where: { userId },
-    select: { content: true },
+    orderBy: { updatedAt: "desc" },
+    select: { id: true, content: true, source: true },
   });
-  if (estDoublon(propre, existantes.map((e) => e.content))) return false;
+  if (estDoublon(propre, existantes.map((e) => e.content))) {
+    await dedupeAutomaticMemories(userId, existantes);
+    return false;
+  }
 
   await addMemory(userId, propre, { key: key ?? null, source: "AI" });
+  await dedupeAutomaticMemories(userId);
   return true;
+}
+
+/**
+ * Supprime les répétitions automatiques déjà présentes, en gardant la version
+ * la plus récente. Les notes écrites par l'utilisateur ne sont jamais
+ * modifiées silencieusement : elles restent sa source de vérité.
+ */
+async function dedupeAutomaticMemories(
+  userId: string,
+  known?: { id: string; content: string; source: "AI" | "USER" }[],
+) {
+  const notes = known ?? await prisma.userMemory.findMany({
+    where: { userId },
+    orderBy: { updatedAt: "desc" },
+    select: { id: true, content: true, source: true },
+  });
+  const retained: string[] = [];
+  const redundant: string[] = [];
+
+  for (const note of notes) {
+    if (note.source !== "AI") continue;
+    if (estDoublon(note.content, retained)) redundant.push(note.id);
+    else retained.push(note.content);
+  }
+
+  if (redundant.length === 0) return 0;
+  const result = await prisma.userMemory.deleteMany({
+    where: { userId, id: { in: redundant }, source: "AI" },
+  });
+  return result.count;
 }
 
 export async function updateMemory(

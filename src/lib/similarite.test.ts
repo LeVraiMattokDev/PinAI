@@ -60,6 +60,13 @@ test("une reformulation n'est pas retenue deux fois", () => {
   assert.equal(estDoublon("Il préfère travailler le matin", existantes), false);
 });
 
+test("une précision d'un fait déjà stocké ne crée pas une seconde note", () => {
+  assert.equal(
+    estDoublon("Il préfère le chocolat noir.", ["Il préfère le chocolat."]),
+    true,
+  );
+});
+
 test("une note vide est traitée comme un doublon, donc écartée", () => {
   assert.equal(estDoublon("   ", ["quelque chose"]), true);
   assert.equal(estDoublon("!!!", []), true);

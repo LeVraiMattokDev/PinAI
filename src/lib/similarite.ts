@@ -60,5 +60,9 @@ export const SEUIL_DOUBLON = 0.7;
 /** La note candidate redit-elle l'une de celles déjà retenues ? */
 export function estDoublon(candidate: string, existantes: string[]): boolean {
   if (!normaliser(candidate)) return true;
-  return existantes.some((e) => recouvrement(candidate, e) > SEUIL_DOUBLON);
+  return existantes.some(
+    (e) =>
+      recouvrement(candidate, e) > SEUIL_DOUBLON ||
+      recouvrement(e, candidate) > SEUIL_DOUBLON,
+  );
 }
