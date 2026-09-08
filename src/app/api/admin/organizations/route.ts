@@ -2,7 +2,7 @@ import { z } from "zod";
 import { requireAdmin } from "@/lib/admin";
 import { createOrganization } from "@/lib/organizations";
 import { prisma } from "@/lib/prisma";
-import { stripeEnabled } from "@/lib/stripe";
+import { createOrganizationCheckoutSession, stripeEnabled } from "@/lib/stripe";
 
 const createSchema = z.object({
   name: z.string().trim().min(2).max(100),
@@ -155,11 +155,25 @@ export async function POST(request: Request) {
     });
   }
 
+  let paymentUrl: string | null = null;
+  let paymentWarning: string | null = null;
+  if (paid && !complimentary) {
+    try {
+      paymentUrl = (await createOrganizationCheckoutSession(organization.id, owner.id)).url;
+    } catch {
+      // L'équipe existe bien et reste en attente. L'admin peut recréer le lien
+      // depuis sa fiche sans perdre ce qu'il vient de saisir.
+      paymentWarning = "L'équipe est créée, mais le lien de paiement n'a pas pu être préparé. Réessayez depuis sa fiche.";
+    }
+  }
+
   return Response.json(
     {
       organizationId: organization.id,
       paymentRequired: paid && !complimentary,
       complimentary,
+      paymentUrl,
+      paymentWarning,
     },
     { status: 201 },
   );

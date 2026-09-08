@@ -18,27 +18,60 @@ type Dashboard = {
 };
 type Tab = "overview" | "members" | "seats" | "knowledge" | "billing" | "settings";
 
+function TeamNextSteps({ organization, billingActive, setTab }: {
+  organization: Dashboard["organization"];
+  billingActive: boolean;
+  setTab: (tab: Tab) => void;
+}) {
+  const availableSeats = unreservedSeats(organization).length;
+  const needsMembers = availableSeats > 0 && organization.members.length <= 1;
+  const needsKnowledge = organization.knowledgeDocuments.length === 0;
+  const next = !billingActive
+    ? { title: "Finalisez l'activation", text: "Le paiement doit être terminé avant que les sièges donnent accès au forfait.", tab: "billing" as Tab, action: "Finaliser le paiement" }
+    : needsMembers
+      ? { title: "Invitez votre équipe", text: `${availableSeats} siège${availableSeats > 1 ? "s sont disponibles" : " est disponible"}. Envoyez une invitation pour l'attribuer.`, tab: "members" as Tab, action: "Inviter un membre" }
+      : needsKnowledge
+        ? { title: "Ajoutez les connaissances utiles", text: "Importez vos guides ou procédures pour que PinAI puisse les consulter lorsqu'ils sont pertinents.", tab: "knowledge" as Tab, action: "Ajouter un document" }
+        : { title: "Votre équipe est prête", text: "Les membres, les sièges et les connaissances sont configurés.", tab: "members" as Tab, action: "Voir les membres" };
+
+  return <section style={{ ...card, marginBottom: 16, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 18, flexWrap: "wrap", background: billingActive ? c.greenBg : c.blush }}><div><small style={eyebrow}>PROCHAINE ÉTAPE</small><h2 style={{ ...heading, margin: "5px 0" }}>{next.title}</h2><p style={{ margin: 0, color: c.muted, maxWidth: "62ch" }}>{next.text}</p></div><button type="button" onClick={() => setTab(next.tab)} style={button}>{next.action} →</button></section>;
+}
+
 export function TeamDashboard({ organizationId }: { organizationId: string }) {
   const [data, setData] = useState<Dashboard | null>(null);
   const [tab, setTab] = useState<Tab>("overview");
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   async function refresh() {
-    const res = await fetch(`/api/organizations/${organizationId}`, { cache: "no-store" });
-    const body = await res.json().catch(() => null);
-    if (!res.ok) { setError(body?.error ?? "Impossible de charger l'équipe."); return; }
-    setData(body);
+    try {
+      const res = await fetch(`/api/organizations/${organizationId}`, { cache: "no-store" });
+      const body = await res.json().catch(() => null);
+      if (!res.ok) throw new Error(body?.error ?? "Impossible de charger l'équipe.");
+      setData(body);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "L'équipe n'a pas pu être chargée. Réessayez dans un instant.");
+      return;
+    }
   }
   useEffect(() => { const timer = window.setTimeout(() => { void refresh(); }, 0); return () => window.clearTimeout(timer);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [organizationId]);
   async function action(path: string, payload: unknown) {
-    setBusy(true); setError(null);
-    const res = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
-    const body = await res.json().catch(() => null);
-    setBusy(false);
-    if (!res.ok) { setError(body?.error ?? "Action impossible."); return false; }
-    await refresh(); return true;
+    setBusy(true); setError(null); setNotice(null);
+    try {
+      const res = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
+      const body = await res.json().catch(() => null);
+      if (!res.ok) throw new Error(body?.error ?? "Action impossible.");
+      await refresh();
+      setNotice("Modification enregistrée.");
+      return true;
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Cette action n'a pas pu être terminée. Réessayez.");
+      return false;
+    } finally {
+      setBusy(false);
+    }
   }
   async function openBilling(path: string) {
     setBusy(true); setError(null);
@@ -63,7 +96,8 @@ export function TeamDashboard({ organizationId }: { organizationId: string }) {
     <header style={{ display: "flex", justifyContent: "space-between", gap: 20, alignItems: "flex-start", flexWrap: "wrap", paddingBottom: 24, borderBottom: `2px solid ${c.ink}` }}><div><Link href="/teams" style={{ fontSize: 13, color: c.muted }}>← Toutes les équipes</Link><h1 style={{ margin: "8px 0 4px", fontFamily: f.serif, fontSize: 44, fontWeight: 500 }}>{organization.name}</h1><p style={{ margin: 0, color: c.muted }}>Votre espace d&apos;équipe PinAI.</p></div><span style={{ padding: "7px 10px", border: `1.5px solid ${c.ink}`, borderRadius: 99, background: billingActive ? c.greenBg : c.blush, fontFamily: f.mono, fontSize: 12 }}>{complimentary ? "Offre PinAI" : billingActive ? "Facturation active" : "Paiement à finaliser"}</span></header>
     <nav aria-label="Sections de l'équipe" className="team-tabs" style={{ display: "flex", flexWrap: "wrap", gap: 8, padding: "20px 0" }}>{([['overview','Vue d’ensemble'],['members','Membres'],['seats','Sièges'],['knowledge','Connaissances'],['billing','Facturation'],['settings','Paramètres']] as [Tab,string][]).map(([key,label]) => <button key={key} onClick={() => setTab(key)} style={{ padding: "8px 11px", background: tab === key ? c.blush : c.card, border: `1.5px solid ${c.ink}`, borderRadius: 8, cursor: "pointer", font: "inherit", fontSize: 13, fontWeight: tab === key ? 700 : 500 }}>{label}</button>)}</nav>
     {error ? <p style={{ padding: "10px 12px", background: c.redBg, color: c.red, borderRadius: 8 }}>{error}</p> : null}
-    {tab === "overview" ? <Overview organization={organization} byPlan={byPlan} /> : null}
+    {notice ? <p role="status" style={{ padding: "10px 12px", background: c.greenBg, color: c.ink, borderRadius: 8 }}>{notice}</p> : null}
+    {tab === "overview" ? <><TeamNextSteps organization={organization} billingActive={billingActive} setTab={setTab} /><Overview organization={organization} byPlan={byPlan} /></> : null}
     {tab === "members" ? <Members organization={organization} canManage={canManage} busy={busy} action={action} /> : null}
     {tab === "seats" ? <Seats organization={organization} plans={data.plans} canManage={canManage} busy={busy} action={action} /> : null}
     {tab === "knowledge" ? <Knowledge organization={organization} canManage={canManage} busy={busy} refresh={refresh} setBusy={setBusy} setError={setError} /> : null}
@@ -92,11 +126,16 @@ function Seats({ organization, plans, canManage, action, busy }: { organization:
 function Knowledge({ organization, canManage, busy, refresh, setBusy, setError }: { organization: Dashboard["organization"]; canManage: boolean; busy: boolean; refresh: () => Promise<void>; setBusy: (value: boolean) => void; setError: (value: string | null) => void }) {
   async function upload(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); const form = new FormData(event.currentTarget); setBusy(true); setError(null);
-    const res = await fetch(`/api/organizations/${organization.id}/knowledge`, { method: "POST", body: form });
-    const body = await res.json().catch(() => null);
-    if (!res.ok) setError(body?.error ?? "Import impossible.");
-    else { event.currentTarget.reset(); await refresh(); }
-    setBusy(false);
+    try {
+      const res = await fetch(`/api/organizations/${organization.id}/knowledge`, { method: "POST", body: form });
+      const body = await res.json().catch(() => null);
+      if (!res.ok) throw new Error(body?.error ?? "Import impossible.");
+      event.currentTarget.reset(); await refresh();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Le document n'a pas pu être ajouté. Réessayez.");
+    } finally {
+      setBusy(false);
+    }
   }
   async function remove(documentId: string) {
     if (!window.confirm("Supprimer ce document des connaissances de l'équipe ?")) return;

@@ -73,6 +73,13 @@ export function TeamsPanel({ plans, onError }: { plans: AdminPlan[]; onError: (m
   const [memberRole, setMemberRole] = useState<"ADMIN" | "MEMBER">("MEMBER");
   const [memberSeatId, setMemberSeatId] = useState("");
   const [newSeatPlanId, setNewSeatPlanId] = useState(() => plans.find((plan) => plan.isPublic && plan.stripePriceMonthly)?.id ?? plans.find((plan) => plan.isPublic && plan.priceMonthlyCents === 0)?.id ?? "");
+  const selectedCreationPlan = useMemo(
+    () => purchasablePlans.find((plan) => plan.id === planId) ?? null,
+    [planId, purchasablePlans],
+  );
+  const creationTotal = selectedCreationPlan
+    ? formatMoney(selectedCreationPlan.priceMonthlyCents * quantity, selectedCreationPlan.currency)
+    : null;
 
   const loadTeams = useCallback(async (query: string) => {
     setLoading(true);
@@ -121,6 +128,7 @@ export function TeamsPanel({ plans, onError }: { plans: AdminPlan[]; onError: (m
       const body = await res.json().catch(() => null);
       if (!res.ok) throw new Error(body?.error ?? "L'action a échoué.");
       await Promise.all([loadTeam(selected.id), loadTeams(search)]);
+      setNotice(adminActionSuccess(payload.action));
       router.refresh();
       return true;
     } catch (error) {
@@ -154,8 +162,11 @@ export function TeamsPanel({ plans, onError }: { plans: AdminPlan[]; onError: (m
       setComplimentary(false);
       await loadTeams("");
       await loadTeam(body.organizationId);
-      setNotice(body.paymentRequired
-        ? "Équipe créée. Préparez maintenant le lien de paiement pour son propriétaire."
+      setPaymentUrl(body.paymentUrl ?? null);
+      setNotice(body.paymentWarning
+        ? body.paymentWarning
+        : body.paymentRequired
+        ? "Équipe créée. Le lien de paiement est prêt à être envoyé au propriétaire."
         : body.complimentary
           ? "Équipe offerte et immédiatement active. Aucun paiement ne sera demandé."
           : "Équipe créée et immédiatement active.");
@@ -251,11 +262,12 @@ export function TeamsPanel({ plans, onError }: { plans: AdminPlan[]; onError: (m
             <label style={label}>E-mail du propriétaire<input required type="email" value={ownerEmail} onChange={(event) => setOwnerEmail(event.target.value)} placeholder="personne@entreprise.ch" style={input} /></label>
             <label style={label}>Forfait<select value={planId} onChange={(event) => setPlanId(event.target.value)} style={input}>{purchasablePlans.map((plan) => <option key={plan.id} value={plan.id}>{plan.name}</option>)}</select></label>
             <label style={label}>Nombre de sièges<input type="number" min={1} max={100} value={quantity} onChange={(event) => setQuantity(Math.max(1, Math.min(100, Number(event.target.value) || 1)))} style={input} /></label>
+            {selectedCreationPlan ? <div aria-live="polite" style={{ padding: 11, background: c.sand, border: `1.5px solid ${line(.24)}`, borderRadius: 9 }}><strong style={{ display: "block" }}>{quantity} siège{quantity > 1 ? "s" : ""} {selectedCreationPlan.name}</strong><small style={{ ...small, marginTop: 3 }}>{complimentary ? "Accès immédiat, sans paiement." : selectedCreationPlan.priceMonthlyCents > 0 ? `${creationTotal} par mois au total. Un lien de paiement sera créé.` : "Accès immédiat, sans paiement."}</small></div> : null}
             <label style={{ display: "flex", alignItems: "flex-start", gap: 8, color: c.ink, fontSize: 13, cursor: "pointer" }}>
               <input type="checkbox" checked={complimentary} onChange={(event) => setComplimentary(event.target.checked)} style={{ marginTop: 2 }} />
               <span><strong>Offre administrateur</strong><small style={{ ...small, marginTop: 1 }}>Active les sièges sans paiement Stripe.</small></span>
             </label>
-            <HButton type="submit" disabled={busy || !planId} style={{ ...button, background: c.accent, color: c.card }}>{busy ? "Création…" : "Créer l'équipe"}</HButton>
+            <HButton type="submit" disabled={busy || !planId || !teamName.trim() || !ownerEmail.trim()} style={{ ...button, background: c.accent, color: c.card, opacity: busy || !planId || !teamName.trim() || !ownerEmail.trim() ? .55 : 1 }}>{busy ? "Création…" : complimentary ? "Créer et offrir l'équipe" : "Créer l'équipe"}</HButton>
           </form>
         </section>
 
@@ -286,9 +298,27 @@ export function TeamsPanel({ plans, onError }: { plans: AdminPlan[]; onError: (m
           </div>
           <div style={{ display: "grid", gap: 18 }}>
             <section><h3 style={subheading}>Membres</h3><div style={list}>{selected.members.map((member) => <div key={member.userId} style={row}><span style={{ flex: 1 }}><strong>{member.user.name ?? member.user.email}</strong><small style={small}>{member.user.email}{member.user.blocked ? " · compte suspendu" : ""}</small></span><span style={badge}>{roleLabel(member.role)}</span>{member.role !== "OWNER" ? <><select value={member.role} disabled={busy} onChange={(event) => void action({ action: "member.role", userId: member.userId, role: event.target.value })} style={input}><option value="MEMBER">Membre</option><option value="ADMIN">Admin</option></select><HButton disabled={busy} onClick={() => window.confirm(`Retirer ${member.user.email} de l'équipe ?`) && void action({ action: "member.remove", userId: member.userId })} style={{ ...button, color: c.red }}>Retirer</HButton></> : null}</div>)}</div></section>
-            <section><h3 style={subheading}>Inviter un membre</h3><form onSubmit={(event) => { event.preventDefault(); void action({ action: "invitation.create", email: memberEmail, role: memberRole, seatId: memberSeatId || null }).then((ok) => ok && setMemberEmail("")); }} style={{ display: "grid", gridTemplateColumns: "minmax(180px, 1fr) auto auto auto", gap: 8 }} className="admin-team-form"><input required type="email" value={memberEmail} onChange={(event) => setMemberEmail(event.target.value)} placeholder="collegue@entreprise.ch" style={input}/><select value={memberRole} onChange={(event) => setMemberRole(event.target.value as "ADMIN" | "MEMBER")} style={input}><option value="MEMBER">Membre</option><option value="ADMIN">Admin</option></select><select value={memberSeatId} onChange={(event) => setMemberSeatId(event.target.value)} style={input}><option value="">Sans siège</option>{freeSeats.map((seat) => <option key={seat.id} value={seat.id}>{seat.plan.name}</option>)}</select><HButton disabled={busy} style={{ ...button, background: c.accent, color: c.card }}>Inviter</HButton></form>{selected.invitations.length ? <div style={{ ...list, marginTop: 10 }}>{selected.invitations.map((invitation) => <div key={invitation.id} style={row}><span style={{ flex: 1 }}><strong>{invitation.email}</strong><small style={small}>{roleLabel(invitation.role)} · {invitation.status.toLowerCase()} · expire le {formatDate(invitation.expiresAt)}</small></span>{invitation.status === "PENDING" ? <HButton disabled={busy} onClick={() => void action({ action: "invitation.revoke", invitationId: invitation.id })} style={{ ...button, color: c.red }}>Annuler</HButton> : null}</div>)}</div> : null}</section>
+            <section>
+              <h3 style={subheading}>Inviter un membre</h3>
+              <p style={{ ...hint, marginBottom: 9 }}>Choisissez son rôle et, si besoin, le siège qu&apos;il recevra en acceptant.</p>
+              <form onSubmit={(event) => { event.preventDefault(); void action({ action: "invitation.create", email: memberEmail, role: memberRole, seatId: memberSeatId || null }).then((ok) => ok && setMemberEmail("")); }} style={{ display: "grid", gridTemplateColumns: "minmax(180px, 1fr) auto auto auto", gap: 8 }} className="admin-team-form">
+                <input aria-label="E-mail du membre" required type="email" value={memberEmail} onChange={(event) => setMemberEmail(event.target.value)} placeholder="collegue@entreprise.ch" style={input}/>
+                <select aria-label="Rôle du membre" value={memberRole} onChange={(event) => setMemberRole(event.target.value as "ADMIN" | "MEMBER")} style={input}><option value="MEMBER">Membre</option><option value="ADMIN">Admin</option></select>
+                <select aria-label="Siège attribué" value={memberSeatId} onChange={(event) => setMemberSeatId(event.target.value)} style={input}><option value="">Sans siège</option>{freeSeats.map((seat) => <option key={seat.id} value={seat.id}>{seat.plan.name}</option>)}</select>
+                <HButton type="submit" disabled={busy || !memberEmail.trim()} style={{ ...button, background: c.accent, color: c.card }}>Inviter</HButton>
+              </form>
+              {selected.invitations.length ? <div style={{ ...list, marginTop: 10 }}>{selected.invitations.map((invitation) => <div key={invitation.id} style={row}><span style={{ flex: 1 }}><strong>{invitation.email}</strong><small style={small}>{roleLabel(invitation.role)} · {invitation.status.toLowerCase()} · expire le {formatDate(invitation.expiresAt)}</small></span>{invitation.status === "PENDING" ? <HButton disabled={busy} onClick={() => void action({ action: "invitation.revoke", invitationId: invitation.id })} style={{ ...button, color: c.red }}>Annuler</HButton> : null}</div>)}</div> : <p style={{ ...hint, marginTop: 10 }}>Aucune invitation en attente.</p>}
+            </section>
             <section><h3 style={subheading}>Sièges</h3><div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 9 }}><select value={newSeatPlanId} onChange={(event) => setNewSeatPlanId(event.target.value)} style={input}>{purchasablePlans.map((plan) => <option key={plan.id} value={plan.id}>{plan.name}</option>)}</select><HButton disabled={busy || !newSeatPlanId} onClick={() => void action({ action: "seat.add", planId: newSeatPlanId, quantity: 1 })} style={button}>Ajouter un siège</HButton></div><div style={list}>{selected.seats.map((seat) => <div key={seat.id} style={row}><span style={{ flex: 1 }}><strong>{seat.plan.name}</strong><small style={small}>{seat.user ? `${seat.user.name ?? seat.user.email} · ${seat.user.email}` : reservedSeatIds.has(seat.id) ? "Réservé par une invitation" : "Disponible"}</small></span>{seat.userId ? <HButton disabled={busy} onClick={() => void action({ action: "seat.unassign", seatId: seat.id })} style={button}>Libérer</HButton> : reservedSeatIds.has(seat.id) ? null : <><select defaultValue="" disabled={busy} onChange={(event) => event.target.value && void action({ action: "seat.assign", seatId: seat.id, userId: event.target.value })} style={input}><option value="">Attribuer à…</option>{assignableMembers.map((member) => <option key={member.userId} value={member.userId}>{member.user.name ?? member.user.email}</option>)}</select><HButton disabled={busy} onClick={() => window.confirm("Supprimer ce siège disponible ?") && void action({ action: "seat.remove", seatId: seat.id })} style={{ ...button, color: c.red }}>Supprimer</HButton></>}</div>)}</div></section>
-            <section><h3 style={subheading}>Connaissances de l&apos;équipe</h3><form onSubmit={uploadKnowledge} style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 9 }}><input name="file" type="file" required accept=".pdf,.docx,.txt,.md,.csv,.json" style={{ ...input, maxWidth: "100%" }}/><HButton disabled={busy} style={{ ...button, background: c.accent, color: c.card }}>Ajouter un document</HButton></form><div style={list}>{selected.knowledgeDocuments.map((document) => <div key={document.id} style={row}><span style={{ flex: 1 }}><strong>{document.name}</strong><small style={small}>{document.mimeType || "Fichier"} · {document.status === "READY" ? "Prêt" : "À vérifier"} · {document._count.chunks} extraits</small></span><HButton disabled={busy} onClick={() => window.confirm(`Supprimer « ${document.name} » ?`) && void action({ action: "knowledge.delete", documentId: document.id })} style={{ ...button, color: c.red }}>Supprimer</HButton></div>)}{selected.knowledgeDocuments.length === 0 ? <p style={hint}>Aucun document ajouté à cette équipe.</p> : null}</div></section>
+            <section>
+              <h3 style={subheading}>Connaissances de l&apos;équipe</h3>
+              <p style={{ ...hint, marginBottom: 9 }}>Ajoutez les guides et procédures que PinAI pourra consulter pour cette équipe.</p>
+              <form onSubmit={uploadKnowledge} style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 9 }}>
+                <input aria-label="Document à ajouter" name="file" type="file" required accept=".pdf,.docx,.txt,.md,.csv,.json" style={{ ...input, maxWidth: "100%" }}/>
+                <HButton type="submit" disabled={busy} style={{ ...button, background: c.accent, color: c.card }}>{busy ? "Ajout…" : "Ajouter un document"}</HButton>
+              </form>
+              <div style={list}>{selected.knowledgeDocuments.map((document) => <div key={document.id} style={row}><span style={{ flex: 1 }}><strong>{document.name}</strong><small style={small}>{document.mimeType || "Fichier"} · {knowledgeStatusLabel(document.status)} · {document._count.chunks} extraits</small></span><HButton disabled={busy} onClick={() => window.confirm(`Supprimer « ${document.name} » ?`) && void action({ action: "knowledge.delete", documentId: document.id })} style={{ ...button, color: c.red }}>Supprimer</HButton></div>)}{selected.knowledgeDocuments.length === 0 ? <div style={{ padding: 14 }}><strong>Aucun document pour l&apos;instant</strong><p style={{ ...hint, marginTop: 4 }}>Ajoutez un guide, une procédure ou une FAQ pour enrichir les réponses de l&apos;équipe.</p></div> : null}</div>
+            </section>
             <section><h3 style={subheading}>Dernières actions</h3><div style={list}>{selected.auditEvents.map((event) => <div key={event.id} style={row}><span style={{ flex: 1 }}>{event.action.replaceAll("_", ".")}</span><small style={small}>{event.actor?.name ?? event.actor?.email ?? "Système"} · {formatDate(event.createdAt)}</small></div>)}{selected.auditEvents.length === 0 ? <p style={hint}>Aucune action enregistrée.</p> : null}</div></section>
           </div>
         </>}
@@ -301,6 +331,20 @@ function Metric({ label, value }: { label: string; value: number }) { return <di
 function billingLabel(status: string | undefined) { return status === "active" ? "active" : status === "trialing" ? "essai" : status === "past_due" ? "paiement en retard" : status === "canceled" ? "annulée" : "à finaliser"; }
 function roleLabel(role: string) { return role === "OWNER" ? "Propriétaire" : role === "ADMIN" ? "Admin" : "Membre"; }
 function formatDate(date: string) { return new Intl.DateTimeFormat("fr-CH", { dateStyle: "medium" }).format(new Date(date)); }
+function formatMoney(cents: number, currency: string) { try { return new Intl.NumberFormat("fr-CH", { style: "currency", currency }).format(cents / 100); } catch { return `${(cents / 100).toFixed(2)} ${currency}`; } }
+function knowledgeStatusLabel(status: string) { return status === "READY" ? "Prêt" : status === "PROCESSING" || status === "PENDING" ? "Préparation en cours" : status === "FAILED" ? "Échec de la préparation" : "À vérifier"; }
+function adminActionSuccess(action: unknown) {
+  if (action === "invitation.create") return "Invitation créée. Le siège choisi est réservé jusqu'à son acceptation.";
+  if (action === "invitation.revoke") return "Invitation annulée. Le siège est de nouveau disponible.";
+  if (action === "seat.add") return "Siège ajouté.";
+  if (action === "seat.remove") return "Siège supprimé.";
+  if (action === "seat.assign") return "Siège attribué.";
+  if (action === "seat.unassign") return "Siège libéré et disponible.";
+  if (action === "member.remove") return "Membre retiré. Son siège personnel n'a pas été transféré.";
+  if (action === "member.role") return "Rôle mis à jour.";
+  if (action === "knowledge.delete") return "Document supprimé des connaissances de l'équipe.";
+  return "Modification enregistrée.";
+}
 const card = { padding: 20, background: c.card, border: `2px solid ${c.ink}`, borderRadius: 16 };
 const heading = { margin: "0 0 8px", fontFamily: f.serif, fontSize: 27, fontWeight: 500 };
 const subheading = { margin: "0 0 8px", fontFamily: f.serif, fontSize: 21, fontWeight: 500 };
