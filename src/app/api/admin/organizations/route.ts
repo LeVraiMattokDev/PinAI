@@ -7,6 +7,7 @@ import { stripeEnabled } from "@/lib/stripe";
 const createSchema = z.object({
   name: z.string().trim().min(2).max(100),
   ownerEmail: z.string().trim().email(),
+  complimentary: z.boolean().optional().default(false),
   seats: z
     .array(
       z.object({
@@ -76,9 +77,8 @@ export async function GET(request: Request) {
 }
 
 /**
- * Création administrative. Les sièges payants restent inactifs jusqu'au
- * paiement : créer une équipe depuis la console ne doit jamais contourner
- * Stripe ni distribuer un forfait payant gratuitement.
+ * Création administrative. Un admin peut explicitement offrir l'accès ;
+ * sinon les sièges payants restent inactifs jusqu'au paiement Stripe.
  */
 export async function POST(request: Request) {
   const guard = await requireAdmin();
@@ -114,7 +114,8 @@ export async function POST(request: Request) {
   }
 
   const paid = plans.some((plan) => plan.priceMonthlyCents > 0);
-  if (paid && !stripeEnabled) {
+  const complimentary = paid && parsed.data.complimentary;
+  if (paid && !complimentary && !stripeEnabled) {
     return Response.json(
       { error: "Le paiement Stripe doit être configuré avant de créer une équipe payante." },
       { status: 503 },
@@ -124,13 +125,8 @@ export async function POST(request: Request) {
   const organization = await createOrganization(owner.id, {
     name: parsed.data.name,
     seats: [...quantities.entries()].map(([planId, quantity]) => ({ planId, quantity })),
+    billingStatus: !paid || complimentary ? "active" : "pending",
   });
-  if (!paid) {
-    await prisma.organizationBilling.update({
-      where: { organizationId: organization.id },
-      data: { status: "active" },
-    });
-  }
   await prisma.organizationAuditEvent.create({
     data: {
       organizationId: organization.id,
@@ -138,9 +134,33 @@ export async function POST(request: Request) {
       action: "organization.created_by_admin",
       targetType: "organization",
       targetId: organization.id,
-      metadata: { ownerId: owner.id, paymentRequired: paid },
+      metadata: {
+        ownerId: owner.id,
+        paymentRequired: paid && !complimentary,
+        complimentary,
+      },
     },
   });
 
-  return Response.json({ organizationId: organization.id, paymentRequired: paid }, { status: 201 });
+  if (complimentary) {
+    await prisma.organizationAuditEvent.create({
+      data: {
+        organizationId: organization.id,
+        actorId: guard.adminId,
+        action: "billing.complimentary_activated_by_admin",
+        targetType: "organization",
+        targetId: organization.id,
+        metadata: { ownerId: owner.id },
+      },
+    });
+  }
+
+  return Response.json(
+    {
+      organizationId: organization.id,
+      paymentRequired: paid && !complimentary,
+      complimentary,
+    },
+    { status: 201 },
+  );
 }

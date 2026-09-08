@@ -90,7 +90,11 @@ export async function auditOrganization(
 
 export async function createOrganization(
   ownerId: string,
-  input: { name: string; seats: { planId: string; quantity: number }[] },
+  input: {
+    name: string;
+    seats: { planId: string; quantity: number }[];
+    billingStatus?: "pending" | "active";
+  },
 ) {
   return prisma.$transaction(async (tx) => {
     const organization = await tx.organization.create({
@@ -103,7 +107,12 @@ export async function createOrganization(
     await tx.organizationWorkspace.create({
       data: { organizationId: organization.id, name: "Général", isDefault: true },
     });
-    await tx.organizationBilling.create({ data: { organizationId: organization.id } });
+    await tx.organizationBilling.create({
+      data: {
+        organizationId: organization.id,
+        status: input.billingStatus ?? "pending",
+      },
+    });
     const existingSeat = await tx.organizationSeat.findUnique({
       where: { userId: ownerId },
       select: { id: true },

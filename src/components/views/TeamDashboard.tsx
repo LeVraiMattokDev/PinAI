@@ -7,7 +7,7 @@ import { c, f, line } from "@/lib/theme";
 
 type Dashboard = {
   organization: {
-    id: string; name: string; billing: { status: string; currentPeriodEnd: string | null } | null;
+    id: string; name: string; billing: { status: string; stripeSubscriptionId: string | null; currentPeriodEnd: string | null } | null;
     members: { userId: string; role: "OWNER" | "ADMIN" | "MEMBER"; user: { name: string | null; email: string } }[];
     seats: { id: string; userId: string | null; plan: { id: string; name: string; priceMonthlyCents: number; currency: string }; user: { name: string | null; email: string } | null }[];
     invitations: { id: string; email: string; role: string; plannedSeatId: string | null; expiresAt: string }[];
@@ -56,17 +56,18 @@ export function TeamDashboard({ organizationId }: { organizationId: string }) {
   const { organization, membership } = data;
   const canManage = membership.role !== "MEMBER";
   const billingActive = teamBillingGrantsAccess(organization.billing?.status);
+  const complimentary = billingActive && !organization.billing?.stripeSubscriptionId && organization.seats.some((seat) => seat.plan.priceMonthlyCents > 0);
   const byPlan = new Map<string, typeof organization.seats>();
   for (const seat of organization.seats) byPlan.set(seat.plan.id, [...(byPlan.get(seat.plan.id) ?? []), seat]);
   return <main style={shell}>
-    <header style={{ display: "flex", justifyContent: "space-between", gap: 20, alignItems: "flex-start", flexWrap: "wrap", paddingBottom: 24, borderBottom: `2px solid ${c.ink}` }}><div><Link href="/teams" style={{ fontSize: 13, color: c.muted }}>← Toutes les équipes</Link><h1 style={{ margin: "8px 0 4px", fontFamily: f.serif, fontSize: 44, fontWeight: 500 }}>{organization.name}</h1><p style={{ margin: 0, color: c.muted }}>Votre espace d’équipe PinAI.</p></div><span style={{ padding: "7px 10px", border: `1.5px solid ${c.ink}`, borderRadius: 99, background: billingActive ? c.greenBg : c.blush, fontFamily: f.mono, fontSize: 12 }}>{billingActive ? "Facturation active" : "Paiement à finaliser"}</span></header>
+    <header style={{ display: "flex", justifyContent: "space-between", gap: 20, alignItems: "flex-start", flexWrap: "wrap", paddingBottom: 24, borderBottom: `2px solid ${c.ink}` }}><div><Link href="/teams" style={{ fontSize: 13, color: c.muted }}>← Toutes les équipes</Link><h1 style={{ margin: "8px 0 4px", fontFamily: f.serif, fontSize: 44, fontWeight: 500 }}>{organization.name}</h1><p style={{ margin: 0, color: c.muted }}>Votre espace d&apos;équipe PinAI.</p></div><span style={{ padding: "7px 10px", border: `1.5px solid ${c.ink}`, borderRadius: 99, background: billingActive ? c.greenBg : c.blush, fontFamily: f.mono, fontSize: 12 }}>{complimentary ? "Offre PinAI" : billingActive ? "Facturation active" : "Paiement à finaliser"}</span></header>
     <nav aria-label="Sections de l'équipe" className="team-tabs" style={{ display: "flex", flexWrap: "wrap", gap: 8, padding: "20px 0" }}>{([['overview','Vue d’ensemble'],['members','Membres'],['seats','Sièges'],['knowledge','Connaissances'],['billing','Facturation'],['settings','Paramètres']] as [Tab,string][]).map(([key,label]) => <button key={key} onClick={() => setTab(key)} style={{ padding: "8px 11px", background: tab === key ? c.blush : c.card, border: `1.5px solid ${c.ink}`, borderRadius: 8, cursor: "pointer", font: "inherit", fontSize: 13, fontWeight: tab === key ? 700 : 500 }}>{label}</button>)}</nav>
     {error ? <p style={{ padding: "10px 12px", background: c.redBg, color: c.red, borderRadius: 8 }}>{error}</p> : null}
     {tab === "overview" ? <Overview organization={organization} byPlan={byPlan} /> : null}
     {tab === "members" ? <Members organization={organization} canManage={canManage} busy={busy} action={action} /> : null}
     {tab === "seats" ? <Seats organization={organization} plans={data.plans} canManage={canManage} busy={busy} action={action} /> : null}
     {tab === "knowledge" ? <Knowledge organization={organization} canManage={canManage} busy={busy} refresh={refresh} setBusy={setBusy} setError={setError} /> : null}
-    {tab === "billing" ? <section style={card}><h2 style={heading}>Facturation centralisée</h2><p>Chaque siège garde le prix du forfait PinAI correspondant. Les membres ne partagent jamais leur quota.</p><p style={{ color: c.muted }}>État actuel : {billingStatusLabel(organization.billing?.status)}.</p>{membership.role === "OWNER" ? <button disabled={busy} onClick={() => void openBilling(billingActive ? "/api/billing/portal" : `/api/organizations/${organization.id}/billing/checkout`)} style={button}>{busy ? "Ouverture…" : billingActive ? "Gérer la facturation" : "Finaliser le paiement"}</button> : null}</section> : null}
+    {tab === "billing" ? <section style={card}><h2 style={heading}>Facturation centralisée</h2><p>Chaque siège garde le prix du forfait PinAI correspondant. Les membres ne partagent jamais leur quota.</p><p style={{ color: c.muted }}>État actuel : {complimentary ? "offre fournie par PinAI, sans paiement" : billingStatusLabel(organization.billing?.status)}.</p>{membership.role === "OWNER" && !complimentary ? <button disabled={busy} onClick={() => void openBilling(billingActive ? "/api/billing/portal" : `/api/organizations/${organization.id}/billing/checkout`)} style={button}>{busy ? "Ouverture…" : billingActive ? "Gérer la facturation" : "Finaliser le paiement"}</button> : null}</section> : null}
     {tab === "settings" ? <Settings organization={organization} owner={membership.role === "OWNER"} refresh={refresh} setError={setError} /> : null}
   </main>;
 }

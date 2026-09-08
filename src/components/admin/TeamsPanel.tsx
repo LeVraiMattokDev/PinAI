@@ -68,6 +68,7 @@ export function TeamsPanel({ plans, onError }: { plans: AdminPlan[]; onError: (m
   const purchasablePlans = useMemo(() => plans.filter((plan) => plan.isPublic && (plan.priceMonthlyCents === 0 || Boolean(plan.stripePriceMonthly))), [plans]);
   const [planId, setPlanId] = useState(() => plans.find((plan) => plan.isPublic && plan.stripePriceMonthly)?.id ?? plans.find((plan) => plan.isPublic && plan.priceMonthlyCents === 0)?.id ?? "");
   const [quantity, setQuantity] = useState(1);
+  const [complimentary, setComplimentary] = useState(false);
   const [memberEmail, setMemberEmail] = useState("");
   const [memberRole, setMemberRole] = useState<"ADMIN" | "MEMBER">("MEMBER");
   const [memberSeatId, setMemberSeatId] = useState("");
@@ -139,15 +140,25 @@ export function TeamsPanel({ plans, onError }: { plans: AdminPlan[]; onError: (m
       const res = await fetch("/api/admin/organizations", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name: teamName, ownerEmail, seats: [{ planId, quantity }] }),
+        body: JSON.stringify({
+          name: teamName,
+          ownerEmail,
+          seats: [{ planId, quantity }],
+          complimentary,
+        }),
       });
       const body = await res.json().catch(() => null);
       if (!res.ok) throw new Error(body?.error ?? "Création impossible.");
       setTeamName("");
       setOwnerEmail("");
+      setComplimentary(false);
       await loadTeams("");
       await loadTeam(body.organizationId);
-      setNotice(body.paymentRequired ? "Équipe créée. Préparez maintenant le lien de paiement pour son propriétaire." : "Équipe créée et immédiatement active.");
+      setNotice(body.paymentRequired
+        ? "Équipe créée. Préparez maintenant le lien de paiement pour son propriétaire."
+        : body.complimentary
+          ? "Équipe offerte et immédiatement active. Aucun paiement ne sera demandé."
+          : "Équipe créée et immédiatement active.");
     } catch (error) {
       onError(error instanceof Error ? error.message : "Création impossible.");
     } finally {
@@ -222,6 +233,12 @@ export function TeamsPanel({ plans, onError }: { plans: AdminPlan[]; onError: (m
   const reservedSeatIds = new Set(selected?.invitations.filter((invitation) => invitation.status === "PENDING" && new Date(invitation.expiresAt) > new Date() && invitation.plannedSeatId).map((invitation) => invitation.plannedSeatId as string) ?? []);
   const freeSeats = selected?.seats.filter((seat) => !seat.userId && !reservedSeatIds.has(seat.id)) ?? [];
   const assignableMembers = selected?.members.filter((member) => !selected.seats.some((seat) => seat.userId === member.userId)) ?? [];
+  const complimentaryTeam = Boolean(
+    selected &&
+    teamBillingGrantsAccess(selected.billing?.status) &&
+    !selected.billing?.stripeSubscriptionId &&
+    selected.seats.some((seat) => seat.plan.priceMonthlyCents > 0),
+  );
 
   return (
     <>{notice ? <p role="status" style={{ margin: "0 0 14px", padding: "10px 12px", background: c.greenBg, border: `1.5px solid ${c.green}`, borderRadius: 9 }}>{notice}</p> : null}<div style={{ display: "grid", gridTemplateColumns: "minmax(280px, .8fr) minmax(0, 1.7fr)", gap: 18 }} className="admin-teams-layout">
@@ -234,7 +251,11 @@ export function TeamsPanel({ plans, onError }: { plans: AdminPlan[]; onError: (m
             <label style={label}>E-mail du propriétaire<input required type="email" value={ownerEmail} onChange={(event) => setOwnerEmail(event.target.value)} placeholder="personne@entreprise.ch" style={input} /></label>
             <label style={label}>Forfait<select value={planId} onChange={(event) => setPlanId(event.target.value)} style={input}>{purchasablePlans.map((plan) => <option key={plan.id} value={plan.id}>{plan.name}</option>)}</select></label>
             <label style={label}>Nombre de sièges<input type="number" min={1} max={100} value={quantity} onChange={(event) => setQuantity(Math.max(1, Math.min(100, Number(event.target.value) || 1)))} style={input} /></label>
-            <HButton disabled={busy || !planId} style={{ ...button, background: c.accent, color: c.card }}>Créer l&apos;équipe</HButton>
+            <label style={{ display: "flex", alignItems: "flex-start", gap: 8, color: c.ink, fontSize: 13, cursor: "pointer" }}>
+              <input type="checkbox" checked={complimentary} onChange={(event) => setComplimentary(event.target.checked)} style={{ marginTop: 2 }} />
+              <span><strong>Offre administrateur</strong><small style={{ ...small, marginTop: 1 }}>Active les sièges sans paiement Stripe.</small></span>
+            </label>
+            <HButton type="submit" disabled={busy || !planId} style={{ ...button, background: c.accent, color: c.card }}>{busy ? "Création…" : "Créer l'équipe"}</HButton>
           </form>
         </section>
 
@@ -255,7 +276,7 @@ export function TeamsPanel({ plans, onError }: { plans: AdminPlan[]; onError: (m
         {!selected ? <p style={hint}>Sélectionnez une équipe pour voir ses membres, sièges, invitations et connaissances.</p> : <>
           <header style={{ display: "flex", alignItems: "flex-start", gap: 12, flexWrap: "wrap", paddingBottom: 16, borderBottom: `1.5px solid ${line(.2)}` }}>
             <div style={{ flex: 1 }}><h2 style={{ ...heading, marginBottom: 3 }}>{selected.name}</h2><p style={hint}>Propriétaire : {selected.owner.name ?? selected.owner.email} · {selected.owner.email}</p></div>
-            <span style={{ ...badge, background: selected.billing?.status === "active" ? c.greenBg : c.blush }}>Facturation : {billingLabel(selected.billing?.status)}</span>
+            <span style={{ ...badge, background: selected.billing?.status === "active" ? c.greenBg : c.blush }}>{complimentaryTeam ? "Offre administrateur" : `Facturation : ${billingLabel(selected.billing?.status)}`}</span>
             {!teamBillingGrantsAccess(selected.billing?.status) && selected.seats.some((seat) => seat.plan.priceMonthlyCents > 0) ? <HButton onClick={() => void preparePayment()} disabled={busy} style={{ ...button, background: c.accent, color: c.card }}>{busy ? "Préparation…" : "Créer le lien de paiement"}</HButton> : null}
             <HButton onClick={() => void rename()} disabled={busy} style={button}>Renommer</HButton>
           </header>
