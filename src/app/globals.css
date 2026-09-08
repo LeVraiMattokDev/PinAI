@@ -273,13 +273,27 @@ select:focus {
   }
 }
 
-/* Sur téléphone, les actions du composeur ne doivent jamais se battre pour
-   tenir sur une même rangée. Elles occupent deux colonnes dans leur propre
-   grille, tandis que l'envoi reste une cible carrée séparée à droite. */
+/* Sur téléphone, l'assistant, l'effort, le Web et l'image ne doivent pas
+   transformer le composeur en grille de grandes tuiles. Ils vivent derrière
+   un seul bouton « Options », accessible au-dessus de la zone de saisie. */
+.chat-compose-mobile-options {
+  display: none;
+}
+
+.chat-compose-mobile-menu-label {
+  margin: 0 0 6px;
+  color: #96867c;
+  font-family: var(--font-mono), monospace;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
 @media (max-width: 560px) {
   .chat-compose-controls {
     flex-wrap: nowrap !important;
-    align-items: flex-end !important;
+    align-items: center !important;
     gap: 7px !important;
   }
 
@@ -289,43 +303,37 @@ select:focus {
   }
 
   .chat-compose-actions {
-    display: grid !important;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    flex: 1 1 auto;
+    display: flex !important;
+    align-items: center !important;
+    flex: 1 1 0;
     min-width: 0;
     gap: 7px !important;
   }
 
-  .chat-compose-actions > button,
-  .chat-compose-actions > .chat-select-assistant,
-  .chat-compose-actions > .chat-select-effort {
+  .chat-compose-advanced {
+    display: none !important;
+  }
+
+  .chat-compose-mobile-options {
+    display: block;
     min-width: 0;
   }
 
-  .chat-compose-actions > button,
-  .chat-select-assistant > button,
-  .chat-select-effort > button {
-    width: 100%;
-    justify-content: center;
-    padding-left: 8px !important;
-    padding-right: 8px !important;
+  .chat-compose-mobile-menu {
+    width: min(340px, calc(100vw - 48px));
+    max-height: min(470px, calc(100dvh - 170px));
+    overflow-y: auto;
   }
 
-  .chat-select-assistant > button > span:first-child,
-  .chat-select-effort > button > span:first-child {
+  .chat-compose-attachment {
+    flex: 0 1 auto;
     min-width: 0;
+  }
+
+  .chat-compose-attachment > span {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-  }
-
-  .chat-select-menu {
-    min-width: min(250px, calc(100vw - 48px)) !important;
-    max-width: calc(100vw - 48px) !important;
-  }
-
-  .chat-select-effort .chat-select-menu {
-    min-width: min(230px, calc(100vw - 48px)) !important;
   }
 }
 

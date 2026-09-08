@@ -243,6 +243,7 @@ export function ChatView(props: Props) {
   const [lecture, setLecture] = useState(0);
   const [listeAssistants, setListeAssistants] = useState(false);
   const [listeEffort, setListeEffort] = useState(false);
+  const [optionsComposeurOuvertes, setOptionsComposeurOuvertes] = useState(false);
   const [webSearch, setWebSearch] = useState(false);
   const [imageGeneration, setImageGeneration] = useState(false);
   // Réglage de session, visible dans le composeur. Rien n'est enregistré : la
@@ -1985,57 +1986,85 @@ export function ChatView(props: Props) {
                   </span>
                 </HButton>
 
-                {props.personas.length > 1 ? (
-                  <SelecteurAssistant
-                    assistants={props.personas}
-                    choisi={personaId}
-                    ouvert={listeAssistants}
-                    setOuvert={setListeAssistants}
-                    onChoisir={(id) => {
-                      setPersonaId(id);
-                      setListeAssistants(false);
+                <div
+                  className="chat-compose-advanced"
+                  style={{ display: "flex", alignItems: "center", gap: 9, minWidth: 0 }}
+                >
+                  {props.personas.length > 1 ? (
+                    <SelecteurAssistant
+                      assistants={props.personas}
+                      choisi={personaId}
+                      ouvert={listeAssistants}
+                      setOuvert={setListeAssistants}
+                      onChoisir={(id) => {
+                        setPersonaId(id);
+                        setListeAssistants(false);
+                      }}
+                    />
+                  ) : null}
+
+                  <SelecteurEffort
+                    choisi={effort}
+                    ouvert={listeEffort}
+                    setOuvert={setListeEffort}
+                    onChoisir={(value) => {
+                      setEffort(value);
+                      setListeEffort(false);
                     }}
                   />
-                ) : null}
 
-                <SelecteurEffort
-                  choisi={effort}
-                  ouvert={listeEffort}
-                  setOuvert={setListeEffort}
-                  onChoisir={(value) => {
-                    setEffort(value);
-                    setListeEffort(false);
-                  }}
-                />
+                  <HButton
+                    className="chat-compose-web"
+                    onClick={() => {
+                      setWebSearch((on) => !on);
+                      setImageGeneration(false);
+                    }}
+                    aria-pressed={webSearch}
+                    style={{ height: 34, padding: "0 11px", background: webSearch ? c.blush : c.sand, border: `1.5px solid ${c.ink}`, borderRadius: 9, cursor: "pointer", fontSize: 13, color: c.ink }}
+                    hover={{ background: c.blush }}
+                  >
+                    Web
+                  </HButton>
+                  <HButton
+                    className="chat-compose-image"
+                    onClick={() => {
+                      if (imageQuotaExceeded) return;
+                      setImageGeneration((on) => !on);
+                      setWebSearch(false);
+                    }}
+                    aria-pressed={imageGeneration}
+                    aria-label={`Générer une image, ${imagesRemaining} restante${imagesRemaining > 1 ? "s" : ""}`}
+                    title={imageQuotaExceeded ? "Quota d'images atteint pour ce cycle" : `${imagesRemaining} image${imagesRemaining > 1 ? "s" : ""} restante${imagesRemaining > 1 ? "s" : ""} pour ce cycle`}
+                    disabled={imageQuotaExceeded}
+                    style={{ height: 34, padding: "0 11px", background: imageGeneration ? c.blush : c.sand, border: `1.5px solid ${c.ink}`, borderRadius: 9, cursor: imageQuotaExceeded ? "not-allowed" : "pointer", opacity: imageQuotaExceeded ? 0.5 : 1, fontSize: 13, color: c.ink }}
+                    hover={imageQuotaExceeded ? {} : { background: c.blush }}
+                  >
+                    Image · {imagesRemaining}
+                  </HButton>
+                </div>
 
-                <HButton
-                  className="chat-compose-web"
-                  onClick={() => {
+                <OptionsComposeurMobile
+                  assistants={props.personas}
+                  personaId={personaId}
+                  effort={effort}
+                  webSearch={webSearch}
+                  imageGeneration={imageGeneration}
+                  imagesRemaining={imagesRemaining}
+                  imageQuotaExceeded={imageQuotaExceeded}
+                  ouvert={optionsComposeurOuvertes}
+                  setOuvert={setOptionsComposeurOuvertes}
+                  onPersona={(id) => setPersonaId(id)}
+                  onEffort={setEffort}
+                  onWeb={() => {
                     setWebSearch((on) => !on);
                     setImageGeneration(false);
                   }}
-                  aria-pressed={webSearch}
-                  style={{ height: 34, padding: "0 11px", background: webSearch ? c.blush : c.sand, border: `1.5px solid ${c.ink}`, borderRadius: 9, cursor: "pointer", fontSize: 13, color: c.ink }}
-                  hover={{ background: c.blush }}
-                >
-                  Web
-                </HButton>
-                <HButton
-                  className="chat-compose-image"
-                  onClick={() => {
+                  onImage={() => {
                     if (imageQuotaExceeded) return;
                     setImageGeneration((on) => !on);
                     setWebSearch(false);
                   }}
-                  aria-pressed={imageGeneration}
-                  aria-label={`Générer une image, ${imagesRemaining} restante${imagesRemaining > 1 ? "s" : ""}`}
-                  title={imageQuotaExceeded ? "Quota d'images atteint pour ce cycle" : `${imagesRemaining} image${imagesRemaining > 1 ? "s" : ""} restante${imagesRemaining > 1 ? "s" : ""} pour ce cycle`}
-                  disabled={imageQuotaExceeded}
-                  style={{ height: 34, padding: "0 11px", background: imageGeneration ? c.blush : c.sand, border: `1.5px solid ${c.ink}`, borderRadius: 9, cursor: imageQuotaExceeded ? "not-allowed" : "pointer", opacity: imageQuotaExceeded ? 0.5 : 1, fontSize: 13, color: c.ink }}
-                  hover={imageQuotaExceeded ? {} : { background: c.blush }}
-                >
-                  Image · {imagesRemaining}
-                </HButton>
+                />
               </div>
 
 
@@ -2416,6 +2445,231 @@ function MemoryDrawer({
       </div>
     </div>
   );
+}
+
+/**
+ * Les réglages prennent inutilement toute la largeur du composeur sur un
+ * téléphone. Ils restent tous disponibles, mais derrière une seule entrée
+ * « Options » qui s'ouvre au-dessus de la zone de saisie.
+ */
+function OptionsComposeurMobile({
+  assistants,
+  personaId,
+  effort,
+  webSearch,
+  imageGeneration,
+  imagesRemaining,
+  imageQuotaExceeded,
+  ouvert,
+  setOuvert,
+  onPersona,
+  onEffort,
+  onWeb,
+  onImage,
+}: {
+  assistants: { id: string; name: string; tagline: string | null }[];
+  personaId: string | null;
+  effort: "low" | "medium" | "high" | "";
+  webSearch: boolean;
+  imageGeneration: boolean;
+  imagesRemaining: number;
+  imageQuotaExceeded: boolean;
+  ouvert: boolean;
+  setOuvert: (value: boolean) => void;
+  onPersona: (id: string) => void;
+  onEffort: (value: "low" | "medium" | "high" | "") => void;
+  onWeb: () => void;
+  onImage: () => void;
+}) {
+  const optionsEffort: {
+    value: "low" | "medium" | "high" | "";
+    label: string;
+  }[] = [
+    { value: "", label: "Par défaut" },
+    { value: "low", label: "Rapide" },
+    { value: "medium", label: "Équilibrée" },
+    { value: "high", label: "Approfondie" },
+  ];
+  const assistantActuel = assistants.find((assistant) => assistant.id === personaId);
+  const actif = effort || webSearch || imageGeneration;
+
+  return (
+    <div className="chat-compose-mobile-options" style={{ position: "relative" }}>
+      <HButton
+        onClick={() => setOuvert(!ouvert)}
+        aria-haspopup="menu"
+        aria-expanded={ouvert}
+        style={{
+          display: "flex",
+          alignItems: "center",
+          gap: 7,
+          height: 34,
+          padding: "0 11px",
+          background: ouvert || actif ? c.blush : c.sand,
+          border: `1.5px solid ${c.ink}`,
+          borderRadius: 9,
+          cursor: "pointer",
+          fontSize: 13,
+          color: c.ink,
+          whiteSpace: "nowrap",
+        }}
+        hover={{ background: c.blush }}
+      >
+        <span style={{ fontWeight: 500 }}>Options</span>
+        <svg
+          viewBox="0 0 24 24"
+          width={13}
+          height={13}
+          fill="none"
+          stroke={c.ink}
+          strokeWidth={2.4}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          aria-hidden
+          style={{
+            flex: "none",
+            transform: ouvert ? "rotate(180deg)" : undefined,
+            transition: "transform 140ms ease",
+          }}
+        >
+          <path d="m6 9 6 6 6-6" />
+        </svg>
+      </HButton>
+
+      {ouvert ? (
+        <>
+          <button
+            type="button"
+            aria-label="Fermer les options du message"
+            onClick={() => setOuvert(false)}
+            style={{
+              position: "fixed",
+              inset: 0,
+              zIndex: 30,
+              background: "transparent",
+              border: "none",
+              cursor: "default",
+            }}
+          />
+          <div
+            className="chat-compose-mobile-menu"
+            role="menu"
+            aria-label="Options du message"
+            style={{
+              position: "absolute",
+              right: 0,
+              bottom: "calc(100% + 8px)",
+              zIndex: 31,
+              display: "flex",
+              flexDirection: "column",
+              gap: 12,
+              padding: 12,
+              background: c.card,
+              border: `2px solid ${c.ink}`,
+              borderRadius: 13,
+              boxShadow: `4px 4px 0 ${c.ink}`,
+            }}
+          >
+            {assistants.length > 1 ? (
+              <div>
+                <p className="chat-compose-mobile-menu-label">Assistant</p>
+                <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+                  {assistants.map((assistant) => (
+                    <HButton
+                      key={assistant.id}
+                      role="menuitemradio"
+                      aria-checked={assistant.id === personaId}
+                      onClick={() => {
+                        onPersona(assistant.id);
+                        setOuvert(false);
+                      }}
+                      style={menuOptionStyle(assistant.id === personaId)}
+                      hover={{ background: c.blush }}
+                    >
+                      {assistant.name}
+                    </HButton>
+                  ))}
+                </div>
+              </div>
+            ) : assistantActuel ? (
+              <div>
+                <p className="chat-compose-mobile-menu-label">Assistant</p>
+                <span style={{ fontSize: 13.5, fontWeight: 600 }}>{assistantActuel.name}</span>
+              </div>
+            ) : null}
+
+            <div>
+              <p className="chat-compose-mobile-menu-label">Réponse</p>
+              <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+                {optionsEffort.map((option) => (
+                  <HButton
+                    key={option.value || "default"}
+                    role="menuitemradio"
+                    aria-checked={option.value === effort}
+                    onClick={() => {
+                      onEffort(option.value);
+                      setOuvert(false);
+                    }}
+                    style={menuOptionStyle(option.value === effort)}
+                    hover={{ background: c.blush }}
+                  >
+                    {option.label}
+                  </HButton>
+                ))}
+              </div>
+            </div>
+
+            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 7 }}>
+              <HButton
+                role="menuitemcheckbox"
+                aria-checked={webSearch}
+                onClick={() => {
+                  onWeb();
+                  setOuvert(false);
+                }}
+                style={menuOptionStyle(webSearch)}
+                hover={{ background: c.blush }}
+              >
+                Web{webSearch ? " · activé" : ""}
+              </HButton>
+              <HButton
+                role="menuitemcheckbox"
+                aria-checked={imageGeneration}
+                disabled={imageQuotaExceeded}
+                onClick={() => {
+                  onImage();
+                  setOuvert(false);
+                }}
+                style={{
+                  ...menuOptionStyle(imageGeneration),
+                  opacity: imageQuotaExceeded ? 0.5 : 1,
+                  cursor: imageQuotaExceeded ? "not-allowed" : "pointer",
+                }}
+                hover={imageQuotaExceeded ? {} : { background: c.blush }}
+              >
+                Image · {imagesRemaining}
+              </HButton>
+            </div>
+          </div>
+        </>
+      ) : null}
+    </div>
+  );
+}
+
+function menuOptionStyle(selected: boolean) {
+  return {
+    minHeight: 34,
+    padding: "6px 9px",
+    border: `1.5px solid ${c.ink}`,
+    borderRadius: 8,
+    background: selected ? c.blush : c.sand,
+    color: c.ink,
+    cursor: "pointer",
+    fontSize: 12.5,
+    fontWeight: 600,
+    textAlign: "center" as const,
+  };
 }
 
 /**
