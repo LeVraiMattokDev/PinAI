@@ -138,7 +138,12 @@ export function TeamsPanel({ plans, onError }: { plans: AdminPlan[]; onError: (m
       const body = await res.json().catch(() => null);
       if (!res.ok) throw new Error(body?.error ?? "L'action a échoué.");
       await Promise.all([loadTeam(selected.id), loadTeams(search)]);
-      setNotice(adminActionSuccess(payload.action));
+      if (typeof body?.url === "string") {
+        setPaymentUrl(body.url);
+        setNotice("Lien de paiement prêt. Les nouvelles places seront ajoutées après le paiement.");
+      } else {
+        setNotice(adminActionSuccess(payload.action));
+      }
       router.refresh();
       return true;
     } catch (error) {

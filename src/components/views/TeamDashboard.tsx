@@ -10,7 +10,7 @@ type Dashboard = {
   organization: {
     id: string; name: string; billing: { status: string; stripeSubscriptionId: string | null; currentPeriodEnd: string | null } | null;
     members: { userId: string; role: "OWNER" | "ADMIN" | "MEMBER"; user: { name: string | null; email: string } }[];
-    seats: { id: string; userId: string | null; plan: { id: string; name: string; priceMonthlyCents: number; currency: string }; user: { name: string | null; email: string } | null }[];
+    seats: { id: string; userId: string | null; billingSource: "STRIPE" | "MANUAL"; plan: { id: string; name: string; priceMonthlyCents: number; currency: string }; user: { name: string | null; email: string } | null }[];
     invitations: { id: string; email: string; role: string; plannedSeatId: string | null; expiresAt: string }[];
     knowledgeDocuments: { id: string; name: string; mimeType: string; status: string; createdAt: string; _count: { chunks: number } }[];
   };
@@ -64,6 +64,10 @@ export function TeamDashboard({ organizationId }: { organizationId: string }) {
       const res = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
       const body = await res.json().catch(() => null);
       if (!res.ok) throw new Error(body?.error ?? "Action impossible.");
+      if (typeof body?.url === "string") {
+        window.location.assign(body.url);
+        return true;
+      }
       await refresh();
       setNotice("Modification enregistrée.");
       return true;
@@ -75,6 +79,11 @@ export function TeamDashboard({ organizationId }: { organizationId: string }) {
     }
   }
   async function openBilling(path: string) {
+    if (path === "/api/billing/portal" && data && !data.organization.billing?.stripeSubscriptionId) {
+      setTab("seats");
+      setNotice("Choisissez les nouvelles places à acheter.");
+      return;
+    }
     setBusy(true); setError(null);
     try {
       const res = await fetch(path, { method: "POST" });
@@ -89,12 +98,12 @@ export function TeamDashboard({ organizationId }: { organizationId: string }) {
   if (!data) return <main className="team-dashboard-shell" style={shell}><p style={{ color: c.muted }}>{error ?? "Chargement de l'équipe…"}</p></main>;
   const { organization, membership } = data;
   const canManage = membership.role !== "MEMBER";
-  const billingActive = teamBillingGrantsAccess(organization.billing?.status);
-  const complimentary = billingActive && !organization.billing?.stripeSubscriptionId && organization.seats.some((seat) => seat.plan.priceMonthlyCents > 0);
+  const billingActive = organization.seats.some((seat) => seat.billingSource === "MANUAL")
+    || teamBillingGrantsAccess(organization.billing?.status);
   const byPlan = new Map<string, typeof organization.seats>();
   for (const seat of organization.seats) byPlan.set(seat.plan.id, [...(byPlan.get(seat.plan.id) ?? []), seat]);
   return <main className="team-dashboard-shell" style={shell}>
-    <header style={{ display: "flex", justifyContent: "space-between", gap: 20, alignItems: "flex-start", flexWrap: "wrap", paddingBottom: 24, borderBottom: `2px solid ${c.ink}` }}><div><Link href="/teams" style={{ fontSize: 13, color: c.muted }}>← Toutes les équipes</Link><h1 style={{ margin: "8px 0 4px", fontFamily: f.serif, fontSize: 44, fontWeight: 500 }}>{organization.name}</h1><p style={{ margin: 0, color: c.muted }}>Votre espace d&apos;équipe PinAI.</p></div><span style={{ padding: "7px 10px", border: `1.5px solid ${c.ink}`, borderRadius: 99, background: billingActive ? c.greenBg : c.blush, fontFamily: f.mono, fontSize: 12 }}>{complimentary ? "Offre PinAI" : billingActive ? "Facturation active" : "Paiement à finaliser"}</span></header>
+    <header style={{ display: "flex", justifyContent: "space-between", gap: 20, alignItems: "flex-start", flexWrap: "wrap", paddingBottom: 24, borderBottom: `2px solid ${c.ink}` }}><div><Link href="/teams" style={{ fontSize: 13, color: c.muted }}>← Toutes les équipes</Link><h1 style={{ margin: "8px 0 4px", fontFamily: f.serif, fontSize: 44, fontWeight: 500 }}>{organization.name}</h1><p style={{ margin: 0, color: c.muted }}>Votre espace d&apos;équipe PinAI.</p></div><span style={{ padding: "7px 10px", border: `1.5px solid ${c.ink}`, borderRadius: 99, background: billingActive ? c.greenBg : c.blush, fontFamily: f.mono, fontSize: 12 }}>{billingActive ? "Accès actif" : "Paiement à finaliser"}</span></header>
     <nav aria-label="Sections de l'équipe" className="team-tabs" style={{ display: "flex", flexWrap: "wrap", gap: 8, padding: "20px 0" }}>{([['overview','Vue d’ensemble'],['members','Membres'],['seats','Sièges'],['knowledge','Connaissances'],['billing','Facturation'],['settings','Paramètres']] as [Tab,string][]).map(([key,label]) => <button key={key} onClick={() => setTab(key)} style={{ padding: "8px 11px", background: tab === key ? c.blush : c.card, border: `1.5px solid ${c.ink}`, borderRadius: 8, cursor: "pointer", font: "inherit", fontSize: 13, fontWeight: tab === key ? 700 : 500 }}>{label}</button>)}</nav>
     {error ? <p style={{ padding: "10px 12px", background: c.redBg, color: c.red, borderRadius: 8 }}>{error}</p> : null}
     {notice ? <p role="status" style={{ padding: "10px 12px", background: c.greenBg, color: c.ink, borderRadius: 8 }}>{notice}</p> : null}
@@ -112,7 +121,7 @@ export function TeamDashboard({ organizationId }: { organizationId: string }) {
       <Seats organization={organization} plans={data.plans} canManage={canManage} busy={busy} action={action} />
     </> : null}
     {tab === "knowledge" ? <Knowledge organization={organization} canManage={canManage} busy={busy} refresh={refresh} setBusy={setBusy} setError={setError} /> : null}
-    {tab === "billing" ? <section style={card}><h2 style={heading}>Facturation centralisée</h2><p>Chaque siège garde le prix du forfait PinAI correspondant. Les membres ne partagent jamais leur quota.</p><p style={{ color: c.muted }}>État actuel : {complimentary ? "offre fournie par PinAI, sans paiement" : billingStatusLabel(organization.billing?.status)}.</p>{membership.role === "OWNER" && !complimentary ? <button disabled={busy} onClick={() => void openBilling(billingActive ? "/api/billing/portal" : `/api/organizations/${organization.id}/billing/checkout`)} style={button}>{busy ? "Ouverture…" : billingActive ? "Gérer la facturation" : "Finaliser le paiement"}</button> : null}</section> : null}
+    {tab === "billing" ? <section style={card}><h2 style={heading}>Facturation centralisée</h2><p>Chaque siège garde le prix du forfait PinAI correspondant. Les membres ne partagent jamais leur quota.</p><p style={{ color: c.muted }}>État actuel : {billingStatusLabel(organization.billing?.status)}.</p>{membership.role === "OWNER" ? <button disabled={busy} onClick={() => void openBilling(billingActive ? "/api/billing/portal" : `/api/organizations/${organization.id}/billing/checkout`)} style={button}>{busy ? "Ouverture…" : billingActive ? organization.billing?.stripeSubscriptionId ? "Gérer la facturation" : "Acheter des places" : "Finaliser le paiement"}</button> : null}</section> : null}
     {tab === "settings" ? <Settings organization={organization} owner={membership.role === "OWNER"} refresh={refresh} setError={setError} /> : null}
   </main>;
 }
@@ -183,6 +192,6 @@ const number = { display: "block", margin: "8px 0", fontFamily: f.serif, fontSiz
 const eyebrow = { fontFamily: f.mono, fontSize: 11, color: c.faint, letterSpacing: ".08em" };
 const input = { padding: "9px 10px", background: c.paper, color: c.ink, border: `1.5px solid ${c.ink}`, borderRadius: 8, font: "inherit" };
 const button = { padding: "9px 11px", background: c.accent, color: c.card, border: `1.5px solid ${c.ink}`, borderRadius: 8, font: "inherit", fontWeight: 700, cursor: "pointer" };
-function billingStatusLabel(status: string | undefined) { return status === "active" ? "active" : status === "trialing" ? "période d'essai" : status === "past_due" ? "paiement en retard" : status === "canceled" ? "annulée" : "paiement à finaliser"; }
+function billingStatusLabel(status: string | undefined) { return status === "active" ? "accès actif" : status === "trialing" ? "période d'essai" : status === "past_due" ? "paiement en retard" : status === "canceled" ? "annulé" : "paiement à finaliser"; }
 const row = { display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" as const, padding: "10px 0", borderTop: `1px solid ${line(.18)}` };
 const sub = { display: "block", marginTop: 2, color: c.muted, fontSize: 12 };

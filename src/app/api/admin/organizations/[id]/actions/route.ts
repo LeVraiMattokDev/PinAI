@@ -8,9 +8,9 @@ import {
   invitationToken,
   normalizeTeamEmail,
 } from "@/lib/organizations";
-import { addOrganizationSeats, OrganizationBillingSyncError, OrganizationSeatPaymentError, removeOrganizationSeat } from "@/lib/organization-seats";
+import { OrganizationBillingSyncError, OrganizationSeatPaymentError, purchaseOrganizationSeats, removeOrganizationSeat } from "@/lib/organization-seats";
 import { prisma } from "@/lib/prisma";
-import { createOrganizationCheckoutSession } from "@/lib/stripe";
+import { createOrganizationCheckoutSession, expireOrganizationCheckoutSessions } from "@/lib/stripe";
 
 type Context = { params: Promise<{ id: string }> };
 
@@ -30,7 +30,10 @@ const schema = z.discriminatedUnion("action", [
 ]);
 
 async function existingOrganization(id: string) {
-  return prisma.organization.findUnique({ where: { id }, select: { id: true, name: true } });
+  return prisma.organization.findUnique({
+    where: { id },
+    select: { id: true, name: true, ownerId: true },
+  });
 }
 
 export async function POST(request: Request, { params }: Context) {
@@ -93,12 +96,20 @@ export async function POST(request: Request, { params }: Context) {
           return Response.json({ error: "Un forfait n'est pas disponible pour les équipes." }, { status: 404 });
         }
         const additions = [...quantities.entries()].map(([planId, quantity]) => ({ planId, quantity }));
-        await addOrganizationSeats(id, additions, { allowWithoutStripe: parsed.data.complimentary });
-        await auditOrganization(id, guard.adminId, "seat.added_by_admin", {
+        const purchase = await purchaseOrganizationSeats(
+          id,
+          organization.ownerId,
+          additions,
+          { complimentary: parsed.data.complimentary },
+        );
+        await auditOrganization(id, guard.adminId, purchase.checkoutUrl ? "seat.purchase_started_by_admin" : "seat.added_by_admin", {
           type: "organization",
           id,
-          metadata: { seats: additions },
+          metadata: { seats: additions, awaitingPayment: Boolean(purchase.checkoutUrl) },
         });
+        if (purchase.checkoutUrl) {
+          return Response.json({ ok: true, url: purchase.checkoutUrl, paymentRequired: true });
+        }
         break;
       }
       case "seat.add": {
@@ -111,8 +122,20 @@ export async function POST(request: Request, { params }: Context) {
           select: { id: true },
         });
         if (!plan) return Response.json({ error: "Ce forfait n'est pas disponible pour les équipes." }, { status: 404 });
-        await addOrganizationSeats(id, plan.id, parsed.data.quantity, { allowWithoutStripe: parsed.data.complimentary });
-        await auditOrganization(id, guard.adminId, "seat.added_by_admin", { type: "plan", id: plan.id, metadata: { quantity: parsed.data.quantity } });
+        const purchase = await purchaseOrganizationSeats(
+          id,
+          organization.ownerId,
+          [{ planId: plan.id, quantity: parsed.data.quantity }],
+          { complimentary: parsed.data.complimentary },
+        );
+        await auditOrganization(id, guard.adminId, purchase.checkoutUrl ? "seat.purchase_started_by_admin" : "seat.added_by_admin", {
+          type: "plan",
+          id: plan.id,
+          metadata: { quantity: parsed.data.quantity, awaitingPayment: Boolean(purchase.checkoutUrl) },
+        });
+        if (purchase.checkoutUrl) {
+          return Response.json({ ok: true, url: purchase.checkoutUrl, paymentRequired: true });
+        }
         break;
       }
       case "seat.remove": {
@@ -219,11 +242,20 @@ export async function POST(request: Request, { params }: Context) {
         if (billing?.stripeSubscriptionId) {
           return Response.json({ error: "Cette équipe est déjà gérée par Stripe." }, { status: 409 });
         }
-        await prisma.organizationBilling.upsert({
-          where: { organizationId: id },
-          create: { organizationId: id, status: "active" },
-          update: { status: "active" },
-        });
+        await expireOrganizationCheckoutSessions(id, organization.ownerId);
+        await prisma.$transaction([
+          prisma.organizationBilling.upsert({
+            where: { organizationId: id },
+            create: { organizationId: id, status: "active" },
+            update: { status: "active" },
+          }),
+          // La validation couvre les places actuelles seulement. Les places
+          // achetées ensuite pourront ainsi ouvrir leur propre facturation.
+          prisma.organizationSeat.updateMany({
+            where: { organizationId: id },
+            data: { billingSource: "MANUAL" },
+          }),
+        ]);
         await auditOrganization(id, guard.adminId, "billing.marked_paid_by_admin", {
           type: "organization",
           id,

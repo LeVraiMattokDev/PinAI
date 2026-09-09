@@ -306,10 +306,198 @@ export async function createOrganizationCheckoutSession(
   }
 }
 
+/** Ferme les anciens liens avant qu'un administrateur valide la facture. */
+export async function expireOrganizationCheckoutSessions(
+  organizationId: string,
+  ownerId: string,
+) {
+  if (!stripeEnabled) return;
+  const owner = await prisma.user.findUnique({
+    where: { id: ownerId },
+    select: { stripeCustomerId: true },
+  });
+  if (!owner?.stripeCustomerId) return;
+  const sessions = await stripe().checkout.sessions.list({
+    customer: owner.stripeCustomerId,
+    status: "open",
+    limit: 100,
+  });
+  const related = sessions.data.filter(
+    (session) => session.metadata?.pinai_organization_id === organizationId,
+  );
+  await Promise.all(related.map((session) => stripe().checkout.sessions.expire(session.id)));
+}
+
 /** Répercute le nombre de sièges par plan dans les items de l'abonnement.
  * Les changements sont proratisés par Stripe, qui reste la source de vérité
  * de facturation. */
 export type OrganizationSeatAddition = { planId: string; quantity: number };
+
+/**
+ * Une équipe validée manuellement n'a pas encore de souscription Stripe.
+ * Son premier achat ultérieur crée donc une souscription qui ne contient que
+ * les nouvelles places, sans refacturer celles déjà validées.
+ */
+export async function createOrganizationSeatAdditionCheckoutSession(
+  organizationId: string,
+  ownerId: string,
+  additions: OrganizationSeatAddition[],
+) {
+  const [organization, plans] = await Promise.all([
+    prisma.organization.findUnique({
+      where: { id: organizationId },
+      select: {
+        ownerId: true,
+        owner: { select: { blocked: true } },
+        billing: { select: { status: true, stripeSubscriptionId: true } },
+      },
+    }),
+    prisma.plan.findMany({
+      where: { id: { in: additions.map((addition) => addition.planId) } },
+      select: { id: true, name: true, priceMonthlyCents: true, stripePriceMonthly: true },
+    }),
+  ]);
+  if (!organization || organization.ownerId !== ownerId) throw new Error("Équipe introuvable.");
+  if (organization.owner.blocked) throw new Error("Le compte propriétaire de cette équipe est suspendu.");
+  if (!teamBillingGrantsAccess(organization.billing?.status)) {
+    throw new Error("Finalisez d'abord le paiement actuel de l'équipe.");
+  }
+  if (organization.billing?.stripeSubscriptionId) {
+    throw new Error("La facturation Stripe de cette équipe est déjà active.");
+  }
+  if (!stripeEnabled) throw new Error("Le paiement n'est pas disponible pour le moment.");
+
+  const byId = new Map(plans.map((plan) => [plan.id, plan]));
+  const lineItems: Stripe.Checkout.SessionCreateParams.LineItem[] = [];
+  for (const addition of additions) {
+    const plan = byId.get(addition.planId);
+    if (!plan || addition.quantity < 1) throw new Error("Un forfait choisi n'est plus disponible.");
+    if (plan.priceMonthlyCents <= 0) continue;
+    if (!plan.stripePriceMonthly) {
+      throw new Error(`Le paiement de ${plan.name} n'est pas encore configuré.`);
+    }
+    lineItems.push({ price: plan.stripePriceMonthly, quantity: addition.quantity });
+  }
+  if (!lineItems.length) throw new Error("Aucune nouvelle place payante à acheter.");
+
+  const purchase = await prisma.organizationSeatPurchase.create({
+    data: { organizationId, requestedById: ownerId, items: additions },
+    select: { id: true },
+  });
+  try {
+    const customer = await customerFor(ownerId);
+    const session = await stripe().checkout.sessions.create(
+      {
+        mode: "subscription",
+        customer,
+        client_reference_id: organizationId,
+        line_items: lineItems,
+        success_url: `${appUrl()}/teams/${organizationId}?paiement=ok`,
+        cancel_url: `${appUrl()}/teams/${organizationId}?paiement=annule`,
+        billing_address_collection: "auto",
+        locale: "fr",
+        metadata: {
+          pinai_organization_id: organizationId,
+          pinai_seat_purchase_id: purchase.id,
+        },
+        subscription_data: {
+          metadata: {
+            pinai_organization_id: organizationId,
+            pinai_seat_purchase_id: purchase.id,
+          },
+        },
+      },
+      { idempotencyKey: `pinai-team-seats-${purchase.id}` },
+    );
+    if (!session.url) throw new Error("Stripe n'a pas renvoyé de lien de paiement.");
+    await prisma.organizationSeatPurchase.update({
+      where: { id: purchase.id },
+      data: { stripeCheckoutSessionId: session.id },
+    });
+    return { url: session.url, purchaseId: purchase.id };
+  } catch (error) {
+    await prisma.organizationSeatPurchase.update({
+      where: { id: purchase.id },
+      data: { status: "FAILED" },
+    }).catch(() => undefined);
+    journal.erreur(`Préparation de l'achat de sièges Team impossible pour ${organizationId}`, error);
+    throw new Error("Le paiement des nouvelles places n'a pas pu être préparé. Réessayez dans un instant.");
+  }
+}
+
+function validSeatPurchaseItems(value: unknown): value is OrganizationSeatAddition[] {
+  return Array.isArray(value) && value.length > 0 && value.every((item) => {
+    if (!item || typeof item !== "object") return false;
+    const candidate = item as Record<string, unknown>;
+    return typeof candidate.planId === "string"
+      && Number.isInteger(candidate.quantity)
+      && Number(candidate.quantity) > 0
+      && Number(candidate.quantity) <= 100;
+  });
+}
+
+/** Crée les sièges une seule fois, après confirmation signée de Stripe. */
+export async function fulfillOrganizationSeatPurchase(
+  session: Stripe.Checkout.Session,
+  subscription: Stripe.Subscription,
+) {
+  const purchaseId = session.metadata?.pinai_seat_purchase_id;
+  if (!purchaseId) return false;
+  const organizationId = session.metadata?.pinai_organization_id;
+  if (!organizationId || subscription.metadata.pinai_organization_id !== organizationId) {
+    throw new Error("Achat de sièges Stripe incohérent.");
+  }
+
+  return prisma.$transaction(async (tx) => {
+    const purchase = await tx.organizationSeatPurchase.findUnique({
+      where: { id: purchaseId },
+      select: { organizationId: true, requestedById: true, items: true, status: true },
+    });
+    if (!purchase || purchase.organizationId !== organizationId) {
+      throw new Error("Achat de sièges introuvable.");
+    }
+    if (purchase.status === "COMPLETED") return true;
+    const claim = await tx.organizationSeatPurchase.updateMany({
+      where: { id: purchaseId, status: "PENDING" },
+      data: { status: "PROCESSING" },
+    });
+    if (!claim.count) return purchase.status === "PROCESSING";
+    if (!validSeatPurchaseItems(purchase.items)) throw new Error("Achat de sièges invalide.");
+
+    const planIds = [...new Set(purchase.items.map((item) => item.planId))];
+    const planCount = await tx.plan.count({ where: { id: { in: planIds } } });
+    if (planCount !== planIds.length) throw new Error("Un forfait de l'achat n'existe plus.");
+    await tx.organizationSeat.createMany({
+      data: purchase.items.flatMap(({ planId, quantity }) =>
+        Array.from({ length: quantity }, () => ({
+          organizationId,
+          planId,
+          billingSource: "STRIPE" as const,
+        })),
+      ),
+    });
+    await tx.organizationSeatPurchase.update({
+      where: { id: purchaseId },
+      data: {
+        status: "COMPLETED",
+        stripeCheckoutSessionId: session.id,
+        stripeSubscriptionId: subscription.id,
+        completedAt: new Date(),
+      },
+    });
+    await tx.organizationAuditEvent.create({
+      data: {
+        organizationId,
+        actorId: purchase.requestedById,
+        action: "seat.purchased",
+        targetType: "organization_seat_purchase",
+        targetId: purchaseId,
+        metadata: { seats: purchase.items },
+      },
+    });
+    return true;
+  });
+}
 
 /** Facture les nouveaux sièges avant leur création locale. */
 export async function chargeOrganizationSeatAdditions(
@@ -323,7 +511,7 @@ export async function chargeOrganizationSeatAdditions(
       select: { status: true, stripeSubscriptionId: true },
     }),
     prisma.organizationSeat.findMany({
-      where: { organizationId },
+      where: { organizationId, billingSource: "STRIPE" },
       select: {
         planId: true,
         plan: { select: { stripePriceMonthly: true, stripePriceYearly: true } },
@@ -415,7 +603,7 @@ export async function syncOrganizationSubscription(organizationId: string) {
   const [subscription, seats] = await Promise.all([
     stripe().subscriptions.retrieve(billing.stripeSubscriptionId),
     prisma.organizationSeat.findMany({
-      where: { organizationId }, include: { plan: { select: { id: true, stripePriceMonthly: true, stripePriceYearly: true } } },
+      where: { organizationId, billingSource: "STRIPE" }, include: { plan: { select: { id: true, stripePriceMonthly: true, stripePriceYearly: true } } },
     }),
   ]);
   const target = new Map<string, number>();

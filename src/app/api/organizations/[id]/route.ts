@@ -22,7 +22,7 @@ export async function GET(_: Request, { params }: Context) {
         id: true, name: true, ownerId: true, updatedAt: true,
         billing: { select: { status: true, stripeSubscriptionId: true, currentPeriodEnd: true, cancelAtPeriodEnd: true } },
         members: { orderBy: { createdAt: "asc" }, select: { userId: true, role: true, user: { select: { name: true, email: true } } } },
-        seats: { orderBy: { createdAt: "asc" }, select: { id: true, planId: true, userId: true, plan: { select: { id: true, name: true, priceMonthlyCents: true, currency: true } }, user: { select: { name: true, email: true } } } },
+        seats: { orderBy: { createdAt: "asc" }, select: { id: true, planId: true, userId: true, billingSource: true, plan: { select: { id: true, name: true, priceMonthlyCents: true, currency: true } }, user: { select: { name: true, email: true } } } },
         invitations: { where: { status: "PENDING", expiresAt: { gt: new Date() } }, orderBy: { createdAt: "desc" }, select: { id: true, email: true, role: true, plannedSeatId: true, expiresAt: true } },
         knowledgeDocuments: { orderBy: { updatedAt: "desc" }, select: { id: true, name: true, mimeType: true, status: true, createdAt: true, _count: { select: { chunks: true } } } },
         },

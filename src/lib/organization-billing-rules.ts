@@ -5,6 +5,17 @@ export function teamBillingGrantsAccess(status: string | null | undefined) {
   return Boolean(status && ACTIVE_TEAM_BILLING_STATUSES.has(status));
 }
 
+/**
+ * Un siège validé manuellement conserve ses droits indépendamment d'une
+ * souscription Stripe ajoutée plus tard pour de nouvelles places.
+ */
+export function organizationSeatGrantsAccess(
+  billingSource: "STRIPE" | "MANUAL",
+  billingStatus: string | null | undefined,
+) {
+  return billingSource === "MANUAL" || teamBillingGrantsAccess(billingStatus);
+}
+
 type BillableSeat = {
   plan: {
     name: string;

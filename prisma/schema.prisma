@@ -364,6 +364,7 @@ model Organization {
   owner              User                            @relation("OrganizationOwner", fields: [ownerId], references: [id], onDelete: Restrict)
   members            OrganizationMember[]
   seats              OrganizationSeat[]
+  seatPurchases      OrganizationSeatPurchase[]
   invitations        OrganizationInvitation[]
   workspaces         OrganizationWorkspace[]
   knowledgeDocuments OrganizationKnowledgeDocument[]
@@ -399,12 +400,15 @@ model OrganizationMember {
 /// Un siège est une unité achetée. Il peut être libre ou attribué, mais ne
 /// porte jamais de consommation : elle reste sur le compte de la personne.
 model OrganizationSeat {
-  id             String   @id @default(cuid())
+  id             String                        @id @default(cuid())
   organizationId String
   planId         String
   userId         String?
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
+  /// Les sièges validés ou offerts par un administrateur restent actifs
+  /// sans être ajoutés ensuite, par erreur, à une souscription Stripe.
+  billingSource  OrganizationSeatBillingSource @default(STRIPE)
+  createdAt      DateTime                      @default(now())
+  updatedAt      DateTime                      @updatedAt
 
   organization       Organization             @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   plan               Plan                     @relation(fields: [planId], references: [id], onDelete: Restrict)
@@ -416,6 +420,39 @@ model OrganizationSeat {
   @@unique([userId])
   @@index([organizationId, planId])
   @@map("organization_seats")
+}
+
+enum OrganizationSeatBillingSource {
+  STRIPE
+  MANUAL
+}
+
+enum OrganizationSeatPurchaseStatus {
+  PENDING
+  PROCESSING
+  COMPLETED
+  FAILED
+}
+
+/// Achat initial de sièges Stripe pour une équipe jusque-là facturée
+/// manuellement. Cette ligne rend le webhook idempotent : un retry ne crée
+/// jamais deux fois les mêmes sièges.
+model OrganizationSeatPurchase {
+  id                      String                         @id @default(cuid())
+  organizationId          String
+  requestedById           String
+  items                   Json
+  status                  OrganizationSeatPurchaseStatus @default(PENDING)
+  stripeCheckoutSessionId String?                        @unique
+  stripeSubscriptionId    String?
+  completedAt             DateTime?
+  createdAt               DateTime                       @default(now())
+  updatedAt               DateTime                       @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, createdAt(sort: Desc)])
+  @@map("organization_seat_purchases")
 }
 
 enum OrganizationInvitationStatus {

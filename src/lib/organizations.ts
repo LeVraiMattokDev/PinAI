@@ -94,6 +94,7 @@ export async function createOrganization(
     name: string;
     seats: { planId: string; quantity: number }[];
     billingStatus?: "pending" | "active";
+    seatBillingSource?: "STRIPE" | "MANUAL";
   },
 ) {
   return prisma.$transaction(async (tx) => {
@@ -126,6 +127,7 @@ export async function createOrganization(
             organizationId: organization.id,
             planId: seat.planId,
             userId: ownerId,
+            billingSource: input.seatBillingSource ?? "STRIPE",
           },
         });
         ownerNeedsSeat = false;
@@ -137,6 +139,7 @@ export async function createOrganization(
           data: Array.from({ length: remaining }, () => ({
             organizationId: organization.id,
             planId: seat.planId,
+            billingSource: input.seatBillingSource ?? "STRIPE",
           })),
         });
       }

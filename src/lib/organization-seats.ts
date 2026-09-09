@@ -4,9 +4,11 @@ import { journal } from "@/lib/journal";
 import { prisma } from "@/lib/prisma";
 import {
   chargeOrganizationSeatAdditions,
+  createOrganizationSeatAdditionCheckoutSession,
   type OrganizationSeatAddition,
   syncOrganizationSubscription,
 } from "@/lib/stripe";
+import { teamBillingGrantsAccess } from "@/lib/organization-billing-rules";
 
 export class OrganizationBillingSyncError extends Error {
   constructor(message = "La facturation n'a pas pu être mise à jour. Aucun siège n'a été modifié.") {
@@ -29,6 +31,74 @@ async function restoreStripeFromDatabase(organizationId: string) {
       error,
     );
   });
+}
+
+/**
+ * Ajoute immédiatement les sièges d'une souscription Stripe existante, ou
+ * ouvre Checkout lorsque l'équipe n'avait jusque-là qu'une facture validée
+ * manuellement. Les places déjà actives ne sont jamais refacturées.
+ */
+export async function purchaseOrganizationSeats(
+  organizationId: string,
+  ownerId: string,
+  additions: OrganizationSeatAddition[],
+  options: { complimentary?: boolean } = {},
+) {
+  if (!additions.length || additions.some((addition) => !Number.isInteger(addition.quantity) || addition.quantity < 1)) {
+    throw new OrganizationSeatPaymentError("Choisissez au moins une place valide.");
+  }
+  if (options.complimentary) {
+    await addOrganizationSeats(organizationId, additions, { allowWithoutStripe: true });
+    return { checkoutUrl: null, createdImmediately: true };
+  }
+
+  const [billing, plans] = await Promise.all([
+    prisma.organizationBilling.findUnique({
+      where: { organizationId },
+      select: { status: true, stripeSubscriptionId: true },
+    }),
+    prisma.plan.findMany({
+      where: { id: { in: additions.map((addition) => addition.planId) } },
+      select: { id: true, priceMonthlyCents: true },
+    }),
+  ]);
+  const paidPlanIds = new Set(
+    plans.filter((plan) => plan.priceMonthlyCents > 0).map((plan) => plan.id),
+  );
+  if (plans.length !== new Set(additions.map((addition) => addition.planId)).size) {
+    throw new OrganizationSeatPaymentError("Un forfait choisi n'est plus disponible.");
+  }
+  const paid = additions.filter((addition) => paidPlanIds.has(addition.planId));
+  const free = additions.filter((addition) => !paidPlanIds.has(addition.planId));
+
+  if (!paid.length) {
+    await addOrganizationSeats(organizationId, additions, { allowWithoutStripe: true });
+    return { checkoutUrl: null, createdImmediately: true };
+  }
+  if (billing?.stripeSubscriptionId) {
+    await addOrganizationSeats(organizationId, additions);
+    return { checkoutUrl: null, createdImmediately: true };
+  }
+  if (!teamBillingGrantsAccess(billing?.status)) {
+    throw new OrganizationSeatPaymentError("Finalisez d'abord le paiement actuel de l'équipe.");
+  }
+
+  try {
+    const checkout = await createOrganizationSeatAdditionCheckoutSession(
+      organizationId,
+      ownerId,
+      paid,
+    );
+    if (free.length) {
+      await addOrganizationSeats(organizationId, free, { allowWithoutStripe: true });
+    }
+    return { checkoutUrl: checkout.url, createdImmediately: false };
+  } catch (error) {
+    if (error instanceof OrganizationSeatPaymentError) throw error;
+    throw new OrganizationSeatPaymentError(
+      error instanceof Error ? error.message : "Le paiement des nouvelles places n'a pas pu être préparé.",
+    );
+  }
 }
 
 /**
@@ -55,11 +125,12 @@ export async function addOrganizationSeats(
   }
 
   try {
+    const billingSource = options.allowWithoutStripe ? "MANUAL" as const : "STRIPE" as const;
     return await prisma.$transaction(
       additions.flatMap(({ planId, quantity }) =>
         Array.from({ length: quantity }, () =>
           prisma.organizationSeat.create({
-            data: { organizationId, planId },
+            data: { organizationId, planId, billingSource },
             select: { id: true },
           }),
         ),
@@ -84,6 +155,7 @@ export async function removeOrganizationSeat(organizationId: string, seatId: str
     select: {
       id: true,
       planId: true,
+      billingSource: true,
       userId: true,
       plannedInvitations: {
         where: { status: "PENDING", expiresAt: { gt: now } },
@@ -100,10 +172,17 @@ export async function removeOrganizationSeat(organizationId: string, seatId: str
 
   await prisma.organizationSeat.delete({ where: { id: seat.id } });
   try {
-    await syncOrganizationSubscription(organizationId);
+    if (seat.billingSource === "STRIPE") {
+      await syncOrganizationSubscription(organizationId);
+    }
   } catch (error) {
     await prisma.organizationSeat.create({
-      data: { id: seat.id, organizationId, planId: seat.planId },
+      data: {
+        id: seat.id,
+        organizationId,
+        planId: seat.planId,
+        billingSource: seat.billingSource,
+      },
     }).catch((rollbackError) => {
       journal.erreur(
         `Restauration du siège ${seat.id} impossible pour ${organizationId}`,

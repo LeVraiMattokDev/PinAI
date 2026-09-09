@@ -1144,14 +1144,18 @@ export function ChatView(props: Props) {
             <span
               style={{
                 width: 28,
+                minWidth: 28,
                 height: 28,
-                flex: "none",
+                flex: "0 0 28px",
+                boxSizing: "border-box",
                 display: "flex",
                 alignItems: "center",
                 justifyContent: "center",
                 background: c.clay,
                 border: `1.5px solid ${c.ink}`,
-                borderRadius: "50%",
+                borderRadius: 999,
+                overflow: "hidden",
+                lineHeight: 1,
                 fontSize: 11.5,
                 fontWeight: 600,
               }}

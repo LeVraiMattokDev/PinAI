@@ -144,21 +144,28 @@ export function NavBar({
                   alignItems: "center",
                   gap: 8,
                   padding: "5px 10px 5px 5px",
+                  boxSizing: "border-box",
+                  background: c.card,
                   borderRadius: 99,
-                  border: `1.5px solid ${line(0.35)}`,
+                  border: `1.5px solid ${c.ink}`,
                   fontSize: 13.5,
                 }}
               >
                 <span
                   style={{
-                    width: 26,
-                    height: 26,
+                    width: 28,
+                    minWidth: 28,
+                    height: 28,
+                    flex: "0 0 28px",
+                    boxSizing: "border-box",
                     display: "flex",
                     alignItems: "center",
                     justifyContent: "center",
                     background: c.clay,
                     border: `1.5px solid ${c.ink}`,
-                    borderRadius: "50%",
+                    borderRadius: 999,
+                    overflow: "hidden",
+                    lineHeight: 1,
                     fontSize: 11,
                     fontWeight: 600,
                   }}

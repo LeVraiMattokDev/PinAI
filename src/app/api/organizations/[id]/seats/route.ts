@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { currentUserId } from "@/lib/auth";
 import { assignSeat, auditOrganization, OrganizationAccessError, requireOrganizationRole, unassignSeat } from "@/lib/organizations";
-import { addOrganizationSeats, OrganizationBillingSyncError, OrganizationSeatPaymentError, removeOrganizationSeat } from "@/lib/organization-seats";
+import { OrganizationBillingSyncError, OrganizationSeatPaymentError, purchaseOrganizationSeats, removeOrganizationSeat } from "@/lib/organization-seats";
 import { prisma } from "@/lib/prisma";
 
 type Context = { params: Promise<{ id: string }> };
@@ -55,12 +55,29 @@ export async function POST(request: Request, { params }: Context) {
           return Response.json({ error: "Un forfait n'est pas disponible pour les équipes." }, { status: 404 });
         }
         const normalized = [...quantities.entries()].map(([planId, quantity]) => ({ planId, quantity }));
-        await addOrganizationSeats(id, normalized);
-        await auditOrganization(id, userId, "seat.added", {
+        const organization = await prisma.organization.findUnique({
+          where: { id },
+          select: { ownerId: true },
+        });
+        if (!organization) {
+          return Response.json({ error: "Équipe introuvable." }, { status: 404 });
+        }
+        const purchase = await purchaseOrganizationSeats(id, organization.ownerId, normalized);
+        await auditOrganization(id, userId, purchase.checkoutUrl ? "seat.purchase_started" : "seat.added", {
           type: "organization",
           id,
-          metadata: { seats: normalized },
+          metadata: {
+            seats: normalized,
+            awaitingPayment: Boolean(purchase.checkoutUrl),
+          },
         });
+        if (purchase.checkoutUrl) {
+          return Response.json({
+            ok: true,
+            url: purchase.checkoutUrl,
+            paymentRequired: true,
+          });
+        }
       } else {
         const seat = await removeOrganizationSeat(id, parsed.data.seatId);
         await auditOrganization(id, userId, "seat.removed", { type: "seat", id: seat.id });

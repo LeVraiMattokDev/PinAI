@@ -126,6 +126,7 @@ export async function POST(request: Request) {
     name: parsed.data.name,
     seats: [...quantities.entries()].map(([planId, quantity]) => ({ planId, quantity })),
     billingStatus: !paid || complimentary ? "active" : "pending",
+    seatBillingSource: complimentary ? "MANUAL" : "STRIPE",
   });
   await prisma.organizationAuditEvent.create({
     data: {

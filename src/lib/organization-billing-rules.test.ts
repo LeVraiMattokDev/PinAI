@@ -1,6 +1,16 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { teamBillingGrantsAccess, teamCheckoutItems } from "./organization-billing-rules";
+import {
+  organizationSeatGrantsAccess,
+  teamBillingGrantsAccess,
+  teamCheckoutItems,
+} from "./organization-billing-rules";
+
+test("un siège validé manuellement reste actif sans Stripe", () => {
+  assert.equal(organizationSeatGrantsAccess("MANUAL", "canceled"), true);
+  assert.equal(organizationSeatGrantsAccess("STRIPE", "canceled"), false);
+  assert.equal(organizationSeatGrantsAccess("STRIPE", "active"), true);
+});
 
 test("les sièges Team sont regroupés par prix sans facturer les sièges gratuits", () => {
   const result = teamCheckoutItems([

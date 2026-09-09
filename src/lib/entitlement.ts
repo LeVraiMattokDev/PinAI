@@ -2,7 +2,7 @@ import "server-only";
 
 import { prisma } from "@/lib/prisma";
 import { betterPlan } from "@/lib/entitlement-rules";
-import { teamBillingGrantsAccess } from "@/lib/organization-billing-rules";
+import { organizationSeatGrantsAccess } from "@/lib/organization-billing-rules";
 export { betterPlan } from "@/lib/entitlement-rules";
 
 /**
@@ -37,6 +37,7 @@ export async function resolveUserEntitlement(userId: string): Promise<UserEntitl
       assignedOrganizationSeats: {
         select: {
           organizationId: true,
+          billingSource: true,
           plan: { select: { id: true, name: true, tokenQuota: true, imageQuota: true, priceMonthlyCents: true } },
           organization: { select: { billing: { select: { status: true } } } },
         },
@@ -55,7 +56,7 @@ export async function resolveUserEntitlement(userId: string): Promise<UserEntitl
     // non réglée ne procure aucun droit, même si une route avait un bug.
     if (!memberships.has(seat.organizationId)) continue;
     const billingStatus = seat.organization.billing?.status;
-    if (!teamBillingGrantsAccess(billingStatus)) continue;
+    if (!organizationSeatGrantsAccess(seat.billingSource, billingStatus)) continue;
     const choice = betterPlan(selected, seat.plan);
     if (choice === seat.plan) {
       selected = seat.plan;

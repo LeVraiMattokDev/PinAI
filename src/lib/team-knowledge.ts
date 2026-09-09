@@ -55,9 +55,12 @@ export async function retrieveTeamKnowledge(userId: string, query: string, onlyO
     where: {
       userId,
       organization: {
-        billing: { is: { status: { in: ACTIVE_BILLING } } },
         members: { some: { userId } },
       },
+      OR: [
+        { billingSource: "MANUAL" },
+        { billingSource: "STRIPE", organization: { billing: { is: { status: { in: ACTIVE_BILLING } } } } },
+      ],
       ...(onlyOrganizationId ? { organizationId: onlyOrganizationId } : {}),
     },
     select: {

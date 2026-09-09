@@ -1,5 +1,11 @@
 import type Stripe from "stripe";
-import { applyOrganizationSubscription, applySubscription, stripe, stripeEnabled } from "@/lib/stripe";
+import {
+  applyOrganizationSubscription,
+  applySubscription,
+  fulfillOrganizationSeatPurchase,
+  stripe,
+  stripeEnabled,
+} from "@/lib/stripe";
 import { journal } from "@/lib/journal";
 
 /**
@@ -47,7 +53,9 @@ export async function POST(request: Request) {
               ? session.subscription
               : session.subscription.id;
           const subscription = await stripe().subscriptions.retrieve(id);
-          if (!(await applyOrganizationSubscription(subscription))) {
+          if (await applyOrganizationSubscription(subscription)) {
+            await fulfillOrganizationSeatPurchase(session, subscription);
+          } else {
             await applySubscription(subscription);
           }
         }
