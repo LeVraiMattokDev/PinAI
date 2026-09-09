@@ -90,6 +90,9 @@ export function TeamsPanel({ plans, onError }: { plans: AdminPlan[]; onError: (m
     : null;
   const creationSeatCount = selectedSeatBundle(creationQuantities)
     .reduce((total, seat) => total + seat.quantity, 0);
+  const creationRequiresPayment = purchasablePlans.some(
+    (plan) => plan.priceMonthlyCents > 0 && (creationQuantities[plan.id] ?? 0) > 0,
+  );
 
   const loadTeams = useCallback(async (query: string) => {
     setLoading(true);
@@ -176,15 +179,17 @@ export function TeamsPanel({ plans, onError }: { plans: AdminPlan[]; onError: (m
       setOwnerEmail("");
       setComplimentary(false);
       await loadTeams("");
-      await loadTeam(body.organizationId);
       setPaymentUrl(body.paymentUrl ?? null);
-      setNotice(body.paymentWarning
-        ? body.paymentWarning
-        : body.paymentRequired
-        ? "Équipe créée. Le lien de paiement est prêt à être envoyé au propriétaire."
-        : body.complimentary
+      if (body.pending) {
+        setSelectedId(null);
+        setSelected(null);
+        setNotice("Le lien de paiement est prêt. L'équipe sera créée uniquement après son règlement.");
+      } else {
+        await loadTeam(body.organizationId);
+        setNotice(body.complimentary
           ? "Équipe offerte et immédiatement active. Aucun paiement ne sera demandé."
           : "Équipe créée et immédiatement active.");
+      }
     } catch (error) {
       onError(error instanceof Error ? error.message : "Création impossible.");
     } finally {
@@ -233,6 +238,27 @@ export function TeamsPanel({ plans, onError }: { plans: AdminPlan[]; onError: (m
     }
   }
 
+  async function deleteTeam() {
+    if (!selected) return;
+    if (!window.confirm(`Supprimer définitivement l'équipe « ${selected.name} » ? Sa facturation sera arrêtée. Les données personnelles des membres resteront intactes.`)) return;
+    setBusy(true); onError(null); setNotice(null);
+    try {
+      const res = await fetch(`/api/admin/organizations/${selected.id}`, { method: "DELETE" });
+      const body = await res.json().catch(() => null);
+      if (!res.ok) throw new Error(body?.error ?? "Suppression impossible.");
+      setSelected(null);
+      setSelectedId(null);
+      setPaymentUrl(null);
+      await loadTeams(search);
+      setNotice("Équipe supprimée et facturation arrêtée.");
+      router.refresh();
+    } catch (error) {
+      onError(error instanceof Error ? error.message : "Suppression impossible.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function uploadKnowledge(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!selected) return;
@@ -268,21 +294,21 @@ export function TeamsPanel({ plans, onError }: { plans: AdminPlan[]; onError: (m
   );
 
   return (
-    <>{notice ? <p role="status" style={{ margin: "0 0 14px", padding: "10px 12px", background: c.greenBg, border: `1.5px solid ${c.green}`, borderRadius: 9 }}>{notice}</p> : null}<div style={{ display: "grid", gridTemplateColumns: "minmax(280px, .8fr) minmax(0, 1.7fr)", gap: 18 }} className="admin-teams-layout">
+    <>{notice ? <p role="status" style={{ margin: "0 0 14px", padding: "10px 12px", background: c.greenBg, border: `1.5px solid ${c.green}`, borderRadius: 9 }}>{notice}</p> : null}{paymentUrl ? <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", margin: "0 0 14px", padding: 10, background: c.sand, border: `1.5px solid ${line(.24)}`, borderRadius: 9 }}><strong>Lien de paiement</strong><input aria-label="Lien de paiement" readOnly value={paymentUrl} style={{ ...input, flex: "1 1 260px" }}/><HButton onClick={() => void navigator.clipboard.writeText(paymentUrl).then(() => setNotice("Lien de paiement copié.")).catch(() => onError("La copie a échoué. Sélectionnez le lien manuellement."))} style={button}>Copier</HButton><a href={paymentUrl} target="_blank" rel="noreferrer" style={{ ...button, display: "inline-block" }}>Ouvrir</a></div> : null}<div style={{ display: "grid", gridTemplateColumns: "minmax(280px, .8fr) minmax(0, 1.7fr)", gap: 18 }} className="admin-teams-layout">
       <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
         <section style={card}>
           <h2 style={heading}>Créer une équipe</h2>
-          <p style={hint}>Choisissez le propriétaire : il pourra ensuite gérer son équipe depuis PinAI.</p>
+          <p style={hint}>Choisissez le propriétaire. Pour une équipe payante, elle sera créée après le règlement du lien Stripe.</p>
           <form onSubmit={createTeam} style={{ display: "grid", gap: 9, marginTop: 14 }}>
             <SeatBundlePicker plans={purchasablePlans} quantities={creationQuantities} onChange={setCreationQuantities} disabled={busy} />
             <label style={label}>Nom de l&apos;équipe<input required value={teamName} onChange={(event) => setTeamName(event.target.value)} placeholder="Ex. PinStudio" style={input} /></label>
             <label style={label}>E-mail du propriétaire<input required type="email" value={ownerEmail} onChange={(event) => setOwnerEmail(event.target.value)} placeholder="personne@entreprise.ch" style={input} /></label>
-            {selectedCreationPlan ? <div aria-live="polite" style={{ padding: 11, background: c.sand, border: `1.5px solid ${line(.24)}`, borderRadius: 9 }}><strong style={{ display: "block" }}>{creationSeatCount} siège{creationSeatCount > 1 ? "s" : ""} sélectionné{creationSeatCount > 1 ? "s" : ""}</strong><small style={{ ...small, marginTop: 3 }}>{complimentary ? "Accès immédiat, sans paiement." : selectedCreationPlan.priceMonthlyCents > 0 ? `${creationTotal} par mois au total. Un lien de paiement sera créé.` : "Accès immédiat, sans paiement."}</small></div> : null}
+            {selectedCreationPlan ? <div aria-live="polite" style={{ padding: 11, background: c.sand, border: `1.5px solid ${line(.24)}`, borderRadius: 9 }}><strong style={{ display: "block" }}>{creationSeatCount} siège{creationSeatCount > 1 ? "s" : ""} sélectionné{creationSeatCount > 1 ? "s" : ""}</strong><small style={{ ...small, marginTop: 3 }}>{complimentary ? "Accès immédiat, sans paiement." : creationRequiresPayment ? `${creationTotal} par mois au total. L'équipe sera créée après paiement.` : "Accès immédiat, sans paiement."}</small></div> : null}
             <label style={{ display: "flex", alignItems: "flex-start", gap: 8, color: c.ink, fontSize: 13, cursor: "pointer" }}>
               <input type="checkbox" checked={complimentary} onChange={(event) => setComplimentary(event.target.checked)} style={{ marginTop: 2 }} />
               <span><strong>Offre administrateur</strong><small style={{ ...small, marginTop: 1 }}>Active les sièges sans paiement Stripe.</small></span>
             </label>
-            <HButton type="submit" disabled={busy || creationSeatCount === 0 || !teamName.trim() || !ownerEmail.trim()} style={{ ...button, background: c.accent, color: c.card, opacity: busy || creationSeatCount === 0 || !teamName.trim() || !ownerEmail.trim() ? .55 : 1 }}>{busy ? "Création…" : complimentary ? "Créer et offrir l'équipe" : "Créer l'équipe"}</HButton>
+            <HButton type="submit" disabled={busy || creationSeatCount === 0 || !teamName.trim() || !ownerEmail.trim()} style={{ ...button, background: c.accent, color: c.card, opacity: busy || creationSeatCount === 0 || !teamName.trim() || !ownerEmail.trim() ? .55 : 1 }}>{busy ? "Préparation…" : complimentary ? "Créer et offrir l'équipe" : creationRequiresPayment ? "Préparer le paiement" : "Créer l'équipe"}</HButton>
           </form>
         </section>
 
@@ -307,8 +333,8 @@ export function TeamsPanel({ plans, onError }: { plans: AdminPlan[]; onError: (m
             {!teamBillingGrantsAccess(selected.billing?.status) && selected.seats.some((seat) => seat.plan.priceMonthlyCents > 0) ? <HButton onClick={() => void preparePayment()} disabled={busy} style={{ ...button, background: c.accent, color: c.card }}>{busy ? "Préparation…" : "Créer le lien de paiement"}</HButton> : null}
             {!teamBillingGrantsAccess(selected.billing?.status) && !selected.billing?.stripeSubscriptionId ? <HButton disabled={busy} onClick={() => window.confirm("Confirmer que cette équipe est payée et activer ses sièges sans paiement Stripe ?") && void action({ action: "billing.mark_paid" })} style={{ ...button, background: c.greenBg }}>Marquer comme payée</HButton> : null}
             <HButton onClick={() => void rename()} disabled={busy} style={button}>Renommer</HButton>
+            <HButton onClick={() => void deleteTeam()} disabled={busy} style={{ ...button, color: c.red }}>Supprimer</HButton>
           </header>
-          {paymentUrl ? <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", margin: "12px 0", padding: 10, background: c.sand, borderRadius: 9 }}><input aria-label="Lien de paiement" readOnly value={paymentUrl} style={{ ...input, flex: "1 1 260px" }}/><HButton onClick={() => void navigator.clipboard.writeText(paymentUrl).then(() => setNotice("Lien de paiement copié.")).catch(() => onError("La copie a échoué. Sélectionnez le lien manuellement."))} style={button}>Copier</HButton><a href={paymentUrl} target="_blank" rel="noreferrer" style={{ ...button, display: "inline-block" }}>Ouvrir</a></div> : null}
           <div style={{ display: "grid", gridTemplateColumns: "repeat(4, minmax(0, 1fr))", gap: 10, margin: "16px 0" }}>
             <Metric label="Membres" value={selected.members.length} /><Metric label="Sièges" value={selected.seats.length} /><Metric label="Disponibles" value={freeSeats.length} /><Metric label="Documents" value={selected.knowledgeDocuments.length} />
           </div>

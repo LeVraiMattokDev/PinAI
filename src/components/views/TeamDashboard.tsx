@@ -2,6 +2,7 @@
 
 import { FormEvent, useEffect, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { SeatPurchaseForm } from "@/components/teams/SeatPurchaseForm";
 import { teamBillingGrantsAccess } from "@/lib/organization-billing-rules";
 import { c, f, line } from "@/lib/theme";
@@ -39,6 +40,7 @@ function TeamNextSteps({ organization, billingActive, setTab }: {
 }
 
 export function TeamDashboard({ organizationId }: { organizationId: string }) {
+  const router = useRouter();
   const [data, setData] = useState<Dashboard | null>(null);
   const [tab, setTab] = useState<Tab>("overview");
   const [error, setError] = useState<string | null>(null);
@@ -95,6 +97,20 @@ export function TeamDashboard({ organizationId }: { organizationId: string }) {
       setBusy(false);
     }
   }
+  async function deleteTeam() {
+    if (!window.confirm("Supprimer définitivement cette équipe, ses sièges, invitations et connaissances ? Les données personnelles des membres ne seront pas supprimées.")) return;
+    setBusy(true); setError(null); setNotice(null);
+    try {
+      const res = await fetch(`/api/organizations/${organizationId}`, { method: "DELETE" });
+      const body = await res.json().catch(() => null);
+      if (!res.ok) throw new Error(body?.error ?? "La suppression de l'équipe a échoué.");
+      router.replace("/teams");
+      router.refresh();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "La suppression de l'équipe a échoué.");
+      setBusy(false);
+    }
+  }
   if (!data) return <main className="team-dashboard-shell" style={shell}><p style={{ color: c.muted }}>{error ?? "Chargement de l'équipe…"}</p></main>;
   const { organization, membership } = data;
   const canManage = membership.role !== "MEMBER";
@@ -122,7 +138,7 @@ export function TeamDashboard({ organizationId }: { organizationId: string }) {
     </> : null}
     {tab === "knowledge" ? <Knowledge organization={organization} canManage={canManage} busy={busy} refresh={refresh} setBusy={setBusy} setError={setError} /> : null}
     {tab === "billing" ? <section style={card}><h2 style={heading}>Facturation centralisée</h2><p>Chaque siège garde le prix du forfait PinAI correspondant. Les membres ne partagent jamais leur quota.</p><p style={{ color: c.muted }}>État actuel : {billingStatusLabel(organization.billing?.status)}.</p>{membership.role === "OWNER" ? <button disabled={busy} onClick={() => void openBilling(billingActive ? "/api/billing/portal" : `/api/organizations/${organization.id}/billing/checkout`)} style={button}>{busy ? "Ouverture…" : billingActive ? organization.billing?.stripeSubscriptionId ? "Gérer la facturation" : "Acheter des places" : "Finaliser le paiement"}</button> : null}</section> : null}
-    {tab === "settings" ? <Settings organization={organization} owner={membership.role === "OWNER"} refresh={refresh} setError={setError} /> : null}
+    {tab === "settings" ? <Settings organization={organization} owner={membership.role === "OWNER"} busy={busy} refresh={refresh} setError={setError} onDelete={deleteTeam} /> : null}
   </main>;
 }
 function Overview({ organization, byPlan }: { organization: Dashboard["organization"]; byPlan: Map<string, Dashboard["organization"]["seats"]> }) { return <section style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 16 }} className="team-overview-grid"><article style={card}><small style={eyebrow}>MEMBRES</small><strong style={number}>{organization.members.length}</strong><span style={{ color: c.muted }}>personnes dans l’équipe</span></article><article style={card}><small style={eyebrow}>INVITATIONS</small><strong style={number}>{organization.invitations.length}</strong><span style={{ color: c.muted }}>en attente</span></article><article style={card}><small style={eyebrow}>CONNAISSANCES</small><strong style={number}>{organization.knowledgeDocuments.length}</strong><span style={{ color: c.muted }}>documents indexés</span></article><article style={{ ...card, gridColumn: "1 / -1" }}><h2 style={heading}>Sièges</h2><div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(190px, 1fr))", gap: 12 }}>{[...byPlan.values()].map((seats) => <div key={seats[0].plan.id} style={{ padding: 14, background: c.sand, borderRadius: 10 }}><strong>{seats[0].plan.name}</strong><p style={{ margin: "4px 0 0", color: c.muted }}>{seats.length} sièges · {seats.filter((seat) => seat.userId).length} utilisés · {seats.filter((seat) => !seat.userId).length} disponibles</p></div>)}</div></article></section> }
@@ -184,7 +200,7 @@ function unreservedSeats(organization: Dashboard["organization"]) {
   return organization.seats.filter((seat) => !seat.userId && !reserved.has(seat.id));
 }
 
-function Settings({ organization, owner, refresh, setError }: { organization: Dashboard["organization"]; owner: boolean; refresh: () => Promise<void>; setError: (value: string | null) => void }) { const [name, setName] = useState(organization.name); async function save(event: FormEvent) { event.preventDefault(); const res = await fetch(`/api/organizations/${organization.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name }) }); if (!res.ok) { setError((await res.json().catch(() => null))?.error ?? "Modification impossible."); return; } await refresh(); } return <section style={card}><h2 style={heading}>Paramètres</h2><form onSubmit={save} style={{ display: "flex", gap: 8, flexWrap: "wrap" }}><input disabled={!owner} value={name} onChange={(event) => setName(event.target.value)} style={input}/>{owner ? <button style={button}>Enregistrer</button> : null}</form></section> }
+function Settings({ organization, owner, busy, refresh, setError, onDelete }: { organization: Dashboard["organization"]; owner: boolean; busy: boolean; refresh: () => Promise<void>; setError: (value: string | null) => void; onDelete: () => Promise<void> }) { const [name, setName] = useState(organization.name); async function save(event: FormEvent) { event.preventDefault(); const res = await fetch(`/api/organizations/${organization.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name }) }); if (!res.ok) { setError((await res.json().catch(() => null))?.error ?? "Modification impossible."); return; } await refresh(); } return <section style={card}><h2 style={heading}>Paramètres</h2><form onSubmit={save} style={{ display: "flex", gap: 8, flexWrap: "wrap" }}><input disabled={!owner || busy} value={name} onChange={(event) => setName(event.target.value)} style={input}/>{owner ? <button disabled={busy} style={button}>Enregistrer</button> : null}</form>{owner ? <section style={{ marginTop: 28, paddingTop: 20, borderTop: `1.5px solid ${line(.25)}` }}><h3 style={{ margin: 0, fontFamily: f.serif, fontSize: 21, color: c.red }}>Supprimer l&apos;équipe</h3><p style={{ color: c.muted }}>La facturation est arrêtée. Les conversations, fichiers et données personnelles des membres restent sur leurs comptes.</p><button type="button" disabled={busy} onClick={() => void onDelete()} style={{ ...button, background: c.red, color: c.card }}>{busy ? "Suppression…" : "Supprimer définitivement l'équipe"}</button></section> : null}</section> }
 const shell = { maxWidth: 1120, margin: "0 auto", padding: "48px 40px 80px", fontFamily: f.sans, color: c.ink };
 const card = { padding: 20, background: c.card, border: `1.5px solid ${c.ink}`, borderRadius: 14 };
 const heading = { margin: "0 0 12px", fontFamily: f.serif, fontSize: 28, fontWeight: 500 };

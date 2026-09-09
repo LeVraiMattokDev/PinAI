@@ -29,23 +29,24 @@ model User {
   createdAt        DateTime  @default(now())
   updatedAt        DateTime  @updatedAt
 
-  plan                      Plan?                    @relation(fields: [planId], references: [id], onDelete: SetNull)
-  accounts                  Account[]
-  sessions                  Session[]
-  conversations             Conversation[]
-  memories                  UserMemory[]
-  usage                     TokenUsage[]
-  imageQuotaAdjustments     ImageQuotaAdjustment[]
-  tokens                    AuthToken[]
-  subscription              Subscription?
-  settings                  UserSettings?
-  devices                   Device[]
-  studentRequest            StudentRequest?
-  organizationMemberships   OrganizationMember[]
-  ownedOrganizations        Organization[]           @relation("OrganizationOwner")
-  assignedOrganizationSeats OrganizationSeat[]       @relation("OrganizationSeatAssignee")
-  apiKeys                   ApiKey[]
-  organizationAuditEvents   OrganizationAuditEvent[] @relation("OrganizationAuditActor")
+  plan                         Plan?                         @relation(fields: [planId], references: [id], onDelete: SetNull)
+  accounts                     Account[]
+  sessions                     Session[]
+  conversations                Conversation[]
+  memories                     UserMemory[]
+  usage                        TokenUsage[]
+  imageQuotaAdjustments        ImageQuotaAdjustment[]
+  tokens                       AuthToken[]
+  subscription                 Subscription?
+  settings                     UserSettings?
+  devices                      Device[]
+  studentRequest               StudentRequest?
+  organizationMemberships      OrganizationMember[]
+  ownedOrganizations           Organization[]                @relation("OrganizationOwner")
+  assignedOrganizationSeats    OrganizationSeat[]            @relation("OrganizationSeatAssignee")
+  apiKeys                      ApiKey[]
+  organizationAuditEvents      OrganizationAuditEvent[]      @relation("OrganizationAuditActor")
+  pendingOrganizationCheckouts PendingOrganizationCheckout[] @relation("PendingOrganizationCheckoutOwner")
 
   @@index([planId])
   @@map("users")
@@ -370,6 +371,7 @@ model Organization {
   knowledgeDocuments OrganizationKnowledgeDocument[]
   billing            OrganizationBilling?
   auditEvents        OrganizationAuditEvent[]
+  pendingCheckout    PendingOrganizationCheckout?    @relation("PendingOrganizationCheckoutOrganization")
 
   @@index([ownerId, updatedAt(sort: Desc)])
   @@map("organizations")
@@ -453,6 +455,36 @@ model OrganizationSeatPurchase {
 
   @@index([organizationId, createdAt(sort: Desc)])
   @@map("organization_seat_purchases")
+}
+
+/// Une équipe payante n'existe qu'après la confirmation du paiement Stripe.
+/// Avant cela, ce brouillon contient uniquement les données nécessaires pour
+/// créer l'équipe depuis le webhook signé, sans laisser d'équipe inactive.
+enum PendingOrganizationCheckoutStatus {
+  PENDING
+  PROCESSING
+  COMPLETED
+  FAILED
+}
+
+model PendingOrganizationCheckout {
+  id                      String                            @id @default(cuid())
+  ownerId                 String
+  name                    String
+  seats                   Json
+  status                  PendingOrganizationCheckoutStatus @default(PENDING)
+  stripeCheckoutSessionId String?                           @unique
+  stripeSubscriptionId    String?                           @unique
+  organizationId          String?                           @unique
+  completedAt             DateTime?
+  createdAt               DateTime                          @default(now())
+  updatedAt               DateTime                          @updatedAt
+
+  owner        User          @relation("PendingOrganizationCheckoutOwner", fields: [ownerId], references: [id], onDelete: Cascade)
+  organization Organization? @relation("PendingOrganizationCheckoutOrganization", fields: [organizationId], references: [id], onDelete: SetNull)
+
+  @@index([ownerId, status, createdAt(sort: Desc)])
+  @@map("pending_organization_checkouts")
 }
 
 enum OrganizationInvitationStatus {

@@ -2,6 +2,7 @@ import { z } from "zod";
 import { requireAdmin } from "@/lib/admin";
 import { auditOrganization } from "@/lib/organizations";
 import { prisma } from "@/lib/prisma";
+import { cancelOrganizationSubscription } from "@/lib/stripe";
 
 type Context = { params: Promise<{ id: string }> };
 
@@ -91,4 +92,23 @@ export async function PATCH(request: Request, { params }: Context) {
   if (!updated.count) return Response.json({ error: "Équipe introuvable." }, { status: 404 });
   await auditOrganization(id, guard.adminId, "organization.updated_by_admin", { type: "organization", id });
   return Response.json({ ok: true });
+}
+
+/** Suppression administrative : l'abonnement Stripe est annulé avant les données Team. */
+export async function DELETE(_: Request, { params }: Context) {
+  const guard = await requireAdmin();
+  if (guard.error) return guard.error;
+  const { id } = await params;
+  const organization = await prisma.organization.findUnique({ where: { id }, select: { id: true } });
+  if (!organization) return Response.json({ error: "Équipe introuvable." }, { status: 404 });
+  try {
+    await cancelOrganizationSubscription(id);
+    await prisma.organization.delete({ where: { id } });
+    return Response.json({ ok: true });
+  } catch (error) {
+    return Response.json(
+      { error: error instanceof Error ? error.message : "Suppression impossible." },
+      { status: 502 },
+    );
+  }
 }

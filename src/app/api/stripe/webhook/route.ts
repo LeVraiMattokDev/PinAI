@@ -3,6 +3,10 @@ import {
   applyOrganizationSubscription,
   applySubscription,
   fulfillOrganizationSeatPurchase,
+  fulfillPendingOrganizationCheckout,
+  isOrganizationSubscription,
+  isPendingOrganizationSubscription,
+  markPendingOrganizationCheckoutFailed,
   stripe,
   stripeEnabled,
 } from "@/lib/stripe";
@@ -53,9 +57,22 @@ export async function POST(request: Request) {
               ? session.subscription
               : session.subscription.id;
           const subscription = await stripe().subscriptions.retrieve(id);
+          const pendingOrganizationId = await fulfillPendingOrganizationCheckout(session, subscription);
+          if (pendingOrganizationId) {
+            const finalized = await stripe().subscriptions.update(subscription.id, {
+              metadata: {
+                pinai_organization_id: pendingOrganizationId,
+                // Stripe retire cette clé vide : les futurs changements de
+                // souscription doivent ensuite suivre l'équipe créée.
+                pinai_pending_organization_checkout_id: "",
+              },
+            });
+            await applyOrganizationSubscription(finalized);
+            break;
+          }
           if (await applyOrganizationSubscription(subscription)) {
             await fulfillOrganizationSeatPurchase(session, subscription);
-          } else {
+          } else if (!isOrganizationSubscription(subscription)) {
             await applySubscription(subscription);
           }
         }
@@ -65,9 +82,18 @@ export async function POST(request: Request) {
       case "customer.subscription.created":
       case "customer.subscription.updated":
       case "customer.subscription.deleted":
+        if (isPendingOrganizationSubscription(event.data.object)) break;
+        if (isOrganizationSubscription(event.data.object)) {
+          await applyOrganizationSubscription(event.data.object);
+          break;
+        }
         if (!(await applyOrganizationSubscription(event.data.object))) {
           await applySubscription(event.data.object);
         }
+        break;
+
+      case "checkout.session.expired":
+        await markPendingOrganizationCheckoutFailed(event.data.object);
         break;
 
       default:

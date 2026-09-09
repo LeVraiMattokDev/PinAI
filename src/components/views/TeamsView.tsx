@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { HButton, HLink } from "@/components/ui/interactive";
 import { SeatBundlePicker, selectedSeatBundle } from "@/components/teams/SeatBundlePicker";
@@ -18,7 +18,31 @@ export function TeamsView({ plans, authenticated, organizations }: { plans: Plan
   const [name, setName] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [paymentNotice, setPaymentNotice] = useState<string | null>(null);
   const router = useRouter();
+  const requiresPayment = plans.some(
+    (plan) => plan.priceMonthlyCents > 0 && (quantities[plan.id] ?? 0) > 0,
+  );
+  useEffect(() => {
+    const payment = new URLSearchParams(window.location.search).get("paiement");
+    if (payment === "annule") {
+      const timer = window.setTimeout(
+        () => setPaymentNotice("Le paiement a été annulé. Aucune équipe n'a été créée."),
+        0,
+      );
+      return () => window.clearTimeout(timer);
+    }
+    if (payment !== "ok") return;
+    const noticeTimer = window.setTimeout(
+      () => setPaymentNotice("Paiement confirmé. Votre équipe est en cours de préparation."),
+      0,
+    );
+    const timers = [700, 1800, 3500].map((delay) => window.setTimeout(() => router.refresh(), delay));
+    return () => {
+      window.clearTimeout(noticeTimer);
+      timers.forEach((timer) => window.clearTimeout(timer));
+    };
+  }, [router]);
   async function start() {
     if (!authenticated) { router.push("/connexion?mode=signup&next=/teams"); return; }
     if (!name.trim() || selectedSeatBundle(quantities).length === 0) { setError("Donnez un nom à votre équipe et choisissez au moins un siège."); return; }
@@ -39,6 +63,8 @@ export function TeamsView({ plans, authenticated, organizations }: { plans: Plan
   }
   return (
     <main>
+      {paymentNotice ? <p role="status" style={{ maxWidth: 1120, margin: "24px auto 0", padding: "10px 14px", background: c.greenBg, border: `1.5px solid ${c.green}`, borderRadius: 9, color: c.ink }}>{paymentNotice}</p> : null}
+      {authenticated ? <section style={{ maxWidth: 1120, margin: "0 auto", padding: "38px 40px 0" }} className="teams-list"><div style={{ padding: 24, background: c.card, border: `2px solid ${c.ink}`, borderRadius: 16 }}><div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 18, flexWrap: "wrap", marginBottom: 18 }}><div><span style={{ fontFamily: f.mono, fontSize: 12, color: c.faint }}>ESPACE ÉQUIPE</span><h1 style={{ margin: "7px 0 4px", fontFamily: f.serif, fontSize: 36, fontWeight: 500 }}>Mes équipes</h1><p style={{ margin: 0, color: c.muted }}>Accédez directement aux membres, sièges et connaissances de votre équipe.</p></div><HLink href="#creer-equipe" style={{ padding: "10px 13px", background: c.accent, color: c.card, border: `1.5px solid ${c.ink}`, borderRadius: 9, fontWeight: 700 }}>Créer une équipe</HLink></div><TeamCards organizations={organizations} /></div></section> : null}
       <section style={{ maxWidth: 1120, margin: "0 auto", padding: "80px 40px 68px", display: "grid", gridTemplateColumns: "1.05fr .95fr", gap: 64, alignItems: "center" }} className="teams-hero">
         <div>
           <span style={{ display: "inline-block", padding: "6px 11px", border: `1.5px solid ${c.ink}`, borderRadius: 99, background: c.blush, fontFamily: f.mono, fontSize: 12 }}>PINAI POUR LES ÉQUIPES</span>
@@ -54,13 +80,16 @@ export function TeamsView({ plans, authenticated, organizations }: { plans: Plan
           <label style={{ display: "grid", gap: 6, marginBottom: 14, fontSize: 13, fontWeight: 600 }}>Nom de l&apos;équipe<input required value={name} onChange={(event) => setName(event.target.value)} placeholder="Ex. PinStudio" style={field} /></label>
           <SeatBundlePicker plans={availablePlans} quantities={quantities} onChange={setQuantities} disabled={busy} />
           {error ? <p style={{ margin: "14px 0 0", color: c.red, fontSize: 13 }}>{error}</p> : null}
-          <HButton type="submit" disabled={busy || selectedSeatBundle(quantities).length === 0} style={{ width: "100%", marginTop: 20, padding: "13px 16px", background: c.accent, color: c.card, border: `2px solid ${c.ink}`, borderRadius: 10, boxShadow: `3px 3px 0 ${c.ink}`, fontWeight: 700, cursor: "pointer" }}>{busy ? "Préparation…" : authenticated ? "Créer et continuer" : "Commencer avec PinAI"}</HButton>
-          <p style={{ margin: "10px 0 0", color: c.faint, fontSize: 12, textAlign: "center" }}>{authenticated ? "Vous inviterez les membres juste après la création." : "La création du compte ne prend qu'un instant."}</p>
+          <HButton type="submit" disabled={busy || selectedSeatBundle(quantities).length === 0} style={{ width: "100%", marginTop: 20, padding: "13px 16px", background: c.accent, color: c.card, border: `2px solid ${c.ink}`, borderRadius: 10, boxShadow: `3px 3px 0 ${c.ink}`, fontWeight: 700, cursor: "pointer" }}>{busy ? "Préparation…" : authenticated ? requiresPayment ? "Continuer vers le paiement" : "Créer l'équipe" : "Commencer avec PinAI"}</HButton>
+          <p style={{ margin: "10px 0 0", color: c.faint, fontSize: 12, textAlign: "center" }}>{authenticated ? requiresPayment ? "L'équipe apparaîtra après la confirmation du paiement." : "Vous inviterez les membres juste après la création." : "La création du compte ne prend qu'un instant."}</p>
         </form>
       </section>
-      {authenticated ? <section style={{ maxWidth: 1120, margin: "0 auto", padding: "0 40px 64px" }} className="teams-list"><div style={{ padding: 24, background: c.card, border: `2px solid ${c.ink}`, borderRadius: 16 }}><span style={{ fontFamily: f.mono, fontSize: 12, color: c.faint }}>VOS ÉQUIPES</span><h2 style={{ margin: "8px 0 18px", fontFamily: f.serif, fontSize: 31, fontWeight: 500 }}>Retrouvez vos espaces</h2>{organizations.length ? <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(230px, 1fr))", gap: 12 }}>{organizations.map((organization) => <HLink key={organization.id} href={`/teams/${organization.id}`} style={{ display: "block", padding: 16, background: c.sand, border: `1.5px solid ${c.ink}`, borderRadius: 10 }}><strong style={{ display: "block", fontSize: 17 }}>{organization.name}</strong><span style={{ display: "block", marginTop: 5, color: c.muted, fontSize: 13 }}>{organization.members} membre{organization.members > 1 ? "s" : ""} · {organization.usedSeats}/{organization.seats} sièges utilisés</span><span style={{ display: "block", marginTop: 10, fontWeight: 700 }}>Ouvrir l&apos;équipe →</span></HLink>)}</div> : <p style={{ margin: 0, color: c.muted }}>Vous n&apos;avez encore aucune équipe. Utilisez le configurateur ci-dessus pour créer la première.</p>}</div></section> : null}
       <section style={{ borderTop: `2px solid ${c.ink}`, background: c.sand }}><div style={{ maxWidth: 1120, margin: "0 auto", padding: "56px 40px", display: "flex", justifyContent: "space-between", gap: 32, flexWrap: "wrap" }}><div><h2 style={{ margin: 0, fontFamily: f.serif, fontWeight: 500, fontSize: 37 }}>Connaissances sans compromis sur la confidentialité.</h2><p style={{ color: c.muted, maxWidth: "58ch" }}>PinAI recherche uniquement les passages pertinents avant de répondre. Vos documents ne sont jamais copiés en entier dans une conversation, ni rendus accessibles aux membres d&apos;une autre équipe.</p></div><HLink href="/documentation" style={{ alignSelf: "center", padding: "10px 14px", border: `1.5px solid ${c.ink}`, borderRadius: 9, fontWeight: 600 }}>Découvrir la documentation →</HLink></div></section>
     </main>
   );
+}
+function TeamCards({ organizations }: { organizations: TeamSummary[] }) {
+  if (!organizations.length) return <div style={{ padding: "18px 0 4px", color: c.muted }}><strong style={{ display: "block", color: c.ink, marginBottom: 4 }}>Vous n&apos;avez pas encore d&apos;équipe.</strong>Créez votre première équipe ci-dessous : elle apparaîtra ici dès que son paiement sera confirmé.</div>;
+  return <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(230px, 1fr))", gap: 12 }}>{organizations.map((organization) => <HLink key={organization.id} href={`/teams/${organization.id}`} style={{ display: "block", padding: 16, background: c.sand, border: `1.5px solid ${c.ink}`, borderRadius: 10 }}><strong style={{ display: "block", fontSize: 17 }}>{organization.name}</strong><span style={{ display: "block", marginTop: 5, color: c.muted, fontSize: 13 }}>{organization.members} membre{organization.members > 1 ? "s" : ""} · {organization.usedSeats}/{organization.seats} sièges utilisés</span><span style={{ display: "block", marginTop: 10, fontWeight: 700 }}>Gérer l&apos;équipe →</span></HLink>)}</div>;
 }
 const field = { width: "100%", boxSizing: "border-box" as const, padding: "10px 11px", background: c.paper, color: c.ink, border: `1.5px solid ${c.ink}`, borderRadius: 8, font: "inherit" };

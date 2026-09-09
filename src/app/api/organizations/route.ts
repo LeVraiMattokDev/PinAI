@@ -1,9 +1,8 @@
 import { z } from "zod";
 import { currentUserId } from "@/lib/auth";
 import { createOrganization, listUserOrganizations } from "@/lib/organizations";
-import { journal } from "@/lib/journal";
 import { prisma } from "@/lib/prisma";
-import { createOrganizationCheckoutSession, stripeEnabled } from "@/lib/stripe";
+import { createPendingOrganizationCheckoutSession, stripeEnabled } from "@/lib/stripe";
 
 const createSchema = z.object({
   name: z.string().trim().min(2).max(100),
@@ -16,7 +15,7 @@ export async function GET() {
   return Response.json({ organizations: await listUserOrganizations(userId) });
 }
 
-/** Crée l'équipe et ouvre Checkout pour les sièges payants. */
+/** Prépare Checkout : une équipe payante n'est créée qu'après son règlement. */
 export async function POST(request: Request) {
   const userId = await currentUserId();
   if (!userId) return Response.json({ error: "Non connecté." }, { status: 401 });
@@ -36,22 +35,27 @@ export async function POST(request: Request) {
   if (paid.length && !stripeEnabled) {
     return Response.json({ error: "Le paiement n'est pas encore configuré." }, { status: 503 });
   }
+  const seats = [...unique.entries()].map(([planId, quantity]) => ({ planId, quantity }));
+  if (paid.length) {
+    try {
+      const checkout = await createPendingOrganizationCheckoutSession(userId, {
+        name: parsed.data.name,
+        seats,
+      });
+      return Response.json({ url: checkout.url, paymentRequired: true });
+    } catch (error) {
+      return Response.json(
+        { error: error instanceof Error ? error.message : "Le paiement n'a pas pu être préparé." },
+        { status: 502 },
+      );
+    }
+  }
+
   const organization = await createOrganization(userId, {
     name: parsed.data.name,
-    seats: [...unique.entries()].map(([planId, quantity]) => ({ planId, quantity })),
+    seats,
+    billingStatus: "active",
+    seatBillingSource: "MANUAL",
   });
-  try {
-    const checkout = await createOrganizationCheckoutSession(organization.id, userId);
-    return Response.json({ organizationId: organization.id, url: checkout.url });
-  } catch (error) {
-    // Sans page de paiement, l'intention de création n'a pas abouti. On ne
-    // laisse donc pas une équipe fantôme dans le compte.
-    await prisma.organization.delete({ where: { id: organization.id } }).catch((cleanupError) => {
-      journal.erreur(`Nettoyage de l'équipe ${organization.id} impossible`, cleanupError);
-    });
-    return Response.json(
-      { error: error instanceof Error ? error.message : "Le paiement n'a pas pu être préparé." },
-      { status: 502 },
-    );
-  }
+  return Response.json({ organizationId: organization.id, url: `/teams/${organization.id}`, paymentRequired: false });
 }

@@ -2,6 +2,7 @@ import { z } from "zod";
 import { currentUserId } from "@/lib/auth";
 import { OrganizationAccessError, requireOrganizationRole, auditOrganization } from "@/lib/organizations";
 import { prisma } from "@/lib/prisma";
+import { cancelOrganizationSubscription } from "@/lib/stripe";
 
 type Context = { params: Promise<{ id: string }> };
 
@@ -52,5 +53,23 @@ export async function PATCH(request: Request, { params }: Context) {
     const organization = await prisma.organization.update({ where: { id }, data: { name: parsed.data.name }, select: { id: true, name: true } });
     await auditOrganization(id, userId, "organization.updated", { type: "organization", id });
     return Response.json({ organization });
+  } catch (cause) { return error(cause); }
+}
+
+/** Le propriétaire peut supprimer son équipe ; les données personnelles des membres restent intactes. */
+export async function DELETE(_: Request, { params }: Context) {
+  const userId = await currentUserId();
+  if (!userId) return Response.json({ error: "Non connecté." }, { status: 401 });
+  try {
+    const { id } = await params;
+    await requireOrganizationRole(id, userId, "OWNER");
+    const organization = await prisma.organization.findUnique({
+      where: { id },
+      select: { id: true },
+    });
+    if (!organization) return Response.json({ error: "Équipe introuvable." }, { status: 404 });
+    await cancelOrganizationSubscription(id);
+    await prisma.organization.delete({ where: { id } });
+    return Response.json({ ok: true });
   } catch (cause) { return error(cause); }
 }

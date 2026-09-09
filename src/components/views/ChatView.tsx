@@ -902,6 +902,28 @@ export function ChatView(props: Props) {
           </span>
         </HButton>
 
+        <HLink
+          href="/teams"
+          style={{
+            display: "flex",
+            alignItems: "center",
+            gap: 9,
+            width: "100%",
+            padding: "9px 12px",
+            background: c.blush,
+            border: `1.5px solid ${c.ink}`,
+            borderRadius: 10,
+            fontSize: 14,
+            fontWeight: 600,
+            color: c.ink,
+            textAlign: "left",
+          }}
+          hover={{ background: c.card }}
+        >
+          <span style={{ fontSize: 14 }}>◉</span>
+          Mes équipes
+        </HLink>
+
         {/* Les réglages n'étaient accessibles qu'en cliquant sur son propre
             nom, tout en bas : personne ne le devinait. Ils prennent leur place
             ici, nommés, à côté de la mémoire. Le nom du bas y mène toujours,

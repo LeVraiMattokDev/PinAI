@@ -2,7 +2,7 @@ import { z } from "zod";
 import { requireAdmin } from "@/lib/admin";
 import { createOrganization } from "@/lib/organizations";
 import { prisma } from "@/lib/prisma";
-import { createOrganizationCheckoutSession, stripeEnabled } from "@/lib/stripe";
+import { createPendingOrganizationCheckoutSession, stripeEnabled } from "@/lib/stripe";
 
 const createSchema = z.object({
   name: z.string().trim().min(2).max(100),
@@ -78,7 +78,7 @@ export async function GET(request: Request) {
 
 /**
  * Création administrative. Un admin peut explicitement offrir l'accès ;
- * sinon les sièges payants restent inactifs jusqu'au paiement Stripe.
+ * sinon l'équipe n'existe qu'après le paiement Stripe du propriétaire.
  */
 export async function POST(request: Request) {
   const guard = await requireAdmin();
@@ -122,11 +122,34 @@ export async function POST(request: Request) {
     );
   }
 
+  const seats = [...quantities.entries()].map(([planId, quantity]) => ({ planId, quantity }));
+  if (paid && !complimentary) {
+    try {
+      const checkout = await createPendingOrganizationCheckoutSession(owner.id, {
+        name: parsed.data.name,
+        seats,
+      });
+      return Response.json(
+        {
+          paymentRequired: true,
+          paymentUrl: checkout.url,
+          pending: true,
+        },
+        { status: 202 },
+      );
+    } catch (error) {
+      return Response.json(
+        { error: error instanceof Error ? error.message : "Le paiement n'a pas pu être préparé." },
+        { status: 502 },
+      );
+    }
+  }
+
   const organization = await createOrganization(owner.id, {
     name: parsed.data.name,
-    seats: [...quantities.entries()].map(([planId, quantity]) => ({ planId, quantity })),
-    billingStatus: !paid || complimentary ? "active" : "pending",
-    seatBillingSource: complimentary ? "MANUAL" : "STRIPE",
+    seats,
+    billingStatus: "active",
+    seatBillingSource: "MANUAL",
   });
   await prisma.organizationAuditEvent.create({
     data: {
@@ -137,7 +160,7 @@ export async function POST(request: Request) {
       targetId: organization.id,
       metadata: {
         ownerId: owner.id,
-        paymentRequired: paid && !complimentary,
+        paymentRequired: false,
         complimentary,
       },
     },
@@ -156,25 +179,11 @@ export async function POST(request: Request) {
     });
   }
 
-  let paymentUrl: string | null = null;
-  let paymentWarning: string | null = null;
-  if (paid && !complimentary) {
-    try {
-      paymentUrl = (await createOrganizationCheckoutSession(organization.id, owner.id)).url;
-    } catch {
-      // L'équipe existe bien et reste en attente. L'admin peut recréer le lien
-      // depuis sa fiche sans perdre ce qu'il vient de saisir.
-      paymentWarning = "L'équipe est créée, mais le lien de paiement n'a pas pu être préparé. Réessayez depuis sa fiche.";
-    }
-  }
-
   return Response.json(
     {
       organizationId: organization.id,
-      paymentRequired: paid && !complimentary,
+      paymentRequired: false,
       complimentary,
-      paymentUrl,
-      paymentWarning,
     },
     { status: 201 },
   );

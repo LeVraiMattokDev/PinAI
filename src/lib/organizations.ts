@@ -88,67 +88,76 @@ export async function auditOrganization(
   }).catch(() => undefined);
 }
 
+export type OrganizationCreationInput = {
+  name: string;
+  seats: { planId: string; quantity: number }[];
+  billingStatus?: string;
+  seatBillingSource?: "STRIPE" | "MANUAL";
+};
+
+/** Crée tous les éléments d'une équipe dans la transaction appelante. */
+export async function createOrganizationInTransaction(
+  tx: Prisma.TransactionClient,
+  ownerId: string,
+  input: OrganizationCreationInput,
+) {
+  const organization = await tx.organization.create({
+    data: { name: input.name.trim(), ownerId },
+    select: { id: true, name: true },
+  });
+  await tx.organizationMember.create({
+    data: { organizationId: organization.id, userId: ownerId, role: "OWNER" },
+  });
+  await tx.organizationWorkspace.create({
+    data: { organizationId: organization.id, name: "Général", isDefault: true },
+  });
+  await tx.organizationBilling.create({
+    data: {
+      organizationId: organization.id,
+      status: input.billingStatus ?? "pending",
+    },
+  });
+  const existingSeat = await tx.organizationSeat.findUnique({
+    where: { userId: ownerId },
+    select: { id: true },
+  });
+  let ownerNeedsSeat = !existingSeat;
+  for (const seat of input.seats) {
+    let assignedOwnerInThisPlan = false;
+    if (ownerNeedsSeat && seat.quantity > 0) {
+      await tx.organizationSeat.create({
+        data: {
+          organizationId: organization.id,
+          planId: seat.planId,
+          userId: ownerId,
+          billingSource: input.seatBillingSource ?? "STRIPE",
+        },
+      });
+      ownerNeedsSeat = false;
+      assignedOwnerInThisPlan = true;
+    }
+    const remaining = seat.quantity - (assignedOwnerInThisPlan ? 1 : 0);
+    if (remaining > 0) {
+      await tx.organizationSeat.createMany({
+        data: Array.from({ length: remaining }, () => ({
+          organizationId: organization.id,
+          planId: seat.planId,
+          billingSource: input.seatBillingSource ?? "STRIPE",
+        })),
+      });
+    }
+  }
+  await tx.organizationAuditEvent.create({
+    data: { organizationId: organization.id, actorId: ownerId, action: "organization.created" },
+  });
+  return organization;
+}
+
 export async function createOrganization(
   ownerId: string,
-  input: {
-    name: string;
-    seats: { planId: string; quantity: number }[];
-    billingStatus?: "pending" | "active";
-    seatBillingSource?: "STRIPE" | "MANUAL";
-  },
+  input: OrganizationCreationInput,
 ) {
-  return prisma.$transaction(async (tx) => {
-    const organization = await tx.organization.create({
-      data: { name: input.name.trim(), ownerId },
-      select: { id: true, name: true },
-    });
-    await tx.organizationMember.create({
-      data: { organizationId: organization.id, userId: ownerId, role: "OWNER" },
-    });
-    await tx.organizationWorkspace.create({
-      data: { organizationId: organization.id, name: "Général", isDefault: true },
-    });
-    await tx.organizationBilling.create({
-      data: {
-        organizationId: organization.id,
-        status: input.billingStatus ?? "pending",
-      },
-    });
-    const existingSeat = await tx.organizationSeat.findUnique({
-      where: { userId: ownerId },
-      select: { id: true },
-    });
-    let ownerNeedsSeat = !existingSeat;
-    for (const seat of input.seats) {
-      let assignedOwnerInThisPlan = false;
-      if (ownerNeedsSeat && seat.quantity > 0) {
-        await tx.organizationSeat.create({
-          data: {
-            organizationId: organization.id,
-            planId: seat.planId,
-            userId: ownerId,
-            billingSource: input.seatBillingSource ?? "STRIPE",
-          },
-        });
-        ownerNeedsSeat = false;
-        assignedOwnerInThisPlan = true;
-      }
-      const remaining = seat.quantity - (assignedOwnerInThisPlan ? 1 : 0);
-      if (remaining > 0) {
-        await tx.organizationSeat.createMany({
-          data: Array.from({ length: remaining }, () => ({
-            organizationId: organization.id,
-            planId: seat.planId,
-            billingSource: input.seatBillingSource ?? "STRIPE",
-          })),
-        });
-      }
-    }
-    await tx.organizationAuditEvent.create({
-      data: { organizationId: organization.id, actorId: ownerId, action: "organization.created" },
-    });
-    return organization;
-  });
+  return prisma.$transaction((tx) => createOrganizationInTransaction(tx, ownerId, input));
 }
 
 export async function assignSeat(
