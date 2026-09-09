@@ -1,8 +1,9 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { HButton, HLink } from "@/components/ui/interactive";
+import { SeatBundlePicker, selectedSeatBundle } from "@/components/teams/SeatBundlePicker";
 import { c, f, line } from "@/lib/theme";
 
 type Plan = { id: string; name: string; price: string; priceMonthlyCents: number; currency: string; purchasable: boolean };
@@ -10,20 +11,24 @@ type TeamSummary = { id: string; name: string; role: "OWNER" | "ADMIN" | "MEMBER
 
 export function TeamsView({ plans, authenticated, organizations }: { plans: Plan[]; authenticated: boolean; organizations: TeamSummary[] }) {
   const paidPlans = plans.filter((plan) => plan.priceMonthlyCents > 0 && plan.purchasable);
-  const [planId, setPlanId] = useState(paidPlans[0]?.id ?? plans[0]?.id ?? "");
-  const [quantity, setQuantity] = useState(3);
+  const availablePlans = plans.filter((plan) => plan.purchasable || plan.priceMonthlyCents === 0);
+  const [quantities, setQuantities] = useState<Record<string, number>>(() => ({
+    [paidPlans[0]?.id ?? availablePlans[0]?.id ?? ""]: 3,
+  }));
   const [name, setName] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const router = useRouter();
-  const selected = useMemo(() => plans.find((plan) => plan.id === planId) ?? null, [plans, planId]);
-  const total = selected ? new Intl.NumberFormat("fr-CH", { style: "currency", currency: selected.currency }).format((selected.priceMonthlyCents * quantity) / 100) : "—";
   async function start() {
     if (!authenticated) { router.push("/connexion?mode=signup&next=/teams"); return; }
-    if (!name.trim() || !selected) { setError("Donnez un nom à votre équipe et choisissez un forfait."); return; }
+    if (!name.trim() || selectedSeatBundle(quantities).length === 0) { setError("Donnez un nom à votre équipe et choisissez au moins un siège."); return; }
     setBusy(true); setError(null);
     try {
-      const res = await fetch("/api/organizations", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name, seats: [{ planId: selected.id, quantity }] }) });
+      const res = await fetch("/api/organizations", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name, seats: selectedSeatBundle(quantities) }),
+      });
       const body = await res.json().catch(() => null);
       if (!res.ok || !body?.url) throw new Error(body?.error ?? "La création de l'équipe a échoué.");
       window.location.assign(body.url);
@@ -47,11 +52,9 @@ export function TeamsView({ plans, authenticated, organizations }: { plans: Plan
           <span style={{ fontFamily: f.mono, fontSize: 12, color: c.faint }}>CONFIGURER VOTRE ÉQUIPE</span>
           <h2 style={{ margin: "10px 0 20px", fontFamily: f.serif, fontWeight: 500, fontSize: 31 }}>1 siège = 1 abonnement PinAI</h2>
           <label style={{ display: "grid", gap: 6, marginBottom: 14, fontSize: 13, fontWeight: 600 }}>Nom de l&apos;équipe<input required value={name} onChange={(event) => setName(event.target.value)} placeholder="Ex. PinStudio" style={field} /></label>
-          <label style={{ display: "grid", gap: 6, marginBottom: 14, fontSize: 13, fontWeight: 600 }}>Forfait<select value={planId} onChange={(event) => setPlanId(event.target.value)} style={field}>{plans.map((plan) => <option key={plan.id} value={plan.id} disabled={!plan.purchasable && plan.priceMonthlyCents > 0}>{plan.name} — {plan.price}/ mois</option>)}</select></label>
-          <label style={{ display: "grid", gap: 6, marginBottom: 20, fontSize: 13, fontWeight: 600 }}>Nombre de sièges<input type="number" min={1} max={100} value={quantity} onChange={(event) => setQuantity(Math.max(1, Math.min(100, Number(event.target.value) || 1)))} style={field} /></label>
-          <div style={{ padding: "15px 0", borderTop: `1.5px solid ${line(.25)}`, borderBottom: `1.5px solid ${line(.25)}`, display: "flex", justifyContent: "space-between", gap: 14 }}><span><strong>{selected?.name ?? "Forfait"}</strong><br /><small style={{ color: c.muted }}>{quantity} sièges · {selected?.price ?? ""} / siège / mois</small></span><strong style={{ fontSize: 20 }}>{total}<small style={{ display: "block", fontSize: 11, fontWeight: 400, color: c.faint, textAlign: "right" }}> / mois</small></strong></div>
+          <SeatBundlePicker plans={availablePlans} quantities={quantities} onChange={setQuantities} disabled={busy} />
           {error ? <p style={{ margin: "14px 0 0", color: c.red, fontSize: 13 }}>{error}</p> : null}
-          <HButton type="submit" disabled={busy || !selected} style={{ width: "100%", marginTop: 20, padding: "13px 16px", background: c.accent, color: c.card, border: `2px solid ${c.ink}`, borderRadius: 10, boxShadow: `3px 3px 0 ${c.ink}`, fontWeight: 700, cursor: "pointer" }}>{busy ? "Préparation…" : authenticated ? "Créer et continuer" : "Commencer avec PinAI"}</HButton>
+          <HButton type="submit" disabled={busy || selectedSeatBundle(quantities).length === 0} style={{ width: "100%", marginTop: 20, padding: "13px 16px", background: c.accent, color: c.card, border: `2px solid ${c.ink}`, borderRadius: 10, boxShadow: `3px 3px 0 ${c.ink}`, fontWeight: 700, cursor: "pointer" }}>{busy ? "Préparation…" : authenticated ? "Créer et continuer" : "Commencer avec PinAI"}</HButton>
           <p style={{ margin: "10px 0 0", color: c.faint, fontSize: 12, textAlign: "center" }}>{authenticated ? "Vous inviterez les membres juste après la création." : "La création du compte ne prend qu'un instant."}</p>
         </form>
       </section>

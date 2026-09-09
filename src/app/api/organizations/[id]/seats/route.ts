@@ -1,12 +1,19 @@
 import { z } from "zod";
 import { currentUserId } from "@/lib/auth";
 import { assignSeat, auditOrganization, OrganizationAccessError, requireOrganizationRole, unassignSeat } from "@/lib/organizations";
-import { addOrganizationSeats, OrganizationBillingSyncError, removeOrganizationSeat } from "@/lib/organization-seats";
+import { addOrganizationSeats, OrganizationBillingSyncError, OrganizationSeatPaymentError, removeOrganizationSeat } from "@/lib/organization-seats";
 import { prisma } from "@/lib/prisma";
 
 type Context = { params: Promise<{ id: string }> };
 const schema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("add"), planId: z.string().min(1), quantity: z.number().int().min(1).max(100) }),
+  z.object({
+    action: z.literal("add_many"),
+    seats: z.array(z.object({
+      planId: z.string().min(1),
+      quantity: z.number().int().min(1).max(100),
+    })).min(1).max(8),
+  }),
   z.object({ action: z.literal("remove"), seatId: z.string().min(1) }),
   z.object({ action: z.literal("assign"), seatId: z.string().min(1), userId: z.string().min(1) }),
   z.object({ action: z.literal("unassign"), seatId: z.string().min(1) }),
@@ -25,18 +32,35 @@ export async function POST(request: Request, { params }: Context) {
       await unassignSeat(id, parsed.data.seatId, userId);
     } else {
       await requireOrganizationRole(id, userId, "ADMIN");
-      if (parsed.data.action === "add") {
-        const plan = await prisma.plan.findFirst({
+      if (parsed.data.action === "add" || parsed.data.action === "add_many") {
+        const additions = parsed.data.action === "add"
+          ? [{ planId: parsed.data.planId, quantity: parsed.data.quantity }]
+          : parsed.data.seats;
+        const quantities = new Map<string, number>();
+        for (const addition of additions) {
+          quantities.set(addition.planId, (quantities.get(addition.planId) ?? 0) + addition.quantity);
+        }
+        if ([...quantities.values()].reduce((total, value) => total + value, 0) > 100) {
+          return Response.json({ error: "Vous pouvez ajouter au maximum 100 sièges à la fois." }, { status: 400 });
+        }
+        const plans = await prisma.plan.findMany({
           where: {
-            id: parsed.data.planId,
+            id: { in: [...quantities.keys()] },
             isPublic: true,
             OR: [{ priceMonthlyCents: 0 }, { stripePriceMonthly: { not: null } }],
           },
           select: { id: true },
         });
-        if (!plan) return Response.json({ error: "Ce forfait n'est pas disponible pour les équipes." }, { status: 404 });
-        await addOrganizationSeats(id, plan.id, parsed.data.quantity);
-        await auditOrganization(id, userId, "seat.added", { type: "plan", id: plan.id, metadata: { quantity: parsed.data.quantity } });
+        if (plans.length !== quantities.size) {
+          return Response.json({ error: "Un forfait n'est pas disponible pour les équipes." }, { status: 404 });
+        }
+        const normalized = [...quantities.entries()].map(([planId, quantity]) => ({ planId, quantity }));
+        await addOrganizationSeats(id, normalized);
+        await auditOrganization(id, userId, "seat.added", {
+          type: "organization",
+          id,
+          metadata: { seats: normalized },
+        });
       } else {
         const seat = await removeOrganizationSeat(id, parsed.data.seatId);
         await auditOrganization(id, userId, "seat.removed", { type: "seat", id: seat.id });
@@ -46,6 +70,8 @@ export async function POST(request: Request, { params }: Context) {
   } catch (error) {
     const status = error instanceof OrganizationAccessError
       ? 403
+      : error instanceof OrganizationSeatPaymentError
+        ? 402
       : error instanceof OrganizationBillingSyncError
         ? 502
         : 400;

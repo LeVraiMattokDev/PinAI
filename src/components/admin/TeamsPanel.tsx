@@ -3,6 +3,8 @@
 import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { HButton } from "@/components/ui/interactive";
+import { SeatBundlePicker, selectedSeatBundle } from "@/components/teams/SeatBundlePicker";
+import { SeatPurchaseForm } from "@/components/teams/SeatPurchaseForm";
 import type { AdminPlan } from "@/components/admin/types";
 import { teamBillingGrantsAccess } from "@/lib/organization-billing-rules";
 import { c, f, line } from "@/lib/theme";
@@ -66,20 +68,28 @@ export function TeamsPanel({ plans, onError }: { plans: AdminPlan[]; onError: (m
   const [teamName, setTeamName] = useState("");
   const [ownerEmail, setOwnerEmail] = useState("");
   const purchasablePlans = useMemo(() => plans.filter((plan) => plan.isPublic && (plan.priceMonthlyCents === 0 || Boolean(plan.stripePriceMonthly))), [plans]);
-  const [planId, setPlanId] = useState(() => plans.find((plan) => plan.isPublic && plan.stripePriceMonthly)?.id ?? plans.find((plan) => plan.isPublic && plan.priceMonthlyCents === 0)?.id ?? "");
-  const [quantity, setQuantity] = useState(1);
+  const [creationQuantities, setCreationQuantities] = useState<Record<string, number>>(() => {
+    const initial = plans.find((plan) => plan.isPublic && plan.stripePriceMonthly)
+      ?? plans.find((plan) => plan.isPublic && plan.priceMonthlyCents === 0);
+    return initial ? { [initial.id]: 1 } : {};
+  });
   const [complimentary, setComplimentary] = useState(false);
   const [memberEmail, setMemberEmail] = useState("");
   const [memberRole, setMemberRole] = useState<"ADMIN" | "MEMBER">("MEMBER");
   const [memberSeatId, setMemberSeatId] = useState("");
   const [newSeatPlanId, setNewSeatPlanId] = useState(() => plans.find((plan) => plan.isPublic && plan.stripePriceMonthly)?.id ?? plans.find((plan) => plan.isPublic && plan.priceMonthlyCents === 0)?.id ?? "");
   const selectedCreationPlan = useMemo(
-    () => purchasablePlans.find((plan) => plan.id === planId) ?? null,
-    [planId, purchasablePlans],
+    () => purchasablePlans.find((plan) => (creationQuantities[plan.id] ?? 0) > 0) ?? null,
+    [creationQuantities, purchasablePlans],
   );
   const creationTotal = selectedCreationPlan
-    ? formatMoney(selectedCreationPlan.priceMonthlyCents * quantity, selectedCreationPlan.currency)
+    ? formatMoney(
+        purchasablePlans.reduce((sum, plan) => sum + plan.priceMonthlyCents * (creationQuantities[plan.id] ?? 0), 0),
+        selectedCreationPlan.currency,
+      )
     : null;
+  const creationSeatCount = selectedSeatBundle(creationQuantities)
+    .reduce((total, seat) => total + seat.quantity, 0);
 
   const loadTeams = useCallback(async (query: string) => {
     setLoading(true);
@@ -141,7 +151,7 @@ export function TeamsPanel({ plans, onError }: { plans: AdminPlan[]; onError: (m
 
   async function createTeam(event: FormEvent) {
     event.preventDefault();
-    if (!planId) return;
+    if (selectedSeatBundle(creationQuantities).length === 0) return;
     setBusy(true);
     onError(null);
     try {
@@ -151,7 +161,7 @@ export function TeamsPanel({ plans, onError }: { plans: AdminPlan[]; onError: (m
         body: JSON.stringify({
           name: teamName,
           ownerEmail,
-          seats: [{ planId, quantity }],
+          seats: selectedSeatBundle(creationQuantities),
           complimentary,
         }),
       });
@@ -221,7 +231,8 @@ export function TeamsPanel({ plans, onError }: { plans: AdminPlan[]; onError: (m
   async function uploadKnowledge(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!selected) return;
-    const form = new FormData(event.currentTarget);
+    const formElement = event.currentTarget;
+    const form = new FormData(formElement);
     if (!(form.get("file") instanceof File)) return;
     setBusy(true);
     onError(null);
@@ -232,7 +243,7 @@ export function TeamsPanel({ plans, onError }: { plans: AdminPlan[]; onError: (m
       });
       const body = await res.json().catch(() => null);
       if (!res.ok) throw new Error(body?.error ?? "Le document n'a pas pu être ajouté.");
-      event.currentTarget.reset();
+      formElement.reset();
       await Promise.all([loadTeam(selected.id), loadTeams(search)]);
     } catch (error) {
       onError(error instanceof Error ? error.message : "Le document n'a pas pu être ajouté.");
@@ -258,16 +269,15 @@ export function TeamsPanel({ plans, onError }: { plans: AdminPlan[]; onError: (m
           <h2 style={heading}>Créer une équipe</h2>
           <p style={hint}>Choisissez le propriétaire : il pourra ensuite gérer son équipe depuis PinAI.</p>
           <form onSubmit={createTeam} style={{ display: "grid", gap: 9, marginTop: 14 }}>
+            <SeatBundlePicker plans={purchasablePlans} quantities={creationQuantities} onChange={setCreationQuantities} disabled={busy} />
             <label style={label}>Nom de l&apos;équipe<input required value={teamName} onChange={(event) => setTeamName(event.target.value)} placeholder="Ex. PinStudio" style={input} /></label>
             <label style={label}>E-mail du propriétaire<input required type="email" value={ownerEmail} onChange={(event) => setOwnerEmail(event.target.value)} placeholder="personne@entreprise.ch" style={input} /></label>
-            <label style={label}>Forfait<select value={planId} onChange={(event) => setPlanId(event.target.value)} style={input}>{purchasablePlans.map((plan) => <option key={plan.id} value={plan.id}>{plan.name}</option>)}</select></label>
-            <label style={label}>Nombre de sièges<input type="number" min={1} max={100} value={quantity} onChange={(event) => setQuantity(Math.max(1, Math.min(100, Number(event.target.value) || 1)))} style={input} /></label>
-            {selectedCreationPlan ? <div aria-live="polite" style={{ padding: 11, background: c.sand, border: `1.5px solid ${line(.24)}`, borderRadius: 9 }}><strong style={{ display: "block" }}>{quantity} siège{quantity > 1 ? "s" : ""} {selectedCreationPlan.name}</strong><small style={{ ...small, marginTop: 3 }}>{complimentary ? "Accès immédiat, sans paiement." : selectedCreationPlan.priceMonthlyCents > 0 ? `${creationTotal} par mois au total. Un lien de paiement sera créé.` : "Accès immédiat, sans paiement."}</small></div> : null}
+            {selectedCreationPlan ? <div aria-live="polite" style={{ padding: 11, background: c.sand, border: `1.5px solid ${line(.24)}`, borderRadius: 9 }}><strong style={{ display: "block" }}>{creationSeatCount} siège{creationSeatCount > 1 ? "s" : ""} sélectionné{creationSeatCount > 1 ? "s" : ""}</strong><small style={{ ...small, marginTop: 3 }}>{complimentary ? "Accès immédiat, sans paiement." : selectedCreationPlan.priceMonthlyCents > 0 ? `${creationTotal} par mois au total. Un lien de paiement sera créé.` : "Accès immédiat, sans paiement."}</small></div> : null}
             <label style={{ display: "flex", alignItems: "flex-start", gap: 8, color: c.ink, fontSize: 13, cursor: "pointer" }}>
               <input type="checkbox" checked={complimentary} onChange={(event) => setComplimentary(event.target.checked)} style={{ marginTop: 2 }} />
               <span><strong>Offre administrateur</strong><small style={{ ...small, marginTop: 1 }}>Active les sièges sans paiement Stripe.</small></span>
             </label>
-            <HButton type="submit" disabled={busy || !planId || !teamName.trim() || !ownerEmail.trim()} style={{ ...button, background: c.accent, color: c.card, opacity: busy || !planId || !teamName.trim() || !ownerEmail.trim() ? .55 : 1 }}>{busy ? "Création…" : complimentary ? "Créer et offrir l'équipe" : "Créer l'équipe"}</HButton>
+            <HButton type="submit" disabled={busy || creationSeatCount === 0 || !teamName.trim() || !ownerEmail.trim()} style={{ ...button, background: c.accent, color: c.card, opacity: busy || creationSeatCount === 0 || !teamName.trim() || !ownerEmail.trim() ? .55 : 1 }}>{busy ? "Création…" : complimentary ? "Créer et offrir l'équipe" : "Créer l'équipe"}</HButton>
           </form>
         </section>
 
@@ -290,12 +300,23 @@ export function TeamsPanel({ plans, onError }: { plans: AdminPlan[]; onError: (m
             <div style={{ flex: 1 }}><h2 style={{ ...heading, marginBottom: 3 }}>{selected.name}</h2><p style={hint}>Propriétaire : {selected.owner.name ?? selected.owner.email} · {selected.owner.email}</p></div>
             <span style={{ ...badge, background: selected.billing?.status === "active" ? c.greenBg : c.blush }}>{complimentaryTeam ? "Offre administrateur" : `Facturation : ${billingLabel(selected.billing?.status)}`}</span>
             {!teamBillingGrantsAccess(selected.billing?.status) && selected.seats.some((seat) => seat.plan.priceMonthlyCents > 0) ? <HButton onClick={() => void preparePayment()} disabled={busy} style={{ ...button, background: c.accent, color: c.card }}>{busy ? "Préparation…" : "Créer le lien de paiement"}</HButton> : null}
+            {!teamBillingGrantsAccess(selected.billing?.status) && !selected.billing?.stripeSubscriptionId ? <HButton disabled={busy} onClick={() => window.confirm("Confirmer que cette équipe est payée et activer ses sièges sans paiement Stripe ?") && void action({ action: "billing.mark_paid" })} style={{ ...button, background: c.greenBg }}>Marquer comme payée</HButton> : null}
             <HButton onClick={() => void rename()} disabled={busy} style={button}>Renommer</HButton>
           </header>
           {paymentUrl ? <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", margin: "12px 0", padding: 10, background: c.sand, borderRadius: 9 }}><input aria-label="Lien de paiement" readOnly value={paymentUrl} style={{ ...input, flex: "1 1 260px" }}/><HButton onClick={() => void navigator.clipboard.writeText(paymentUrl).then(() => setNotice("Lien de paiement copié.")).catch(() => onError("La copie a échoué. Sélectionnez le lien manuellement."))} style={button}>Copier</HButton><a href={paymentUrl} target="_blank" rel="noreferrer" style={{ ...button, display: "inline-block" }}>Ouvrir</a></div> : null}
           <div style={{ display: "grid", gridTemplateColumns: "repeat(4, minmax(0, 1fr))", gap: 10, margin: "16px 0" }}>
             <Metric label="Membres" value={selected.members.length} /><Metric label="Sièges" value={selected.seats.length} /><Metric label="Disponibles" value={freeSeats.length} /><Metric label="Documents" value={selected.knowledgeDocuments.length} />
           </div>
+          <SeatPurchaseForm
+            plans={purchasablePlans}
+            busy={busy}
+            admin={!selected.billing?.stripeSubscriptionId}
+            onPurchase={(seats, complimentarySeats) => action({
+              action: "seat.add_many",
+              seats,
+              complimentary: complimentarySeats,
+            })}
+          />
           <div style={{ display: "grid", gap: 18 }}>
             <section><h3 style={subheading}>Membres</h3><div style={list}>{selected.members.map((member) => <div key={member.userId} style={row}><span style={{ flex: 1 }}><strong>{member.user.name ?? member.user.email}</strong><small style={small}>{member.user.email}{member.user.blocked ? " · compte suspendu" : ""}</small></span><span style={badge}>{roleLabel(member.role)}</span>{member.role !== "OWNER" ? <><select value={member.role} disabled={busy} onChange={(event) => void action({ action: "member.role", userId: member.userId, role: event.target.value })} style={input}><option value="MEMBER">Membre</option><option value="ADMIN">Admin</option></select><HButton disabled={busy} onClick={() => window.confirm(`Retirer ${member.user.email} de l'équipe ?`) && void action({ action: "member.remove", userId: member.userId })} style={{ ...button, color: c.red }}>Retirer</HButton></> : null}</div>)}</div></section>
             <section>
@@ -334,6 +355,8 @@ function formatDate(date: string) { return new Intl.DateTimeFormat("fr-CH", { da
 function formatMoney(cents: number, currency: string) { try { return new Intl.NumberFormat("fr-CH", { style: "currency", currency }).format(cents / 100); } catch { return `${(cents / 100).toFixed(2)} ${currency}`; } }
 function knowledgeStatusLabel(status: string) { return status === "READY" ? "Prêt" : status === "PROCESSING" || status === "PENDING" ? "Préparation en cours" : status === "FAILED" ? "Échec de la préparation" : "À vérifier"; }
 function adminActionSuccess(action: unknown) {
+  if (action === "billing.mark_paid") return "Équipe marquée comme payée et immédiatement active.";
+  if (action === "seat.add_many") return "Les sièges ont été ajoutés.";
   if (action === "invitation.create") return "Invitation créée. Le siège choisi est réservé jusqu'à son acceptation.";
   if (action === "invitation.revoke") return "Invitation annulée. Le siège est de nouveau disponible.";
   if (action === "seat.add") return "Siège ajouté.";

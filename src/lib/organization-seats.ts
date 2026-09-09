@@ -2,12 +2,23 @@ import "server-only";
 
 import { journal } from "@/lib/journal";
 import { prisma } from "@/lib/prisma";
-import { syncOrganizationSubscription } from "@/lib/stripe";
+import {
+  chargeOrganizationSeatAdditions,
+  type OrganizationSeatAddition,
+  syncOrganizationSubscription,
+} from "@/lib/stripe";
 
 export class OrganizationBillingSyncError extends Error {
   constructor(message = "La facturation n'a pas pu être mise à jour. Aucun siège n'a été modifié.") {
     super(message);
     this.name = "OrganizationBillingSyncError";
+  }
+}
+
+export class OrganizationSeatPaymentError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "OrganizationSeatPaymentError";
   }
 }
 
@@ -21,40 +32,48 @@ async function restoreStripeFromDatabase(organizationId: string) {
 }
 
 /**
- * Ajoute les sièges puis synchronise Stripe. Si Stripe refuse la modification,
- * les lignes locales sont retirées et Stripe est réconcilié avec la base.
+ * Facture les ajouts payants, puis crée les sièges seulement après succès.
+ * L'option hors Stripe est exclusivement réservée à la console admin.
  */
 export async function addOrganizationSeats(
   organizationId: string,
-  planId: string,
-  quantity: number,
+  additionsOrPlanId: OrganizationSeatAddition[] | string,
+  quantityOrOptions?: number | { allowWithoutStripe?: boolean },
+  legacyOptions: { allowWithoutStripe?: boolean } = {},
 ) {
-  const created = await prisma.$transaction(
-    Array.from({ length: quantity }, () =>
-      prisma.organizationSeat.create({
-        data: { organizationId, planId },
-        select: { id: true },
-      }),
-    ),
-  );
+  const additions = typeof additionsOrPlanId === "string"
+    ? [{ planId: additionsOrPlanId, quantity: Number(quantityOrOptions) }]
+    : additionsOrPlanId;
+  const options = typeof quantityOrOptions === "object" ? quantityOrOptions : legacyOptions;
 
   try {
-    await syncOrganizationSubscription(organizationId);
+    await chargeOrganizationSeatAdditions(organizationId, additions, options);
   } catch (error) {
-    await prisma.organizationSeat.deleteMany({
-      where: { organizationId, id: { in: created.map((seat) => seat.id) } },
-    }).catch((rollbackError) => {
-      journal.erreur(
-        `Annulation de l'ajout de sièges impossible pour ${organizationId}`,
-        rollbackError,
-      );
-    });
-    await restoreStripeFromDatabase(organizationId);
-    journal.erreur(`Synchronisation de sièges Team impossible pour ${organizationId}`, error);
-    throw new OrganizationBillingSyncError();
+    throw new OrganizationSeatPaymentError(
+      error instanceof Error ? error.message : "Le paiement immédiat a échoué.",
+    );
   }
 
-  return created;
+  try {
+    return await prisma.$transaction(
+      additions.flatMap(({ planId, quantity }) =>
+        Array.from({ length: quantity }, () =>
+          prisma.organizationSeat.create({
+            data: { organizationId, planId },
+            select: { id: true },
+          }),
+        ),
+      ),
+    );
+  } catch (error) {
+    // Stripe a déjà accepté le débit. On remet immédiatement ses quantités
+    // sur l'état local afin de ne pas facturer des sièges inexistants.
+    await restoreStripeFromDatabase(organizationId);
+    journal.erreur(`Création locale de sièges Team impossible pour ${organizationId}`, error);
+    throw new OrganizationBillingSyncError(
+      "Les sièges n'ont pas pu être enregistrés. La facturation a été remise dans son état précédent.",
+    );
+  }
 }
 
 /** Même garantie de cohérence lors de la suppression d'un siège disponible. */

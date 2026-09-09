@@ -8,7 +8,7 @@ import {
   invitationToken,
   normalizeTeamEmail,
 } from "@/lib/organizations";
-import { addOrganizationSeats, OrganizationBillingSyncError, removeOrganizationSeat } from "@/lib/organization-seats";
+import { addOrganizationSeats, OrganizationBillingSyncError, OrganizationSeatPaymentError, removeOrganizationSeat } from "@/lib/organization-seats";
 import { prisma } from "@/lib/prisma";
 import { createOrganizationCheckoutSession } from "@/lib/stripe";
 
@@ -17,7 +17,8 @@ type Context = { params: Promise<{ id: string }> };
 const schema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("member.role"), userId: z.string().min(1), role: z.enum(["ADMIN", "MEMBER"]) }),
   z.object({ action: z.literal("member.remove"), userId: z.string().min(1) }),
-  z.object({ action: z.literal("seat.add"), planId: z.string().min(1), quantity: z.number().int().min(1).max(100) }),
+  z.object({ action: z.literal("seat.add"), planId: z.string().min(1), quantity: z.number().int().min(1).max(100), complimentary: z.boolean().optional().default(false) }),
+  z.object({ action: z.literal("seat.add_many"), seats: z.array(z.object({ planId: z.string().min(1), quantity: z.number().int().min(1).max(100) })).min(1).max(8), complimentary: z.boolean().optional().default(false) }),
   z.object({ action: z.literal("seat.remove"), seatId: z.string().min(1) }),
   z.object({ action: z.literal("seat.assign"), seatId: z.string().min(1), userId: z.string().min(1) }),
   z.object({ action: z.literal("seat.unassign"), seatId: z.string().min(1) }),
@@ -25,6 +26,7 @@ const schema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("invitation.revoke"), invitationId: z.string().min(1) }),
   z.object({ action: z.literal("knowledge.delete"), documentId: z.string().min(1) }),
   z.object({ action: z.literal("billing.checkout") }),
+  z.object({ action: z.literal("billing.mark_paid") }),
 ]);
 
 async function existingOrganization(id: string) {
@@ -70,6 +72,35 @@ export async function POST(request: Request, { params }: Context) {
         await auditOrganization(id, guard.adminId, "member.removed_by_admin", { type: "member", id: parsed.data.userId });
         break;
       }
+      case "seat.add_many": {
+        const quantities = new Map<string, number>();
+        for (const addition of parsed.data.seats) {
+          quantities.set(addition.planId, (quantities.get(addition.planId) ?? 0) + addition.quantity);
+        }
+        const total = [...quantities.values()].reduce((sum, value) => sum + value, 0);
+        if (total > 100) {
+          return Response.json({ error: "Vous pouvez ajouter au maximum 100 sièges à la fois." }, { status: 400 });
+        }
+        const available = await prisma.plan.findMany({
+          where: {
+            id: { in: [...quantities.keys()] },
+            isPublic: true,
+            OR: [{ priceMonthlyCents: 0 }, { stripePriceMonthly: { not: null } }],
+          },
+          select: { id: true },
+        });
+        if (available.length !== quantities.size) {
+          return Response.json({ error: "Un forfait n'est pas disponible pour les équipes." }, { status: 404 });
+        }
+        const additions = [...quantities.entries()].map(([planId, quantity]) => ({ planId, quantity }));
+        await addOrganizationSeats(id, additions, { allowWithoutStripe: parsed.data.complimentary });
+        await auditOrganization(id, guard.adminId, "seat.added_by_admin", {
+          type: "organization",
+          id,
+          metadata: { seats: additions },
+        });
+        break;
+      }
       case "seat.add": {
         const plan = await prisma.plan.findFirst({
           where: {
@@ -80,7 +111,7 @@ export async function POST(request: Request, { params }: Context) {
           select: { id: true },
         });
         if (!plan) return Response.json({ error: "Ce forfait n'est pas disponible pour les équipes." }, { status: 404 });
-        await addOrganizationSeats(id, plan.id, parsed.data.quantity);
+        await addOrganizationSeats(id, plan.id, parsed.data.quantity, { allowWithoutStripe: parsed.data.complimentary });
         await auditOrganization(id, guard.adminId, "seat.added_by_admin", { type: "plan", id: plan.id, metadata: { quantity: parsed.data.quantity } });
         break;
       }
@@ -180,12 +211,32 @@ export async function POST(request: Request, { params }: Context) {
         await auditOrganization(id, guard.adminId, "billing.checkout_created_by_admin", { type: "organization", id });
         return Response.json({ ok: true, url: checkout.url, paymentRequired: checkout.paymentRequired });
       }
+      case "billing.mark_paid": {
+        const billing = await prisma.organizationBilling.findUnique({
+          where: { organizationId: id },
+          select: { stripeSubscriptionId: true, status: true },
+        });
+        if (billing?.stripeSubscriptionId) {
+          return Response.json({ error: "Cette équipe est déjà gérée par Stripe." }, { status: 409 });
+        }
+        await prisma.organizationBilling.upsert({
+          where: { organizationId: id },
+          create: { organizationId: id, status: "active" },
+          update: { status: "active" },
+        });
+        await auditOrganization(id, guard.adminId, "billing.marked_paid_by_admin", {
+          type: "organization",
+          id,
+          metadata: { previousStatus: billing?.status ?? null },
+        });
+        break;
+      }
     }
   } catch (error) {
     const message = error instanceof Error ? error.message : "L'action sur l'équipe a échoué.";
     return Response.json(
       { error: message },
-      { status: error instanceof OrganizationBillingSyncError ? 502 : 500 },
+      { status: error instanceof OrganizationSeatPaymentError ? 402 : error instanceof OrganizationBillingSyncError ? 502 : 500 },
     );
   }
 

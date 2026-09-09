@@ -16,7 +16,7 @@ export async function POST(request: Request, { params }: Context) {
 
   const form = await request.formData().catch(() => null);
   const file = form?.get("file");
-  if (!(file instanceof File)) return Response.json({ error: "Choisissez un document." }, { status: 400 });
+  if (!file || typeof file === "string") return Response.json({ error: "Choisissez un document." }, { status: 400 });
   if (file.size > MAX_OCTETS) return Response.json({ error: `« ${file.name} » dépasse 15 Mo.` }, { status: 413 });
   if (!genreDuFichier(file.name, file.type)) {
     return Response.json({ error: "Format non pris en charge. PDF, Word, texte ou Markdown uniquement." }, { status: 415 });

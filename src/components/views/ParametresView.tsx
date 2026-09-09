@@ -378,6 +378,25 @@ export function ParametresView(props: Props) {
           ← Retour aux conversations
         </Link>
 
+        <HLink
+          href="/teams"
+          style={{
+            display: "flex",
+            alignItems: "center",
+            gap: 8,
+            padding: "8px 12px",
+            background: c.card,
+            border: `1.5px solid ${c.ink}`,
+            borderRadius: 10,
+            fontSize: 13.5,
+            fontWeight: 600,
+            color: c.ink,
+          }}
+          hover={{ background: c.blush }}
+        >
+          Gérer mes équipes
+        </HLink>
+
         {props.isAdmin ? (
           <Link
             href="/admin"

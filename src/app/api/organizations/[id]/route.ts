@@ -33,7 +33,7 @@ export async function GET(_: Request, { params }: Context) {
           OR: [{ priceMonthlyCents: 0 }, { stripePriceMonthly: { not: null } }],
         },
         orderBy: [{ position: "asc" }, { createdAt: "asc" }],
-        select: { id: true, name: true },
+        select: { id: true, name: true, priceMonthlyCents: true, currency: true },
       }),
     ]);
     if (!organization) return Response.json({ error: "Équipe introuvable." }, { status: 404 });

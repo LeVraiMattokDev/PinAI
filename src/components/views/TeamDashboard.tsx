@@ -2,6 +2,7 @@
 
 import { FormEvent, useEffect, useState } from "react";
 import Link from "next/link";
+import { SeatPurchaseForm } from "@/components/teams/SeatPurchaseForm";
 import { teamBillingGrantsAccess } from "@/lib/organization-billing-rules";
 import { c, f, line } from "@/lib/theme";
 
@@ -14,7 +15,7 @@ type Dashboard = {
     knowledgeDocuments: { id: string; name: string; mimeType: string; status: string; createdAt: string; _count: { chunks: number } }[];
   };
   membership: { role: "OWNER" | "ADMIN" | "MEMBER" };
-  plans: { id: string; name: string }[];
+  plans: { id: string; name: string; priceMonthlyCents: number; currency: string }[];
 };
 type Tab = "overview" | "members" | "seats" | "knowledge" | "billing" | "settings";
 
@@ -99,7 +100,17 @@ export function TeamDashboard({ organizationId }: { organizationId: string }) {
     {notice ? <p role="status" style={{ padding: "10px 12px", background: c.greenBg, color: c.ink, borderRadius: 8 }}>{notice}</p> : null}
     {tab === "overview" ? <><TeamNextSteps organization={organization} billingActive={billingActive} setTab={setTab} /><Overview organization={organization} byPlan={byPlan} /></> : null}
     {tab === "members" ? <Members organization={organization} canManage={canManage} busy={busy} action={action} /> : null}
-    {tab === "seats" ? <Seats organization={organization} plans={data.plans} canManage={canManage} busy={busy} action={action} /> : null}
+    {tab === "seats" ? <>
+      {canManage ? <SeatPurchaseForm
+        plans={data.plans}
+        busy={busy}
+        onPurchase={(seats) => action(
+          `/api/organizations/${organization.id}/seats`,
+          { action: "add_many", seats },
+        )}
+      /> : null}
+      <Seats organization={organization} plans={data.plans} canManage={canManage} busy={busy} action={action} />
+    </> : null}
     {tab === "knowledge" ? <Knowledge organization={organization} canManage={canManage} busy={busy} refresh={refresh} setBusy={setBusy} setError={setError} /> : null}
     {tab === "billing" ? <section style={card}><h2 style={heading}>Facturation centralisée</h2><p>Chaque siège garde le prix du forfait PinAI correspondant. Les membres ne partagent jamais leur quota.</p><p style={{ color: c.muted }}>État actuel : {complimentary ? "offre fournie par PinAI, sans paiement" : billingStatusLabel(organization.billing?.status)}.</p>{membership.role === "OWNER" && !complimentary ? <button disabled={busy} onClick={() => void openBilling(billingActive ? "/api/billing/portal" : `/api/organizations/${organization.id}/billing/checkout`)} style={button}>{busy ? "Ouverture…" : billingActive ? "Gérer la facturation" : "Finaliser le paiement"}</button> : null}</section> : null}
     {tab === "settings" ? <Settings organization={organization} owner={membership.role === "OWNER"} refresh={refresh} setError={setError} /> : null}
@@ -125,12 +136,15 @@ function Seats({ organization, plans, canManage, action, busy }: { organization:
 }
 function Knowledge({ organization, canManage, busy, refresh, setBusy, setError }: { organization: Dashboard["organization"]; canManage: boolean; busy: boolean; refresh: () => Promise<void>; setBusy: (value: boolean) => void; setError: (value: string | null) => void }) {
   async function upload(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault(); const form = new FormData(event.currentTarget); setBusy(true); setError(null);
+    event.preventDefault();
+    const formElement = event.currentTarget;
+    const form = new FormData(formElement);
+    setBusy(true); setError(null);
     try {
       const res = await fetch(`/api/organizations/${organization.id}/knowledge`, { method: "POST", body: form });
       const body = await res.json().catch(() => null);
       if (!res.ok) throw new Error(body?.error ?? "Import impossible.");
-      event.currentTarget.reset(); await refresh();
+      formElement.reset(); await refresh();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Le document n'a pas pu être ajouté. Réessayez.");
     } finally {

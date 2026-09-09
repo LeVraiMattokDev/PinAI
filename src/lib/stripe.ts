@@ -309,6 +309,100 @@ export async function createOrganizationCheckoutSession(
 /** Répercute le nombre de sièges par plan dans les items de l'abonnement.
  * Les changements sont proratisés par Stripe, qui reste la source de vérité
  * de facturation. */
+export type OrganizationSeatAddition = { planId: string; quantity: number };
+
+/** Facture les nouveaux sièges avant leur création locale. */
+export async function chargeOrganizationSeatAdditions(
+  organizationId: string,
+  additions: OrganizationSeatAddition[],
+  options: { allowWithoutStripe?: boolean } = {},
+) {
+  const [billing, currentSeats, additionPlans] = await Promise.all([
+    prisma.organizationBilling.findUnique({
+      where: { organizationId },
+      select: { status: true, stripeSubscriptionId: true },
+    }),
+    prisma.organizationSeat.findMany({
+      where: { organizationId },
+      select: {
+        planId: true,
+        plan: { select: { stripePriceMonthly: true, stripePriceYearly: true } },
+      },
+    }),
+    prisma.plan.findMany({
+      where: { id: { in: additions.map((addition) => addition.planId) } },
+      select: {
+        id: true,
+        priceMonthlyCents: true,
+        stripePriceMonthly: true,
+        stripePriceYearly: true,
+      },
+    }),
+  ]);
+
+  const paid = additionPlans.some(
+    (plan) => plan.priceMonthlyCents > 0 && additions.some(
+      (addition) => addition.planId === plan.id && addition.quantity > 0,
+    ),
+  );
+  if (!paid) return;
+  if (!billing?.stripeSubscriptionId) {
+    if (options.allowWithoutStripe) return;
+    throw new Error(
+      "Cette équipe est gérée hors Stripe. Demandez à un administrateur PinAI d'ajouter les sièges payants.",
+    );
+  }
+  if (!teamBillingGrantsAccess(billing.status)) {
+    throw new Error("Finalisez d'abord le paiement actuel de l'équipe.");
+  }
+  if (!stripeEnabled) throw new Error("Le paiement n'est pas disponible pour le moment.");
+
+  const subscription = await stripe().subscriptions.retrieve(billing.stripeSubscriptionId);
+  const counts = new Map<string, number>();
+  for (const seat of currentSeats) {
+    counts.set(seat.planId, (counts.get(seat.planId) ?? 0) + 1);
+  }
+  for (const addition of additions) {
+    counts.set(addition.planId, (counts.get(addition.planId) ?? 0) + addition.quantity);
+  }
+
+  const knownPlans = new Map(additionPlans.map((plan) => [plan.id, plan]));
+  for (const seat of currentSeats) {
+    if (!knownPlans.has(seat.planId)) {
+      knownPlans.set(seat.planId, {
+        id: seat.planId,
+        priceMonthlyCents: 0,
+        stripePriceMonthly: seat.plan.stripePriceMonthly,
+        stripePriceYearly: seat.plan.stripePriceYearly,
+      });
+    }
+  }
+
+  const updates: Stripe.SubscriptionUpdateParams.Item[] = [];
+  for (const [planId, quantity] of counts) {
+    const plan = knownPlans.get(planId);
+    if (!plan?.stripePriceMonthly && !plan?.stripePriceYearly) continue;
+    const existing = subscription.items.data.find(
+      (item) => item.price.id === plan.stripePriceMonthly || item.price.id === plan.stripePriceYearly,
+    );
+    if (existing) updates.push({ id: existing.id, quantity });
+    else if (plan.stripePriceMonthly) updates.push({ price: plan.stripePriceMonthly, quantity });
+  }
+
+  try {
+    await stripe().subscriptions.update(subscription.id, {
+      items: updates,
+      proration_behavior: "always_invoice",
+      payment_behavior: "error_if_incomplete",
+    });
+  } catch (error) {
+    journal.erreur(`Paiement immédiat de sièges Team impossible pour ${organizationId}`, error);
+    throw new Error(
+      "Le paiement immédiat des nouveaux sièges a échoué. Aucun siège n'a été ajouté. Vérifiez le moyen de paiement puis réessayez.",
+    );
+  }
+}
+
 export async function syncOrganizationSubscription(organizationId: string) {
   const billing = await prisma.organizationBilling.findUnique({
     where: { organizationId }, select: { stripeSubscriptionId: true, status: true },
