@@ -90,7 +90,7 @@ export default async function AdminPage() {
   since30.setDate(since30.getDate() - 30);
 
   const [
-    userCount,
+    allUserIds,
     newUsers,
     conversationCount,
     memoryCount,
@@ -100,7 +100,6 @@ export default async function AdminPage() {
     plans,
     users,
     chart,
-    withoutPlan,
     services,
     incidents,
     docs,
@@ -114,7 +113,7 @@ export default async function AdminPage() {
     attente,
     offreEtudiante_,
   ] = await Promise.all([
-    prisma.user.count(),
+    prisma.user.findMany({ select: { id: true } }),
     prisma.user.count({ where: { createdAt: { gte: since30 } } }),
     prisma.conversation.count(),
     prisma.userMemory.count(),
@@ -139,7 +138,6 @@ export default async function AdminPage() {
     }),
     prisma.plan.findMany({
       orderBy: [{ position: "asc" }, { createdAt: "asc" }],
-      include: { _count: { select: { users: true } } },
     }),
     prisma.user.findMany({
       orderBy: { createdAt: "desc" },
@@ -157,7 +155,6 @@ export default async function AdminPage() {
       },
     }),
     tokensPerDay(),
-    prisma.user.count({ where: { planId: null } }),
     prisma.service.findMany({
       orderBy: [{ position: "asc" }, { createdAt: "asc" }],
     }),
@@ -186,7 +183,7 @@ export default async function AdminPage() {
   ]);
 
   const [entitlementsByUser, usageEntries, imageEntries] = await Promise.all([
-    resolveUserEntitlements(users.map((u) => u.id)),
+    resolveUserEntitlements(allUserIds.map((user) => user.id)),
     Promise.all(
       users.map(async (u) => {
         const periodStart = debutDuCycle(u.subscription?.createdAt ?? u.createdAt);
@@ -203,6 +200,17 @@ export default async function AdminPage() {
   const imageUsageByUser = new Map(imageEntries);
   const fallbackQuota = Number(process.env.MONTHLY_TOKEN_QUOTA ?? 2_000_000);
   const freePlan = plans.find((plan) => plan.isFree) ?? null;
+  const effectiveUsersByPlan = new Map<string, number>();
+  let withoutEffectivePlan = 0;
+  for (const user of allUserIds) {
+    const planId = entitlementsByUser.get(user.id)?.planId;
+    if (!planId) {
+      withoutEffectivePlan += 1;
+      continue;
+    }
+    effectiveUsersByPlan.set(planId, (effectiveUsersByPlan.get(planId) ?? 0) + 1);
+  }
+  const userCount = allUserIds.length;
 
   return (
     <AdminView
@@ -246,9 +254,9 @@ export default async function AdminPage() {
         isFree: p.isFree,
         etudiantEligible: p.etudiantEligible,
         position: p.position,
-        userCount: p._count.users,
+        userCount: effectiveUsersByPlan.get(p.id) ?? 0,
       }))}
-      withoutPlan={withoutPlan}
+      withoutPlan={withoutEffectivePlan}
       demandesEnAttente={attente}
       remiseEtudiante={offreEtudiante_.remise}
       demandes={demandes.map((d) => ({

@@ -359,7 +359,13 @@ export function StatsPanel({ stats }: { stats: SiteStats }) {
           <Ligne
             key={g.id}
             intitule={g.nom ?? g.email}
-            detail={`${g.email}${g.plan ? ` · ${g.plan}` : " · sans forfait"}`}
+            detail={`${g.email}${g.plan ? ` · ${g.plan}` : " · sans forfait"}${
+              g.planSource === "organization"
+                ? ` · Team ${g.organizationName ?? "Équipe"}`
+                : g.planSource === "personal"
+                  ? " · personnel"
+                  : ""
+            }`}
             valeur={`${abrege(g.tokens)} · ${g.quota === 0 ? "illimité" : `${g.percent} %`}`}
             // La barre compare les comptes entre eux, pas au quota : celui de
             // tête donne l'échelle. Rapportée au quota, elle serait à zéro

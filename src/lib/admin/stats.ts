@@ -14,6 +14,7 @@ import { DEBUT_DE_PERIODE } from "@/lib/cycle-sql";
 import { nombreEnv } from "@/lib/env";
 import { prisma } from "@/lib/prisma";
 import { FUSEAU } from "@/lib/dates";
+import { resolveUserEntitlements } from "@/lib/entitlement";
 
 const JOURS = 30;
 
@@ -85,6 +86,8 @@ export type SiteStats = {
     nom: string | null;
     email: string;
     plan: string | null;
+    planSource: "personal" | "organization" | "none";
+    organizationName: string | null;
     tokens: number;
     quota: number;
     percent: number;
@@ -268,28 +271,29 @@ export async function siteStats(): Promise<SiteStats> {
         id: string;
         nom: string | null;
         email: string;
-        plan: string | null;
         total: bigint;
-        quota: number | null;
       }[]
     >`
-      SELECT u.id, u.name AS nom, u.email, p.name AS plan,
-             coalesce(sum(t."billedTokens"), 0) AS total,
-             coalesce(
-               p."tokenQuota",
-               (SELECT g."tokenQuota" FROM plans g WHERE g."isFree"
-                 ORDER BY g.position ASC, g."createdAt" ASC LIMIT 1)
-             ) AS quota
+      SELECT u.id, u.name AS nom, u.email,
+             coalesce(sum(t."billedTokens"), 0) AS total
         FROM users u
-        LEFT JOIN plans p ON p.id = u."planId"
         LEFT JOIN subscriptions s ON s."userId" = u.id
         LEFT JOIN token_usage t
           ON t."userId" = u.id
          AND t."createdAt" >= ${DEBUT_DE_PERIODE}
-       GROUP BY u.id, u.name, u.email, p.name, p."tokenQuota"
+       GROUP BY u.id, u.name, u.email
       HAVING coalesce(sum(t."totalTokens"), 0) > 0
-       ORDER BY 5 DESC
+       ORDER BY total DESC
        LIMIT 10`,
+  ]);
+
+  const [grosEntitlements, freePlan] = await Promise.all([
+    resolveUserEntitlements(gros.map((account) => account.id)),
+    prisma.plan.findFirst({
+      where: { isFree: true },
+      orderBy: [{ position: "asc" }, { createdAt: "asc" }],
+      select: { name: true, tokenQuota: true },
+    }),
   ]);
 
   const verifies = await prisma.userSettings.count({
@@ -302,7 +306,10 @@ export async function siteStats(): Promise<SiteStats> {
   const actifs30 = n(activite[0]?.actifs30);
   const totalModeles = modeles.reduce((somme, m) => somme + n(m.total), 0);
   // Un compte sans forfait retombe sur le quota d'environnement.
-  const REPLI = nombreEnv("MONTHLY_TOKEN_QUOTA", 2_000_000);
+  const REPLI = nombreEnv(
+    "WEEKLY_TOKEN_QUOTA",
+    nombreEnv("MONTHLY_TOKEN_QUOTA", 500_000),
+  );
 
   return {
     comptes: {
@@ -351,13 +358,17 @@ export async function siteStats(): Promise<SiteStats> {
       estimes: n(m.estimes),
     })),
     gros: gros.map((g) => {
-      const quota = g.quota ?? REPLI;
+      const entitlement = grosEntitlements.get(g.id);
+      const plan = entitlement?.plan ?? freePlan;
+      const quota = plan?.tokenQuota ?? REPLI;
       const utilises = n(g.total);
       return {
         id: g.id,
         nom: g.nom,
         email: g.email,
-        plan: g.plan,
+        plan: plan?.name ?? null,
+        planSource: entitlement?.source ?? "none",
+        organizationName: entitlement?.organizationName ?? null,
         tokens: utilises,
         quota,
         percent:
