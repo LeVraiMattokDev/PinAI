@@ -4,6 +4,7 @@ import { nombreEnv } from "@/lib/env";
 import { prisma } from "@/lib/prisma";
 import { debutDuCycle, imageQuotaFor } from "@/lib/usage";
 import { FUSEAU } from "@/lib/dates";
+import { resolveUserEntitlements } from "@/lib/entitlement";
 
 const dayFormat = new Intl.DateTimeFormat("fr-CH", {
   timeZone: FUSEAU,
@@ -101,6 +102,10 @@ export async function GET(request: Request) {
       users.map(async (u) => [u.id, await imageQuotaFor(u.id)] as const),
     ),
   );
+  // `User.plan` ne représente que le contrat personnel. Le chat et l'API
+  // passent par cette résolution centrale, qui tient aussi compte d'un siège
+  // Team actif. La console doit montrer le même forfait et le même quota.
+  const entitlementsBy = await resolveUserEntitlements(users.map((u) => u.id));
 
   // La requête d'ordre a fixé la suite : on la restitue, `findMany` ayant
   // rendu les comptes dans le sien.
@@ -138,7 +143,8 @@ export async function GET(request: Request) {
         createdAt,
       }) => {
         const used = usedBy.get(id) ?? 0;
-        const forfait = plan ?? gratuit;
+        const entitlement = entitlementsBy.get(id);
+        const forfait = entitlement?.plan ?? gratuit;
         const limit = forfait?.tokenQuota ?? fallbackQuota;
         return {
           id,
@@ -150,6 +156,9 @@ export async function GET(request: Request) {
           hasPassword: passwordHash !== null,
           planId: plan?.id ?? null,
           planName: forfait?.name ?? null,
+          entitlementSource: entitlement?.source ?? "none",
+          entitlementOrganizationId: entitlement?.organizationId ?? null,
+          entitlementOrganizationName: entitlement?.organizationName ?? null,
           createdAt: dayFormat.format(createdAt),
           conversationCount: _count.conversations,
           memoryCount: _count.memories,

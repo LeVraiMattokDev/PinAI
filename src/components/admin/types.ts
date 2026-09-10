@@ -37,6 +37,10 @@ export type AdminUser = {
   blocked: boolean;
   planId: string | null;
   planName: string | null;
+  /** Origine du forfait réellement appliqué au compte. */
+  entitlementSource: "personal" | "organization" | "none";
+  entitlementOrganizationId: string | null;
+  entitlementOrganizationName: string | null;
   createdAt: string;
   conversationCount: number;
   memoryCount: number;

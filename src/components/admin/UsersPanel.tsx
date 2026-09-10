@@ -33,7 +33,7 @@ const selectStyle = {
  * la largeur de ce qu'elles portent.
  */
 const COLONNES =
-  "minmax(240px, 2.2fr) minmax(130px, 0.9fr) minmax(110px, 0.8fr) minmax(110px, 1fr) minmax(110px, 0.8fr) minmax(220px, 1.55fr)";
+  "minmax(240px, 2.2fr) minmax(130px, 0.9fr) minmax(110px, 0.8fr) minmax(175px, 1.15fr) minmax(110px, 0.8fr) minmax(220px, 1.55fr)";
 
 export function UsersPanel({
   users,
@@ -447,21 +447,58 @@ export function UsersPanel({
               remaining={u.imagesRemaining}
             />
 
-            <select
-              value={u.planId ?? ""}
-              aria-label={`Forfait de ${u.email}`}
-              onChange={(e) =>
-                patch(u.id, { planId: e.target.value || null })
-              }
-              style={selectStyle}
-            >
-              <option value="">Aucun</option>
-              {plans.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.name}
-                </option>
-              ))}
-            </select>
+            <div style={{ display: "flex", flexDirection: "column", gap: 5, minWidth: 0 }}>
+              <div
+                title={
+                  u.entitlementSource === "organization"
+                    ? `Forfait fourni par l'équipe ${u.entitlementOrganizationName ?? ""}`
+                    : u.entitlementSource === "personal"
+                      ? "Abonnement personnel"
+                      : "Forfait gratuit ou quota par défaut"
+                }
+                style={{ display: "flex", alignItems: "center", gap: 5, minWidth: 0 }}
+              >
+                <span style={{ fontSize: 12.5, fontWeight: 600, whiteSpace: "nowrap" }}>
+                  {u.planName ?? "Aucun"}
+                </span>
+                <span
+                  style={{
+                    minWidth: 0,
+                    padding: "2px 6px",
+                    border: `1px solid ${line(0.28)}`,
+                    borderRadius: 99,
+                    background: u.entitlementSource === "organization" ? c.blush : c.sand,
+                    color: c.muted,
+                    fontSize: 10.5,
+                    overflow: "hidden",
+                    textOverflow: "ellipsis",
+                    whiteSpace: "nowrap",
+                  }}
+                >
+                  {u.entitlementSource === "organization"
+                    ? `Team · ${u.entitlementOrganizationName ?? "Équipe"}`
+                    : u.entitlementSource === "personal"
+                      ? "Personnel"
+                      : "Par défaut"}
+                </span>
+              </div>
+              <select
+                value={u.planId ?? ""}
+                aria-label={`Abonnement personnel de ${u.email}`}
+                title="Modifier uniquement l'abonnement personnel"
+                onChange={(e) =>
+                  patch(u.id, { planId: e.target.value || null })
+                }
+                style={{ ...selectStyle, width: "100%" }}
+              >
+                <option value="">Personnel : aucun</option>
+                {plans.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    Personnel : {p.name}
+                  </option>
+                ))}
+              </select>
+            </div>
 
             <select
               value={u.role}

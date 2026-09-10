@@ -1,5 +1,6 @@
 import "server-only";
 
+import type { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 import { betterPlan } from "@/lib/entitlement-rules";
 import { organizationSeatGrantsAccess } from "@/lib/organization-billing-rules";
@@ -24,32 +25,42 @@ export type UserEntitlement = {
   } | null;
   source: "personal" | "organization" | "none";
   organizationId: string | null;
+  organizationName: string | null;
 };
 
-export async function resolveUserEntitlement(userId: string): Promise<UserEntitlement> {
-  const user = await prisma.user.findUnique({
-    where: { id: userId },
+const entitlementSelect = {
+  id: true,
+  plan: {
+    select: { id: true, name: true, tokenQuota: true, imageQuota: true, priceMonthlyCents: true },
+  },
+  organizationMemberships: { select: { organizationId: true } },
+  assignedOrganizationSeats: {
     select: {
-      plan: {
-        select: { id: true, name: true, tokenQuota: true, imageQuota: true, priceMonthlyCents: true },
-      },
-      organizationMemberships: { select: { organizationId: true } },
-      assignedOrganizationSeats: {
-        select: {
-          organizationId: true,
-          billingSource: true,
-          plan: { select: { id: true, name: true, tokenQuota: true, imageQuota: true, priceMonthlyCents: true } },
-          organization: { select: { billing: { select: { status: true } } } },
-        },
-      },
+      organizationId: true,
+      billingSource: true,
+      plan: { select: { id: true, name: true, tokenQuota: true, imageQuota: true, priceMonthlyCents: true } },
+      organization: { select: { name: true, billing: { select: { status: true } } } },
     },
-  });
-  if (!user) return { planId: null, plan: null, source: "none", organizationId: null };
+  },
+} satisfies Prisma.UserSelect;
+
+type EntitlementAccount = Prisma.UserGetPayload<{ select: typeof entitlementSelect }>;
+
+const noEntitlement = (): UserEntitlement => ({
+  planId: null,
+  plan: null,
+  source: "none",
+  organizationId: null,
+  organizationName: null,
+});
+
+function entitlementFromAccount(user: EntitlementAccount): UserEntitlement {
 
   const memberships = new Set(user.organizationMemberships.map((m) => m.organizationId));
   let selected = user.plan;
   let selectedSource: UserEntitlement["source"] = user.plan ? "personal" : "none";
   let selectedOrganizationId: string | null = null;
+  let selectedOrganizationName: string | null = null;
 
   for (const seat of user.assignedOrganizationSeats) {
     // Défense en profondeur : une affectation orpheline ou une organisation
@@ -62,6 +73,7 @@ export async function resolveUserEntitlement(userId: string): Promise<UserEntitl
       selected = seat.plan;
       selectedSource = "organization";
       selectedOrganizationId = seat.organizationId;
+      selectedOrganizationName = seat.organization.name;
     }
   }
 
@@ -70,5 +82,29 @@ export async function resolveUserEntitlement(userId: string): Promise<UserEntitl
     plan: selected,
     source: selectedSource,
     organizationId: selectedOrganizationId,
+    organizationName: selectedOrganizationName,
   };
+}
+
+/**
+ * Variante groupée pour les écrans d'administration. Elle applique exactement
+ * les mêmes règles que le chat, sans lancer une requête Prisma par ligne.
+ */
+export async function resolveUserEntitlements(userIds: string[]) {
+  const ids = [...new Set(userIds)];
+  if (ids.length === 0) return new Map<string, UserEntitlement>();
+
+  const users = await prisma.user.findMany({
+    where: { id: { in: ids } },
+    select: entitlementSelect,
+  });
+  return new Map(users.map((user) => [user.id, entitlementFromAccount(user)]));
+}
+
+export async function resolveUserEntitlement(userId: string): Promise<UserEntitlement> {
+  const user = await prisma.user.findUnique({
+    where: { id: userId },
+    select: entitlementSelect,
+  });
+  return user ? entitlementFromAccount(user) : noEntitlement();
 }

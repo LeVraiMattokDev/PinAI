@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { imageQuotaFor, startOfMonth } from "@/lib/usage";
+import { debutDuCycle, imageQuotaFor } from "@/lib/usage";
+import { resolveUserEntitlements } from "@/lib/entitlement";
 import { getAllDocs } from "@/lib/cms/content";
 import { etatDesAnnonces } from "@/lib/admin/annonces";
 import { siteStats } from "@/lib/admin/stats";
@@ -87,7 +88,6 @@ export default async function AdminPage() {
 
   const since30 = new Date();
   since30.setDate(since30.getDate() - 30);
-  const monthStart = startOfMonth();
 
   const [
     userCount,
@@ -103,7 +103,6 @@ export default async function AdminPage() {
     withoutPlan,
     services,
     incidents,
-    usageByUser,
     docs,
     posts,
     documentationPosts,
@@ -153,6 +152,7 @@ export default async function AdminPage() {
         blocked: true,
         createdAt: true,
         plan: { select: { id: true, name: true, tokenQuota: true, imageQuota: true } },
+        subscription: { select: { createdAt: true } },
         _count: { select: { conversations: true, memories: true } },
       },
     }),
@@ -164,11 +164,6 @@ export default async function AdminPage() {
     prisma.incident.findMany({
       orderBy: { startedAt: "desc" },
       include: { updates: { orderBy: { postedAt: "desc" } } },
-    }),
-    prisma.tokenUsage.groupBy({
-      by: ["userId"],
-      where: { createdAt: { gte: monthStart } },
-      _sum: { totalTokens: true },
     }),
     getAllDocs(),
     prisma.blogPost.findMany({
@@ -190,13 +185,24 @@ export default async function AdminPage() {
     offreEtudiante(),
   ]);
 
-  const usedByUser = new Map(
-    usageByUser.map((r) => [r.userId, r._sum.totalTokens ?? 0])
-  );
-  const imageUsageByUser = new Map(
-    await Promise.all(users.map(async (u) => [u.id, await imageQuotaFor(u.id)] as const)),
-  );
+  const [entitlementsByUser, usageEntries, imageEntries] = await Promise.all([
+    resolveUserEntitlements(users.map((u) => u.id)),
+    Promise.all(
+      users.map(async (u) => {
+        const periodStart = debutDuCycle(u.subscription?.createdAt ?? u.createdAt);
+        const usage = await prisma.tokenUsage.aggregate({
+          where: { userId: u.id, createdAt: { gte: periodStart } },
+          _sum: { billedTokens: true },
+        });
+        return [u.id, usage._sum.billedTokens ?? 0] as const;
+      }),
+    ),
+    Promise.all(users.map(async (u) => [u.id, await imageQuotaFor(u.id)] as const)),
+  ]);
+  const usedByUser = new Map(usageEntries);
+  const imageUsageByUser = new Map(imageEntries);
   const fallbackQuota = Number(process.env.MONTHLY_TOKEN_QUOTA ?? 2_000_000);
+  const freePlan = plans.find((plan) => plan.isFree) ?? null;
 
   return (
     <AdminView
@@ -260,7 +266,9 @@ export default async function AdminPage() {
       }))}
       users={users.map((u) => {
         const used = usedByUser.get(u.id) ?? 0;
-        const limit = u.plan?.tokenQuota ?? fallbackQuota;
+        const entitlement = entitlementsByUser.get(u.id);
+        const effectivePlan = entitlement?.plan ?? freePlan;
+        const limit = effectivePlan?.tokenQuota ?? fallbackQuota;
         return {
           id: u.id,
           name: u.name,
@@ -268,7 +276,10 @@ export default async function AdminPage() {
           role: u.role,
           blocked: u.blocked,
           planId: u.plan?.id ?? null,
-          planName: u.plan?.name ?? null,
+          planName: effectivePlan?.name ?? null,
+          entitlementSource: entitlement?.source ?? "none",
+          entitlementOrganizationId: entitlement?.organizationId ?? null,
+          entitlementOrganizationName: entitlement?.organizationName ?? null,
           createdAt: dayFormat.format(u.createdAt),
           conversationCount: u._count.conversations,
           memoryCount: u._count.memories,
