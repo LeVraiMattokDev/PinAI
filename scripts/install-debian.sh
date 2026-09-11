@@ -288,6 +288,7 @@ else
   SMTP_P="$(demander SMTP_PASSWORD 'Mot de passe SMTP2GO' secret)"
   STRIPE_K="$(demander STRIPE_SECRET_KEY 'Clé secrète Stripe' secret)"
   STRIPE_W="$(demander STRIPE_WEBHOOK_SECRET 'Secret du webhook Stripe' secret)"
+  PINCODE_GH="$(demander PINCODE_RELEASE_GITHUB_TOKEN 'Jeton GitHub lecture seule pour les versions PinCode' secret)"
 
   umask 077
   cat >"$ENV" <<EOF
@@ -303,6 +304,9 @@ AUTH_URL="https://$DOMAINE"
 AUTH_TRUST_HOST="true"
 AUTH_GOOGLE_ID=""
 AUTH_GOOGLE_SECRET=""
+PINCODE_OAUTH_CLIENT_ID="pincode-cli"
+PINCODE_RELEASE_REPOSITORY="LeVraiMattokDev/PinCode"
+PINCODE_RELEASE_GITHUB_TOKEN="$PINCODE_GH"
 
 OPENROUTER_API_KEY="$CLE_OR"
 OPENROUTER_MODEL="z-ai/glm-5.3-flash"
@@ -546,4 +550,7 @@ cat <<EOF
 EOF
 if ! grep -qE '^OPENROUTER_API_KEY="..+"' "$ENV"; then
   souci "OPENROUTER_API_KEY est vide dans .env : le chat renverra une erreur tant que la clé n'y figure pas."
+fi
+if ! grep -qE '^PINCODE_RELEASE_GITHUB_TOKEN="..+"' "$ENV"; then
+  souci "PINCODE_RELEASE_GITHUB_TOKEN est vide dans .env : ajoutez un jeton Contents: Read avant de rendre le dépôt PinCode privé."
 fi

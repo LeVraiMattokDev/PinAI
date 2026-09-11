@@ -36,12 +36,35 @@ L'application écoute sur http://localhost:3000.
 | `SALAD_MODEL`              | si SaladCloud | Identifiant attendu par vLLM derrière le Gateway.         |
 | `SALAD_TIMEOUT_MS`         | non         | Délai d'ouverture du flux, défaut : 120 000 ms.           |
 | `AUTH_GOOGLE_ID` / `_SECRET` | non       | Active le bouton « Continuer avec Google ».               |
+| `PINCODE_RELEASE_REPOSITORY` | si PinCode | Dépôt privé qui contient les Releases PinCode.            |
+| `PINCODE_RELEASE_GITHUB_TOKEN` | si PinCode privé | Jeton finement limité au dépôt, permission Contents: Read. |
 | `MONTHLY_TOKEN_QUOTA`      | non         | Quota de repli, en tokens, pour un compte sans forfait. Défaut : 2 000 000. |
 | `DATABASE_POOL_*`          | non         | Taille du pool et délais. Voir `.env.example`.            |
 | `SMTP_*`                   | en prod     | SMTP2GO. Sans eux, pas de confirmation d'adresse ni de réinitialisation. |
 | `STRIPE_SECRET_KEY`        | si paiement | Clé secrète Stripe. Commencez en mode test.               |
 | `STRIPE_WEBHOOK_SECRET`    | si paiement | Secret du webhook, donné par Stripe.                      |
 | `ALERTE_WEBHOOK_URL`       | non         | Où pousser les erreurs du serveur. Slack, Discord, ntfy.  |
+
+### Distribuer PinCode depuis PinAI
+
+Les utilisateurs n'accèdent pas directement au dépôt PinCode. Les scripts
+publics sont servis par PinAI :
+
+```bash
+curl -fsSL https://ai.pinstudio.ch/install.sh | sh
+```
+
+Sous Windows :
+
+```powershell
+irm https://ai.pinstudio.ch/install.ps1 | iex
+```
+
+Le serveur résout la dernière Release privée, puis remet une URL de
+téléchargement temporaire au client. Créez un jeton GitHub finement limité au
+seul dépôt PinCode avec la permission **Contents: Read**, placez-le dans
+`PINCODE_RELEASE_GITHUB_TOKEN`, puis redémarrez PinAI avec son environnement à
+jour. Ce secret ne doit jamais porter le préfixe `NEXT_PUBLIC_`.
 
 ### Choisir SaladCloud ou OpenRouter par assistant
 
