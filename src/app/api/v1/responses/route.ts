@@ -1,10 +1,8 @@
 import { z } from "zod";
-import type { UsageSource } from "@/generated/prisma/client";
-import { authenticateApiKey, bearerKey } from "@/lib/api-keys";
+import { authenticateApiPrincipal } from "@/lib/api-principal";
 import { EFFORTS } from "@/lib/effort";
 import { resolveUserEntitlement } from "@/lib/entitlement";
 import { complete, streamChat, type ChatMessage, messagePourUtilisateur } from "@/lib/llm";
-import { authenticateOAuthAccessToken } from "@/lib/oauth";
 import { resolvePersona } from "@/lib/personas";
 import { clientIp, rateLimit, tooManyRequests } from "@/lib/ratelimit";
 import { retrieveTeamKnowledge } from "@/lib/team-knowledge";
@@ -31,16 +29,6 @@ const schema = z.object({
   if (total > 120_000) ctx.addIssue({ code: "custom", path: ["input"], message: "Contexte trop long." });
 });
 
-type Principal = { id: string; userId: string; scopes: string[]; source: UsageSource; kind: "api-key" | "oauth" };
-
-async function authenticate(request: Request): Promise<Principal | null> {
-  const value = bearerKey(request);
-  const oauth = await authenticateOAuthAccessToken(value);
-  if (oauth) return { ...oauth, kind: "oauth" };
-  const key = await authenticateApiKey(value);
-  return key ? { ...key, source: "API", kind: "api-key" } : null;
-}
-
 function normalizedInput(input: z.infer<typeof schema>["input"]): ChatMessage[] {
   return typeof input === "string" ? [{ role: "user", content: input }] : input.map((message) => ({ role: message.role, content: message.content }));
 }
@@ -56,7 +44,7 @@ function lastUserText(messages: ChatMessage[]) {
 /** API commune à PinAI, PinCode et aux intégrations. La provenance est
  * déterminée par le credential côté serveur, jamais par le corps reçu. */
 export async function POST(request: Request) {
-  const principal = await authenticate(request);
+  const principal = await authenticateApiPrincipal(request);
   if (!principal) return Response.json({ error: { message: "Accès invalide ou révoqué.", type: "authentication_error" } }, { status: 401 });
   if (!principal.scopes.includes("ai.generate")) return Response.json({ error: { message: "Cet accès n'autorise pas la génération.", type: "permission_error" } }, { status: 403 });
 
