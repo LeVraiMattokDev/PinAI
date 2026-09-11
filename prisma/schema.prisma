@@ -47,6 +47,8 @@ model User {
   apiKeys                      ApiKey[]
   organizationAuditEvents      OrganizationAuditEvent[]      @relation("OrganizationAuditActor")
   pendingOrganizationCheckouts PendingOrganizationCheckout[] @relation("PendingOrganizationCheckoutOwner")
+  oauthAuthorizations          OAuthAuthorization[]
+  oauthAuthorizationCodes      OAuthAuthorizationCode[]
 
   @@index([planId])
   @@map("users")
@@ -615,6 +617,110 @@ model ApiKey {
 
   @@index([userId, createdAt(sort: Desc)])
   @@map("api_keys")
+}
+
+// ─── OAuth 2.1 ─────────────────────────────────────────────────────────────
+
+/// Application autorisée à demander l'accès à un compte PinAI. Les clients
+/// publics comme PinCode n'ont jamais de secret et doivent utiliser PKCE.
+model OAuthApplication {
+  id            String      @id @default(cuid())
+  clientId      String      @unique
+  name          String
+  redirectUris  String[]    @default([])
+  allowedScopes String[]    @default([])
+  usageSource   UsageSource @default(INTEGRATION)
+  isPublic      Boolean     @default(true)
+  firstParty    Boolean     @default(false)
+  active        Boolean     @default(true)
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+
+  authorizations OAuthAuthorization[]
+  codes          OAuthAuthorizationCode[]
+
+  @@map("oauth_applications")
+}
+
+/// Consentement durable d'un utilisateur pour une application et ses scopes.
+model OAuthAuthorization {
+  id            String    @id @default(cuid())
+  applicationId String
+  userId        String
+  scopes        String[]  @default([])
+  revokedAt     DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  application   OAuthApplication         @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  user          User                     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  codes         OAuthAuthorizationCode[]
+  accessTokens  OAuthAccessToken[]
+  refreshTokens OAuthRefreshToken[]
+
+  @@unique([applicationId, userId])
+  @@index([userId, updatedAt(sort: Desc)])
+  @@map("oauth_authorizations")
+}
+
+/// Code très court, hashé, à usage unique et lié au challenge PKCE.
+model OAuthAuthorizationCode {
+  id              String    @id @default(cuid())
+  applicationId   String
+  authorizationId String
+  userId          String
+  codeHash        String    @unique
+  redirectUri     String
+  codeChallenge   String
+  scopes          String[]  @default([])
+  expiresAt       DateTime
+  usedAt          DateTime?
+  createdAt       DateTime  @default(now())
+
+  application   OAuthApplication   @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  authorization OAuthAuthorization @relation(fields: [authorizationId], references: [id], onDelete: Cascade)
+  user          User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([expiresAt])
+  @@map("oauth_authorization_codes")
+}
+
+model OAuthAccessToken {
+  id              String    @id @default(cuid())
+  authorizationId String
+  tokenHash       String    @unique
+  prefix          String
+  scopes          String[]  @default([])
+  expiresAt       DateTime
+  lastUsedAt      DateTime?
+  revokedAt       DateTime?
+  createdAt       DateTime  @default(now())
+
+  authorization OAuthAuthorization @relation(fields: [authorizationId], references: [id], onDelete: Cascade)
+
+  @@index([authorizationId, expiresAt])
+  @@map("oauth_access_tokens")
+}
+
+/// Un refresh token consommé reste en base : sa réutilisation révoque toute
+/// sa famille, ce qui évite qu'un token volé reste silencieusement valide.
+model OAuthRefreshToken {
+  id              String    @id @default(cuid())
+  authorizationId String
+  familyId        String
+  tokenHash       String    @unique
+  prefix          String
+  scopes          String[]  @default([])
+  expiresAt       DateTime
+  usedAt          DateTime?
+  revokedAt       DateTime?
+  createdAt       DateTime  @default(now())
+
+  authorization OAuthAuthorization @relation(fields: [authorizationId], references: [id], onDelete: Cascade)
+
+  @@index([authorizationId, familyId])
+  @@index([expiresAt])
+  @@map("oauth_refresh_tokens")
 }
 
 model OrganizationAuditEvent {
