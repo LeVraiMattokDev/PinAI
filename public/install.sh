@@ -60,6 +60,32 @@ ln -sfn "$INSTALL_DIR/pincode" "$BIN_DIR/pincode"
 echo "PinCode est installé."
 case ":$PATH:" in
   *":$BIN_DIR:"*) ;;
-  *) echo "Ajoutez $BIN_DIR à votre PATH, puis ouvrez un nouveau terminal." ;;
+  *)
+    profile=""
+    case "${SHELL:-}" in
+      */zsh) profile="$HOME/.zshrc" ;;
+      */bash)
+        if [ "$system" = "macos" ]; then profile="$HOME/.bash_profile"; else profile="$HOME/.bashrc"; fi
+        ;;
+      *) profile="$HOME/.profile" ;;
+    esac
+
+    path_line='export PATH="$HOME/.local/bin:$PATH"'
+    if [ "$BIN_DIR" = "$HOME/.local/bin" ]; then
+      touch "$profile"
+      if ! grep -Fqx "$path_line" "$profile"; then
+        {
+          echo ""
+          echo "# PinCode"
+          echo "$path_line"
+        } >> "$profile"
+      fi
+      echo "Le chemin de PinCode a été ajouté à $profile."
+      echo "Pour l'utiliser dans ce terminal : export PATH=\"$BIN_DIR:\$PATH\""
+    else
+      echo "Ajoutez $BIN_DIR à votre PATH, puis ouvrez un nouveau terminal."
+    fi
+    ;;
 esac
-echo "Lancez : pincode login"
+echo "Connexion immédiate : \"$BIN_DIR/pincode\" login"
+echo "Dans les prochains terminaux : pincode login"
