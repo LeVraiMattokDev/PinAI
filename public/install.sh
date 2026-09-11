@@ -48,6 +48,20 @@ rm -rf -- "$next" "$previous"
 mkdir -p "$next" "$BIN_DIR"
 tar -xzf "$temporary/$asset" -C "$next"
 
+runtime="$next/runtime/node"
+if [ ! -x "$runtime" ]; then
+  echo "L'archive PinCode ne contient pas de runtime exécutable pour ${system}-${architecture}." >&2
+  exit 1
+fi
+if ! runtime_version="$($runtime --version 2>&1)"; then
+  echo "Le runtime PinCode ne peut pas démarrer sur ce Mac." >&2
+  if [ "$system" = "macos" ]; then
+    echo "Version de macOS : $(sw_vers -productVersion 2>/dev/null || echo inconnue). PinCode requiert macOS 10.15 ou plus récent." >&2
+  fi
+  echo "$runtime_version" >&2
+  exit 1
+fi
+
 if [ -d "$INSTALL_DIR" ]; then mv "$INSTALL_DIR" "$previous"; fi
 if mv "$next" "$INSTALL_DIR"; then
   rm -rf -- "$previous"
