@@ -17,11 +17,10 @@ case "$(uname -m)" in
   *) echo "Architecture non prise en charge : $(uname -m)" >&2; exit 1 ;;
 esac
 
-if { [ "$system" = "linux" ] && [ "$architecture" != "x64" ]; } ||
-   { [ "$system" = "macos" ] && [ "$architecture" != "arm64" ]; }; then
-  echo "Aucune version PinCode précompilée pour ${system}-${architecture}." >&2
-  exit 1
-fi
+case "${system}-${architecture}" in
+  linux-x64|macos-arm64|macos-x64) ;;
+  *) echo "Aucune version PinCode précompilée pour ${system}-${architecture}." >&2; exit 1 ;;
+esac
 
 case "$INSTALL_DIR" in ""|/|"$HOME"|"$HOME"/) echo "Dossier d'installation non sûr." >&2; exit 1 ;; esac
 case "$BIN_DIR" in ""|/|"$HOME"|"$HOME"/) echo "Dossier des commandes non sûr." >&2; exit 1 ;; esac

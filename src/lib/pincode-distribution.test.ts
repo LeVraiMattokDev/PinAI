@@ -1,6 +1,11 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { pinCodeDownloadResponse } from "@/lib/pincode-distribution";
+import { isPinCodeReleaseAsset, pinCodeDownloadResponse } from "@/lib/pincode-distribution";
+
+test("la distribution accepte les deux architectures macOS", () => {
+  assert.equal(isPinCodeReleaseAsset("pincode-macos-arm64.tar.gz"), true);
+  assert.equal(isPinCodeReleaseAsset("pincode-macos-x64.tar.gz"), true);
+});
 
 test("la distribution refuse tout nom de fichier arbitraire", async () => {
   let fetched = false;

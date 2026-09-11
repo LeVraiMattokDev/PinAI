@@ -5,6 +5,7 @@ import { journal } from "@/lib/journal";
 export const PINCODE_RELEASE_ASSETS = [
   "pincode-linux-x64.tar.gz",
   "pincode-macos-arm64.tar.gz",
+  "pincode-macos-x64.tar.gz",
   "pincode-windows-x64.zip",
   "SHA256SUMS",
 ] as const;
