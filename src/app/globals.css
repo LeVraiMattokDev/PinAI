@@ -139,6 +139,223 @@ select:focus {
   color: #404eed !important;
 }
 
+/* ─── Activité PinCode dans la console ───────────────────────────────── */
+.pincode-admin-cards {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.pincode-admin-card,
+.pincode-admin-filters,
+.pincode-admin-models,
+.pincode-admin-list {
+  border: 2px solid #3a281e;
+  border-radius: 14px;
+  background: #fdfbf4;
+}
+
+.pincode-admin-card {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 17px 18px;
+}
+
+.pincode-admin-card > span,
+.pincode-admin-card > small,
+.pincode-admin-task-meta small {
+  color: #8a7a6d;
+  font-size: 12px;
+}
+
+.pincode-admin-card > strong {
+  font: 500 29px/1.1 var(--font-serif), serif;
+}
+
+.pincode-admin-filters {
+  display: grid;
+  grid-template-columns: minmax(220px, 1fr) 170px 150px auto;
+  gap: 12px;
+  align-items: end;
+  padding: 15px;
+}
+
+.pincode-admin-filters label {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 5px;
+  color: #6b5749;
+  font-size: 12px;
+}
+
+.pincode-admin-filters input,
+.pincode-admin-filters select,
+.pincode-admin-filters button {
+  min-height: 40px;
+  padding: 8px 11px;
+  border: 1.5px solid #3a281e;
+  border-radius: 8px;
+  background: #f8f5eb;
+  color: #3a281e;
+  font: 13px var(--font-sans), sans-serif;
+}
+
+.pincode-admin-filters button {
+  padding-inline: 15px;
+  background: #f1ddd2;
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.pincode-admin-filters button:disabled { cursor: wait; opacity: 0.65; }
+
+.pincode-admin-models,
+.pincode-admin-list {
+  padding: 19px 20px;
+}
+
+.pincode-admin-models {
+  display: grid;
+  grid-template-columns: minmax(190px, 0.5fr) minmax(0, 1.5fr);
+  gap: 24px;
+}
+
+.pincode-admin-models h2,
+.pincode-admin-list h2 {
+  margin: 0;
+  font: 500 21px var(--font-serif), serif;
+}
+
+.pincode-admin-models p,
+.pincode-admin-list-heading p {
+  margin: 3px 0 0;
+  color: #8a7a6d;
+  font-size: 12.5px;
+}
+
+.pincode-admin-models > div:last-child {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.pincode-admin-models > div:last-child > span {
+  display: grid;
+  grid-template-columns: minmax(100px, 0.8fr) minmax(120px, 1.2fr) auto;
+  gap: 8px;
+  align-items: center;
+  padding: 9px 10px;
+  border: 1px solid rgba(58, 40, 30, 0.24);
+  border-radius: 8px;
+  font-size: 12px;
+}
+
+.pincode-admin-models code,
+.pincode-admin-task-meta code {
+  overflow: hidden;
+  color: #6b5749;
+  font-family: var(--font-mono), monospace;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pincode-admin-models em { color: #8a7a6d; font-style: normal; white-space: nowrap; }
+
+.pincode-admin-list-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 18px;
+  margin-bottom: 16px;
+}
+
+.pincode-admin-list-heading > small { flex: none; color: #8a7a6d; }
+.pincode-admin-task-list { display: flex; flex-direction: column; gap: 10px; }
+
+.pincode-admin-task {
+  padding: 14px;
+  border: 1.5px solid rgba(58, 40, 30, 0.3);
+  border-radius: 10px;
+  background: #f8f5eb;
+}
+
+.pincode-admin-task-main {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(190px, 0.35fr);
+  gap: 20px;
+}
+
+.pincode-admin-task-title,
+.pincode-admin-task-user {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.pincode-admin-task-title > span {
+  align-self: flex-start;
+  padding: 2px 8px;
+  border-radius: 99px;
+  font-size: 10.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.pincode-admin-task-title > strong {
+  overflow-wrap: anywhere;
+  font-size: 13.5px;
+  font-weight: 500;
+}
+
+.pincode-admin-task-user { align-items: flex-end; text-align: right; font-size: 12.5px; }
+.pincode-admin-task-user > span { color: #8a7a6d; overflow-wrap: anywhere; }
+
+.pincode-admin-task-meta {
+  display: grid;
+  grid-template-columns: 0.7fr minmax(130px, 1.4fr) 0.35fr 0.5fr 0.8fr;
+  gap: 12px;
+  margin-top: 13px;
+  padding-top: 11px;
+  border-top: 1px solid rgba(58, 40, 30, 0.18);
+}
+
+.pincode-admin-task-meta > span { display: flex; min-width: 0; flex-direction: column; font-size: 12px; }
+
+.pincode-admin-error {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin-top: 11px;
+  padding: 9px 10px;
+  border: 1px solid rgba(167, 58, 42, 0.35);
+  border-radius: 8px;
+  background: #f8ded7;
+  color: #8b3024;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 1100px) {
+  .pincode-admin-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .pincode-admin-filters { grid-template-columns: minmax(220px, 1fr) 1fr 1fr; }
+  .pincode-admin-filters button { grid-column: 1 / -1; }
+  .pincode-admin-models { grid-template-columns: 1fr; }
+}
+
+@media (max-width: 700px) {
+  .pincode-admin-cards,
+  .pincode-admin-filters,
+  .pincode-admin-models > div:last-child,
+  .pincode-admin-task-main { grid-template-columns: 1fr; }
+  .pincode-admin-filters button { grid-column: auto; }
+  .pincode-admin-task-user { align-items: flex-start; text-align: left; }
+  .pincode-admin-task-meta { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .pincode-admin-list-heading { flex-direction: column; gap: 6px; }
+}
+
 /* ─── PinCode ─────────────────────────────────────────────────────────── */
 .pincode-hero {
   max-width: 1120px;

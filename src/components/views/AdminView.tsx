@@ -21,6 +21,7 @@ import { StatusPanel } from "@/components/admin/StatusPanel";
 import { UsersPanel } from "@/components/admin/UsersPanel";
 import { ConversationsPanel } from "@/components/admin/ConversationsPanel";
 import { TeamsPanel } from "@/components/admin/TeamsPanel";
+import { PinCodePanel } from "@/components/admin/PinCodePanel";
 import type {
   AdminIncident,
   AdminPlan,
@@ -92,6 +93,12 @@ const NAV = [
     label: "Comptes",
     title: "Comptes",
     sub: "Rôles, forfaits, mots de passe et suspensions",
+  },
+  {
+    key: "pincode",
+    label: "PinCode",
+    title: "Activité PinCode",
+    sub: "Utilisateurs, modèles, tâches et erreurs collectées automatiquement",
   },
   {
     key: "conversations",
@@ -758,6 +765,8 @@ export function AdminView(props: Props) {
           ) : null}
 
           {page === "conversations" ? <ConversationsPanel onError={setError} /> : null}
+
+          {page === "pincode" ? <PinCodePanel onError={setError} /> : null}
 
           {page === "teams" ? (
             <TeamsPanel plans={props.plans} onError={setError} />

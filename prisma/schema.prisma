@@ -49,6 +49,7 @@ model User {
   pendingOrganizationCheckouts PendingOrganizationCheckout[] @relation("PendingOrganizationCheckoutOwner")
   oauthAuthorizations          OAuthAuthorization[]
   oauthAuthorizationCodes      OAuthAuthorizationCode[]
+  pinCodeTasks                 PinCodeTask[]
 
   @@index([planId])
   @@map("users")
@@ -790,6 +791,45 @@ model TokenUsage {
 
   @@index([userId, createdAt])
   @@map("token_usage")
+}
+
+enum PinCodeTaskStatus {
+  RUNNING
+  COMPLETED
+  FAILED
+  CANCELLED
+}
+
+/// Une tâche lancée depuis PinCode. Le texte est volontairement limité et
+/// nettoyé avant stockage : les fichiers du projet et les sorties d'outils ne
+/// sont jamais copiés dans la console d'administration.
+model PinCodeTask {
+  id             String            @id @default(cuid())
+  userId         String
+  clientTaskId   String
+  sessionId      String?
+  task           String
+  status         PinCodeTaskStatus @default(RUNNING)
+  assistantId    String?
+  assistantName  String?
+  model          String?
+  llmProvider    String?
+  requestCount   Int               @default(0)
+  toolErrorCount Int               @default(0)
+  lastError      String?
+  errorStage     String?
+  durationMs     Int?
+  startedAt      DateTime          @default(now())
+  completedAt    DateTime?
+  createdAt      DateTime          @default(now())
+  updatedAt      DateTime          @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, clientTaskId])
+  @@index([startedAt(sort: Desc)])
+  @@index([status, updatedAt(sort: Desc)])
+  @@map("pincode_tasks")
 }
 
 // ─── Mémoire ────────────────────────────────────────────────────────────────

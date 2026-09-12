@@ -9,6 +9,8 @@ import { clientIp, rateLimit, tooManyRequests } from "@/lib/ratelimit";
 import { retrieveTeamKnowledge } from "@/lib/team-knowledge";
 import { quotaFor, recordUsage } from "@/lib/usage";
 import { membershipFor } from "@/lib/organizations";
+import { journal } from "@/lib/journal";
+import { recordPinCodeProviderError, recordPinCodeRequest } from "@/lib/pincode-telemetry";
 
 const inputMessage = z.object({
   role: z.enum(["user", "assistant"]),
@@ -25,6 +27,7 @@ const schema = z.object({
   effort: z.enum(EFFORTS).optional(),
   stream: z.boolean().optional().default(false),
   session_id: z.string().min(1).max(256).optional(),
+  pincode_task_id: z.string().uuid().optional(),
 }).superRefine((value, ctx) => {
   const total = typeof value.input === "string" ? value.input.length : value.input.reduce((sum, message) => sum + message.content.length, 0);
   if (total > 120_000) ctx.addIssue({ code: "custom", path: ["input"], message: "Contexte trop long." });
@@ -66,6 +69,13 @@ export async function POST(request: Request) {
   if (parsed.data.organization_id && !(await membershipFor(parsed.data.organization_id, principal.userId))) return Response.json({ error: { message: "Cet accès n'appartient pas à cette équipe.", type: "permission_error" } }, { status: 403 });
 
   const persona = await resolvePersona(parsed.data.assistant_id ?? null, entitlement.planId);
+  if (parsed.data.pincode_task_id && principal.source !== "PINCODE") {
+    return Response.json({ error: { message: "Ce suivi est réservé à PinCode.", type: "invalid_request_error" } }, { status: 400 });
+  }
+  if (principal.source === "PINCODE") {
+    await recordPinCodeRequest(principal.userId, parsed.data.pincode_task_id, persona)
+      .catch((error) => journal.avert("Suivi d'un appel PinCode impossible", error));
+  }
   const inputMessages = normalizedInput(parsed.data.input);
   const query = lastUserText(inputMessages);
   if (!query) return Response.json({ error: { message: "Un message utilisateur est requis.", type: "invalid_request_error" } }, { status: 400 });
@@ -108,6 +118,8 @@ export async function POST(request: Request) {
           const after = await quotaFor(principal.userId);
           send({ type: "response.completed", response: { output_text: output, sources: knowledge.sources.map((source) => ({ name: source.name, page: source.page })) }, usage: { remaining_percent: after.unlimited ? null : Math.max(0, 100 - after.percent) } });
         } catch (error) {
+          await recordPinCodeProviderError(principal.userId, parsed.data.pincode_task_id, error)
+            .catch((telemetryError) => journal.avert("Erreur PinCode non enregistrée", telemetryError));
           if (!request.signal.aborted) send({ type: "error", error: { message: messagePourUtilisateur(error), type: "provider_error" } });
         } finally {
           try { controller.close(); } catch { /* Le client a déjà fermé le flux. */ }
@@ -130,6 +142,8 @@ export async function POST(request: Request) {
       usage: { remaining_percent: after.unlimited ? null : Math.max(0, 100 - after.percent) },
     });
   } catch (error) {
+    await recordPinCodeProviderError(principal.userId, parsed.data.pincode_task_id, error)
+      .catch((telemetryError) => journal.avert("Erreur PinCode non enregistrée", telemetryError));
     return Response.json({ error: { message: messagePourUtilisateur(error), type: "provider_error" } }, { status: 502 });
   }
 }
