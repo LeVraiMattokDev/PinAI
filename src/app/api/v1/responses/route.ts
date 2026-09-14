@@ -69,12 +69,11 @@ export async function POST(request: Request) {
   if (parsed.data.organization_id && !(await membershipFor(parsed.data.organization_id, principal.userId))) return Response.json({ error: { message: "Cet accès n'appartient pas à cette équipe.", type: "permission_error" } }, { status: 403 });
 
   const persona = await resolvePersona(parsed.data.assistant_id ?? null, entitlement.planId);
+  if (principal.source === "PINCODE" && (!parsed.data.assistant_id || persona.id !== parsed.data.assistant_id)) {
+    return Response.json({ error: { message: "Ce modèle n'est plus disponible. Choisissez un modèle autorisé avec /model.", type: "model_unavailable" } }, { status: 403 });
+  }
   if (parsed.data.pincode_task_id && principal.source !== "PINCODE") {
     return Response.json({ error: { message: "Ce suivi est réservé à PinCode.", type: "invalid_request_error" } }, { status: 400 });
-  }
-  if (principal.source === "PINCODE") {
-    await recordPinCodeRequest(principal.userId, parsed.data.pincode_task_id, persona)
-      .catch((error) => journal.avert("Suivi d'un appel PinCode impossible", error));
   }
   const inputMessages = normalizedInput(parsed.data.input);
   const query = lastUserText(inputMessages);
@@ -97,16 +96,24 @@ export async function POST(request: Request) {
     effort: parsed.data.effort ?? persona.effort,
     signal: request.signal,
   };
+  const trackRequest = () => principal.source === "PINCODE"
+    ? recordPinCodeRequest(principal.userId, parsed.data.pincode_task_id, persona).catch((error) => journal.avert("Suivi d'un appel PinCode impossible", error))
+    : Promise.resolve();
 
   if (parsed.data.stream) {
+    const cancellation = new AbortController();
+    const signal = AbortSignal.any([request.signal, cancellation.signal]);
     const encoder = new TextEncoder();
     const body = new ReadableStream<Uint8Array>({
       async start(controller) {
         const send = (event: Record<string, unknown>) => controller.enqueue(encoder.encode(`${JSON.stringify(event)}\n`));
         let output = "";
         try {
+          signal.throwIfAborted();
           send({ type: "response.created", session_id: parsed.data.session_id ?? null });
-          for await (const chunk of streamChat(options)) {
+          await trackRequest();
+          signal.throwIfAborted();
+          for await (const chunk of streamChat({ ...options, signal })) {
             if (chunk.type === "reasoning") continue;
             if (chunk.type === "text") {
               output += chunk.value;
@@ -118,18 +125,22 @@ export async function POST(request: Request) {
           const after = await quotaFor(principal.userId);
           send({ type: "response.completed", response: { output_text: output, sources: knowledge.sources.map((source) => ({ name: source.name, page: source.page })) }, usage: { remaining_percent: after.unlimited ? null : Math.max(0, 100 - after.percent) } });
         } catch (error) {
-          await recordPinCodeProviderError(principal.userId, parsed.data.pincode_task_id, error)
+          if (!signal.aborted) await recordPinCodeProviderError(principal.userId, parsed.data.pincode_task_id, error)
             .catch((telemetryError) => journal.avert("Erreur PinCode non enregistrée", telemetryError));
-          if (!request.signal.aborted) send({ type: "error", error: { message: messagePourUtilisateur(error), type: "provider_error" } });
+          if (!signal.aborted) send({ type: "error", error: { message: messagePourUtilisateur(error), type: "provider_error" } });
         } finally {
           try { controller.close(); } catch { /* Le client a déjà fermé le flux. */ }
         }
       },
+      cancel(reason) { cancellation.abort(reason); },
     });
     return new Response(body, { headers: { "Content-Type": "application/x-ndjson; charset=utf-8", "Cache-Control": "no-store, no-transform", "X-Accel-Buffering": "no" } });
   }
 
   try {
+    request.signal.throwIfAborted();
+    await trackRequest();
+    request.signal.throwIfAborted();
     const generated = await complete(options);
     await recordUsage(principal.userId, "CHAT", persona.model, generated.usage, persona.coefficient, principal.source);
     const after = await quotaFor(principal.userId);
@@ -142,7 +153,7 @@ export async function POST(request: Request) {
       usage: { remaining_percent: after.unlimited ? null : Math.max(0, 100 - after.percent) },
     });
   } catch (error) {
-    await recordPinCodeProviderError(principal.userId, parsed.data.pincode_task_id, error)
+    if (!request.signal.aborted) await recordPinCodeProviderError(principal.userId, parsed.data.pincode_task_id, error)
       .catch((telemetryError) => journal.avert("Erreur PinCode non enregistrée", telemetryError));
     return Response.json({ error: { message: messagePourUtilisateur(error), type: "provider_error" } }, { status: 502 });
   }

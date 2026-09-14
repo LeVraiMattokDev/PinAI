@@ -795,41 +795,76 @@ model TokenUsage {
 
 enum PinCodeTaskStatus {
   RUNNING
+  WARNING
+  BLOCKED
+  WAITING
   COMPLETED
   FAILED
   CANCELLED
 }
 
-/// Une tâche lancée depuis PinCode. Le texte est volontairement limité et
-/// nettoyé avant stockage : les fichiers du projet et les sorties d'outils ne
-/// sont jamais copiés dans la console d'administration.
+/// Résumé d'une tâche PinCode. Les textes sont limités et filtrés avant
+/// stockage ; le filtrage ne garantit pas l'absence de données sensibles.
 model PinCodeTask {
-  id             String            @id @default(cuid())
-  userId         String
-  clientTaskId   String
-  sessionId      String?
-  task           String
-  status         PinCodeTaskStatus @default(RUNNING)
-  assistantId    String?
-  assistantName  String?
-  model          String?
-  llmProvider    String?
-  requestCount   Int               @default(0)
-  toolErrorCount Int               @default(0)
-  lastError      String?
-  errorStage     String?
-  durationMs     Int?
-  startedAt      DateTime          @default(now())
-  completedAt    DateTime?
-  createdAt      DateTime          @default(now())
-  updatedAt      DateTime          @updatedAt
+  id                 String            @id @default(cuid())
+  userId             String
+  clientTaskId       String
+  sessionId          String?
+  task               String
+  status             PinCodeTaskStatus @default(RUNNING)
+  assistantId        String?
+  assistantName      String?
+  model              String?
+  llmProvider        String?
+  requestCount       Int               @default(0)
+  toolErrorCount     Int               @default(0)
+  providerErrorCount Int               @default(0)
+  clientVersion      String?
+  platform           String?
+  lastError          String?
+  errorStage         String?
+  durationMs         Int?
+  startedAt          DateTime          @default(now())
+  completedAt        DateTime?
+  createdAt          DateTime          @default(now())
+  updatedAt          DateTime          @updatedAt
+  lastHeartbeatAt    DateTime          @default(now())
 
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user   User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  events PinCodeTaskEvent[]
 
   @@unique([userId, clientTaskId])
   @@index([startedAt(sort: Desc)])
   @@index([status, updatedAt(sort: Desc)])
+  @@index([lastHeartbeatAt])
   @@map("pincode_tasks")
+}
+
+/// Historique en ajout seul, sauf suppression par rétention ou du compte.
+/// Les métadonnées de routage des événements SERVER viennent du serveur.
+model PinCodeTaskEvent {
+  id            String             @id @default(cuid())
+  taskId        String
+  eventId       String
+  event         String
+  source        String
+  status        PinCodeTaskStatus?
+  detail        String?
+  error         String?
+  stage         String?
+  clientVersion String?
+  platform      String?
+  assistantName String?
+  model         String?
+  llmProvider   String?
+  createdAt     DateTime           @default(now())
+
+  task PinCodeTask @relation(fields: [taskId], references: [id], onDelete: Cascade)
+
+  @@unique([taskId, eventId])
+  @@index([taskId, createdAt, id])
+  @@index([createdAt])
+  @@map("pincode_task_events")
 }
 
 // ─── Mémoire ────────────────────────────────────────────────────────────────

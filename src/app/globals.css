@@ -175,7 +175,7 @@ select:focus {
 
 .pincode-admin-filters {
   display: grid;
-  grid-template-columns: minmax(220px, 1fr) 170px 150px auto;
+  grid-template-columns: minmax(200px, 1fr) 155px 125px 155px auto;
   gap: 12px;
   align-items: end;
   padding: 15px;
@@ -337,6 +337,37 @@ select:focus {
   font-size: 12px;
   overflow-wrap: anywhere;
 }
+
+.pincode-admin-pagination {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-top: 18px;
+  font-size: 13px;
+}
+
+.pincode-admin-events { margin-top: 12px; font-size: 12px; }
+.pincode-admin-events button,
+.pincode-admin-pagination button {
+  min-height: 36px;
+  padding: 7px 12px;
+  border: 1px solid #8a7a6d;
+  border-radius: 7px;
+  background: #f1ddd2;
+  color: #3a281e;
+  cursor: pointer;
+}
+.pincode-admin button:disabled { opacity: 0.6; cursor: default; }
+.pincode-admin button:focus-visible { outline: 3px solid #9c6b22; outline-offset: 3px; }
+.pincode-admin-events ol { padding-left: 22px; }
+.pincode-admin-events li { padding: 9px 0; border-bottom: 1px solid rgba(58, 40, 30, 0.18); overflow-wrap: anywhere; }
+.pincode-admin-events li > div { display: flex; flex-wrap: wrap; gap: 8px; align-items: baseline; }
+.pincode-admin-events li > small { display: block; margin-top: 5px; }
+.pincode-admin-events time,
+.pincode-admin-events small { color: #6b5749; }
+.pincode-admin-events p { margin: 7px 0; }
+.pincode-admin-event-error { color: #8b3024; }
 
 @media (max-width: 1100px) {
   .pincode-admin-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }

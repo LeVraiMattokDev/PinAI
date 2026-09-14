@@ -1,0 +1,179 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { test } from "node:test";
+import { Script } from "node:vm";
+import ts from "typescript";
+import { z } from "zod";
+import { PINCODE_ACTIVE_STATUSES, pinCodeAdminFilters } from "@/lib/pincode-telemetry-admin";
+
+// Exercise the actual route source, with dependencies supplied explicitly so
+// tests cannot open the configured database or call a real model provider.
+function route(path: string, dependencies: Record<string, unknown>) {
+  const source = readFileSync(new URL(path, import.meta.url), "utf8");
+  const { outputText } = ts.transpileModule(source, { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS } });
+  const loadedModule = { exports: {} as Record<string, (request: Request) => Promise<Response>> };
+  const execute = new Script(`(function(require, module, exports) { ${outputText}\n})`, { filename: path }).runInNewContext({ Response, Request, URL, ReadableStream, TextEncoder, AbortSignal, AbortController, DOMException, crypto, console }) as (require: (id: string) => unknown, module: unknown, exports: unknown) => void;
+  execute((id) => {
+    if (!(id in dependencies)) throw new Error(`Unexpected route dependency: ${id}`);
+    return dependencies[id];
+  }, loadedModule, loadedModule.exports);
+  return loadedModule.exports;
+}
+
+function fixture() {
+  const state = {
+    authenticated: true, scopes: ["ai.generate"], source: "PINCODE", selectedPersona: "allowed", unlimited: false,
+    percent: 42, exceeded: false, calls: 0, providerErrors: 0, recordedRequests: 0, quotas: 0,
+    stream: async function* ({ signal }: { signal: AbortSignal }) { if (signal.aborted) throw new DOMException("Cancelled", "AbortError"); yield { type: "text", value: "Answer" }; },
+  };
+  const dependencies = {
+    zod: { z },
+    "@/lib/api-principal": { authenticateApiPrincipal: async () => state.authenticated ? { id: "credential", userId: "user", kind: "oauth", source: state.source, scopes: state.scopes } : null },
+    "@/lib/api-response-messages": { apiGenerationMessages: ({ inputMessages }: { inputMessages: unknown[] }) => inputMessages },
+    "@/lib/effort": { EFFORTS: ["auto", "low", "medium", "high"] },
+    "@/lib/entitlement": { resolveUserEntitlement: async () => ({ planId: "plan" }) },
+    "@/lib/llm": {
+      complete: async () => { state.calls++; return { text: "Answer", usage: { input: 1, output: 1 } }; },
+      streamChat: (options: { signal: AbortSignal }) => { state.calls++; return state.stream(options); },
+      messagePourUtilisateur: () => "Provider error",
+    },
+    "@/lib/personas": { resolvePersona: async () => ({ id: state.selectedPersona, name: "Public assistant", model: "private-model-id", llmProvider: "provider", coefficient: 1 }) },
+    "@/lib/ratelimit": { clientIp: () => "127.0.0.1", rateLimit: () => ({ ok: true }), tooManyRequests: () => new Response(null, { status: 429 }) },
+    "@/lib/team-knowledge": { retrieveTeamKnowledge: async () => ({ context: "", sources: [] }) },
+    "@/lib/usage": {
+      quotaFor: async () => { state.quotas++; return { exceeded: state.exceeded, unlimited: state.unlimited, percent: state.percent, resetAt: new Date("2026-09-21T00:00:00Z") }; },
+      recordUsage: async () => {},
+    },
+    "@/lib/organizations": { membershipFor: async () => ({}) },
+    "@/lib/journal": { journal: { avert: () => {} } },
+    "@/lib/pincode-telemetry": { recordPinCodeRequest: async () => { state.recordedRequests++; }, recordPinCodeProviderError: async () => { state.providerErrors++; } },
+  };
+  return { state, dependencies };
+}
+
+function generation(body: Record<string, unknown> = {}, signal?: AbortSignal) {
+  return new Request("https://test.invalid/api/v1/responses", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ input: "Build this", assistant_id: "allowed", pincode_task_id: "82ed9f5f-16dc-4824-9961-cf4227f280e8", ...body }), signal });
+}
+
+test("usage requires authentication and scope, returning only personal percentage and reset time", async () => {
+  const { state, dependencies } = fixture();
+  const { GET } = route("../app/api/v1/usage/route.ts", dependencies);
+  state.authenticated = false;
+  assert.equal((await GET(new Request("https://test.invalid"))).status, 401);
+  state.authenticated = true;
+  state.scopes = [];
+  assert.equal((await GET(new Request("https://test.invalid"))).status, 403);
+  assert.equal(state.quotas, 0);
+  state.scopes = ["ai.generate"];
+  const result = await GET(new Request("https://test.invalid"));
+  assert.deepEqual(await result.json(), { remaining_percent: 58, reset_at: "2026-09-21T00:00:00.000Z" });
+  assert.match(result.headers.get("Cache-Control")!, /no-store/);
+  state.unlimited = true;
+  assert.equal((await (await GET(new Request("https://test.invalid"))).json()).remaining_percent, null);
+});
+
+test("PinCode cannot silently fall back from an unavailable or omitted assistant", async () => {
+  const { state, dependencies } = fixture();
+  const { POST } = route("../app/api/v1/responses/route.ts", dependencies);
+  state.selectedPersona = "fallback";
+  assert.equal((await POST(generation())).status, 403);
+  assert.equal((await POST(generation({ assistant_id: null }))).status, 403);
+  assert.equal(state.calls, 0);
+  assert.equal(state.recordedRequests, 0);
+});
+
+test("invalid input and exhausted quota do not record model calls", async () => {
+  const { state, dependencies } = fixture();
+  const { POST } = route("../app/api/v1/responses/route.ts", dependencies);
+  assert.equal((await POST(generation({ input: [{ role: "assistant", content: "No user message" }] }))).status, 400);
+  state.exceeded = true;
+  assert.equal((await POST(generation())).status, 402);
+  assert.equal(state.calls, 0);
+  assert.equal(state.recordedRequests, 0);
+});
+
+test("stream consumer cancellation reaches the provider and is not a provider error", async () => {
+  const { state, dependencies } = fixture();
+  let aborted = false;
+  let providerFinished!: () => void;
+  const finished = new Promise<void>((resolve) => { providerFinished = resolve; });
+  state.stream = async function* ({ signal }) {
+    try {
+      if (!signal.aborted) await new Promise<void>((resolve) => signal.addEventListener("abort", () => resolve(), { once: true }));
+      aborted = signal.aborted;
+      throw new DOMException("Cancelled", "AbortError");
+    } finally { providerFinished(); }
+  };
+  const { POST } = route("../app/api/v1/responses/route.ts", dependencies);
+  const result = await POST(generation({ stream: true }));
+  const reader = result.body!.getReader();
+  assert.match(new TextDecoder().decode((await reader.read()).value), /response.created/);
+  await reader.cancel("user cancelled");
+  await finished;
+  await new Promise<void>((resolve) => setImmediate(resolve));
+  assert.equal(aborted, true);
+  assert.equal(state.providerErrors, 0);
+});
+
+test("successful output does not expose technical routing identifiers", async () => {
+  const { dependencies } = fixture();
+  const { POST } = route("../app/api/v1/responses/route.ts", dependencies);
+  const result = await POST(generation());
+  assert.equal(result.status, 200);
+  const text = await result.text();
+  assert.doesNotMatch(text, /private-model-id|llmProvider/);
+  assert.match(text, /Answer/);
+});
+
+test("admin checks authorization before maintenance or queries", async () => {
+  const { GET } = route("../app/api/admin/pincode/route.ts", {
+    "@/lib/admin": { requireAdmin: async () => ({ error: new Response(null, { status: 403 }) }) },
+    "@/lib/prisma": { prisma: {} },
+    "@/lib/pincode-telemetry-admin": { PINCODE_ACTIVE_STATUSES, pinCodeAdminFilters },
+    "@/lib/pincode-telemetry": { maintainPinCodeTelemetry: () => { throw new Error("Unauthorized maintenance"); } },
+  });
+  assert.equal((await GET(new Request("https://test.invalid/api/admin/pincode"))).status, 403);
+});
+
+test("admin pagination clamps to final page and all aggregates share the literal search filter", async () => {
+  type Query = { where: unknown; [key: string]: unknown };
+  const queries: { method: string; query: Query }[] = [];
+  let filter: unknown;
+  const db = { pinCodeTask: {
+    count: async (query: Query) => { const first = filter === undefined; if (first) filter = query.where; queries.push({ method: "count", query }); return first ? 51 : 0; },
+    groupBy: async (query: Query) => { queries.push({ method: "groupBy", query }); return []; },
+    aggregate: async (query: Query) => { queries.push({ method: "aggregate", query }); return { _avg: { durationMs: null }, _sum: { requestCount: 4, toolErrorCount: 2, providerErrorCount: 1 } }; },
+    findMany: async (query: Query) => { queries.push({ method: "findMany", query }); return []; },
+  } };
+  const { GET } = route("../app/api/admin/pincode/route.ts", {
+    "@/lib/admin": { requireAdmin: async () => ({}) },
+    "@/lib/prisma": { prisma: db },
+    "@/lib/pincode-telemetry-admin": { PINCODE_ACTIVE_STATUSES, pinCodeAdminFilters },
+    "@/lib/pincode-telemetry": { maintainPinCodeTelemetry: async () => {} },
+  });
+  const search = "'; DROP TABLE users; --";
+  const params = new URLSearchParams({ q: search, status: "WARNING", error_kind: "PROVIDER", page: "9999" });
+  const response = await GET(new Request(`https://test.invalid/api/admin/pincode?${params}`));
+  const data = await response.json();
+  assert.equal(data.page, 3);
+  assert.equal(data.pages, 3);
+  assert.equal(data.summary.tasks, 51);
+  const rows = queries.find(({ method }) => method === "findMany")!.query;
+  assert.equal(rows.skip, 50);
+  assert.equal(rows.take, 25);
+  for (const { query } of queries) {
+    assert.ok(query.where === filter || (query.where as { AND: unknown[] }).AND[0] === filter);
+  }
+  assert.ok(JSON.stringify(filter).includes(search));
+  assert.match(response.headers.get("Cache-Control")!, /no-store/);
+});
+
+test("expired or absent tasks do not expose retained event details", async () => {
+  const { GET } = route("../app/api/admin/pincode/route.ts", {
+    "@/lib/admin": { requireAdmin: async () => ({}) },
+    "@/lib/prisma": { prisma: { pinCodeTask: { findFirst: async () => null }, pinCodeTaskEvent: { findMany: () => { throw new Error("Expired events read"); } } } },
+    "@/lib/pincode-telemetry-admin": { PINCODE_ACTIVE_STATUSES, pinCodeAdminFilters },
+    "@/lib/pincode-telemetry": { maintainPinCodeTelemetry: async () => {} },
+  });
+  assert.equal((await GET(new Request("https://test.invalid/api/admin/pincode?task_id=expired"))).status, 404);
+});

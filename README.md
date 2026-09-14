@@ -66,6 +66,43 @@ seul dépôt PinCode avec la permission **Contents: Read**, placez-le dans
 `PINCODE_RELEASE_GITHUB_TOKEN`, puis redémarrez PinAI avec son environnement à
 jour. Ce secret ne doit jamais porter le préfixe `NEXT_PUBLIC_`.
 
+### Télémétrie PinCode
+
+La console d’administration conserve les résumés de tâches, événements d’état,
+erreurs et vérifications, version du client et plateforme. Elle distingue les
+déclarations du client des appels modèle constatés par le serveur. Le modèle
+technique reste réservé à l’administration. Les fichiers ne sont pas joints
+automatiquement à la télémétrie, mais les textes transmis peuvent contenir des
+extraits : le filtrage des secrets et blocs de code est imparfait. Les utilisateurs
+doivent être informés de cette collecte et éviter d’envoyer des données sensibles.
+
+`PINCODE_TELEMETRY_RETENTION_DAYS` règle la conservation (30 jours par défaut,
+entier de 1 à 365). Les lectures masquent les données expirées. Les requêtes de
+télémétrie et d’administration déclenchent au plus une maintenance par minute
+et par processus : 500 événements expirés, puis 100 résumés anciens sans événement.
+Sans trafic, la suppression physique attend la prochaine requête ; un retard
+important se résorbe par lots successifs. Aucun autre journal ou compte n’est purgé.
+
+Le protocole existant reste accepté. Les clients récents peuvent envoyer
+`event_id` (UUID stable lors des tentatives), `client_version`, `platform`,
+`detail` et `status`. Les événements supplémentaires sont `task.heartbeat`,
+`task.waiting`, `task.blocked`, `task.resumed` et `verification`. Les événements
+sont ajoutés dans l’ordre de réception serveur. Un identifiant déjà reçu pour
+la même tâche n’est pas recompté ; une tâche finale ne revient pas en cours.
+Les anciens clients sans `event_id` ne bénéficient pas de la déduplication.
+Une erreur fournisseur peut être récupérée par le client : elle produit un
+avertissement, puis le client déclare l’issue finale. Un signal de présence
+ne lève pas un avertissement, un blocage ou une attente.
+`task.completed` avec `status: "WARNING"` clôture la tâche avec réserves ;
+`task.blocked` clôture une tâche bloquée. Leur date de fin empêche tout événement
+tardif de les rouvrir et les exclut des tâches actives ou sans nouvelles.
+
+La migration additive `20260914120000_pincode_event_history` doit précéder
+le déploiement du serveur. Elle conserve les résumés existants ; leur historique
+antérieur n’est pas reconstruit. Générer ensuite le client Prisma avant le build.
+`node scripts/check-pincode-migration.mjs` vérifie cette migration sur le
+PostgreSQL éphémère en mémoire fourni avec Prisma, sans utiliser `DATABASE_URL`.
+
 ### Choisir SaladCloud ou OpenRouter par assistant
 
 Le provider se choisit dans **Administration → Assistants**, assistant par
