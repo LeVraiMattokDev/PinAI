@@ -33,6 +33,21 @@ const toCents = (units: string) => {
   return Number.isFinite(n) ? Math.round(n * 100) : 0;
 };
 
+/**
+ * Ce que le formulaire a besoin de savoir d'un assistant.
+ *
+ * `allowedPlanIds` sert uniquement à prévenir : désigner comme assistant
+ * d'accueil un assistant que le forfait n'a pas le droit d'ouvrir marche
+ * quand même — la désignation vaut autorisation —, mais c'est presque
+ * toujours un oubli, et le dire sur place évite de le chercher plus tard.
+ */
+export type AssistantDisponible = {
+  id: string;
+  name: string;
+  isDefault: boolean;
+  allowedPlanIds: string[];
+};
+
 /** Retire les champs calculés (`id`, `userCount`) pour ne garder que l'éditable. */
 function toDraft(plan: AdminPlan): PlanDraft {
   return {
@@ -55,6 +70,7 @@ function toDraft(plan: AdminPlan): PlanDraft {
     isFree: plan.isFree,
     etudiantEligible: plan.etudiantEligible,
     position: plan.position,
+    defaultPersonaId: plan.defaultPersonaId,
   };
 }
 
@@ -75,6 +91,8 @@ function Field({
 
 function PlanForm({
   draft,
+  planId,
+  personas,
   onChange,
   onSubmit,
   onCancel,
@@ -82,6 +100,9 @@ function PlanForm({
   busy,
 }: {
   draft: PlanDraft;
+  /** Nul tant que le forfait n'est pas enregistré : il n'a pas encore d'identifiant. */
+  planId: string | null;
+  personas: AssistantDisponible[];
   onChange: (next: PlanDraft) => void;
   onSubmit: () => void;
   onCancel: () => void;
@@ -90,6 +111,19 @@ function PlanForm({
 }) {
   const set = <K extends keyof PlanDraft>(key: K, value: PlanDraft[K]) =>
     onChange({ ...draft, [key]: value });
+
+  const assistantDeLInstallation = personas.find((p) => p.isDefault) ?? null;
+
+  // Un forfait qu'on est en train de créer n'a pas encore d'identifiant : on ne
+  // peut rien vérifier tant qu'il n'est pas enregistré.
+  const choisi = personas.find((p) => p.id === draft.defaultPersonaId);
+  const incoherence =
+    choisi &&
+    choisi.allowedPlanIds.length > 0 &&
+    planId !== null &&
+    !choisi.allowedPlanIds.includes(planId)
+      ? `« ${choisi.name} » ne liste pas ce forfait parmi ceux qu'il accepte. Il s'ouvrira quand même — la désignation fait foi —, mais pensez à cocher ce forfait dans la fiche de l'assistant.`
+      : null;
 
   // Ces trois champs gardent le texte tapé tel quel. Reformater à chaque
   // frappe depuis la valeur enregistrée effaçait la virgule à peine posée
@@ -283,6 +317,39 @@ function PlanForm({
         />
       </Field>
 
+      <Field title="Assistant d'accueil">
+        <select
+          value={draft.defaultPersonaId ?? ""}
+          onChange={(e) => set("defaultPersonaId", e.target.value || null)}
+          style={field}
+        >
+          <option value="">
+            Celui de l&apos;installation
+            {assistantDeLInstallation
+              ? ` (${assistantDeLInstallation.name})`
+              : ""}
+          </option>
+          {personas.map((p) => (
+            <option key={p.id} value={p.id}>
+              {p.name}
+            </option>
+          ))}
+        </select>
+        <p style={{ margin: 0, fontSize: 13, color: c.muted }}>
+          L&apos;assistant sur lequel s&apos;ouvre une conversation neuve pour
+          les comptes de ce forfait. L&apos;utilisateur reste libre d&apos;en
+          choisir un autre parmi ceux auxquels il a droit.
+        </p>
+        {incoherence ? (
+          <p
+            role="status"
+            style={{ margin: 0, fontSize: 13, color: c.red, fontWeight: 600 }}
+          >
+            {incoherence}
+          </p>
+        ) : null}
+      </Field>
+
       <div
         style={{
           display: "flex",
@@ -363,10 +430,12 @@ function PlanForm({
 
 export function PlansPanel({
   plans,
+  personas,
   withoutPlan,
   onError,
 }: {
   plans: AdminPlan[];
+  personas: AssistantDisponible[];
   withoutPlan: number;
   onError: (message: string | null) => void;
 }) {
@@ -506,6 +575,8 @@ export function PlansPanel({
       {creating ? (
         <PlanForm
           draft={draft}
+          planId={null}
+          personas={personas}
           onChange={setDraft}
           onSubmit={() => save("/api/admin/plans", "POST")}
           onCancel={() => setCreating(false)}
@@ -519,6 +590,8 @@ export function PlansPanel({
           <PlanForm
             key={plan.id}
             draft={draft}
+            planId={plan.id}
+            personas={personas}
             onChange={setDraft}
             onSubmit={() => save(`/api/admin/plans/${plan.id}`, "PATCH")}
             onCancel={() => setEditing(null)}

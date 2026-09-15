@@ -113,6 +113,7 @@ export default function ApercuPage() {
         },
       ]}
       activePersonaId="p1"
+      personaParDefaut="p1"
     />
   );
 }

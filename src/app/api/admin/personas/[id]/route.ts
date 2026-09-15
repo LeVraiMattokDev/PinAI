@@ -36,16 +36,19 @@ export async function PATCH(request: Request, { params }: Params) {
     }
   }
 
-  if (champs.isDefault) {
-    await prisma.persona.updateMany({
-      where: { NOT: { id } },
-      data: { isDefault: false },
-    });
-  }
-
-  const updated = await prisma.persona.updateMany({
-    where: { id },
-    data: champs,
+  // L'ordre et la transaction comptent : détrôner les autres d'abord, puis
+  // échouer sur un assistant introuvable, laissait l'installation sans aucun
+  // assistant par défaut. On écrit la cible en premier, et on ne détrône que
+  // si elle a bien été touchée.
+  const updated = await prisma.$transaction(async (tx) => {
+    const cible = await tx.persona.updateMany({ where: { id }, data: champs });
+    if (cible.count > 0 && champs.isDefault) {
+      await tx.persona.updateMany({
+        where: { NOT: { id } },
+        data: { isDefault: false },
+      });
+    }
+    return cible;
   });
   if (updated.count === 0) {
     return Response.json({ error: "Assistant introuvable." }, { status: 404 });

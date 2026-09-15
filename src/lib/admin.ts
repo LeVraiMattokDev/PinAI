@@ -66,6 +66,27 @@ export const planInputSchema = z.object({
   /// palier créé plus tard n'hérite pas de la remise sans qu'on le veuille.
   etudiantEligible: z.boolean().default(false),
   position: z.number().int().min(0).max(999).default(0),
+  /// Assistant proposé d'emblée aux comptes de ce forfait. Vide : celui de
+  /// l'installation.
+  defaultPersonaId: z.string().trim().max(40).nullable().optional(),
 });
 
 export type PlanInput = z.infer<typeof planInputSchema>;
+
+/**
+ * L'assistant d'accueil désigné existe-t-il ?
+ *
+ * La console ne propose que des assistants réels, mais l'API est ouverte à
+ * tout administrateur : sans ce contrôle, un identifiant fantaisiste ressort
+ * en violation de clé étrangère, donc en 500 sans explication.
+ */
+export async function assistantIntrouvable(
+  defaultPersonaId: string | null | undefined
+) {
+  if (!defaultPersonaId) return false;
+  const persona = await prisma.persona.findUnique({
+    where: { id: defaultPersonaId },
+    select: { id: true },
+  });
+  return persona === null;
+}

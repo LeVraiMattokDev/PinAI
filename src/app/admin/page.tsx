@@ -254,6 +254,7 @@ export default async function AdminPage() {
         isFree: p.isFree,
         etudiantEligible: p.etudiantEligible,
         position: p.position,
+        defaultPersonaId: p.defaultPersonaId,
         userCount: effectiveUsersByPlan.get(p.id) ?? 0,
       }))}
       withoutPlan={withoutEffectivePlan}

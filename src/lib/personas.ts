@@ -10,6 +10,7 @@ import {
   normalizeLlmProvider,
   type LlmProvider,
 } from "@/lib/llm";
+import { autorise, choisirAssistant } from "@/lib/personas-rules";
 import { prisma } from "@/lib/prisma";
 
 /**
@@ -30,6 +31,32 @@ const readPersonas = unstable_cache(
   { tags: [TAGS.personas] }
 );
 
+/**
+ * Quel assistant chaque forfait met en avant.
+ *
+ * Lu à part du catalogue, et mis en cache sur l'étiquette des forfaits : c'est
+ * là que la valeur change, et la résolution d'assistant est sur le chemin de
+ * chaque message.
+ */
+const lireDefautsDesForfaits = unstable_cache(
+  async () => {
+    const plans = await prisma.plan.findMany({
+      where: { defaultPersonaId: { not: null } },
+      select: { id: true, defaultPersonaId: true },
+    });
+    return Object.fromEntries(
+      plans.map((p) => [p.id, p.defaultPersonaId as string])
+    );
+  },
+  ["plans-default-persona"],
+  { tags: [TAGS.plans] }
+);
+
+async function defautDuForfait(planId: string | null) {
+  if (!planId) return null;
+  return (await lireDefautsDesForfaits())[planId] ?? null;
+}
+
 /** Ce qu'on peut montrer au navigateur : jamais le modèle. */
 export type PublicPersona = {
   id: string;
@@ -39,15 +66,6 @@ export type PublicPersona = {
   description: string | null;
 };
 
-function allowed(
-  persona: { allowedPlanIds: string[] },
-  planId: string | null
-) {
-  if (persona.allowedPlanIds.length === 0) return true;
-  return planId !== null && persona.allowedPlanIds.includes(planId);
-}
-
-/** Assistants proposés à un compte, selon son forfait. */
 /**
  * Le catalogue public, restrictions comprises.
  *
@@ -85,14 +103,37 @@ export async function availablePersonas(
   planId: string | null
 ): Promise<PublicPersona[]> {
   const personas = await readPersonas();
+  const defaut = await defautDuForfait(planId);
   return personas
-    .filter((p) => allowed(p, planId))
+    .filter((p) => autorise(p, planId) || p.id === defaut)
     .map((p) => ({
       id: p.id,
       name: p.name,
       tagline: p.tagline,
       description: p.description,
     }));
+}
+
+/**
+ * L'assistant sur lequel une conversation neuve doit s'ouvrir.
+ *
+ * Le navigateur en a besoin : sans lui, le sélecteur retombait sur le premier
+ * assistant du catalogue — c'est-à-dire sur l'ordre d'affichage —, il envoyait
+ * ce choix au serveur comme s'il venait de l'utilisateur, et la résolution
+ * côté serveur n'atteignait jamais sa branche « par défaut ». Le réglage
+ * existait, il n'agissait pas.
+ */
+export async function assistantParDefaut(
+  planId: string | null
+): Promise<string | null> {
+  const personas = await readPersonas();
+  const choisi = choisirAssistant(
+    personas,
+    null,
+    planId,
+    await defautDuForfait(planId)
+  );
+  return choisi?.id ?? null;
 }
 
 export type ResolvedPersona = {
@@ -128,11 +169,12 @@ export async function resolvePersona(
   const settings = await modelSettings();
   const personas = await readPersonas();
 
-  const chosen =
-    personas.find((p) => p.id === personaId && allowed(p, planId)) ??
-    personas.find((p) => p.isDefault && allowed(p, planId)) ??
-    personas.find((p) => allowed(p, planId)) ??
-    null;
+  const chosen = choisirAssistant(
+    personas,
+    personaId,
+    planId,
+    await defautDuForfait(planId)
+  );
 
   if (!chosen) {
     return {

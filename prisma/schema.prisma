@@ -104,6 +104,15 @@ model Plan {
   etudiantEligible Boolean  @default(false)
   position         Int      @default(0)
 
+  /// Assistant proposé d'emblée aux comptes de ce forfait.
+  ///
+  /// Un palier gratuit veut ouvrir sur l'assistant le plus économe, un palier
+  /// payant sur le plus capable — c'est la même application, mais pas la même
+  /// première impression. Nul, on retombe sur l'assistant marqué par défaut
+  /// globalement.
+  defaultPersonaId String?
+  defaultPersona   Persona? @relation("PlanDefaultPersona", fields: [defaultPersonaId], references: [id], onDelete: SetNull)
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
@@ -111,6 +120,9 @@ model Plan {
   organizationSeats OrganizationSeat[]
 
   @@index([isPublic, position])
+  /// Sert la question « quels forfaits ouvrent sur cet assistant ? », posée
+  /// avant chaque suppression d'assistant.
+  @@index([defaultPersonaId])
   @@map("plans")
 }
 
@@ -946,7 +958,8 @@ model Persona {
   systemPrompt       String?
   memoryInstructions String?
 
-  /// Assistant retenu quand l'utilisateur n'a rien choisi.
+  /// Assistant retenu quand l'utilisateur n'a rien choisi et que son forfait
+  /// n'en désigne aucun. Un seul assistant devrait le porter.
   isDefault Boolean @default(false)
   isPublic  Boolean @default(true)
   position  Int     @default(0)
@@ -959,6 +972,9 @@ model Persona {
 
   conversations Conversation[]
   messages      Message[]
+  /// Forfaits qui ouvrent sur cet assistant. Sert à prévenir avant de le
+  /// supprimer, plutôt que de laisser les forfaits retomber en silence.
+  plansParDefaut Plan[] @relation("PlanDefaultPersona")
 
   @@index([isPublic, position])
   @@map("personas")

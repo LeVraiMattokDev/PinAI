@@ -80,6 +80,15 @@ type Props = {
   personas: { id: string; name: string; tagline: string | null }[];
   /** Assistant du fil ouvert. Un fil garde le sien. */
   activePersonaId: string | null;
+  /**
+   * Assistant sur lequel ouvrir une conversation neuve.
+   *
+   * Calculé par le serveur — défaut du forfait, puis défaut de l'installation.
+   * Le navigateur ne peut pas le déduire : du catalogue, il ne voit qu'un nom
+   * et une ligne d'explication, jamais les forfaits autorisés ni le drapeau
+   * « par défaut ».
+   */
+  personaParDefaut: string | null;
 };
 
 const MAX_IMAGES = 2;
@@ -255,7 +264,7 @@ export function ChatView(props: Props) {
   // Le choix n'est possible qu'au premier message : ensuite le fil garde son
   // assistant, pour ne pas changer d'interlocuteur en cours de route.
   const [personaId, setPersonaId] = useState<string | null>(
-    props.activePersonaId ?? props.personas[0]?.id ?? null
+    props.activePersonaId ?? props.personaParDefaut ?? props.personas[0]?.id ?? null
   );
   const [attachments, setAttachments] = useState<
     { name: string; dataUrl: string }[]
@@ -307,7 +316,7 @@ export function ChatView(props: Props) {
       setMessages(props.messages);
       setPending(null);
       setError(null);
-      setPersonaId(props.activePersonaId ?? props.personas[0]?.id ?? null);
+      setPersonaId(props.activePersonaId ?? props.personaParDefaut ?? props.personas[0]?.id ?? null);
     }
   }
 

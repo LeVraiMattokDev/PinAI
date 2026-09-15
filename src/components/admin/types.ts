@@ -26,6 +26,8 @@ export type AdminPlan = {
   /** Le tarif étudiant s'applique-t-il à ce forfait ? */
   etudiantEligible: boolean;
   position: number;
+  /** Assistant proposé d'emblée aux comptes de ce forfait. */
+  defaultPersonaId: string | null;
   userCount: number;
 };
 
@@ -80,6 +82,7 @@ export const emptyPlan: PlanDraft = {
   isFree: false,
   etudiantEligible: false,
   position: 0,
+  defaultPersonaId: null,
 };
 
 export type AdminService = {

@@ -65,12 +65,18 @@ export async function POST(request: Request) {
     );
   }
 
-  // Un seul assistant par défaut : le nouveau détrône l'ancien.
-  if (parsed.data.isDefault) {
-    await prisma.persona.updateMany({ data: { isDefault: false } });
-  }
-
-  const persona = await prisma.persona.create({ data: parsed.data });
+  // Un seul assistant par défaut : le nouveau détrône l'ancien. Dans une
+  // transaction, sinon une création refusée après le détrônement laisserait
+  // l'installation sans aucun assistant par défaut.
+  const persona = await prisma.$transaction(async (tx) => {
+    if (parsed.data.isDefault) {
+      await tx.persona.updateMany({
+        where: { isDefault: true },
+        data: { isDefault: false },
+      });
+    }
+    return tx.persona.create({ data: parsed.data });
+  });
   revalidateTag(TAGS.personas, { expire: 0 });
   return Response.json({ persona }, { status: 201 });
 }

@@ -455,6 +455,10 @@ export function PersonasPanel({
   const [draft, setDraft] = useState<Draft>(blank);
   const [busy, setBusy] = useState(false);
 
+  /** Les forfaits qui ouvrent leurs conversations sur cet assistant. */
+  const ouvrePour = (personaId: string) =>
+    plans.filter((p) => p.defaultPersonaId === personaId).map((p) => p.name);
+
   async function save(url: string, method: "POST" | "PATCH") {
     setBusy(true);
     onError(null);
@@ -650,6 +654,13 @@ export function PersonasPanel({
                       .map((id) => plans.find((p) => p.id === id)?.name ?? "?")
                       .join(", ")}`}
               </span>
+              {/* Dit avant la suppression ce qui retombera après : ces
+                  forfaits reviendraient à l'assistant de l'installation. */}
+              {ouvrePour(persona.id).length > 0 ? (
+                <span style={{ fontSize: 12.5, color: c.faint }}>
+                  assistant d&apos;accueil de {ouvrePour(persona.id).join(", ")}
+                </span>
+              ) : null}
             </div>
 
             <div style={{ display: "flex", gap: 8, flex: "none" }}>

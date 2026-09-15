@@ -788,6 +788,7 @@ export function AdminView(props: Props) {
           {page === "plans" ? (
             <PlansPanel
               plans={props.plans}
+              personas={props.personas}
               withoutPlan={props.withoutPlan}
               onError={setError}
             />

@@ -1,6 +1,6 @@
 import { revalidateTag } from "next/cache";
 import { TAGS } from "@/lib/cache";
-import { planInputSchema, requireAdmin } from "@/lib/admin";
+import { assistantIntrouvable, planInputSchema, requireAdmin } from "@/lib/admin";
 import { champsRecus } from "@/lib/champs-recus";
 import { appliquerForfaitGratuit } from "@/lib/admin/forfait-gratuit";
 import { prisma } from "@/lib/prisma";
@@ -34,6 +34,13 @@ export async function PATCH(request: Request, { params }: Params) {
         { status: 409 }
       );
     }
+  }
+
+  if (await assistantIntrouvable(champs.defaultPersonaId)) {
+    return Response.json(
+      { error: "L'assistant d'accueil choisi n'existe plus." },
+      { status: 422 }
+    );
   }
 
   const updated = await prisma.plan.updateMany({

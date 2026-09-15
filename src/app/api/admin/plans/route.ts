@@ -1,6 +1,6 @@
 import { revalidateTag } from "next/cache";
 import { TAGS } from "@/lib/cache";
-import { planInputSchema, requireAdmin } from "@/lib/admin";
+import { assistantIntrouvable, planInputSchema, requireAdmin } from "@/lib/admin";
 import { appliquerForfaitGratuit } from "@/lib/admin/forfait-gratuit";
 import { prisma } from "@/lib/prisma";
 import { synchroniserForfait } from "@/lib/stripe-plans";
@@ -40,6 +40,13 @@ export async function POST(request: Request) {
     return Response.json(
       { error: `Le slug « ${parsed.data.slug} » est déjà pris.` },
       { status: 409 }
+    );
+  }
+
+  if (await assistantIntrouvable(parsed.data.defaultPersonaId)) {
+    return Response.json(
+      { error: "L'assistant d'accueil choisi n'existe plus." },
+      { status: 422 }
     );
   }
 

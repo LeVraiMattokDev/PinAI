@@ -4,7 +4,7 @@ import { auth } from "@/lib/auth";
 import { listMemories } from "@/lib/memory";
 import { prisma } from "@/lib/prisma";
 import { imageQuotaFor, quotaFor } from "@/lib/usage";
-import { availablePersonas } from "@/lib/personas";
+import { assistantParDefaut, availablePersonas } from "@/lib/personas";
 import { resolveUserEntitlement } from "@/lib/entitlement";
 import { ChatView } from "@/components/views/ChatView";
 import { FUSEAU } from "@/lib/dates";
@@ -114,7 +114,10 @@ export default async function ChatPage({
   // retienne la fin du fil : on les remet dans l'ordre de lecture.
   active?.messages.reverse();
 
-  const personas = await availablePersonas(entitlement.planId);
+  const [personas, personaParDefaut] = await Promise.all([
+    availablePersonas(entitlement.planId),
+    assistantParDefaut(entitlement.planId),
+  ]);
 
   // Historique désactivé : on purge ce qui dépasse trente jours. Fait ici
   // plutôt que par une tâche planifiée, pour ne dépendre d'aucun ordonnanceur.
@@ -183,6 +186,7 @@ export default async function ChatPage({
       isAdmin={session.user.role === "ADMIN"}
       personas={personas}
       activePersonaId={active?.personaId ?? null}
+      personaParDefaut={personaParDefaut}
       memoryEnabled={settings.memoryEnabled}
       quotaAlerts={{
         at80: settings.quotaWarn80,
