@@ -3,10 +3,19 @@ import "server-only";
 import { createHash } from "node:crypto";
 import { appUrl } from "@/lib/app-url";
 import Stripe from "stripe";
+import type { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 import { journal } from "@/lib/journal";
 import { createOrganizationInTransaction } from "@/lib/organizations";
+import { idDuForfaitGratuit } from "@/lib/admin/forfait-gratuit";
 import { teamBillingGrantsAccess, teamCheckoutItems } from "@/lib/organization-billing-rules";
+import {
+  abonnementDonneDroit,
+  planIdApresAbonnement,
+  quantitesDeSieges,
+} from "@/lib/stripe-rules";
+
+export { abonnementDonneDroit } from "@/lib/stripe-rules";
 
 /**
  * Paiement par Stripe Checkout.
@@ -60,9 +69,6 @@ export async function customerFor(userId: string) {
   return customer.id;
 }
 
-/** Statuts qui donnent droit au forfait. */
-const ENTITLED = new Set(["active", "trialing", "past_due"]);
-
 /**
  * Applique l'état d'un abonnement Stripe : met à jour le reflet local et le
  * forfait du compte. Appelée par les webhooks, donc idempotente.
@@ -75,7 +81,7 @@ export async function applySubscription(subscription: Stripe.Subscription) {
 
   const user = await prisma.user.findFirst({
     where: { stripeCustomerId: customerId },
-    select: { id: true },
+    select: { id: true, planId: true },
   });
   if (!user) {
     journal.avert(`Abonnement Stripe sans compte local : client ${customerId}`);
@@ -88,45 +94,77 @@ export async function applySubscription(subscription: Stripe.Subscription) {
     ? new Date(item.current_period_end * 1000)
     : null;
 
-  await prisma.subscription.upsert({
-    where: { userId: user.id },
-    create: {
-      userId: user.id,
-      stripeSubscriptionId: subscription.id,
-      stripeCustomerId: customerId,
-      stripePriceId: priceId,
-      status: subscription.status,
-      currentPeriodEnd: periodEnd,
-      cancelAtPeriodEnd: subscription.cancel_at_period_end,
-    },
-    update: {
-      stripeSubscriptionId: subscription.id,
-      stripeCustomerId: customerId,
-      stripePriceId: priceId,
-      status: subscription.status,
-      currentPeriodEnd: periodEnd,
-      cancelAtPeriodEnd: subscription.cancel_at_period_end,
-    },
-  });
-
-  // Le forfait suit le prix payé. Un abonnement éteint fait retomber sur
-  // l'offre gratuite si elle existe, sinon sur aucun forfait.
-  const plan = ENTITLED.has(subscription.status)
-    ? await prisma.plan.findFirst({
+  // Le forfait vient d'abord des metadata posées à l'ouverture du Checkout :
+  // elles survivent à l'archivage du prix, contrairement à la correspondance
+  // par `price_…`, qui ne vaut plus dès qu'un tarif change en console.
+  const donneDroit = abonnementDonneDroit(subscription.status);
+  const metaPlanId = subscription.metadata.planId;
+  const trouve = donneDroit
+    ? (metaPlanId
+        ? await prisma.plan.findUnique({ where: { id: metaPlanId }, select: { id: true } })
+        : null)
+      ?? await prisma.plan.findFirst({
         where: {
           OR: [{ stripePriceMonthly: priceId }, { stripePriceYearly: priceId }],
         },
         select: { id: true },
       })
-    : await prisma.plan.findFirst({
-        where: { priceMonthlyCents: 0, isPublic: true },
-        orderBy: { position: "asc" },
-        select: { id: true },
-      });
+    : null;
+  // Un abonnement éteint fait retomber sur l'offre gratuite. La règle est
+  // celle du reste du projet — le forfait marqué `isFree` — et non le premier
+  // forfait public à 0 € par position, qui n'est pas forcément le même.
+  const gratuit = donneDroit ? null : await idDuForfaitGratuit();
 
-  await prisma.user.update({
-    where: { id: user.id },
-    data: { planId: plan?.id ?? null },
+  const decision = planIdApresAbonnement({
+    donneDroit,
+    trouve: trouve?.id ?? null,
+    actuel: user.planId,
+    gratuit,
+  });
+  if (decision.conserve) {
+    journal.avert(
+      `Forfait conservé pour ${user.id} : le prix ${priceId} de l'abonnement ${subscription.id} ne correspond plus à aucun forfait.`,
+    );
+  }
+
+  const reflet = {
+    stripeSubscriptionId: subscription.id,
+    stripeCustomerId: customerId,
+    stripePriceId: priceId,
+    status: subscription.status,
+    currentPeriodEnd: periodEnd,
+    cancelAtPeriodEnd: subscription.cancel_at_period_end,
+  };
+
+  // Stripe ne garantit pas l'ordre de livraison de ses webhooks. Les deux
+  // écritures partent ensemble pour que le statut et le forfait ne puissent
+  // pas refléter deux événements différents, et un événement plus ancien que
+  // le reflet déjà enregistré est ignoré — sans quoi le `deleted` d'un
+  // abonnement remplacé rétrograderait un compte fraîchement réabonné.
+  await prisma.$transaction(async (tx) => {
+    const existant = await tx.subscription.findUnique({
+      where: { userId: user.id },
+      select: { stripeSubscriptionId: true, updatedAt: true },
+    });
+    const perime = existant
+      && existant.stripeSubscriptionId !== subscription.id
+      && donneDroit === false
+      && existant.updatedAt.getTime() > subscription.created * 1000;
+    if (perime) {
+      journal.avert(
+        `Événement Stripe ignoré pour ${user.id} : l'abonnement ${subscription.id} est antérieur au reflet en place.`,
+      );
+      return;
+    }
+    await tx.subscription.upsert({
+      where: { userId: user.id },
+      create: { userId: user.id, ...reflet },
+      update: reflet,
+    });
+    await tx.user.update({
+      where: { id: user.id },
+      data: { planId: decision.planId },
+    });
   });
 }
 
@@ -692,25 +730,33 @@ export async function fulfillOrganizationSeatPurchase(
   });
 }
 
-/** Facture les nouveaux sièges avant leur création locale. */
+/**
+ * Facture les nouveaux sièges avant leur création locale.
+ *
+ * `db` reçoit la transaction qui tient le verrou d'organisation : le comptage
+ * des sièges et l'écriture de la quantité chez Stripe doivent voir le même
+ * état, faute de quoi deux ajouts simultanés poussent deux fois la même
+ * quantité absolue et l'un des deux n'est jamais facturé.
+ */
 export async function chargeOrganizationSeatAdditions(
   organizationId: string,
   additions: OrganizationSeatAddition[],
   options: { allowWithoutStripe?: boolean } = {},
+  db: Prisma.TransactionClient = prisma,
 ) {
   const [billing, currentSeats, additionPlans] = await Promise.all([
-    prisma.organizationBilling.findUnique({
+    db.organizationBilling.findUnique({
       where: { organizationId },
       select: { status: true, stripeSubscriptionId: true },
     }),
-    prisma.organizationSeat.findMany({
+    db.organizationSeat.findMany({
       where: { organizationId, billingSource: "STRIPE" },
       select: {
         planId: true,
         plan: { select: { stripePriceMonthly: true, stripePriceYearly: true } },
       },
     }),
-    prisma.plan.findMany({
+    db.plan.findMany({
       where: { id: { in: additions.map((addition) => addition.planId) } },
       select: {
         id: true,
@@ -739,13 +785,7 @@ export async function chargeOrganizationSeatAdditions(
   if (!stripeEnabled) throw new Error("Le paiement n'est pas disponible pour le moment.");
 
   const subscription = await stripe().subscriptions.retrieve(billing.stripeSubscriptionId);
-  const counts = new Map<string, number>();
-  for (const seat of currentSeats) {
-    counts.set(seat.planId, (counts.get(seat.planId) ?? 0) + 1);
-  }
-  for (const addition of additions) {
-    counts.set(addition.planId, (counts.get(addition.planId) ?? 0) + addition.quantity);
-  }
+  const counts = quantitesDeSieges(currentSeats, additions);
 
   const knownPlans = new Map(additionPlans.map((plan) => [plan.id, plan]));
   for (const seat of currentSeats) {

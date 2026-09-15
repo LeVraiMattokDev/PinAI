@@ -29,6 +29,12 @@ export type ChatOptions = {
   provider?: string | null;
   effort?: Effort | string | null;
   signal?: AbortSignal;
+  /**
+   * Décompte de la génération, appelé une seule fois et quoi qu'il arrive —
+   * y compris quand le client abandonne le flux. Le dernier `chunk` d'usage
+   * n'arrive, lui, que sur une génération menée à son terme.
+   */
+  onUsage?: (usage: Usage) => void;
 };
 
 export type Usage = {
@@ -288,6 +294,34 @@ export function saladRetryDelays() {
   return [2_000, 5_000];
 }
 
+/**
+ * Saturation passagère du fournisseur, par opposition à une erreur de modèle
+ * ou de clé : la même requête a toutes les chances de passer un peu plus tard.
+ */
+function estSaturationAmont(res: Response) {
+  return res.status === 429 || res.status === 503;
+}
+
+/** Trois tentatives au total : au-delà, faire attendre ne sert plus. */
+const REPRISES_AMONT = [500, 1_500, 4_000];
+/** Un `Retry-After` de plusieurs minutes vaut un échec immédiat et honnête. */
+const PLAFOND_REPRISE_MS = 15_000;
+
+/** Le fournisseur dit lui-même quand revenir : en secondes ou en date HTTP. */
+function delaiRetryAfter(res: Response) {
+  const entete = res.headers.get("retry-after");
+  if (!entete) return null;
+  const secondes = Number(entete);
+  if (Number.isFinite(secondes)) return Math.max(0, secondes * 1000);
+  const date = Date.parse(entete);
+  return Number.isNaN(date) ? null : Math.max(0, date - Date.now());
+}
+
+/** Sans jitter, toute une salve de clients revient à la même milliseconde. */
+function avecJitter(ms: number) {
+  return Math.round(ms * (0.75 + Math.random() * 0.5));
+}
+
 function wait(ms: number, signal?: AbortSignal) {
   return new Promise<void>((resolve, reject) => {
     const timer = setTimeout(resolve, ms);
@@ -309,14 +343,25 @@ async function fetchProvider(current: ProviderConfig, opts: ChatOptions, stream:
   const retryDelays = current.id === "salad"
     ? saladRetryDelays()
     : [];
-  // Le premier appel peut arriver avant qu'un worker Serverless soit prêt.
-  // On ne rejoue que ce cas documenté, jamais une erreur de modèle ou de clé.
+  // Deux cas seulement sont rejoués, jamais une erreur de modèle ou de clé :
+  // le worker Serverless pas encore prêt, et la saturation du fournisseur.
+  // Sans le second, un 429 amont faisait échouer le tout premier message d'un
+  // utilisateur, alors qu'une seconde d'attente aurait suffi.
   for (let attempt = 0; ; attempt += 1) {
     try {
       const res = await fetch(current.endpoint, init);
       const detail = current.id === "salad" && !res.ok ? await res.clone().text().catch(() => "") : "";
       if (isTemporarySaladResponse(res, detail) && attempt < retryDelays.length) {
         await wait(retryDelays[attempt], signal);
+        continue;
+      }
+      if (estSaturationAmont(res) && attempt < REPRISES_AMONT.length) {
+        const attente = Math.min(
+          delaiRetryAfter(res) ?? avecJitter(REPRISES_AMONT[attempt]),
+          PLAFOND_REPRISE_MS,
+        );
+        await res.body?.cancel().catch(() => {});
+        await wait(attente, signal);
         continue;
       }
       return res;
@@ -449,6 +494,20 @@ export async function* streamChat(opts: ChatOptions): AsyncGenerator<StreamChunk
     }
     return "";
   };
+  let usageRapporte = false;
+  const rapporterUsage = () => {
+    if (usageRapporte) return;
+    usageRapporte = true;
+    // Le fournisseur a produit — et facturé — ce qui a déjà été streamé, même
+    // si le client a fermé le flux en cours de route. Le `yield` final, lui,
+    // n'est jamais atteint dans ce cas : sans ce rappel, une génération
+    // abandonnée ne consommait aucun quota.
+    // `qwenBuffer` n'a pas encore été versé dans `produced` à ce stade : il
+    // compte pourtant, le fournisseur l'a bien généré.
+    const enAttente = probingQwenThinking ? qwenBuffer : "";
+    opts.onUsage?.(usage ?? estimatedUsage(opts.messages, produced + enAttente));
+  };
+
   try {
     while (true) {
       const { done, value } = await reader.read();
@@ -488,6 +547,7 @@ export async function* streamChat(opts: ChatOptions): AsyncGenerator<StreamChunk
     }
   } finally {
     await reader.cancel().catch(() => {});
+    rapporterUsage();
   }
   if (insideQwenThinking) {
     throw new ErreurModele(

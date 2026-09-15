@@ -9,6 +9,7 @@ import {
   ErreurModele,
   streamChat,
   type ChatMessage,
+  type Usage,
 } from "./llm";
 
 const messages: ChatMessage[] = [
@@ -318,6 +319,174 @@ test("SaladCloud remonte les erreurs HTTP sans exposer la clé", async () => {
 
 test("SaladCloud limite ses reprises de Gateway", () => {
   assert.deepEqual(saladRetryDelays(), [2_000, 5_000]);
+});
+
+test("une saturation du fournisseur est rejouée avant d'échouer", async () => {
+  await withEnv(
+    {
+      LLM_PROVIDER: "openrouter",
+      OPENROUTER_API_KEY: "openrouter-secret",
+      OPENROUTER_BASE_URL: "https://router.test/v1",
+      OPENROUTER_MODEL: "openrouter/model",
+    },
+    async () => {
+      let appels = 0;
+      await withFetch(
+        (async () => {
+          appels += 1;
+          // Le premier message d'un utilisateur tombait sur ce 429 et
+          // échouait, là où une attente très brève suffit.
+          if (appels === 1) {
+            return new Response('{"error":"rate limit"}', {
+              status: 429,
+              headers: { "retry-after": "0" },
+            });
+          }
+          return Response.json({
+            choices: [{ message: { content: "réponse" }, finish_reason: "stop" }],
+          });
+        }) as typeof fetch,
+        async () => {
+          const result = await complete({ messages });
+          assert.equal(appels, 2);
+          assert.equal(result.text, "réponse");
+        },
+      );
+    },
+  );
+});
+
+test("une erreur de modèle n'est jamais rejouée", async () => {
+  await withEnv(
+    {
+      LLM_PROVIDER: "openrouter",
+      OPENROUTER_API_KEY: "openrouter-secret",
+      OPENROUTER_BASE_URL: "https://router.test/v1",
+      OPENROUTER_MODEL: "openrouter/model",
+    },
+    async () => {
+      let appels = 0;
+      await withFetch(
+        (async () => {
+          appels += 1;
+          return new Response('{"error":"invalid model"}', { status: 400 });
+        }) as typeof fetch,
+        async () => {
+          await assert.rejects(() => complete({ messages }));
+          assert.equal(appels, 1);
+        },
+      );
+    },
+  );
+});
+
+test("les reprises sont bornées et l'erreur finit par remonter", async () => {
+  await withEnv(
+    {
+      LLM_PROVIDER: "openrouter",
+      OPENROUTER_API_KEY: "openrouter-secret",
+      OPENROUTER_BASE_URL: "https://router.test/v1",
+      OPENROUTER_MODEL: "openrouter/model",
+    },
+    async () => {
+      let appels = 0;
+      await withFetch(
+        (async () => {
+          appels += 1;
+          return new Response("indisponible", {
+            status: 503,
+            headers: { "retry-after": "0" },
+          });
+        }) as typeof fetch,
+        async () => {
+          await assert.rejects(
+            () => complete({ messages }),
+            (error: unknown) => error instanceof ErreurModele && error.statut === 503,
+          );
+          // Trois reprises au plus, donc quatre appels au total.
+          assert.equal(appels, 4);
+        },
+      );
+    },
+  );
+});
+
+test("un flux abandonné consomme quand même le quota", async () => {
+  await withEnv(
+    {
+      LLM_PROVIDER: "salad",
+      SALAD_API_KEY: "salad-secret",
+      SALAD_BASE_URL: "https://gateway.salad.test",
+      SALAD_MODEL: "vllm",
+    },
+    async () => {
+      await withFetch(
+        (async () => {
+          const sse = [
+            'data: {"choices":[{"delta":{"content":"Bon"}}]}\n',
+            'data: {"choices":[{"delta":{"content":"jour"}}]}\n',
+            'data: {"choices":[],"usage":{"prompt_tokens":9,"completion_tokens":2,"total_tokens":11}}\n',
+            "data: [DONE]\n",
+          ].join("");
+          return new Response(sse);
+        }) as typeof fetch,
+        async () => {
+          const compte: Usage[] = [];
+          // Le client ferme le flux après le premier morceau : le `yield`
+          // d'usage final n'est jamais atteint.
+          for await (const chunk of streamChat({
+            messages,
+            effort: "low",
+            onUsage: (usage) => compte.push(usage),
+          })) {
+            if (chunk.type === "text") break;
+          }
+          assert.equal(compte.length, 1);
+          assert.ok(compte[0].totalTokens > 0);
+        },
+      );
+    },
+  );
+});
+
+test("une génération menée à terme n'est comptée qu'une fois", async () => {
+  await withEnv(
+    {
+      LLM_PROVIDER: "salad",
+      SALAD_API_KEY: "salad-secret",
+      SALAD_BASE_URL: "https://gateway.salad.test",
+      SALAD_MODEL: "vllm",
+    },
+    async () => {
+      await withFetch(
+        (async () => {
+          const sse = [
+            'data: {"choices":[{"delta":{"content":"Bonjour"}}]}\n',
+            'data: {"choices":[],"usage":{"prompt_tokens":9,"completion_tokens":2,"total_tokens":11}}\n',
+            "data: [DONE]\n",
+          ].join("");
+          return new Response(sse);
+        }) as typeof fetch,
+        async () => {
+          const compte: Usage[] = [];
+          for await (const chunk of streamChat({
+            messages,
+            effort: "low",
+            onUsage: (usage) => compte.push(usage),
+          })) {
+            void chunk;
+          }
+          assert.equal(compte.length, 1);
+          assert.deepEqual(compte[0], {
+            promptTokens: 9,
+            completionTokens: 2,
+            totalTokens: 11,
+            estimated: false,
+          });
+        },
+      );
+    },
+  );
 });
 
 test("les secrets SaladCloud ne sont jamais des variables publiques", async () => {

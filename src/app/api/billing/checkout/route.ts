@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { currentUserId } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { appUrl, customerFor, stripe, stripeEnabled } from "@/lib/stripe";
+import { abonnementDonneDroit, appUrl, customerFor, stripe, stripeEnabled } from "@/lib/stripe";
 import { offreEtudiante } from "@/lib/etudiant";
 import { tarifEtudiantAccorde } from "@/lib/etudiant-demande";
 import { couponEtudiant } from "@/lib/stripe-etudiant";
@@ -95,6 +95,23 @@ export async function POST(request: Request) {
     );
   }
 
+  // Stripe accepte volontiers deux abonnements sur le même client, mais la
+  // table locale n'a qu'une ligne par compte : le second écraserait le premier,
+  // qui continuerait d'être prélevé sans plus apparaître nulle part.
+  const existante = await prisma.subscription.findUnique({
+    where: { userId },
+    select: { status: true },
+  });
+  if (abonnementDonneDroit(existante?.status)) {
+    return Response.json(
+      {
+        error:
+          "Vous avez déjà un abonnement en cours. Changez de forfait depuis le portail de facturation.",
+      },
+      { status: 409 },
+    );
+  }
+
   const priceId = annuel ? plan.stripePriceYearly : plan.stripePriceMonthly;
 
   if (!priceId) {
@@ -141,10 +158,16 @@ export async function POST(request: Request) {
     subscription_data: {
       metadata: {
         userId,
+        // Le forfait est retrouvé par là au retour du webhook : un prix
+        // archivé en console ne correspond plus à aucune ligne `Plan`.
         planId: plan.id,
         ...(coupon ? { tarif: "etudiant" } : {}),
       },
     },
+  }, {
+    // Deux clics sur « Souscrire », ou la page de tarifs ouverte dans deux
+    // onglets, ne doivent ouvrir qu'un seul paiement.
+    idempotencyKey: `pinai-perso-${userId}-${priceId}-${coupon ?? "sans"}`,
   });
 
   if (!session.url) {

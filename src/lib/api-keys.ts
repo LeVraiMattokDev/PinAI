@@ -22,9 +22,12 @@ export async function authenticateApiKey(value: string | null) {
   if (!value?.startsWith("pinai_")) return null;
   const key = await prisma.apiKey.findUnique({
     where: { keyHash: hashSecret(value) },
-    select: { id: true, userId: true, scopes: true, revokedAt: true },
+    // La suspension d'un compte doit couper ce qui coûte de l'argent : sans
+    // `blocked`, la clé restait le seul credential à survivre à la sanction,
+    // là où les chemins OAuth et web la respectent déjà.
+    select: { id: true, userId: true, scopes: true, revokedAt: true, user: { select: { blocked: true } } },
   });
-  if (!key || key.revokedAt) return null;
+  if (!key || key.revokedAt || key.user.blocked) return null;
   await prisma.apiKey.update({ where: { id: key.id }, data: { lastUsedAt: new Date() } });
-  return key;
+  return { id: key.id, userId: key.userId, scopes: key.scopes, revokedAt: key.revokedAt };
 }

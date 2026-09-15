@@ -3,7 +3,7 @@ import { apiGenerationMessages } from "@/lib/api-response-messages";
 import { authenticateApiPrincipal } from "@/lib/api-principal";
 import { EFFORTS } from "@/lib/effort";
 import { resolveUserEntitlement } from "@/lib/entitlement";
-import { complete, streamChat, type ChatMessage, messagePourUtilisateur } from "@/lib/llm";
+import { complete, streamChat, type ChatMessage, type Usage, messagePourUtilisateur } from "@/lib/llm";
 import { resolvePersona } from "@/lib/personas";
 import { clientIp, rateLimit, tooManyRequests } from "@/lib/ratelimit";
 import { retrieveTeamKnowledge } from "@/lib/team-knowledge";
@@ -108,20 +108,23 @@ export async function POST(request: Request) {
       async start(controller) {
         const send = (event: Record<string, unknown>) => controller.enqueue(encoder.encode(`${JSON.stringify(event)}\n`));
         let output = "";
+        // Un client qui coupe le flux a tout de même fait produire — et
+        // facturer — des jetons : `onUsage` les compte quoi qu'il arrive.
+        let comptabilisation: Promise<void> = Promise.resolve();
         try {
           signal.throwIfAborted();
           send({ type: "response.created", session_id: parsed.data.session_id ?? null });
           await trackRequest();
           signal.throwIfAborted();
-          for await (const chunk of streamChat({ ...options, signal })) {
-            if (chunk.type === "reasoning") continue;
-            if (chunk.type === "text") {
-              output += chunk.value;
-              send({ type: "response.output_text.delta", delta: chunk.value });
-            } else {
-              await recordUsage(principal.userId, "CHAT", persona.model, chunk.usage, persona.coefficient, principal.source);
-            }
+          const onUsage = (usage: Usage) => {
+            comptabilisation = recordUsage(principal.userId, "CHAT", persona.model, usage, persona.coefficient, principal.source);
+          };
+          for await (const chunk of streamChat({ ...options, signal, onUsage })) {
+            if (chunk.type === "reasoning" || chunk.type === "usage") continue;
+            output += chunk.value;
+            send({ type: "response.output_text.delta", delta: chunk.value });
           }
+          await comptabilisation;
           const after = await quotaFor(principal.userId);
           send({ type: "response.completed", response: { output_text: output, sources: knowledge.sources.map((source) => ({ name: source.name, page: source.page })) }, usage: { remaining_percent: after.unlimited ? null : Math.max(0, 100 - after.percent) } });
         } catch (error) {

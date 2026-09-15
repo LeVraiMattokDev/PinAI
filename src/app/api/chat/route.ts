@@ -2,6 +2,7 @@ import { z } from "zod";
 import { nombreEnv } from "@/lib/env";
 import { EFFORTS } from "@/lib/effort";
 import { currentUserId } from "@/lib/auth";
+import { imageAcceptable } from "@/lib/data-url";
 import {
   addMemoryIfNew,
   consolidateIfNeeded,
@@ -62,8 +63,16 @@ const schema = z.object({
     .trim()
     .min(1, "Le message est vide.")
     .max(20_000, "Le message dépasse 20 000 caractères."),
+  // La longueur ne dit rien de la nature : sans ce contrôle, une URL `http://`
+  // partait telle quelle au fournisseur, qui allait la chercher depuis son
+  // propre réseau, et n'importe quel type de fichier se rangeait en base.
   images: z
-    .array(z.string().max(MAX_IMAGE_CHARS))
+    .array(
+      z
+        .string()
+        .max(MAX_IMAGE_CHARS)
+        .refine((valeur) => imageAcceptable(valeur) === null, "Image jointe invalide."),
+    )
     .max(MAX_IMAGES)
     .optional()
     .default([]),
@@ -394,6 +403,10 @@ export async function POST(request: Request) {
       // `diffuse` compte ce que le navigateur a déjà reçu, une fois nettoyé.
       let brut = "";
       let diffuse = "";
+      // Le décompte part dès que le fournisseur a fini de produire, y compris
+      // si l'utilisateur ferme le flux : on garde la promesse pour que le
+      // pourcentage annoncé plus bas voie bien l'écriture.
+      let comptabilisation: Promise<void> = Promise.resolve();
 
       try {
         send({ type: "meta", conversationId, questionId: idQuestion });
@@ -410,17 +423,19 @@ export async function POST(request: Request) {
           // approfondie pour ce seul envoi, sans modifier l'assistant.
           effort: parsed.data.effort ?? persona.effort,
           signal: generationSignal,
-        })) {
-          if (chunk.type === "usage") {
-            await recordUsage(
+          onUsage: (usage) => {
+            comptabilisation = recordUsage(
               userId,
               "CHAT",
               persona.model,
-              chunk.usage,
+              usage,
               persona.coefficient,
             );
-            continue; // le décompte ne descend pas jusqu'au navigateur
-          }
+          },
+        })) {
+          // Le décompte passe désormais par `onUsage`, appelé même sur un flux
+          // abandonné. Ce chunk ne descend toujours pas jusqu'au navigateur.
+          if (chunk.type === "usage") continue;
           // Le raisonnement ne quitte pas le serveur. Ce modèle en produit
           // toujours — il ne sait pas faire autrement — et c'est un brouillon :
           // il dit parfois le contraire de la réponse, et n'a pas à être lu
@@ -516,6 +531,7 @@ export async function POST(request: Request) {
         // Le pourcentage du mois, recalculé après coup : c'est lui qui déclenche
         // l'avertissement de seuil, au moment où il vient d'être franchi. Un
         // pourcentage, jamais un nombre de jetons.
+        await comptabilisation;
         const apres = await quotaFor(userId);
         send({
           type: "done",

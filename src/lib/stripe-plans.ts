@@ -1,5 +1,6 @@
 import "server-only";
 
+import { journal } from "@/lib/journal";
 import { prisma } from "@/lib/prisma";
 import { stripe, stripeEnabled } from "@/lib/stripe";
 
@@ -143,7 +144,14 @@ export async function synchroniserForfait(id: string): Promise<EtatStripe> {
           description: plan.tagline ?? undefined,
           active: true,
         })
-        .catch(() => null);
+        // Seul un produit réellement disparu justifie d'en recréer un. Un 429
+        // ou une coupure réseau doivent remonter : les confondre créait un
+        // second produit du même nom, l'ancien gardant ses abonnements.
+        .catch((error: unknown) => {
+          if ((error as { statusCode?: number })?.statusCode === 404) return null;
+          journal.erreur(`Mise à jour du produit Stripe ${produit} impossible`, error);
+          throw error;
+        });
       if (!existant) produit = null;
     }
     if (!produit) {
