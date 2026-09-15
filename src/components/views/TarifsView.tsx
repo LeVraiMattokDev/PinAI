@@ -8,6 +8,7 @@ import {
   type OffrePublique,
 } from "@/components/tarifs/EncadreEtudiant";
 import { HButton, HLink } from "@/components/ui/interactive";
+import { Apparait } from "@/components/ui/anim";
 import { formatPrice } from "@/lib/format";
 import { prixRemise, remiseEtudianteApplicable } from "@/lib/remise";
 import { c, f, line } from "@/lib/theme";
@@ -354,15 +355,18 @@ export function TarifsView({
               alignItems: "start",
             }}
           >
-            {plans.map((p) => {
+            {plans.map((p, rangPlan) => {
               const showYearly = yearly && p.priceYearly !== null;
               const remisePlan = remiser(
                 p,
                 (showYearly ? p.priceYearlyCents : p.priceMonthlyCents) ?? 0,
               );
               return (
-                <div
+                <Apparait
                   key={p.id}
+                  delai={Math.min(rangPlan * 0.06, 0.3)}
+                >
+                <div
                   style={{
                     display: "flex",
                     flexDirection: "column",
@@ -538,6 +542,7 @@ export function TarifsView({
                     </HLink>
                   )}
                 </div>
+                </Apparait>
               );
             })}
           </div>

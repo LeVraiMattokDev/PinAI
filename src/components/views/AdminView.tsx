@@ -23,6 +23,7 @@ import { ConversationsPanel } from "@/components/admin/ConversationsPanel";
 import { TeamsPanel } from "@/components/admin/TeamsPanel";
 import { PinCodePanel } from "@/components/admin/PinCodePanel";
 import { VersionsPanel } from "@/components/admin/VersionsPanel";
+import { Bascule } from "@/components/ui/anim";
 import type {
   AdminIncident,
   AdminPlan,
@@ -514,6 +515,11 @@ export function AdminView(props: Props) {
             </div>
           ) : null}
 
+          {/* Le contenu change au même endroit : une transition très courte
+              rattache le nouveau panneau au clic qui l'a demandé, là où une
+              substitution sèche donne l'impression d'un rechargement. */}
+          <Bascule cle={page}>
+
           {page === "overview" ? (
             <>
               <div
@@ -843,6 +849,8 @@ export function AdminView(props: Props) {
               onError={setError}
             />
           ) : null}
+
+          </Bascule>
         </div>
       </main>
     </div>

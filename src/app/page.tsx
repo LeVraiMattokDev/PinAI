@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { SiteShell } from "@/components/site/SiteShell";
 import { HLink } from "@/components/ui/interactive";
+import { Apparait } from "@/components/ui/anim";
 import Image from "next/image";
 import { getDoc } from "@/lib/cms/content";
 import { auth } from "@/lib/auth";
@@ -137,6 +138,7 @@ export default async function LandingPage() {
         </Link>
       </section>
 
+      <Apparait>
       <section
         id="produit"
         style={{ maxWidth: 1120, margin: "0 auto", padding: "0 40px 84px" }}
@@ -169,6 +171,7 @@ export default async function LandingPage() {
           />
         </div>
       </section>
+      </Apparait>
 
       {/*
         Le cœur de l'argument n'est pas une grille de trois cartes : c'est ce
@@ -389,6 +392,7 @@ export default async function LandingPage() {
         </div>
       </section>
 
+      <Apparait>
       <section style={{ borderTop: `2px solid ${c.ink}` }}>
         <div
           style={{
@@ -436,6 +440,7 @@ export default async function LandingPage() {
           </HLink>
         </div>
       </section>
+      </Apparait>
     </SiteShell>
   );
 }

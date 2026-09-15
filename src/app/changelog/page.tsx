@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { SiteShell } from "@/components/site/SiteShell";
 import { ArticleCover } from "@/components/ui/illustrations";
+import { Apparait } from "@/components/ui/anim";
 import { getDoc } from "@/lib/cms/content";
 import { c, f, line } from "@/lib/theme";
 import Image from "next/image";
@@ -172,9 +173,9 @@ export default async function ChangelogPage() {
             minWidth: 0,
           }}
         >
-          {d.releases.map((r) => (
+          {d.releases.map((r, rang) => (
+            <Apparait key={r.version} delai={Math.min(rang * 0.05, 0.2)}>
             <div
-              key={r.version}
               id={slug(r.version)}
               style={{
                 scrollMarginTop: 90,
@@ -296,6 +297,7 @@ export default async function ChangelogPage() {
                 ))}
               </div>
             </div>
+            </Apparait>
           ))}
         </div>
       </section>
