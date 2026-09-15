@@ -150,6 +150,51 @@ export async function addMemoryIfNew(
 }
 
 /**
+ * Ajoute d'un seul tenant les notes d'un import.
+ *
+ * `addMemoryIfNew` relit toutes les notes du compte à chaque appel : sur les
+ * quatre cents notes qu'un import peut produire, cela faisait plus d'un
+ * millier de requêtes séquentielles dans une seule requête HTTP. Le contrôle
+ * de doublon étant purement local, la liste connue se tient à jour en mémoire
+ * et la base n'est touchée qu'une fois à la lecture, une fois à l'écriture.
+ *
+ * Renvoie le nombre de notes réellement retenues.
+ */
+export async function addImportedMemories(
+  userId: string,
+  notes: { content: string; key?: string | null }[],
+): Promise<number> {
+  const existantes = await prisma.userMemory.findMany({
+    where: { userId },
+    orderBy: { updatedAt: "desc" },
+    select: { id: true, content: true, source: true },
+  });
+  const connues = existantes.map((note) => note.content);
+  const aCreer: { userId: string; content: string; key: string | null; source: "AI" }[] = [];
+
+  for (const note of notes) {
+    const propre = automaticMemoryCandidate(note.content);
+    if (!propre) continue;
+    if (estDoublon(propre, connues)) continue;
+    connues.push(propre);
+    aCreer.push({
+      userId,
+      content: propre.slice(0, MAX_NOTE_LENGTH).trim(),
+      key: note.key?.slice(0, 40).trim() || null,
+      source: "AI",
+    });
+  }
+
+  if (aCreer.length === 0) {
+    await dedupeAutomaticMemories(userId, existantes);
+    return 0;
+  }
+  await prisma.userMemory.createMany({ data: aCreer });
+  await dedupeAutomaticMemories(userId);
+  return aCreer.length;
+}
+
+/**
  * Supprime les répétitions automatiques déjà présentes, en gardant la version
  * la plus récente. Les notes écrites par l'utilisateur ne sont jamais
  * modifiées silencieusement : elles restent sa source de vérité.

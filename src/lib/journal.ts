@@ -80,6 +80,13 @@ export const journal = {
   info: (sujet: string, cause?: unknown) => ecrire("INFO", sujet, cause),
   /** Anormal, mais l'application continue et l'utilisateur ne voit rien. */
   avert: (sujet: string, cause?: unknown) => ecrire("AVERT", sujet, cause),
-  /** Quelque chose n'a pas eu lieu. C'est ce qui déclenche une alerte. */
+  /**
+   * Quelque chose n'a pas eu lieu. C'est ce qui déclenche une alerte.
+   *
+   * `sujet` et `cause` partent tels quels dans le salon d'équipe de
+   * `ALERTE_WEBHOOK_URL`, qui est un tiers. N'y mettez donc jamais de contenu
+   * venant d'un utilisateur — message, mémoire, document, adresse — mais sa
+   * forme : un identifiant, un compte, une longueur, un code d'erreur.
+   */
   erreur: (sujet: string, cause?: unknown) => ecrire("ERREUR", sujet, cause),
 };

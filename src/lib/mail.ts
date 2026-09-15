@@ -94,9 +94,18 @@ function render({
 async function send(mail: Mail) {
   const t = getTransporter();
   if (!t) {
-    // Sans SMTP, on journalise le lien pour que le développement reste
-    // possible en local. En production, configurez le SMTP : sans lui,
-    // personne ne peut confirmer son adresse ni retrouver son mot de passe.
+    // Le lien porte un jeton qui suffit à prendre le compte. Hors
+    // développement, il n'a rien à faire dans un fichier de log — que
+    // `scripts/sauvegarde.sh` recopie par ailleurs sur le NAS.
+    if (process.env.NODE_ENV === "production") {
+      // En production, un SMTP absent n'est pas un détail de confort :
+      // plus personne ne confirme son adresse ni ne retrouve son mot de
+      // passe. Le niveau ERREUR déclenche l'alerte, et c'est voulu.
+      journal.erreur(
+        `SMTP non configuré : e-mail « ${mail.subject} » non envoyé`,
+      );
+      return false;
+    }
     journal.avert(
       `SMTP non configuré, e-mail « ${mail.subject} » non envoyé à ${mail.to}`,
       mail.cta ? `lien qui aurait été envoyé : ${mail.cta.href}` : undefined,

@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { currentUserId } from "@/lib/auth";
 import { journal } from "@/lib/journal";
-import { addMemoryIfNew, consolidateIfNeeded } from "@/lib/memory";
+import { addImportedMemories, consolidateIfNeeded } from "@/lib/memory";
 import { modelSettings } from "@/lib/cms/model";
 import {
   complete,
@@ -204,9 +204,13 @@ export async function POST(request: Request) {
      */
     const extraction = parseJsonObject<Extraction>(brut);
     if (extraction === null) {
+      // La forme suffit à diagnostiquer, et le fond n'a rien à faire ici :
+      // `brut` est ce que le modèle a extrait d'une mémoire personnelle —
+      // santé, famille, finances — et ERREUR est le niveau qui pousse vers
+      // le salon Slack ou Discord de `ALERTE_WEBHOOK_URL`.
       journal.erreur(
         `Réponse d'import illisible (tranche ${rang + 1}/${tranches.length})`,
-        `arrêt ${finish ?? "inconnu"}, ${brut.length} caractères : ${brut.slice(0, 300)}`,
+        `arrêt ${finish ?? "inconnu"}, ${brut.length} caractères`,
       );
       illisibles += 1;
       continue;
@@ -275,15 +279,14 @@ export async function POST(request: Request) {
     );
   }
 
+  // Le contrôle de doublon vaut aussi ici : un import qui suit quelques
+  // conversations ne doit pas réécrire ce qui est déjà su. Il se fait en une
+  // seule passe, sans relire le compte entier à chaque note.
   let ajoutees = 0;
-  for (const note of notes) {
-    try {
-      // Le contrôle de doublon vaut aussi ici : un import qui suit quelques
-      // conversations ne doit pas réécrire ce qui est déjà su.
-      if (await addMemoryIfNew(userId, note.content, note.key)) ajoutees += 1;
-    } catch (erreur) {
-      journal.erreur("Note importée refusée", erreur);
-    }
+  try {
+    ajoutees = await addImportedMemories(userId, notes);
+  } catch (erreur) {
+    journal.erreur("Notes importées refusées", erreur);
   }
 
   // La date ne ferme plus rien : elle dit quand a eu lieu le dernier import,
