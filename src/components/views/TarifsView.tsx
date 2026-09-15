@@ -351,7 +351,19 @@ export function TarifsView({
               display: "grid",
               gridTemplateColumns: `repeat(${Math.min(plans.length, 3)},1fr)`,
               gap: 22,
-              alignItems: "start",
+              /*
+               * Toutes les cartes à la même taille, y compris d'une rangée à
+               * l'autre.
+               *
+               * `alignItems: "start"` laissait chaque carte se tailler à son
+               * contenu : Free tenait en trois lignes, Pro en sept, et la
+               * grille donnait cinq blocs de hauteurs différentes dont les
+               * boutons ne s'alignaient sur rien. Le défaut `stretch` égalise
+               * au sein d'une rangée ; `gridAutoRows: 1fr` égalise aussi les
+               * rangées entre elles, ce qu'il faut ici puisque cinq forfaits
+               * sur trois colonnes en occupent deux.
+               */
+              gridAutoRows: "1fr",
             }}
           >
             {plans.map((p) => {
