@@ -1,6 +1,7 @@
 import "server-only";
 
 import { journal } from "@/lib/journal";
+import { messageErreurOrganisation } from "@/lib/organizations";
 import { prisma } from "@/lib/prisma";
 import {
   chargeOrganizationSeatAdditions,
@@ -96,7 +97,7 @@ export async function purchaseOrganizationSeats(
   } catch (error) {
     if (error instanceof OrganizationSeatPaymentError) throw error;
     throw new OrganizationSeatPaymentError(
-      error instanceof Error ? error.message : "Le paiement des nouvelles places n'a pas pu être préparé.",
+      messageErreurOrganisation(error, "Le paiement des nouvelles places n'a pas pu être préparé."),
     );
   }
 }
@@ -115,30 +116,46 @@ export async function addOrganizationSeats(
     ? [{ planId: additionsOrPlanId, quantity: Number(quantityOrOptions) }]
     : additionsOrPlanId;
   const options = typeof quantityOrOptions === "object" ? quantityOrOptions : legacyOptions;
+  const billingSource = options.allowWithoutStripe ? "MANUAL" as const : "STRIPE" as const;
 
+  let facture = false;
   try {
-    await chargeOrganizationSeatAdditions(organizationId, additions, options);
-  } catch (error) {
-    throw new OrganizationSeatPaymentError(
-      error instanceof Error ? error.message : "Le paiement immédiat a échoué.",
-    );
-  }
-
-  try {
-    const billingSource = options.allowWithoutStripe ? "MANUAL" as const : "STRIPE" as const;
+    // Stripe raisonne en quantité totale, pas en delta : le comptage des
+    // sièges, l'écriture chez Stripe et la création locale doivent se suivre
+    // sans qu'un autre ajout s'intercale, sinon deux requêtes concurrentes
+    // poussent la même quantité absolue et l'une des deux n'est pas facturée.
     return await prisma.$transaction(
-      additions.flatMap(({ planId, quantity }) =>
-        Array.from({ length: quantity }, () =>
-          prisma.organizationSeat.create({
-            data: { organizationId, planId, billingSource },
-            select: { id: true },
-          }),
-        ),
-      ),
+      async (tx) => {
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${organizationId}))`;
+        await chargeOrganizationSeatAdditions(organizationId, additions, options, tx);
+        facture = true;
+        const created: { id: string }[] = [];
+        for (const { planId, quantity } of additions) {
+          for (let index = 0; index < quantity; index += 1) {
+            created.push(await tx.organizationSeat.create({
+              data: { organizationId, planId, billingSource },
+              select: { id: true },
+            }));
+          }
+        }
+        return created;
+      },
+      // Le verrou et l'appel Stripe tiennent la transaction ouverte : le délai
+      // par défaut de cinq secondes annulerait un paiement pourtant accepté.
+      { timeout: 60_000, maxWait: 15_000 },
     );
   } catch (error) {
-    // Stripe a déjà accepté le débit. On remet immédiatement ses quantités
-    // sur l'état local afin de ne pas facturer des sièges inexistants.
+    if (!facture) {
+      // Un échec avant l'appel Stripe peut venir du verrou ou du délai de la
+      // transaction : le message Prisma correspondant ne doit pas ressortir
+      // tel quel sous couvert d'erreur de paiement.
+      throw new OrganizationSeatPaymentError(
+        messageErreurOrganisation(error, "Le paiement immédiat a échoué."),
+      );
+    }
+    // Stripe a déjà accepté le débit alors que la transaction est annulée. On
+    // remet ses quantités sur l'état local pour ne pas facturer des sièges
+    // inexistants.
     await restoreStripeFromDatabase(organizationId);
     journal.erreur(`Création locale de sièges Team impossible pour ${organizationId}`, error);
     throw new OrganizationBillingSyncError(

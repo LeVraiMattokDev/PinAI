@@ -3,6 +3,7 @@ import "server-only";
 import { randomBytes } from "node:crypto";
 import type { Prisma } from "@/generated/prisma/client";
 export { hashSecret } from "@/lib/api-key-rules";
+import { journal } from "@/lib/journal";
 import { prisma } from "@/lib/prisma";
 
 export const TEAM_ROLES = ["OWNER", "ADMIN", "MEMBER"] as const;
@@ -13,6 +14,23 @@ export class OrganizationAccessError extends Error {
     super(message);
     this.name = "OrganizationAccessError";
   }
+}
+
+/**
+ * Message d'erreur destiné au client d'une route d'équipe.
+ *
+ * Les erreurs de domaine sont rédigées pour l'utilisateur et lui parviennent
+ * telles quelles. Une erreur Prisma, elle, nomme la table physique, la
+ * contrainte violée et parfois un fragment de requête : elle part au journal,
+ * où elle sert au diagnostic, et jamais au navigateur.
+ */
+export function messageErreurOrganisation(error: unknown, defaut = "Action impossible.") {
+  if (!(error instanceof Error)) return defaut;
+  if (error.name.startsWith("PrismaClient")) {
+    journal.erreur("Erreur de base de données dans une route d'équipe", error);
+    return defaut;
+  }
+  return error.message;
 }
 
 export function normalizeTeamEmail(email: string) {
@@ -192,7 +210,17 @@ export async function assignSeat(
   if (other && other.id !== seat.id) {
     throw new OrganizationAccessError("Cette personne possède déjà un siège.");
   }
-  await prisma.organizationSeat.update({ where: { id: seat.id }, data: { userId } });
+  // L'écriture rejoue la condition qui vient d'être vérifiée : sans elle, deux
+  // administrateurs attribuant le même siège libre réussissaient tous les
+  // deux, et le premier bénéficiaire perdait son forfait d'équipe en silence.
+  // `@@unique([userId])` garantit « une personne, un siège », jamais l'inverse.
+  const claimed = await prisma.organizationSeat.updateMany({
+    where: { id: seat.id, organizationId, userId: seat.userId === userId ? userId : null },
+    data: { userId },
+  });
+  if (!claimed.count) {
+    throw new OrganizationAccessError("Ce siège vient d'être attribué à quelqu'un d'autre.");
+  }
   await auditOrganization(organizationId, actorId, "seat.assigned", { type: "seat", id: seat.id, metadata: { userId } });
 }
 

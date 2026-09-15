@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { currentUserId } from "@/lib/auth";
-import { assignSeat, auditOrganization, OrganizationAccessError, requireOrganizationRole, unassignSeat } from "@/lib/organizations";
+import { assignSeat, auditOrganization, messageErreurOrganisation, OrganizationAccessError, requireOrganizationRole, unassignSeat } from "@/lib/organizations";
 import { OrganizationBillingSyncError, OrganizationSeatPaymentError, purchaseOrganizationSeats, removeOrganizationSeat } from "@/lib/organization-seats";
 import { prisma } from "@/lib/prisma";
 
@@ -31,7 +31,11 @@ export async function POST(request: Request, { params }: Context) {
     } else if (parsed.data.action === "unassign") {
       await unassignSeat(id, parsed.data.seatId, userId);
     } else {
-      await requireOrganizationRole(id, userId, "ADMIN");
+      // Ajouter ou retirer des sièges débite immédiatement la carte du
+      // propriétaire. Les autres gestes financiers lui sont déjà réservés
+      // (Checkout d'équipe, suppression d'équipe) : un ADMIN ne doit pas
+      // pouvoir engager la dépense de quelqu'un d'autre.
+      await requireOrganizationRole(id, userId, "OWNER");
       if (parsed.data.action === "add" || parsed.data.action === "add_many") {
         const additions = parsed.data.action === "add"
           ? [{ planId: parsed.data.planId, quantity: parsed.data.quantity }]
@@ -92,6 +96,6 @@ export async function POST(request: Request, { params }: Context) {
       : error instanceof OrganizationBillingSyncError
         ? 502
         : 400;
-    return Response.json({ error: error instanceof Error ? error.message : "Action impossible." }, { status });
+    return Response.json({ error: messageErreurOrganisation(error) }, { status });
   }
 }

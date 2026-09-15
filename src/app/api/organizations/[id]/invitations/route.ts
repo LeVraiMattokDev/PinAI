@@ -2,8 +2,9 @@ import { z } from "zod";
 import { currentUserId } from "@/lib/auth";
 import { appUrl } from "@/lib/app-url";
 import { sendOrganizationInvitation } from "@/lib/mail";
-import { auditOrganization, hashSecret, invitationToken, normalizeTeamEmail, OrganizationAccessError, requireOrganizationRole } from "@/lib/organizations";
+import { auditOrganization, hashSecret, invitationToken, messageErreurOrganisation, normalizeTeamEmail, OrganizationAccessError, requireOrganizationRole } from "@/lib/organizations";
 import { prisma } from "@/lib/prisma";
+import { rateLimit, tooManyRequests } from "@/lib/ratelimit";
 
 type Context = { params: Promise<{ id: string }> };
 const schema = z.object({ email: z.string().email(), role: z.enum(["ADMIN", "MEMBER"]).default("MEMBER"), seatId: z.string().min(1).nullable().optional() });
@@ -14,6 +15,18 @@ export async function POST(request: Request, { params }: Context) {
   const parsed = schema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return Response.json({ error: "Invitation invalide." }, { status: 400 });
   const { id } = await params;
+  // Cette route envoie un e-mail signé PinAI à une adresse choisie par
+  // l'appelant. Les autres routes d'envoi du projet sont bornées ; celle-ci
+  // ne l'était pas, ce qui en faisait le point faible pour la réputation du
+  // domaine expéditeur.
+  const parEquipe = rateLimit(`org-invite:${id}`, 30, 60 * 60 * 1000);
+  if (!parEquipe.ok) {
+    return tooManyRequests(parEquipe, "Trop d'invitations envoyées pour cette équipe. Réessayez plus tard.");
+  }
+  const parAuteur = rateLimit(`org-invite-auteur:${actorId}`, 20, 60 * 60 * 1000);
+  if (!parAuteur.ok) {
+    return tooManyRequests(parAuteur, "Trop d'invitations envoyées. Réessayez plus tard.");
+  }
   try {
     await requireOrganizationRole(id, actorId, "ADMIN");
     const email = normalizeTeamEmail(parsed.data.email);
@@ -51,6 +64,6 @@ export async function POST(request: Request, { params }: Context) {
     await sendOrganizationInvitation(email, { organizationName: organization.name, acceptUrl: `${appUrl()}/teams/invitation?token=${encodeURIComponent(token)}` });
     return Response.json({ invitation: { id: invitation.id, email, expiresAt: invitation.expiresAt } });
   } catch (error) {
-    return Response.json({ error: error instanceof Error ? error.message : "Invitation impossible." }, { status: error instanceof OrganizationAccessError ? 403 : 400 });
+    return Response.json({ error: messageErreurOrganisation(error, "Invitation impossible.") }, { status: error instanceof OrganizationAccessError ? 403 : 400 });
   }
 }

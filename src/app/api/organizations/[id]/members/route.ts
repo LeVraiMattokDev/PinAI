@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { currentUserId } from "@/lib/auth";
-import { auditOrganization, OrganizationAccessError, requireOrganizationRole } from "@/lib/organizations";
+import { auditOrganization, messageErreurOrganisation, OrganizationAccessError, requireOrganizationRole } from "@/lib/organizations";
 import { prisma } from "@/lib/prisma";
 
 type Context = { params: Promise<{ id: string }> };
@@ -32,6 +32,6 @@ export async function POST(request: Request, { params }: Context) {
     }
     return Response.json({ ok: true });
   } catch (error) {
-    return Response.json({ error: error instanceof Error ? error.message : "Action impossible." }, { status: error instanceof OrganizationAccessError ? 403 : 400 });
+    return Response.json({ error: messageErreurOrganisation(error) }, { status: error instanceof OrganizationAccessError ? 403 : 400 });
   }
 }

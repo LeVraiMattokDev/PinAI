@@ -1,13 +1,13 @@
 import { z } from "zod";
 import { currentUserId } from "@/lib/auth";
-import { OrganizationAccessError, requireOrganizationRole, auditOrganization } from "@/lib/organizations";
+import { OrganizationAccessError, messageErreurOrganisation, requireOrganizationRole, auditOrganization } from "@/lib/organizations";
 import { prisma } from "@/lib/prisma";
 import { cancelOrganizationSubscription } from "@/lib/stripe";
 
 type Context = { params: Promise<{ id: string }> };
 
 function error(error: unknown) {
-  return Response.json({ error: error instanceof Error ? error.message : "Action impossible." }, { status: error instanceof OrganizationAccessError ? 403 : 400 });
+  return Response.json({ error: messageErreurOrganisation(error) }, { status: error instanceof OrganizationAccessError ? 403 : 400 });
 }
 
 export async function GET(_: Request, { params }: Context) {
