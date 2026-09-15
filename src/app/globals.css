@@ -1765,3 +1765,38 @@ summary:focus-visible,
     scroll-behavior: auto !important;
   }
 }
+
+/*
+ * Le bandeau de consentement sur petit écran.
+ *
+ * Deux corrections par rapport au grand écran, et la seconde compte vraiment.
+ *
+ * Les boutons prennent chacun la moitié de la largeur : posés côte à côte à
+ * leur largeur naturelle, « Accepter » et « Refuser » n'ont pas la même, et
+ * une différence de taille entre les deux réponses est exactement ce qui fait
+ * qu'un consentement n'est plus libre. À moitié-moitié, la question reste
+ * neutre.
+ *
+ * Et le bandeau colle au bas de l'écran sans marge latérale, parce que sur
+ * 375 px la marge de 16 px de chaque côté serrait le texte sur cinq lignes.
+ */
+@media (max-width: 560px) {
+  .pinai-cookies {
+    left: 0 !important;
+    right: 0 !important;
+    bottom: 0 !important;
+    border-radius: 16px 16px 0 0 !important;
+    border-bottom: none !important;
+    /* L'ombre portée n'a plus de sens une fois le bandeau collé au bord. */
+    box-shadow: none !important;
+    padding: 16px 18px calc(16px + env(safe-area-inset-bottom)) !important;
+  }
+
+  .pinai-cookies-boutons {
+    flex-wrap: nowrap !important;
+  }
+
+  .pinai-cookies-boutons > button {
+    flex: 1 1 0 !important;
+  }
+}

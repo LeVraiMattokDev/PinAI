@@ -4,6 +4,7 @@ import {
   CLE_CONSENTEMENT,
   consentementDuDocument,
   cookieConsentement,
+  cookieEfface,
   lireConsentement,
 } from "./consentement";
 
@@ -44,4 +45,13 @@ test("le choix se relit parmi d'autres cookies", () => {
 test("un cookie voisin au nom proche ne se fait pas passer pour le nôtre", () => {
   assert.equal(consentementDuDocument("pinai-mesure-test=accepte"), null);
   assert.equal(consentementDuDocument(""), null);
+});
+
+test("effacer le choix repart de zéro, donc sans mesure", () => {
+  // Fermer la question sans y répondre ne peut jamais valoir acceptation :
+  // le cookie est retiré, et l'absence de cookie vaut absence de consentement.
+  const efface = cookieEfface(true);
+  assert.match(efface, new RegExp(`^${CLE_CONSENTEMENT}=;`));
+  assert.match(efface, /Max-Age=0/);
+  assert.equal(consentementDuDocument(`${CLE_CONSENTEMENT}=`), null);
 });

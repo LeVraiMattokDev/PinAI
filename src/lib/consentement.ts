@@ -60,3 +60,18 @@ export function consentementDuDocument(cookies: string): Consentement {
   }
   return null;
 }
+
+/**
+ * Efface le choix : on repart de « pas de consentement ».
+ *
+ * C'est ce que fait le lien « Cookies » du pied de page. Retirer le cookie
+ * plutôt que de forcer l'affichage du bandeau à côté a une conséquence utile :
+ * si la personne s'en va sans répondre, elle se retrouve sans consentement
+ * enregistré, donc sans mesure. Fermer la question sans y répondre ne peut
+ * jamais valoir acceptation.
+ */
+export function cookieEfface(https: boolean) {
+  const parts = [`${CLE_CONSENTEMENT}=`, "Path=/", "Max-Age=0", "SameSite=Lax"];
+  if (https) parts.push("Secure");
+  return parts.join("; ");
+}
