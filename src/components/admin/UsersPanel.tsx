@@ -23,6 +23,19 @@ const selectStyle = {
   cursor: "pointer",
 } as const;
 
+const actionGroupee = {
+  padding: "7px 14px",
+  background: "transparent",
+  border: `1.5px solid ${c.ink}`,
+  borderRadius: 9,
+  fontSize: 13.5,
+  cursor: "pointer",
+  color: c.ink,
+} as const;
+
+/** Une seule instance : en recréer une à chaque rendu relancerait les mémos. */
+const VIDE: ReadonlySet<string> = new Set();
+
 /**
  * Les colonnes du tableau des comptes.
  *
@@ -33,7 +46,7 @@ const selectStyle = {
  * la largeur de ce qu'elles portent.
  */
 const COLONNES =
-  "minmax(240px, 2.2fr) minmax(130px, 0.9fr) minmax(110px, 0.8fr) minmax(175px, 1.15fr) minmax(110px, 0.8fr) minmax(220px, 1.55fr)";
+  "28px minmax(240px, 2.2fr) minmax(130px, 0.9fr) minmax(110px, 0.8fr) minmax(175px, 1.15fr) minmax(110px, 0.8fr) minmax(220px, 1.55fr)";
 
 export function UsersPanel({
   users,
@@ -91,6 +104,63 @@ export function UsersPanel({
 
   const visible = rows;
   const pages = Math.max(1, Math.ceil(total / pageSize));
+
+  /**
+   * La sélection ne survit pas à un changement de liste.
+   *
+   * Garder des identifiants cochés après une recherche ou un changement de
+   * page donnerait une barre annonçant « 12 comptes » dont onze sont hors de
+   * l'écran : on agirait sur ce qu'on ne voit pas.
+   */
+  const listeAffichee = `${query}|${page}|${tri}|${reloadKey}`;
+  const [coches, setCoches] = useState({
+    liste: listeAffichee,
+    ids: new Set<string>(),
+  });
+  // Dérivée plutôt que remise à zéro par un effet : la sélection d'une autre
+  // liste est simplement ignorée, sans rendu intermédiaire où elle existerait
+  // encore.
+  const selection = coches.liste === listeAffichee ? coches.ids : VIDE;
+  const setSelection = (
+    suivant: Set<string> | ((precedent: ReadonlySet<string>) => Set<string>)
+  ) =>
+    setCoches({
+      liste: listeAffichee,
+      ids: typeof suivant === "function" ? suivant(selection) : suivant,
+    });
+
+  const toutSelectionne =
+    visible.length > 0 && visible.every((u) => selection.has(u.id));
+
+  async function groupe(corps: Record<string, unknown>, libelle: string) {
+    const ids = [...selection];
+    if (
+      !window.confirm(
+        `${libelle}\n\n${ids.length} compte(s) concerné(s). Cette action s'applique d'un coup.`
+      )
+    ) {
+      return;
+    }
+    setBusy("groupe");
+    onError(null);
+    try {
+      const res = await fetch("/api/admin/users/bulk", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ...corps, ids }),
+      });
+      const detail = await res.json().catch(() => null);
+      if (!res.ok) {
+        onError(detail?.error ?? `L'action groupée a échoué (${res.status}).`);
+        return;
+      }
+      setSelection(new Set());
+      setReloadKey((k) => k + 1);
+      router.refresh();
+    } finally {
+      setBusy(null);
+    }
+  }
 
   async function call(id: string, init: RequestInit, path = "") {
     setBusy(id);
@@ -310,6 +380,96 @@ export function UsersPanel({
         ) : null}
       </div>
 
+      {/* La barre n'apparaît qu'une fois quelque chose de sélectionné : une
+          rangée d'actions permanentes sur « rien » ne fait qu'encombrer. */}
+      {selection.size > 0 ? (
+        <div
+          role="region"
+          aria-label="Actions groupées"
+          style={{
+            display: "flex",
+            alignItems: "center",
+            gap: 12,
+            flexWrap: "wrap",
+            padding: "12px 18px",
+            background: c.sand,
+            border: `2px solid ${c.ink}`,
+            borderRadius: 14,
+          }}
+        >
+          <strong style={{ fontSize: 14 }}>
+            {selection.size} compte{selection.size > 1 ? "s" : ""} sélectionné
+            {selection.size > 1 ? "s" : ""}
+          </strong>
+
+          <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13.5 }}>
+            Forfait
+            <select
+              defaultValue=""
+              disabled={busy !== null}
+              onChange={(e) => {
+                const valeur = e.target.value;
+                e.target.value = "";
+                if (!valeur) return;
+                const nom =
+                  valeur === "aucun"
+                    ? "Retirer le forfait"
+                    : `Passer au forfait « ${plans.find((p) => p.id === valeur)?.name ?? valeur} »`;
+                void groupe(
+                  { action: "plan", planId: valeur === "aucun" ? null : valeur },
+                  nom
+                );
+              }}
+              aria-label="Changer le forfait des comptes sélectionnés"
+              style={selectStyle}
+            >
+              <option value="">Choisir…</option>
+              {plans.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name}
+                </option>
+              ))}
+              <option value="aucun">Aucun forfait</option>
+            </select>
+          </label>
+
+          <HButton
+            onClick={() => void groupe({ action: "verifier" }, "Marquer les adresses comme vérifiées")}
+            disabled={busy !== null}
+            style={actionGroupee}
+            hover={{ background: c.blush }}
+          >
+            Vérifier l&apos;adresse
+          </HButton>
+          <HButton
+            onClick={() => void groupe({ action: "blocked", blocked: true }, "Suspendre ces comptes")}
+            disabled={busy !== null}
+            style={actionGroupee}
+            hover={{ background: c.blush }}
+          >
+            Suspendre
+          </HButton>
+          <HButton
+            onClick={() => void groupe({ action: "blocked", blocked: false }, "Réactiver ces comptes")}
+            disabled={busy !== null}
+            style={actionGroupee}
+            hover={{ background: c.blush }}
+          >
+            Réactiver
+          </HButton>
+
+          <div style={{ flex: 1 }} />
+
+          <HButton
+            onClick={() => setSelection(new Set())}
+            style={{ ...actionGroupee, border: "none", color: c.muted }}
+            hover={{ color: c.ink }}
+          >
+            Tout désélectionner
+          </HButton>
+        </div>
+      ) : null}
+
       <div
         style={{
           display: "flex",
@@ -338,6 +498,22 @@ export function UsersPanel({
             borderBottom: `2px solid ${c.ink}`,
           }}
         >
+          <input
+            type="checkbox"
+            checked={toutSelectionne}
+            ref={(el) => {
+              // L'état intermédiaire ne s'écrit pas en JSX : il dit « une
+              // partie seulement », ce qu'un booléen ne sait pas exprimer.
+              if (el) el.indeterminate = selection.size > 0 && !toutSelectionne;
+            }}
+            onChange={(e) =>
+              setSelection(
+                e.target.checked ? new Set(visible.map((u) => u.id)) : new Set()
+              )
+            }
+            aria-label="Sélectionner tous les comptes affichés"
+            style={{ width: 16, height: 16, accentColor: c.accentDeep }}
+          />
           <span>Compte</span>
           <span>Consommation</span>
           <span>Images</span>
@@ -363,9 +539,27 @@ export function UsersPanel({
               padding: "12px 20px",
               borderBottom: `1.5px solid ${line(0.14)}`,
               opacity: busy === u.id ? 0.5 : 1,
-              background: u.blocked ? c.redBg : "transparent",
+              background: selection.has(u.id)
+                ? c.sand
+                : u.blocked
+                  ? c.redBg
+                  : "transparent",
             }}
           >
+            <input
+              type="checkbox"
+              checked={selection.has(u.id)}
+              onChange={(e) =>
+                setSelection((precedent) => {
+                  const suivant = new Set(precedent);
+                  if (e.target.checked) suivant.add(u.id);
+                  else suivant.delete(u.id);
+                  return suivant;
+                })
+              }
+              aria-label={`Sélectionner ${u.email}`}
+              style={{ width: 16, height: 16, accentColor: c.accentDeep }}
+            />
             <div
               style={{
                 display: "flex",

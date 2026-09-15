@@ -14,6 +14,12 @@ import { DEBUT_DE_PERIODE } from "@/lib/cycle-sql";
 import { nombreEnv } from "@/lib/env";
 import { prisma } from "@/lib/prisma";
 import { FUSEAU } from "@/lib/dates";
+import {
+  mensualise,
+  rapporte,
+  variation,
+  type Variation,
+} from "@/lib/admin/stats-rules";
 import { resolveUserEntitlements } from "@/lib/entitlement";
 
 const JOURS = 30;
@@ -94,6 +100,65 @@ export type SiteStats = {
   }[];
   assistants: { nom: string; conversations: number; messages: number }[];
   jours: PointJour[];
+  /**
+   * L'argent.
+   *
+   * Absent jusqu'ici : la console disait tout de l'usage et rien du revenu,
+   * alors que c'est la première question qu'on se pose sur un service payant.
+   * Les montants sont en centimes, dans la devise des forfaits.
+   */
+  revenus: {
+    /** Revenu mensuel récurrent, abonnements individuels et sièges d'équipe. */
+    mrrCents: number;
+    mrrIndividuelCents: number;
+    mrrEquipesCents: number;
+    /** Abonnements individuels en cours, quel que soit leur statut de paiement. */
+    actifs: number;
+    /** Paiement en retard : le revenu est compté, mais il n'est pas acquis. */
+    enRetard: number;
+    /** Résiliations demandées, effectives à la fin de la période en cours. */
+    resiliations: number;
+    /** Nouveaux abonnements sur les trente derniers jours. */
+    nouveaux30: number;
+    /** Ce que rapporte chaque forfait, forfaits vides compris. */
+    parForfait: { nom: string; abonnes: number; mrrCents: number }[];
+  };
+  equipes: {
+    total: number;
+    /** Sièges achetés, toutes équipes confondues. */
+    sieges: number;
+    /** Sièges effectivement attribués à quelqu'un. */
+    siegesAttribues: number;
+    membres: number;
+    invitationsEnAttente: number;
+    documents: number;
+  };
+  /**
+   * De l'inscription au premier euro.
+   *
+   * Chaque étape est un sous-ensemble de la précédente, ce qui rend les taux
+   * lisibles sans calcul : là où la marche est haute, c'est là qu'on perd.
+   */
+  entonnoir: {
+    inscrits: number;
+    verifies: number;
+    ontEcrit: number;
+    revenus: number;
+    payants: number;
+  };
+  /**
+   * Trente jours contre les trente précédents.
+   *
+   * Un total seul ne dit pas si le service monte ou descend. Variation en
+   * pourcentage, nulle quand la période précédente était vide — on ne divise
+   * pas par zéro et « +∞ % » n'apprend rien.
+   */
+  tendance: {
+    inscriptions: Variation;
+    conversations: Variation;
+    messages: Variation;
+    tokens: Variation;
+  };
 };
 
 /** Postgres compte en bigint ; le reste du code veut des nombres. */
@@ -102,6 +167,7 @@ const n = (v: unknown) => Number(v ?? 0);
 /** Deux décimales, pour les moyennes. */
 const moyenne = (haut: number, bas: number) =>
   bas === 0 ? 0 : Math.round((haut / bas) * 10) / 10;
+
 
 /**
  * Trente jours d'activité, jours creux compris. Sans le remplissage, un
@@ -300,6 +366,138 @@ export async function siteStats(): Promise<SiteStats> {
     where: { emailVerified: true },
   });
 
+  const [
+    abonnements,
+    forfaitsTarifes,
+    siegesFactures,
+    equipes,
+    entonnoirBrut,
+    precedent,
+  ] = await Promise.all([
+    prisma.subscription.findMany({
+      select: {
+        stripePriceId: true,
+        status: true,
+        cancelAtPeriodEnd: true,
+        createdAt: true,
+        user: { select: { planId: true } },
+      },
+    }),
+
+    prisma.plan.findMany({
+      select: {
+        id: true,
+        name: true,
+        priceMonthlyCents: true,
+        priceYearlyCents: true,
+        stripePriceMonthly: true,
+        stripePriceYearly: true,
+      },
+    }),
+
+    // Un siège offert par un administrateur (`MANUAL`) ne rapporte rien : il
+    // compte dans les sièges, pas dans le revenu.
+    prisma.$queryRaw<{ planId: string; total: bigint; attribues: bigint }[]>`
+      SELECT "planId",
+             count(*)                              AS total,
+             count(*) FILTER (WHERE "userId" IS NOT NULL) AS attribues
+        FROM organization_seats
+       WHERE "billingSource" = 'STRIPE'
+       GROUP BY "planId"`,
+
+    prisma.$queryRaw<
+      {
+        equipes: bigint;
+        sieges: bigint;
+        attribues: bigint;
+        membres: bigint;
+        invitations: bigint;
+        documents: bigint;
+      }[]
+    >`
+      SELECT (SELECT count(*) FROM organizations)                         AS equipes,
+             (SELECT count(*) FROM organization_seats)                    AS sieges,
+             (SELECT count(*) FROM organization_seats
+               WHERE "userId" IS NOT NULL)                                AS attribues,
+             (SELECT count(*) FROM organization_members)                  AS membres,
+             (SELECT count(*) FROM organization_invitations
+               WHERE "acceptedAt" IS NULL AND "expiresAt" > now())        AS invitations,
+             (SELECT count(*) FROM organization_knowledge_documents)                AS documents`,
+
+    // Chaque marche est incluse dans la précédente : un compte qui a écrit est
+    // forcément inscrit, et on ne compte « revenu » qu'à partir de deux jours
+    // distincts — c'est ce qui sépare un essai d'un usage.
+    prisma.$queryRaw<{ ontEcrit: bigint; revenus: bigint }[]>`
+      SELECT count(*) AS "ontEcrit",
+             count(*) FILTER (WHERE jours >= 2) AS revenus
+        FROM (
+          SELECT c."userId", count(DISTINCT date_trunc('day', m."createdAt")) AS jours
+            FROM messages m
+            JOIN conversations c ON c.id = m."conversationId"
+           WHERE m.role = 'USER'
+           GROUP BY c."userId"
+        ) t`,
+
+    // Les trente jours d'avant, pour donner un sens aux trente derniers.
+    prisma.$queryRaw<
+      {
+        inscriptions: bigint;
+        conversations: bigint;
+        messages: bigint;
+        tokens: bigint;
+      }[]
+    >`
+      SELECT (SELECT count(*) FROM users
+               WHERE "createdAt" >= now() - interval '60 days'
+                 AND "createdAt" <  now() - interval '30 days')      AS inscriptions,
+             (SELECT count(*) FROM conversations
+               WHERE "createdAt" >= now() - interval '60 days'
+                 AND "createdAt" <  now() - interval '30 days')      AS conversations,
+             (SELECT count(*) FROM messages
+               WHERE "createdAt" >= now() - interval '60 days'
+                 AND "createdAt" <  now() - interval '30 days')      AS messages,
+             (SELECT coalesce(sum("billedTokens"), 0) FROM token_usage
+               WHERE "createdAt" >= now() - interval '60 days'
+                 AND "createdAt" <  now() - interval '30 days')      AS tokens`,
+  ]);
+
+  const parPriceId = new Map(
+    forfaitsTarifes.flatMap((p) =>
+      [p.stripePriceMonthly, p.stripePriceYearly]
+        .filter((id): id is string => Boolean(id))
+        .map((id) => [id, p] as const)
+    )
+  );
+
+  const revenuParForfait = new Map<string, { abonnes: number; mrrCents: number }>();
+  let mrrIndividuelCents = 0;
+  for (const abonnement of abonnements) {
+    if (!rapporte(abonnement.status)) continue;
+    const plan = parPriceId.get(abonnement.stripePriceId);
+    // Un prix archivé par Stripe puis retiré du forfait n'est plus reliable :
+    // on compte l'abonné sans lui inventer un montant.
+    const cents = plan ? mensualise(abonnement.stripePriceId, plan) : 0;
+    mrrIndividuelCents += cents;
+    const cle = plan?.name ?? "Forfait inconnu";
+    const ligne = revenuParForfait.get(cle) ?? { abonnes: 0, mrrCents: 0 };
+    ligne.abonnes += 1;
+    ligne.mrrCents += cents;
+    revenuParForfait.set(cle, ligne);
+  }
+
+  const prixDuForfait = new Map(forfaitsTarifes.map((p) => [p.id, p]));
+  let mrrEquipesCents = 0;
+  for (const ligne of siegesFactures) {
+    const plan = prixDuForfait.get(ligne.planId);
+    if (!plan) continue;
+    const cents = plan.priceMonthlyCents * n(ligne.total);
+    mrrEquipesCents += cents;
+    const entree = revenuParForfait.get(plan.name) ?? { abonnes: 0, mrrCents: 0 };
+    entree.abonnes += n(ligne.total);
+    entree.mrrCents += cents;
+    revenuParForfait.set(plan.name, entree);
+  }
+
   const messagesTotal = n(msg[0]?.total);
   const messagesUtilisateur = n(msg[0]?.utilisateur);
   const conversationsTotal = n(conv[0]?.total);
@@ -341,6 +539,49 @@ export async function siteStats(): Promise<SiteStats> {
     memoire: {
       fiches: n(mem[0]?.fiches),
       parCompte: moyenne(n(mem[0]?.fiches), n(mem[0]?.comptes)),
+    },
+    revenus: {
+      mrrCents: mrrIndividuelCents + mrrEquipesCents,
+      mrrIndividuelCents,
+      mrrEquipesCents,
+      actifs: abonnements.filter((a) => rapporte(a.status)).length,
+      enRetard: abonnements.filter((a) => a.status === "past_due").length,
+      resiliations: abonnements.filter(
+        (a) => a.cancelAtPeriodEnd && rapporte(a.status)
+      ).length,
+      nouveaux30: abonnements.filter(
+        (a) => a.createdAt >= new Date(Date.now() - 30 * 86_400_000)
+      ).length,
+      parForfait: [...revenuParForfait.entries()]
+        .map(([nom, ligne]) => ({ nom, ...ligne }))
+        .sort((a, b) => b.mrrCents - a.mrrCents),
+    },
+    equipes: {
+      total: n(equipes[0]?.equipes),
+      sieges: n(equipes[0]?.sieges),
+      siegesAttribues: n(equipes[0]?.attribues),
+      membres: n(equipes[0]?.membres),
+      invitationsEnAttente: n(equipes[0]?.invitations),
+      documents: n(equipes[0]?.documents),
+    },
+    entonnoir: {
+      inscrits: n(comptes[0]?.total),
+      verifies,
+      ontEcrit: n(entonnoirBrut[0]?.ontEcrit),
+      revenus: n(entonnoirBrut[0]?.revenus),
+      payants: abonnements.filter((a) => rapporte(a.status)).length,
+    },
+    tendance: {
+      inscriptions: variation(
+        n(comptes[0]?.nouveaux30),
+        n(precedent[0]?.inscriptions)
+      ),
+      conversations: variation(
+        n(conv[0]?.nouvelles30),
+        n(precedent[0]?.conversations)
+      ),
+      messages: variation(n(msg[0]?.nouveaux30), n(precedent[0]?.messages)),
+      tokens: variation(n(tokens[0]?.trente), n(precedent[0]?.tokens)),
     },
     tokens: {
       mois: n(tokens[0]?.mois),

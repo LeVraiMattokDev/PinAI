@@ -7,15 +7,46 @@ import { nombre } from "@/lib/format";
 /**
  * Onglet « Statistiques » de la console.
  *
- * Trois familles de chiffres — les comptes, ce qu'ils écrivent, ce que PinAI
+ * Ce que rapporte le service, qui s'inscrit, ce qu'ils écrivent, ce que PinAI
  * retient — puis trente jours d'activité. Rien ici n'est destiné à
  * l'utilisateur : c'est la console, on peut donner les nombres bruts.
+ *
+ * Les totaux sont accompagnés de leur variation sur trente jours : un nombre
+ * seul ne dit pas si le service monte ou descend.
  */
 
 
 /** Part en pourcentage, arrondie à l'entier, protégée du dénominateur nul. */
 const part = (haut: number, bas: number) =>
   bas === 0 ? "—" : `${Math.round((haut / bas) * 100)} %`;
+
+/**
+ * Les montants sont stockés en centimes ; on n'affiche pas les centimes.
+ *
+ * Locale et devise figées : ce composant est rendu côté client, et un
+ * formatage qui dépend de l'ICU du navigateur produit une valeur différente de
+ * celle rendue par le serveur.
+ */
+const euros = (cents: number) => `${nombre(Math.round(cents / 100))} €`;
+
+/** Une variation lue d'un coup d'œil : le signe fait la moitié du travail. */
+function Ecart({ v }: { v: { pourcent: number | null; precedent: number } }) {
+  if (v.pourcent === null) {
+    return (
+      <span style={{ color: c.muted }}>
+        rien sur les 30 jours précédents
+      </span>
+    );
+  }
+  const monte = v.pourcent > 0;
+  const plat = v.pourcent === 0;
+  return (
+    <span style={{ color: plat ? c.muted : monte ? c.greenText : c.red }}>
+      {monte ? "▲" : plat ? "=" : "▼"} {Math.abs(v.pourcent)} % vs 30 j
+      précédents
+    </span>
+  );
+}
 
 function Carte({
   label,
@@ -24,7 +55,7 @@ function Carte({
 }: {
   label: string;
   valeur: string;
-  note?: string;
+  note?: React.ReactNode;
 }) {
   return (
     <div
@@ -255,15 +286,117 @@ function Tableau({
 export function StatsPanel({ stats }: { stats: SiteStats }) {
   const { comptes, conversations, messages, memoire, assistants, jours } = stats;
   const { tokens, modeles, gros } = stats;
+  const { revenus, equipes, entonnoir, tendance } = stats;
   const totalAssistants = assistants.reduce((s, a) => s + a.conversations, 0);
+
+  // Chaque marche de l'entonnoir est un sous-ensemble de la précédente : la
+  // largeur se lit donc directement, sans légende.
+  const marches = [
+    { nom: "Inscrits", valeur: entonnoir.inscrits },
+    { nom: "Adresse vérifiée", valeur: entonnoir.verifies },
+    { nom: "Ont écrit au moins un message", valeur: entonnoir.ontEcrit },
+    { nom: "Revenus un autre jour", valeur: entonnoir.revenus },
+    { nom: "Abonnés payants", valeur: entonnoir.payants },
+  ];
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 30 }}>
+      <Bloc titre="Revenus" sous="ce que le service rapporte chaque mois">
+        <Carte
+          label="Revenu mensuel récurrent"
+          valeur={euros(revenus.mrrCents)}
+          note={`${euros(revenus.mrrIndividuelCents)} individuel · ${euros(revenus.mrrEquipesCents)} équipes`}
+        />
+        <Carte
+          label="Abonnements en cours"
+          valeur={nombre(revenus.actifs)}
+          note={`+${nombre(revenus.nouveaux30)} sur 30 j · ${part(revenus.actifs, comptes.total)} des comptes`}
+        />
+        <Carte
+          label="Résiliations en attente"
+          valeur={nombre(revenus.resiliations)}
+          note="effectives à la fin de la période en cours"
+        />
+        <Carte
+          label="Paiements en retard"
+          valeur={nombre(revenus.enRetard)}
+          note={
+            revenus.enRetard === 0
+              ? "rien à relancer"
+              : "revenu compté mais pas acquis"
+          }
+        />
+      </Bloc>
+
+      {revenus.parForfait.length > 0 ? (
+        <Tableau titre="Revenu par forfait" sous="sièges d'équipe compris">
+          {revenus.parForfait.map((ligne) => (
+            <Ligne
+              key={ligne.nom}
+              intitule={ligne.nom}
+              detail={`${nombre(ligne.abonnes)} abonné(s)`}
+              valeur={euros(ligne.mrrCents)}
+              proportion={
+                revenus.mrrCents === 0 ? 0 : ligne.mrrCents / revenus.mrrCents
+              }
+            />
+          ))}
+        </Tableau>
+      ) : null}
+
+      <Bloc titre="Équipes" sous="ce que les organisations occupent">
+        <Carte
+          label="Équipes"
+          valeur={nombre(equipes.total)}
+          note={`${nombre(equipes.membres)} membre(s) au total`}
+        />
+        <Carte
+          label="Sièges achetés"
+          valeur={nombre(equipes.sieges)}
+          note={`${nombre(equipes.siegesAttribues)} attribué(s) · ${part(equipes.siegesAttribues, equipes.sieges)} d'occupation`}
+        />
+        <Carte
+          label="Invitations en attente"
+          valeur={nombre(equipes.invitationsEnAttente)}
+          note="non expirées"
+        />
+        <Carte
+          label="Documents indexés"
+          valeur={nombre(equipes.documents)}
+          note="connaissances d'équipe"
+        />
+      </Bloc>
+
+      <Tableau titre="De l'inscription au premier euro" sous="chaque marche est incluse dans la précédente">
+        {marches.map((marche, rang) => {
+          const precedente = rang === 0 ? null : marches[rang - 1];
+          return (
+            <Ligne
+              key={marche.nom}
+              intitule={marche.nom}
+              detail={
+                precedente
+                  ? `${part(marche.valeur, precedente.valeur)} de l'étape précédente`
+                  : `${part(marche.valeur, entonnoir.inscrits)} du total`
+              }
+              valeur={nombre(marche.valeur)}
+              proportion={
+                entonnoir.inscrits === 0 ? 0 : marche.valeur / entonnoir.inscrits
+              }
+            />
+          );
+        })}
+      </Tableau>
+
       <Bloc titre="Comptes" sous="qui s'inscrit, qui revient">
         <Carte
           label="Comptes"
           valeur={nombre(comptes.total)}
-          note={`+${nombre(comptes.nouveaux30)} sur 30 j · +${nombre(comptes.nouveaux7)} sur 7 j`}
+          note={
+            <>
+              +{nombre(comptes.nouveaux30)} sur 30 j · <Ecart v={tendance.inscriptions} />
+            </>
+          }
         />
         <Carte
           label="Actifs sur 30 jours"
@@ -286,12 +419,12 @@ export function StatsPanel({ stats }: { stats: SiteStats }) {
         <Carte
           label="Conversations"
           valeur={nombre(conversations.total)}
-          note={`+${nombre(conversations.nouvelles30)} sur 30 j`}
+          note={<Ecart v={tendance.conversations} />}
         />
         <Carte
           label="Messages"
           valeur={nombre(messages.total)}
-          note={`+${nombre(messages.nouveaux30)} sur 30 j`}
+          note={<Ecart v={tendance.messages} />}
         />
         <Carte
           label="Messages par conversation"
@@ -314,7 +447,7 @@ export function StatsPanel({ stats }: { stats: SiteStats }) {
         <Carte
           label="Sur 30 jours"
           valeur={abrege(tokens.trente)}
-          note={`${part(tokens.chat, tokens.chat + tokens.interne)} pour répondre`}
+          note={<Ecart v={tendance.tokens} />}
         />
         <Carte
           label="Tâches internes"
