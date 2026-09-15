@@ -111,11 +111,11 @@ export default async function ArticlePage({ params }: Params) {
         >
           <Link
             href="/blog"
-            style={{ fontSize: 14, color: c.faint, width: "fit-content" }}
+            style={{ fontSize: 16, color: c.faint, width: "fit-content" }}
           >
             ← Tous les articles
           </Link>
-          <span style={{ fontFamily: f.mono, fontSize: 12.5, color: c.accentDeep }}>
+          <span style={{ fontFamily: f.mono, fontSize: 14, color: c.accentDeep }}>
             {post.tag}
           </span>
           <h1
@@ -123,7 +123,7 @@ export default async function ArticlePage({ params }: Params) {
               margin: 0,
               fontFamily: f.serif,
               fontWeight: 500,
-              fontSize: 46,
+              fontSize: 49,
               lineHeight: 1.12,
               letterSpacing: "-0.02em",
               maxWidth: "22ch",
@@ -151,7 +151,7 @@ export default async function ArticlePage({ params }: Params) {
                 background: c.clay,
                 border: `1.5px solid ${c.ink}`,
                 borderRadius: "50%",
-                fontSize: 13,
+                fontSize: 14.5,
                 fontWeight: 600,
               }}
             >
@@ -164,10 +164,10 @@ export default async function ArticlePage({ params }: Params) {
                 lineHeight: 1.3,
               }}
             >
-              <span style={{ fontSize: 14.5, fontWeight: 500 }}>
+              <span style={{ fontSize: 16.5, fontWeight: 500 }}>
                 {post.author}
               </span>
-              <span style={{ fontSize: 13, color: c.faint }}>
+              <span style={{ fontSize: 14.5, color: c.faint }}>
                 {formatDate(post.publishedAt)}
                 {post.readingTime ? ` · ${post.readingTime}` : ""}
               </span>
@@ -189,7 +189,7 @@ export default async function ArticlePage({ params }: Params) {
               style={{
                 margin: 0,
                 fontFamily: f.serif,
-                fontSize: 22,
+                fontSize: 24,
                 lineHeight: 1.5,
                 color: "#4A362A",
                 textWrap: "pretty",
@@ -210,7 +210,7 @@ export default async function ArticlePage({ params }: Params) {
                     margin: "18px 0 0",
                     fontFamily: f.serif,
                     fontWeight: 500,
-                    fontSize: 29,
+                    fontSize: 31,
                     letterSpacing: "-0.01em",
                   }}
                 >
@@ -229,7 +229,7 @@ export default async function ArticlePage({ params }: Params) {
                     border: `2px solid ${c.ink}`,
                     borderRadius: 14,
                     fontFamily: f.serif,
-                    fontSize: 21,
+                    fontSize: 23,
                     lineHeight: 1.45,
                     fontStyle: "italic",
                   }}
@@ -243,7 +243,7 @@ export default async function ArticlePage({ params }: Params) {
                 key={i}
                 style={{
                   margin: 0,
-                  fontSize: 17,
+                  fontSize: 19,
                   lineHeight: 1.72,
                   textWrap: "pretty",
                 }}
@@ -262,7 +262,7 @@ export default async function ArticlePage({ params }: Params) {
               borderTop: `1.5px solid ${line(0.25)}`,
             }}
           >
-            <span style={{ fontSize: 14, color: c.faint, marginRight: "auto" }}>
+            <span style={{ fontSize: 16, color: c.faint, marginRight: "auto" }}>
               Partager
             </span>
             <CopyLink />
@@ -283,7 +283,7 @@ export default async function ArticlePage({ params }: Params) {
             <>
               <span
                 style={{
-                  fontSize: 11,
+                  fontSize: 12.5,
                   fontWeight: 600,
                   letterSpacing: "0.12em",
                   textTransform: "uppercase",
@@ -297,7 +297,7 @@ export default async function ArticlePage({ params }: Params) {
                   key={t}
                   href={`#${anchor(t)}`}
                   style={{
-                    fontSize: 14,
+                    fontSize: 16,
                     color: c.muted,
                     padding: "5px 0",
                     borderTop: `1.5px solid ${line(0.18)}`,
@@ -334,7 +334,7 @@ export default async function ArticlePage({ params }: Params) {
                 margin: 0,
                 fontFamily: f.serif,
                 fontWeight: 500,
-                fontSize: 30,
+                fontSize: 33,
               }}
             >
               À lire ensuite
@@ -369,7 +369,7 @@ export default async function ArticlePage({ params }: Params) {
                   <span
                     style={{
                       fontFamily: f.mono,
-                      fontSize: 11.5,
+                      fontSize: 13,
                       color: c.accentDeep,
                     }}
                   >
@@ -380,13 +380,13 @@ export default async function ArticlePage({ params }: Params) {
                       margin: 0,
                       fontFamily: f.serif,
                       fontWeight: 500,
-                      fontSize: 20,
+                      fontSize: 22,
                       lineHeight: 1.3,
                     }}
                   >
                     {n.title}
                   </h3>
-                  <span style={{ fontSize: 13, color: c.faint }}>
+                  <span style={{ fontSize: 14.5, color: c.faint }}>
                     {formatDate(n.publishedAt)}
                   </span>
                 </HLink>

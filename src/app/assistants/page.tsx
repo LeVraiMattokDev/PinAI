@@ -59,7 +59,7 @@ export default async function AssistantsPage() {
         <span
           style={{
             fontFamily: f.mono,
-            fontSize: 12.5,
+            fontSize: 14,
             letterSpacing: "0.1em",
             textTransform: "uppercase",
             color: c.faint,
@@ -72,7 +72,7 @@ export default async function AssistantsPage() {
             margin: 0,
             fontFamily: f.serif,
             fontWeight: 500,
-            fontSize: 44,
+            fontSize: 47,
             lineHeight: 1.1,
             letterSpacing: "-0.015em",
             maxWidth: "18ch",
@@ -101,7 +101,7 @@ export default async function AssistantsPage() {
             margin: "0 0 20px",
             fontFamily: f.serif,
             fontWeight: 500,
-            fontSize: 26,
+            fontSize: 28,
           }}
         >
           {d.listTitle}
@@ -136,7 +136,7 @@ export default async function AssistantsPage() {
                 <span
                   style={{
                     fontFamily: f.serif,
-                    fontSize: 24,
+                    fontSize: 26,
                     lineHeight: 1.2,
                   }}
                 >
@@ -146,7 +146,7 @@ export default async function AssistantsPage() {
                   style={{
                     margin: 0,
                     color: c.muted,
-                    fontSize: 15,
+                    fontSize: 17,
                     textWrap: "pretty",
                   }}
                 >
@@ -163,7 +163,7 @@ export default async function AssistantsPage() {
                       background: c.blush,
                       border: `1.5px solid ${c.ink}`,
                       borderRadius: 999,
-                      fontSize: 13,
+                      fontSize: 14.5,
                       textWrap: "pretty",
                     }}
                   >
@@ -182,7 +182,7 @@ export default async function AssistantsPage() {
             background: c.sand,
             border: `1.5px solid ${line(0.2)}`,
             borderRadius: 12,
-            fontSize: 14.5,
+            fontSize: 16.5,
             color: c.muted,
             maxWidth: "70ch",
             textWrap: "pretty",
@@ -215,7 +215,7 @@ export default async function AssistantsPage() {
                 margin: 0,
                 fontFamily: f.serif,
                 fontWeight: 500,
-                fontSize: 32,
+                fontSize: 35,
                 lineHeight: 1.15,
                 maxWidth: "16ch",
               }}

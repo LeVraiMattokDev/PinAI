@@ -152,10 +152,10 @@ export function EncadreEtudiant({
             minWidth: 220,
           }}
         >
-          <span style={{ fontFamily: f.serif, fontSize: 21 }}>
+          <span style={{ fontFamily: f.serif, fontSize: 23 }}>
             {offre.titre}
           </span>
-          <span style={{ fontSize: 15, textWrap: "pretty" }}>
+          <span style={{ fontSize: 17, textWrap: "pretty" }}>
             {offre.texte.replace("{remise}", String(offre.remise))}
           </span>
           <span style={mention}>{bornes}</span>
@@ -264,7 +264,7 @@ export function EncadreEtudiant({
                   border: `1.5px solid ${applique ? c.card : c.ink}`,
                   borderRadius: 4,
                   color: c.accentDeep,
-                  fontSize: 11,
+                  fontSize: 12.5,
                   lineHeight: 1,
                 }}
               >
@@ -290,7 +290,7 @@ export function EncadreEtudiant({
           }}
         >
           <label style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-            <span style={{ fontSize: 13, fontWeight: 600 }}>
+            <span style={{ fontSize: 14.5, fontWeight: 600 }}>
               Votre école ou université
             </span>
             <input
@@ -303,7 +303,7 @@ export function EncadreEtudiant({
           </label>
 
           <label style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-            <span style={{ fontSize: 13, fontWeight: 600 }}>
+            <span style={{ fontSize: 14.5, fontWeight: 600 }}>
               Quelque chose à ajouter ? (facultatif)
             </span>
             <textarea
@@ -318,7 +318,7 @@ export function EncadreEtudiant({
 
           {/* ─── La photo de la carte ─────────────────────────────────── */}
           <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-            <span style={{ fontSize: 13, fontWeight: 600 }}>
+            <span style={{ fontSize: 14.5, fontWeight: 600 }}>
               Photo de votre carte d&apos;étudiant
             </span>
             <span style={mention}>
@@ -342,7 +342,7 @@ export function EncadreEtudiant({
                   color: c.ink,
                   border: `1.5px solid ${c.ink}`,
                   padding: "8px 14px",
-                  fontSize: 13.5,
+                  fontSize: 15,
                 }}
               >
                 {lecture
@@ -381,7 +381,7 @@ export function EncadreEtudiant({
                       border: "none",
                       background: "transparent",
                       cursor: "pointer",
-                      fontSize: 12.5,
+                      fontSize: 14,
                       color: c.muted,
                       textDecoration: "underline",
                     }}
@@ -401,7 +401,7 @@ export function EncadreEtudiant({
                 background: c.redBg,
                 border: `1.5px solid ${c.red}`,
                 borderRadius: 10,
-                fontSize: 13.5,
+                fontSize: 15,
               }}
             >
               {erreur}
@@ -456,7 +456,7 @@ const encadre = {
 };
 
 const mention = {
-  fontSize: 12.5,
+  fontSize: 14,
   color: c.muted,
   textWrap: "pretty" as const,
 };
@@ -468,7 +468,7 @@ const bouton = {
   border: `2px solid ${c.ink}`,
   borderRadius: 11,
   cursor: "pointer",
-  fontSize: 14,
+  fontSize: 16,
   fontWeight: 600,
   textDecoration: "none",
 };
@@ -478,7 +478,7 @@ const pastille = {
   padding: "9px 15px",
   border: `2px solid ${c.ink}`,
   borderRadius: 11,
-  fontSize: 14,
+  fontSize: 16,
   fontWeight: 600,
   color: c.ink,
 };
@@ -489,7 +489,7 @@ const champ = {
   background: c.card,
   border: `1.5px solid ${c.ink}`,
   borderRadius: 9,
-  fontSize: 14,
+  fontSize: 16,
   fontFamily: f.sans,
   color: c.ink,
 } as const;

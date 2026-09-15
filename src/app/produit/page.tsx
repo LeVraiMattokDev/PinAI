@@ -51,7 +51,7 @@ export default async function ProduitPage() {
           gap: 18,
         }}
       >
-        <span style={{ fontFamily: f.mono, fontSize: 12.5, color: c.faint }}>
+        <span style={{ fontFamily: f.mono, fontSize: 14, color: c.faint }}>
           {d.eyebrow}
         </span>
         <h1
@@ -59,7 +59,7 @@ export default async function ProduitPage() {
             margin: 0,
             fontFamily: f.serif,
             fontWeight: 500,
-            fontSize: 56,
+            fontSize: 59,
             lineHeight: 1.1,
             letterSpacing: "-0.02em",
             maxWidth: "18ch",
@@ -110,7 +110,7 @@ export default async function ProduitPage() {
               }}
             >
               <span
-                style={{ fontFamily: f.mono, fontSize: 12.5, color: c.accentDeep }}
+                style={{ fontFamily: f.mono, fontSize: 14, color: c.accentDeep }}
               >
                 {b.n}
               </span>
@@ -119,7 +119,7 @@ export default async function ProduitPage() {
                   margin: 0,
                   fontFamily: f.serif,
                   fontWeight: 500,
-                  fontSize: 34,
+                  fontSize: 37,
                   lineHeight: 1.2,
                   letterSpacing: "-0.015em",
                 }}
@@ -138,7 +138,7 @@ export default async function ProduitPage() {
                 }}
               >
                 {b.items.map((it) => (
-                  <div key={it} style={{ display: "flex", gap: 10, fontSize: 15 }}>
+                  <div key={it} style={{ display: "flex", gap: 10, fontSize: 17 }}>
                     <span style={{ color: c.accentDeep }}>–</span>
                     <span>{it}</span>
                   </div>
@@ -191,7 +191,7 @@ export default async function ProduitPage() {
                 margin: 0,
                 fontFamily: f.serif,
                 fontWeight: 500,
-                fontSize: 38,
+                fontSize: 41,
                 letterSpacing: "-0.015em",
                 lineHeight: 1.15,
               }}
@@ -216,7 +216,7 @@ export default async function ProduitPage() {
                 <span
                   style={{
                     fontFamily: f.mono,
-                    fontSize: 13,
+                    fontSize: 14.5,
                     color: c.accentDeep,
                     paddingTop: 5,
                     flex: "none",
@@ -232,7 +232,7 @@ export default async function ProduitPage() {
                       margin: 0,
                       fontFamily: f.serif,
                       fontWeight: 500,
-                      fontSize: 24,
+                      fontSize: 26,
                     }}
                   >
                     {s.title}
@@ -271,7 +271,7 @@ export default async function ProduitPage() {
             margin: 0,
             fontFamily: f.serif,
             fontWeight: 500,
-            fontSize: 40,
+            fontSize: 43,
             letterSpacing: "-0.015em",
             maxWidth: "20ch",
             textWrap: "balance",

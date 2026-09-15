@@ -8,7 +8,6 @@ import {
   type OffrePublique,
 } from "@/components/tarifs/EncadreEtudiant";
 import { HButton, HLink } from "@/components/ui/interactive";
-import { Apparait } from "@/components/ui/anim";
 import { formatPrice } from "@/lib/format";
 import { prixRemise, remiseEtudianteApplicable } from "@/lib/remise";
 import { c, f, line } from "@/lib/theme";
@@ -218,7 +217,7 @@ export function TarifsView({
             margin: 0,
             fontFamily: f.serif,
             fontWeight: 500,
-            fontSize: 56,
+            fontSize: 59,
             lineHeight: 1.1,
             letterSpacing: "-0.02em",
           }}
@@ -257,7 +256,7 @@ export function TarifsView({
                 borderRadius: 99,
                 border: "none",
                 cursor: "pointer",
-                fontSize: 14,
+                fontSize: 16,
                 fontWeight: 600,
                 background: yearly ? "transparent" : c.card,
                 color: c.ink,
@@ -273,7 +272,7 @@ export function TarifsView({
                 borderRadius: 99,
                 border: "none",
                 cursor: "pointer",
-                fontSize: 14,
+                fontSize: 16,
                 fontWeight: 600,
                 background: yearly ? c.card : "transparent",
                 color: c.ink,
@@ -311,7 +310,7 @@ export function TarifsView({
           <p
             style={{
               margin: "0 0 18px",
-              fontSize: 14,
+              fontSize: 16,
               color: c.muted,
               textAlign: "center",
             }}
@@ -329,7 +328,7 @@ export function TarifsView({
               background: c.redBg,
               border: `1.5px solid ${c.red}`,
               borderRadius: 12,
-              fontSize: 14,
+              fontSize: 16,
             }}
           >
             {error}
@@ -341,7 +340,7 @@ export function TarifsView({
               margin: 0,
               textAlign: "center",
               color: c.faint,
-              fontSize: 15,
+              fontSize: 17,
             }}
           >
             Aucun forfait publié pour l&apos;instant.
@@ -355,18 +354,15 @@ export function TarifsView({
               alignItems: "start",
             }}
           >
-            {plans.map((p, rangPlan) => {
+            {plans.map((p) => {
               const showYearly = yearly && p.priceYearly !== null;
               const remisePlan = remiser(
                 p,
                 (showYearly ? p.priceYearlyCents : p.priceMonthlyCents) ?? 0,
               );
               return (
-                <Apparait
-                  key={p.id}
-                  delai={Math.min(rangPlan * 0.06, 0.3)}
-                >
                 <div
+                  key={p.id}
                   style={{
                     display: "flex",
                     flexDirection: "column",
@@ -386,14 +382,14 @@ export function TarifsView({
                       gap: 10,
                     }}
                   >
-                    <span style={{ fontFamily: f.serif, fontSize: 24 }}>
+                    <span style={{ fontFamily: f.serif, fontSize: 26 }}>
                       {p.name}
                     </span>
                     {p.badge ? (
                       <span
                         style={{
                           padding: "4px 10px",
-                          fontSize: 11.5,
+                          fontSize: 13,
                           fontWeight: 600,
                           background: c.accentDeep,
                           color: c.card,
@@ -416,7 +412,7 @@ export function TarifsView({
                     {remisePlan ? (
                       <span
                         style={{
-                          fontSize: 19,
+                          fontSize: 21,
                           color: c.faint,
                           textDecoration: "line-through",
                           flex: "none",
@@ -428,7 +424,7 @@ export function TarifsView({
                     <span
                       style={{
                         fontFamily: f.serif,
-                        fontSize: 44,
+                        fontSize: 47,
                         lineHeight: 1,
                         whiteSpace: "nowrap",
                         flex: "none",
@@ -436,14 +432,14 @@ export function TarifsView({
                     >
                       {remisePlan ?? (showYearly ? p.priceYearly : p.priceMonthly)}
                     </span>
-                    <span style={{ fontSize: 14, color: c.muted }}>
+                    <span style={{ fontSize: 16, color: c.muted }}>
                       {showYearly
                         ? (p.perLabelYearly ?? p.perLabel)
                         : p.perLabel}
                     </span>
                   </div>
                   {p.tagline ? (
-                    <p style={{ margin: 0, color: c.muted, fontSize: 15 }}>
+                    <p style={{ margin: 0, color: c.muted, fontSize: 17 }}>
                       {p.tagline}
                     </p>
                   ) : null}
@@ -460,7 +456,7 @@ export function TarifsView({
                       {p.features.map((it) => (
                         <div
                           key={it}
-                          style={{ display: "flex", gap: 9, fontSize: 14.5 }}
+                          style={{ display: "flex", gap: 9, fontSize: 16.5 }}
                         >
                           <span style={{ color: c.accentDeep }}>–</span>
                           <span>{it}</span>
@@ -542,7 +538,6 @@ export function TarifsView({
                     </HLink>
                   )}
                 </div>
-                </Apparait>
               );
             })}
           </div>
@@ -565,7 +560,7 @@ export function TarifsView({
               margin: 0,
               fontFamily: f.serif,
               fontWeight: 500,
-              fontSize: 34,
+              fontSize: 37,
               letterSpacing: "-0.015em",
             }}
           >
@@ -594,7 +589,7 @@ export function TarifsView({
                   key={cell.key}
                   style={{
                     padding: "14px 16px",
-                    fontSize: 14.5,
+                    fontSize: 16.5,
                     borderTop: cell.top,
                     borderLeft: cell.left,
                     fontWeight: cell.weight,
@@ -610,7 +605,7 @@ export function TarifsView({
           <p
             style={{
               margin: 0,
-              fontSize: 14,
+              fontSize: 16,
               color: c.faint,
               maxWidth: "60ch",
             }}
@@ -636,7 +631,7 @@ export function TarifsView({
               margin: "0 0 18px",
               fontFamily: f.serif,
               fontWeight: 500,
-              fontSize: 34,
+              fontSize: 37,
               letterSpacing: "-0.015em",
             }}
           >
@@ -658,7 +653,7 @@ export function TarifsView({
                   margin: 0,
                   fontFamily: f.serif,
                   fontWeight: 500,
-                  fontSize: 21,
+                  fontSize: 23,
                 }}
               >
                 {item.q}

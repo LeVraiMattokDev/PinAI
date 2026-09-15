@@ -35,7 +35,7 @@ export function BlogView({ posts: all }: { posts: BlogEntry[] }) {
           gap: 16,
         }}
       >
-        <span style={{ fontFamily: f.mono, fontSize: 12.5, color: c.faint }}>
+        <span style={{ fontFamily: f.mono, fontSize: 14, color: c.faint }}>
           Blog
         </span>
         <h1
@@ -43,7 +43,7 @@ export function BlogView({ posts: all }: { posts: BlogEntry[] }) {
             margin: 0,
             fontFamily: f.serif,
             fontWeight: 500,
-            fontSize: 52,
+            fontSize: 55,
             lineHeight: 1.1,
             letterSpacing: "-0.02em",
             maxWidth: "20ch",
@@ -55,7 +55,7 @@ export function BlogView({ posts: all }: { posts: BlogEntry[] }) {
           style={{
             margin: 0,
             maxWidth: "56ch",
-            fontSize: 18,
+            fontSize: 20,
             color: c.muted,
             textWrap: "pretty",
           }}
@@ -73,7 +73,7 @@ export function BlogView({ posts: all }: { posts: BlogEntry[] }) {
               onClick={() => setTag(t)}
               style={{
                 padding: "6px 14px",
-                fontSize: 13.5,
+                fontSize: 15,
                 fontWeight: 500,
                 border: `1.5px solid ${c.ink}`,
                 borderRadius: 99,
@@ -116,7 +116,7 @@ export function BlogView({ posts: all }: { posts: BlogEntry[] }) {
               justifyContent: "center",
             }}
           >
-            <span style={{ fontFamily: f.mono, fontSize: 12, color: c.accentDeep }}>
+            <span style={{ fontFamily: f.mono, fontSize: 13.5, color: c.accentDeep }}>
               À la une · {featured.tag}
             </span>
             <h2
@@ -124,7 +124,7 @@ export function BlogView({ posts: all }: { posts: BlogEntry[] }) {
                 margin: 0,
                 fontFamily: f.serif,
                 fontWeight: 500,
-                fontSize: 34,
+                fontSize: 37,
                 lineHeight: 1.2,
                 letterSpacing: "-0.015em",
               }}
@@ -134,7 +134,7 @@ export function BlogView({ posts: all }: { posts: BlogEntry[] }) {
             <p style={{ margin: 0, color: c.muted, textWrap: "pretty" }}>
               {featured.excerpt}
             </p>
-            <span style={{ fontSize: 13.5, color: c.faint }}>
+            <span style={{ fontSize: 15, color: c.faint }}>
               {featured.meta}
             </span>
           </div>
@@ -193,7 +193,7 @@ export function BlogView({ posts: all }: { posts: BlogEntry[] }) {
               <ArticleCover seed={p.slug} />
             </div>
             <span
-              style={{ fontFamily: f.mono, fontSize: 11.5, color: c.accentDeep }}
+              style={{ fontFamily: f.mono, fontSize: 13, color: c.accentDeep }}
             >
               {p.tag}
             </span>
@@ -202,7 +202,7 @@ export function BlogView({ posts: all }: { posts: BlogEntry[] }) {
                 margin: 0,
                 fontFamily: f.serif,
                 fontWeight: 500,
-                fontSize: 22,
+                fontSize: 24,
                 lineHeight: 1.25,
               }}
             >
@@ -211,7 +211,7 @@ export function BlogView({ posts: all }: { posts: BlogEntry[] }) {
             <p
               style={{
                 margin: 0,
-                fontSize: 14.5,
+                fontSize: 16.5,
                 color: c.muted,
                 textWrap: "pretty",
               }}
@@ -219,7 +219,7 @@ export function BlogView({ posts: all }: { posts: BlogEntry[] }) {
               {p.excerpt}
             </p>
             <span
-              style={{ fontSize: 13, color: c.faint, marginTop: "auto" }}
+              style={{ fontSize: 14.5, color: c.faint, marginTop: "auto" }}
             >
               {p.meta}
             </span>
@@ -253,12 +253,12 @@ export function BlogView({ posts: all }: { posts: BlogEntry[] }) {
                 margin: 0,
                 fontFamily: f.serif,
                 fontWeight: 500,
-                fontSize: 28,
+                fontSize: 30,
               }}
             >
               Une note par mois, pas plus
             </h2>
-            <p style={{ margin: 0, fontSize: 15, color: c.muted }}>
+            <p style={{ margin: 0, fontSize: 17, color: c.muted }}>
               Les nouveautés produit et un article de fond. Écrivez-nous pour
               être ajouté à la liste, et pour en sortir.
             </p>

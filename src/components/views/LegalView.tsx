@@ -47,7 +47,7 @@ export function LegalView({
           gap: 16,
         }}
       >
-        <span style={{ fontFamily: f.mono, fontSize: 12.5, color: c.faint }}>
+        <span style={{ fontFamily: f.mono, fontSize: 14, color: c.faint }}>
           Informations légales
         </span>
         <h1
@@ -55,14 +55,14 @@ export function LegalView({
             margin: 0,
             fontFamily: f.serif,
             fontWeight: 500,
-            fontSize: 48,
+            fontSize: 51,
             lineHeight: 1.1,
             letterSpacing: "-0.02em",
           }}
         >
           {d.title}
         </h1>
-        <span style={{ fontSize: 14, color: c.faint }}>
+        <span style={{ fontSize: 16, color: c.faint }}>
           Dernière mise à jour : {d.updated}
         </span>
         <div
@@ -75,7 +75,7 @@ export function LegalView({
               onClick={() => setDoc(x.key)}
               style={{
                 padding: "8px 16px",
-                fontSize: 14,
+                fontSize: 16,
                 fontWeight: x.key === doc ? 600 : 400,
                 border: `1.5px solid ${c.ink}`,
                 borderRadius: 10,
@@ -153,7 +153,7 @@ export function LegalView({
                   }}
                 >
                   {s.list.map((it) => (
-                    <div key={it} style={{ display: "flex", gap: 10, fontSize: 15 }}>
+                    <div key={it} style={{ display: "flex", gap: 10, fontSize: 17 }}>
                       <span style={{ color: c.accentDeep }}>–</span>
                       <span style={{ textWrap: "pretty" }}>{it}</span>
                     </div>
@@ -171,7 +171,7 @@ export function LegalView({
               maxWidth: "70ch",
             }}
           >
-            <p style={{ margin: 0, fontSize: 15, textWrap: "pretty" }}>
+            <p style={{ margin: 0, fontSize: 17, textWrap: "pretty" }}>
               Une question sur ce document ? Écrivez à{" "}
               <Link
                 href="/contact"
@@ -196,7 +196,7 @@ export function LegalView({
         >
           <span
             style={{
-              fontSize: 11,
+              fontSize: 12.5,
               fontWeight: 600,
               letterSpacing: "0.12em",
               textTransform: "uppercase",
@@ -210,7 +210,7 @@ export function LegalView({
               key={s.h}
               href="#"
               style={{
-                fontSize: 13.5,
+                fontSize: 15,
                 color: c.muted,
                 padding: "5px 0",
                 borderTop: `1.5px solid ${line(0.18)}`,

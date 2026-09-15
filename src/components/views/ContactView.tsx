@@ -45,7 +45,7 @@ export function ContactView({ content }: { content: ContactContent }) {
               margin: 0,
               fontFamily: f.serif,
               fontWeight: 500,
-              fontSize: 46,
+              fontSize: 49,
               lineHeight: 1.1,
               letterSpacing: "-0.02em",
             }}
@@ -78,14 +78,14 @@ export function ContactView({ content }: { content: ContactContent }) {
           }}
         >
           <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-            <span style={{ fontSize: 13, color: c.faint }}>
+            <span style={{ fontSize: 14.5, color: c.faint }}>
               Écrivez-nous directement
             </span>
             <a
               href={`mailto:${content.email}`}
               style={{
                 fontFamily: f.serif,
-                fontSize: 30,
+                fontSize: 33,
                 lineHeight: 1.2,
                 color: c.ink,
                 width: "fit-content",
@@ -106,7 +106,7 @@ export function ContactView({ content }: { content: ContactContent }) {
                 borderTop: `1.5px solid ${line(0.2)}`,
               }}
             >
-              <span style={{ fontSize: 13, color: c.faint }}>
+              <span style={{ fontSize: 14.5, color: c.faint }}>
                 Ou choisissez un sujet, l&apos;objet sera pré-rempli :
               </span>
               <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
@@ -118,7 +118,7 @@ export function ContactView({ content }: { content: ContactContent }) {
                     )}&body=${encodeURIComponent(s.ph)}`}
                     style={{
                       padding: "7px 14px",
-                      fontSize: 13.5,
+                      fontSize: 15,
                       border: `1.5px solid ${c.ink}`,
                       borderRadius: 99,
                       background: c.paper,
@@ -148,13 +148,13 @@ export function ContactView({ content }: { content: ContactContent }) {
               borderRadius: 14,
             }}
           >
-            <span style={{ fontFamily: f.serif, fontSize: 20 }}>
+            <span style={{ fontFamily: f.serif, fontSize: 22 }}>
               {card.title}
             </span>
             <p
               style={{
                 margin: 0,
-                fontSize: 14.5,
+                fontSize: 16.5,
                 color: c.muted,
                 textWrap: "pretty",
               }}
@@ -164,7 +164,7 @@ export function ContactView({ content }: { content: ContactContent }) {
             <Link
               href={card.href}
               style={{
-                fontSize: 14,
+                fontSize: 16,
                 fontWeight: 600,
                 color: c.accentDeep,
                 marginTop: 2,
@@ -183,11 +183,11 @@ export function ContactView({ content }: { content: ContactContent }) {
             background: c.card,
             border: `1.5px solid ${line(0.35)}`,
             borderRadius: 14,
-            fontSize: 14.5,
+            fontSize: 16.5,
             color: c.muted,
           }}
         >
-          <span style={{ fontFamily: f.serif, fontSize: 20, color: c.ink }}>
+          <span style={{ fontFamily: f.serif, fontSize: 22, color: c.ink }}>
             Adresse
           </span>
           {content.address.map((l) => (

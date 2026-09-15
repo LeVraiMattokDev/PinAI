@@ -17,7 +17,7 @@ export async function SiteShell({
         background: c.paper,
         color: c.ink,
         fontFamily: f.sans,
-        fontSize: 16,
+        fontSize: 18,
         lineHeight: 1.6,
         minHeight: "100vh",
       }}

@@ -1800,3 +1800,52 @@ summary:focus-visible,
     flex: 1 1 0 !important;
   }
 }
+
+/*
+ * Les sections se découvrent l'une après l'autre au défilement.
+ *
+ * En CSS, pas en JavaScript. Les animations pilotées par le défilement
+ * (`animation-timeline: view()`) font ce travail nativement : aucune
+ * bibliothèque à charger, aucune frontière de composant client sur des pages
+ * entièrement rendues au serveur, et surtout la règle s'applique à *toutes*
+ * les sections du site vitrine d'un coup — y compris celles qu'on ajoutera
+ * plus tard sans y penser.
+ *
+ * Couverture d'environ 84 % des navigateurs à ce jour : Chrome, Edge et Safari
+ * depuis la version 26, Firefox encore derrière un drapeau. D'où le `@supports`
+ * — là où ce n'est pas pris en charge, les sections sont simplement visibles.
+ * Rien ne dépend de l'animation pour être lu, ce qui est la règle qu'on
+ * s'était donnée.
+ *
+ * `prefers-reduced-motion` coupe tout, comme partout ailleurs.
+ */
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    @keyframes pinai-revele {
+      from {
+        opacity: 0;
+        transform: translateY(26px);
+      }
+      to {
+        opacity: 1;
+        transform: none;
+      }
+    }
+
+    /* Les sections de premier niveau seulement : viser `section` sans
+       restriction ferait jouer l'animation deux fois sur une section
+       imbriquée, et le contenu clignoterait. */
+    .site-page > section,
+    .site-page > main > section {
+      animation: pinai-revele linear both;
+      animation-timeline: view();
+      /*
+       * Commence quand la section entre par le bas, se termine quand elle
+       * occupe un quart de l'écran. Assez tôt pour que rien n'arrive « en
+       * retard » sous les yeux du lecteur, assez tard pour qu'on perçoive
+       * bien une partie après l'autre.
+       */
+      animation-range: entry 5% cover 25%;
+    }
+  }
+}

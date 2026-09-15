@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import { SiteShell } from "@/components/site/SiteShell";
 import { ArticleCover } from "@/components/ui/illustrations";
-import { Apparait } from "@/components/ui/anim";
 import { getDoc } from "@/lib/cms/content";
 import { c, f, line } from "@/lib/theme";
 import Image from "next/image";
@@ -88,7 +87,7 @@ export default async function ChangelogPage() {
           gap: 14,
         }}
       >
-        <span style={{ fontFamily: f.mono, fontSize: 12.5, color: c.faint }}>
+        <span style={{ fontFamily: f.mono, fontSize: 14, color: c.faint }}>
           Mises à jour
         </span>
         <h1
@@ -96,7 +95,7 @@ export default async function ChangelogPage() {
             margin: 0,
             fontFamily: f.serif,
             fontWeight: 500,
-            fontSize: 52,
+            fontSize: 55,
             lineHeight: 1.1,
             letterSpacing: "-0.02em",
           }}
@@ -107,7 +106,7 @@ export default async function ChangelogPage() {
           style={{
             margin: 0,
             maxWidth: "54ch",
-            fontSize: 18,
+            fontSize: 20,
             color: c.muted,
             textWrap: "pretty",
           }}
@@ -139,7 +138,7 @@ export default async function ChangelogPage() {
         >
           <span
             style={{
-              fontSize: 11,
+              fontSize: 12.5,
               fontWeight: 600,
               letterSpacing: "0.12em",
               textTransform: "uppercase",
@@ -154,7 +153,7 @@ export default async function ChangelogPage() {
               href={`#${i.id}`}
               style={{
                 fontFamily: f.mono,
-                fontSize: 13,
+                fontSize: 14.5,
                 color: c.muted,
                 padding: "4px 0",
                 borderTop: `1.5px solid ${line(0.18)}`,
@@ -173,9 +172,9 @@ export default async function ChangelogPage() {
             minWidth: 0,
           }}
         >
-          {d.releases.map((r, rang) => (
-            <Apparait key={r.version} delai={Math.min(rang * 0.05, 0.2)}>
+          {d.releases.map((r) => (
             <div
+              key={r.version}
               id={slug(r.version)}
               style={{
                 scrollMarginTop: 90,
@@ -199,7 +198,7 @@ export default async function ChangelogPage() {
                 <span
                   style={{
                     fontFamily: f.mono,
-                    fontSize: 15,
+                    fontSize: 17,
                     fontWeight: 500,
                     padding: "4px 11px",
                     background: c.blush,
@@ -209,14 +208,14 @@ export default async function ChangelogPage() {
                 >
                   {r.version}
                 </span>
-                <span style={{ fontSize: 14, color: c.faint }}>{r.date}</span>
+                <span style={{ fontSize: 16, color: c.faint }}>{r.date}</span>
               </div>
               <h2
                 style={{
                   margin: 0,
                   fontFamily: f.serif,
                   fontWeight: 500,
-                  fontSize: 28,
+                  fontSize: 30,
                   lineHeight: 1.2,
                 }}
               >
@@ -273,7 +272,7 @@ export default async function ChangelogPage() {
                       display: "flex",
                       gap: 11,
                       alignItems: "flex-start",
-                      fontSize: 15,
+                      fontSize: 17,
                     }}
                   >
                     <span
@@ -281,7 +280,7 @@ export default async function ChangelogPage() {
                         flex: "none",
                         marginTop: 3,
                         fontFamily: f.mono,
-                        fontSize: 10.5,
+                        fontSize: 12,
                         fontWeight: 600,
                         padding: "2px 8px",
                         border: `1.5px solid ${c.ink}`,
@@ -297,7 +296,6 @@ export default async function ChangelogPage() {
                 ))}
               </div>
             </div>
-            </Apparait>
           ))}
         </div>
       </section>

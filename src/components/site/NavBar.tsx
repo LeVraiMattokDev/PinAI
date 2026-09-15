@@ -77,7 +77,7 @@ export function NavBar({
           style={{ display: "flex", alignItems: "center", gap: 10, flex: "none" }}
         >
           <LogoMark size={34} />
-          <span style={{ fontFamily: f.serif, fontSize: 22 }}>PinAI</span>
+          <span style={{ fontFamily: f.serif, fontSize: 24 }}>PinAI</span>
         </Link>
 
         <nav
@@ -86,7 +86,7 @@ export function NavBar({
             display: "flex",
             alignItems: "center",
             gap: 1,
-            fontSize: 14,
+            fontSize: 16,
           }}
         >
           {links.map((l) => (
@@ -121,7 +121,7 @@ export function NavBar({
             borderRadius: 9,
             background: "#5865F2",
             color: "#fff",
-            fontSize: 13.5,
+            fontSize: 15,
             fontWeight: 600,
             whiteSpace: "nowrap",
           }}
@@ -148,7 +148,7 @@ export function NavBar({
                   background: c.card,
                   borderRadius: 99,
                   border: `1.5px solid ${c.ink}`,
-                  fontSize: 13.5,
+                  fontSize: 15,
                 }}
               >
                 <span
@@ -166,7 +166,7 @@ export function NavBar({
                     borderRadius: 999,
                     overflow: "hidden",
                     lineHeight: 1,
-                    fontSize: 11,
+                    fontSize: 12.5,
                     fontWeight: 600,
                   }}
                 >
@@ -185,7 +185,7 @@ export function NavBar({
                   border: `2px solid ${c.ink}`,
                   borderRadius: 10,
                   boxShadow: `3px 3px 0 ${c.ink}`,
-                  fontSize: 14.5,
+                  fontSize: 16.5,
                   fontWeight: 600,
                 }}
                 hover={{ background: c.accentHover, color: c.card }}
@@ -198,7 +198,7 @@ export function NavBar({
               <Link
                 href="/connexion"
                 className="nav-signin"
-                style={{ fontSize: 14.5, fontWeight: 500, padding: "0 6px" }}
+                style={{ fontSize: 16.5, fontWeight: 500, padding: "0 6px" }}
               >
                 Se connecter
               </Link>
@@ -211,7 +211,7 @@ export function NavBar({
                   border: `2px solid ${c.ink}`,
                   borderRadius: 10,
                   boxShadow: `3px 3px 0 ${c.ink}`,
-                  fontSize: 14.5,
+                  fontSize: 16.5,
                   fontWeight: 600,
                 }}
                 hover={{ background: c.accentHover, color: c.card }}
@@ -295,7 +295,7 @@ export function NavBar({
               style={{
                 padding: "11px 12px",
                 borderRadius: 9,
-                fontSize: 15,
+                fontSize: 17,
                 fontWeight: l.key === active ? 600 : 400,
                 background: l.key === active ? c.blush : "transparent",
               }}
@@ -318,7 +318,7 @@ export function NavBar({
               border: `1.5px solid ${c.ink}`,
               background: "#5865F2",
               color: "#fff",
-              fontSize: 15,
+              fontSize: 17,
               fontWeight: 600,
             }}
           >
@@ -347,7 +347,7 @@ export function NavBar({
                     borderRadius: 10,
                     background: c.card,
                     fontWeight: 600,
-                    fontSize: 14.5,
+                    fontSize: 16.5,
                   }}
                 >
                   Mon compte
@@ -364,7 +364,7 @@ export function NavBar({
                     border: `2px solid ${c.ink}`,
                     borderRadius: 10,
                     fontWeight: 600,
-                    fontSize: 14.5,
+                    fontSize: 16.5,
                   }}
                 >
                   Ouvrir l&apos;app
@@ -383,7 +383,7 @@ export function NavBar({
                     borderRadius: 10,
                     background: c.card,
                     fontWeight: 600,
-                    fontSize: 14.5,
+                    fontSize: 16.5,
                   }}
                 >
                   Se connecter
@@ -400,7 +400,7 @@ export function NavBar({
                     border: `2px solid ${c.ink}`,
                     borderRadius: 10,
                     fontWeight: 600,
-                    fontSize: 14.5,
+                    fontSize: 16.5,
                   }}
                 >
                   Essayer PinAI

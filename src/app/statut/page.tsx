@@ -92,7 +92,7 @@ export default async function StatutPage() {
           style={{
             margin: 0,
             fontFamily: f.mono,
-            fontSize: 12.5,
+            fontSize: 14,
             fontWeight: 400,
             color: c.faint,
           }}
@@ -123,10 +123,10 @@ export default async function StatutPage() {
             }}
           />
           <div style={{ display: "flex", flexDirection: "column" }}>
-            <span style={{ fontFamily: f.serif, fontSize: 28, lineHeight: 1.2 }}>
+            <span style={{ fontFamily: f.serif, fontSize: 30, lineHeight: 1.2 }}>
               {overallLabel(overall)}
             </span>
-            <span style={{ fontSize: 13.5, color: c.muted, fontFamily: f.mono }}>
+            <span style={{ fontSize: 15, color: c.muted, fontFamily: f.mono }}>
               Dernière vérification : {stampFormat.format(new Date())}
             </span>
           </div>
@@ -148,7 +148,7 @@ export default async function StatutPage() {
             margin: 0,
             fontFamily: f.serif,
             fontWeight: 500,
-            fontSize: 26,
+            fontSize: 28,
           }}
         >
           Composants
@@ -168,7 +168,7 @@ export default async function StatutPage() {
               style={{
                 margin: 0,
                 padding: "18px 20px",
-                fontSize: 14,
+                fontSize: 16,
                 color: c.faint,
               }}
             >
@@ -201,10 +201,10 @@ export default async function StatutPage() {
               <div
                 style={{ display: "flex", flexDirection: "column", flex: 1 }}
               >
-                <span style={{ fontWeight: 500, fontSize: 15 }}>{s.name}</span>
+                <span style={{ fontWeight: 500, fontSize: 17 }}>{s.name}</span>
                 <span
                   style={{
-                    fontSize: 12.5,
+                    fontSize: 14,
                     color: SERVICE_STATES[s.state].text,
                   }}
                 >
@@ -215,7 +215,7 @@ export default async function StatutPage() {
                 <span
                   style={{
                     fontFamily: f.mono,
-                    fontSize: 13,
+                    fontSize: 14.5,
                     minWidth: 64,
                     textAlign: "right",
                     color: c.muted,
@@ -252,11 +252,11 @@ export default async function StatutPage() {
               borderRadius: 13,
             }}
           >
-            <span style={{ fontSize: 12.5, color: c.faint }}>{m.label}</span>
-            <span style={{ fontFamily: f.serif, fontSize: 32, lineHeight: 1.1 }}>
+            <span style={{ fontSize: 14, color: c.faint }}>{m.label}</span>
+            <span style={{ fontFamily: f.serif, fontSize: 35, lineHeight: 1.1 }}>
               {m.value}
             </span>
-            <span style={{ fontSize: 12.5, color: c.muted }}>{m.note}</span>
+            <span style={{ fontSize: 14, color: c.muted }}>{m.note}</span>
           </div>
         ))}
       </section>
@@ -276,14 +276,14 @@ export default async function StatutPage() {
             margin: 0,
             fontFamily: f.serif,
             fontWeight: 500,
-            fontSize: 26,
+            fontSize: 28,
           }}
         >
           Historique des incidents
         </h2>
 
         {incidents.length === 0 ? (
-          <p style={{ margin: 0, fontSize: 14.5, color: c.faint }}>
+          <p style={{ margin: 0, fontSize: 16.5, color: c.faint }}>
             Aucun incident publié à ce jour.
           </p>
         ) : null}
@@ -311,7 +311,7 @@ export default async function StatutPage() {
             >
               <span
                 style={{
-                  fontSize: 11,
+                  fontSize: 12.5,
                   fontWeight: 600,
                   letterSpacing: "0.08em",
                   textTransform: "uppercase",
@@ -324,13 +324,13 @@ export default async function StatutPage() {
               >
                 {INCIDENT_SEVERITIES[i.severity].label}
               </span>
-              <span style={{ fontFamily: f.serif, fontSize: 21 }}>
+              <span style={{ fontFamily: f.serif, fontSize: 23 }}>
                 {i.title}
               </span>
               <span
                 style={{
                   padding: "2px 9px",
-                  fontSize: 11.5,
+                  fontSize: 13,
                   border: `1.5px solid ${line(0.35)}`,
                   borderRadius: 99,
                   color: c.muted,
@@ -341,7 +341,7 @@ export default async function StatutPage() {
               <span
                 style={{
                   marginLeft: "auto",
-                  fontSize: 13,
+                  fontSize: 14.5,
                   color: c.faint,
                   fontFamily: f.mono,
                 }}
@@ -356,7 +356,7 @@ export default async function StatutPage() {
                 style={{
                   display: "flex",
                   gap: 14,
-                  fontSize: 14.5,
+                  fontSize: 16.5,
                   paddingTop: 8,
                   borderTop: `1.5px solid ${line(0.15)}`,
                 }}
@@ -364,7 +364,7 @@ export default async function StatutPage() {
                 <span
                   style={{
                     fontFamily: f.mono,
-                    fontSize: 12.5,
+                    fontSize: 14,
                     color: c.faint,
                     flex: "none",
                     minWidth: 56,
@@ -382,7 +382,7 @@ export default async function StatutPage() {
           </div>
         ))}
 
-        <p style={{ margin: "6px 0 0", fontSize: 14, color: c.faint }}>
+        <p style={{ margin: "6px 0 0", fontSize: 16, color: c.faint }}>
           Pour être prévenu des incidents en cours, écrivez-nous à{" "}
           <Link href="/contact" style={{ color: c.accentDeep }}>
             contact@pinstudio.ch

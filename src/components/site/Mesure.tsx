@@ -131,8 +131,8 @@ function Bandeau({
         boxShadow: `5px 5px 0 ${line(0.5)}`,
       }}
     >
-      <p style={{ margin: 0, fontSize: 14.5, lineHeight: 1.55 }}>
-        <strong style={{ fontFamily: f.serif, fontSize: 17, fontWeight: 500 }}>
+      <p style={{ margin: 0, fontSize: 16.5, lineHeight: 1.55 }}>
+        <strong style={{ fontFamily: f.serif, fontSize: 19, fontWeight: 500 }}>
           Un cookie pour compter les visites ?
         </strong>
         <br />
@@ -157,7 +157,7 @@ function Bandeau({
             color: c.card,
             border: `2px solid ${c.ink}`,
             borderRadius: 11,
-            fontSize: 14,
+            fontSize: 16,
             fontWeight: 600,
             cursor: "pointer",
           }}
@@ -174,7 +174,7 @@ function Bandeau({
             color: c.ink,
             border: `2px solid ${c.ink}`,
             borderRadius: 11,
-            fontSize: 14,
+            fontSize: 16,
             fontWeight: 600,
             cursor: "pointer",
           }}

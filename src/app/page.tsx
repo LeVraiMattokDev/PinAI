@@ -1,7 +1,6 @@
 import Link from "next/link";
 import { SiteShell } from "@/components/site/SiteShell";
 import { HLink } from "@/components/ui/interactive";
-import { Apparait } from "@/components/ui/anim";
 import Image from "next/image";
 import { getDoc } from "@/lib/cms/content";
 import { auth } from "@/lib/auth";
@@ -57,7 +56,7 @@ export default async function LandingPage() {
         <span
           style={{
             padding: "6px 14px",
-            fontSize: 12.5,
+            fontSize: 14,
             fontWeight: 500,
             background: c.blush,
             border: `1.5px solid ${c.ink}`,
@@ -71,7 +70,7 @@ export default async function LandingPage() {
             margin: 0,
             fontFamily: f.serif,
             fontWeight: 500,
-            fontSize: 64,
+            fontSize: 67,
             lineHeight: 1.08,
             letterSpacing: "-0.02em",
             maxWidth: "16ch",
@@ -84,7 +83,7 @@ export default async function LandingPage() {
           style={{
             margin: 0,
             maxWidth: "56ch",
-            fontSize: 19,
+            fontSize: 21,
             color: c.muted,
             textWrap: "pretty",
           }}
@@ -121,14 +120,14 @@ export default async function LandingPage() {
             {d.ctaSecondary}
           </HLink>
         </div>
-        <span style={{ fontSize: 13, color: c.faint, fontFamily: f.mono }}>
+        <span style={{ fontSize: 14.5, color: c.faint, fontFamily: f.mono }}>
           {d.note}
         </span>
         <Link
           href="/documentation"
           style={{
             marginTop: -8,
-            fontSize: 13.5,
+            fontSize: 15,
             fontWeight: 600,
             color: c.ink,
             borderBottom: `1.5px solid ${c.accent}`,
@@ -138,7 +137,6 @@ export default async function LandingPage() {
         </Link>
       </section>
 
-      <Apparait>
       <section
         id="produit"
         style={{ maxWidth: 1120, margin: "0 auto", padding: "0 40px 84px" }}
@@ -171,7 +169,6 @@ export default async function LandingPage() {
           />
         </div>
       </section>
-      </Apparait>
 
       {/*
         Le cœur de l'argument n'est pas une grille de trois cartes : c'est ce
@@ -204,7 +201,7 @@ export default async function LandingPage() {
                 margin: 0,
                 fontFamily: f.serif,
                 fontWeight: 500,
-                fontSize: 40,
+                fontSize: 43,
                 letterSpacing: "-0.015em",
                 maxWidth: "18ch",
               }}
@@ -231,7 +228,7 @@ export default async function LandingPage() {
                       width: 22,
                       paddingTop: 4,
                       fontFamily: f.mono,
-                      fontSize: 12.5,
+                      fontSize: 14,
                       color: c.faint,
                     }}
                   >
@@ -245,7 +242,7 @@ export default async function LandingPage() {
                         margin: 0,
                         fontFamily: f.serif,
                         fontWeight: 500,
-                        fontSize: 21,
+                        fontSize: 23,
                         lineHeight: 1.25,
                       }}
                     >
@@ -255,7 +252,7 @@ export default async function LandingPage() {
                       style={{
                         margin: 0,
                         color: c.muted,
-                        fontSize: 15.5,
+                        fontSize: 17.5,
                         textWrap: "pretty",
                       }}
                     >
@@ -311,7 +308,7 @@ export default async function LandingPage() {
                 <span
                   style={{
                     fontFamily: f.mono,
-                    fontSize: 12,
+                    fontSize: 13.5,
                     letterSpacing: "0.1em",
                     textTransform: "uppercase",
                     color: c.faint,
@@ -355,7 +352,7 @@ export default async function LandingPage() {
                       gap: 12,
                       padding: "13px 18px",
                       borderTop: i === 0 ? "none" : `1.5px solid ${line(0.14)}`,
-                      fontSize: 14.5,
+                      fontSize: 16.5,
                       textWrap: "pretty",
                     }}
                   >
@@ -365,7 +362,7 @@ export default async function LandingPage() {
                       style={{
                         flex: "none",
                         fontFamily: f.mono,
-                        fontSize: 12,
+                        fontSize: 13.5,
                         color: c.faint,
                         letterSpacing: "0.14em",
                       }}
@@ -381,7 +378,7 @@ export default async function LandingPage() {
               style={{
                 margin: 0,
                 paddingRight: 6,
-                fontSize: 13.5,
+                fontSize: 15,
                 color: c.muted,
                 textAlign: "right",
               }}
@@ -392,7 +389,6 @@ export default async function LandingPage() {
         </div>
       </section>
 
-      <Apparait>
       <section style={{ borderTop: `2px solid ${c.ink}` }}>
         <div
           style={{
@@ -411,7 +407,7 @@ export default async function LandingPage() {
               margin: 0,
               fontFamily: f.serif,
               fontWeight: 500,
-              fontSize: 44,
+              fontSize: 47,
               letterSpacing: "-0.015em",
               maxWidth: "18ch",
               textWrap: "balance",
@@ -440,7 +436,6 @@ export default async function LandingPage() {
           </HLink>
         </div>
       </section>
-      </Apparait>
     </SiteShell>
   );
 }

@@ -45,7 +45,7 @@ function FooterColumn({
     >
       <span
         style={{
-          fontSize: 11,
+          fontSize: 12.5,
           fontWeight: 600,
           letterSpacing: "0.12em",
           textTransform: "uppercase",
@@ -58,7 +58,7 @@ function FooterColumn({
         <Link
           key={link.href}
           href={link.href}
-          style={{ width: "fit-content", fontSize: 14, color: c.muted }}
+          style={{ width: "fit-content", fontSize: 16, color: c.muted }}
         >
           {link.label}
         </Link>
@@ -110,13 +110,13 @@ export async function Footer() {
             }}
           >
             <LogoMark size={32} bouncing={false} />
-            <span style={{ fontFamily: f.serif, fontSize: 22 }}>PinAI</span>
+            <span style={{ fontFamily: f.serif, fontSize: 24 }}>PinAI</span>
           </Link>
           <p
             style={{
               margin: 0,
               maxWidth: "30ch",
-              fontSize: 14.5,
+              fontSize: 16.5,
               color: c.muted,
               textWrap: "pretty",
             }}
@@ -134,7 +134,7 @@ export async function Footer() {
               background: c.card,
               border: `1.5px solid ${line(0.35)}`,
               borderRadius: 99,
-              fontSize: 12.5,
+              fontSize: 14,
               fontFamily: f.mono,
             }}
           >
@@ -171,7 +171,7 @@ export async function Footer() {
           <span
             style={{
               fontFamily: f.mono,
-              fontSize: 11,
+              fontSize: 12.5,
               letterSpacing: "0.1em",
               textTransform: "uppercase",
               color: "rgba(255,255,255,0.74)",
@@ -184,7 +184,7 @@ export async function Footer() {
               margin: 0,
               fontFamily: f.serif,
               fontWeight: 500,
-              fontSize: 24,
+              fontSize: 26,
               lineHeight: 1.08,
             }}
           >
@@ -193,7 +193,7 @@ export async function Footer() {
           <p
             style={{
               margin: 0,
-              fontSize: 13.5,
+              fontSize: 15,
               lineHeight: 1.5,
               color: "rgba(255,255,255,0.76)",
             }}
@@ -216,7 +216,7 @@ export async function Footer() {
               color: "#404EED",
               border: `1.5px solid ${c.card}`,
               borderRadius: 9,
-              fontSize: 13.5,
+              fontSize: 15,
               fontWeight: 600,
             }}
           >
@@ -236,7 +236,7 @@ export async function Footer() {
           justifyContent: "space-between",
           gap: 16,
           flexWrap: "wrap",
-          fontSize: 12.5,
+          fontSize: 14,
           color: c.faint,
         }}
       >
