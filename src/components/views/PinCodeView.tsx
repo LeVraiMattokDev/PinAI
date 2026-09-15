@@ -64,7 +64,7 @@ export function PinCodeView() {
               href="#installer"
               style={{
                 padding: "12px 19px",
-                background: c.accent,
+                background: c.accentDeep,
                 color: c.card,
                 border: `2px solid ${c.ink}`,
                 borderRadius: 11,

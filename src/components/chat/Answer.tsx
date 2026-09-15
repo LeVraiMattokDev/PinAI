@@ -122,7 +122,7 @@ const components: Components = {
       href={href}
       target="_blank"
       rel="noopener noreferrer"
-      style={{ color: c.accent, textDecoration: "underline" }}
+      style={{ color: c.accentDeep, textDecoration: "underline" }}
     >
       {children}
     </a>

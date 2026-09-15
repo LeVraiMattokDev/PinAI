@@ -70,7 +70,7 @@ export default async function OAuthAuthorizePage({ searchParams }: Props) {
             scope: input.scope,
             state: one(params.state),
           }).map(([name, value]) => <input key={name} type="hidden" name={name} value={value} />)}
-          <button name="decision" value="allow" style={{ flex: 1, padding: "11px 16px", border: `2px solid ${c.ink}`, borderRadius: 10, background: c.accent, color: "white", fontWeight: 700, cursor: "pointer" }}>Autoriser</button>
+          <button name="decision" value="allow" style={{ flex: 1, padding: "11px 16px", border: `2px solid ${c.ink}`, borderRadius: 10, background: c.accentDeep, color: "white", fontWeight: 700, cursor: "pointer" }}>Autoriser</button>
           <button name="decision" value="deny" style={{ padding: "11px 16px", border: `2px solid ${c.ink}`, borderRadius: 10, background: c.card, color: c.ink, fontWeight: 600, cursor: "pointer" }}>Refuser</button>
         </form>
       </section>

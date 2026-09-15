@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { HButton } from "@/components/ui/interactive";
 import { c, f, line } from "@/lib/theme";
+import { nombre } from "@/lib/format";
 
 /**
  * Reprendre la mémoire d'un autre assistant.
@@ -203,7 +204,7 @@ export function ImportMemoire({
                   {etat.genre === "envoi" ? "PinAI lit…" : "Importer"}
                 </HButton>
                 <span style={{ fontSize: 12, color: c.faint }}>
-                  {texte.trim().length.toLocaleString("fr-CH")} caractères
+                  {nombre(texte.trim().length)} caractères
                 </span>
                 {/* Dit avant, et non découvert après : le tri consomme du
                     quota comme une réponse, à tarif réduit. */}
@@ -217,7 +218,7 @@ export function ImportMemoire({
       )}
 
       {etat.genre === "fait" ? (
-        <p style={{ ...banniere, background: c.greenBg, borderColor: c.green }}>
+        <p role="status" style={{ ...banniere, background: c.greenBg, borderColor: c.green }}>
           {etat.ajoutees === 0
             ? "PinAI savait déjà tout ce que contenait ce texte : rien à ajouter."
             : `${etat.ajoutees} note${etat.ajoutees > 1 ? "s" : ""} ajoutée${
@@ -227,7 +228,7 @@ export function ImportMemoire({
       ) : null}
 
       {etat.genre === "erreur" ? (
-        <p style={{ ...banniere, background: c.redBg, borderColor: c.red }}>
+        <p role="alert" style={{ ...banniere, background: c.redBg, borderColor: c.red }}>
           {etat.message}
         </p>
       ) : null}
@@ -268,7 +269,7 @@ const numero = {
 
 const bouton = {
   padding: "8px 15px",
-  background: c.accent,
+  background: c.accentDeep,
   color: c.card,
   border: `2px solid ${c.ink}`,
   borderRadius: 10,

@@ -38,7 +38,6 @@ const field = {
   borderRadius: 9,
   fontSize: 14,
   color: c.ink,
-  outline: "none",
   width: "100%",
   fontFamily: "inherit",
 } as const;
@@ -420,7 +419,7 @@ function PersonaForm({
           onClick={onSubmit}
           style={{
             padding: "9px 18px",
-            background: c.accent,
+            background: c.accentDeep,
             color: c.card,
             border: `2px solid ${c.ink}`,
             borderRadius: 10,
@@ -525,7 +524,7 @@ export function PersonasPanel({
             alignItems: "center",
             gap: 8,
             padding: "9px 16px",
-            background: c.accent,
+            background: c.accentDeep,
             color: c.card,
             border: `2px solid ${c.ink}`,
             borderRadius: 10,
@@ -601,7 +600,7 @@ export function PersonasPanel({
                       padding: "2px 9px",
                       fontSize: 11,
                       fontWeight: 600,
-                      background: c.accent,
+                      background: c.accentDeep,
                       color: c.card,
                       border: `1.5px solid ${c.ink}`,
                       borderRadius: 99,

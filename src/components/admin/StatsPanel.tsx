@@ -2,6 +2,7 @@
 
 import type { SiteStats } from "@/lib/admin/stats";
 import { c, f, line } from "@/lib/theme";
+import { nombre } from "@/lib/format";
 
 /**
  * Onglet « Statistiques » de la console.
@@ -11,7 +12,6 @@ import { c, f, line } from "@/lib/theme";
  * l'utilisateur : c'est la console, on peut donner les nombres bruts.
  */
 
-const nombre = (v: number) => v.toLocaleString("fr-CH");
 
 /** Part en pourcentage, arrondie à l'entier, protégée du dénominateur nul. */
 const part = (haut: number, bas: number) =>
@@ -295,12 +295,12 @@ export function StatsPanel({ stats }: { stats: SiteStats }) {
         />
         <Carte
           label="Messages par conversation"
-          valeur={conversations.messagesMoyens.toLocaleString("fr-CH")}
+          valeur={nombre(conversations.messagesMoyens)}
           note={`${nombre(messages.utilisateur)} envoyés · ${nombre(messages.assistant)} reçus`}
         />
         <Carte
           label="Conversations par actif"
-          valeur={conversations.parCompteActif.toLocaleString("fr-CH")}
+          valeur={nombre(conversations.parCompteActif)}
           note="sur les 30 derniers jours"
         />
       </Bloc>
@@ -385,7 +385,7 @@ export function StatsPanel({ stats }: { stats: SiteStats }) {
         <Carte
           label="Fiches de mémoire"
           valeur={nombre(memoire.fiches)}
-          note={`${memoire.parCompte.toLocaleString("fr-CH")} par compte concerné`}
+          note={`${nombre(memoire.parCompte)} par compte concerné`}
         />
         <Carte
           label="Comptes avec mémoire"

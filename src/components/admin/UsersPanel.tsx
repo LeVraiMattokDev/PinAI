@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { HButton } from "@/components/ui/interactive";
 import { c, f, line } from "@/lib/theme";
+import { nombre } from "@/lib/format";
 import type { AdminPlan, AdminUser } from "@/components/admin/types";
 
 const inputStyle = {
@@ -13,7 +14,6 @@ const inputStyle = {
   borderRadius: 9,
   fontSize: 14,
   color: c.ink,
-  outline: "none",
 } as const;
 
 const selectStyle = {
@@ -141,7 +141,7 @@ export function UsersPanel({
    */
   async function ajusterUsage(user: AdminUser) {
     const reponse = window.prompt(
-      `Usage du mois de ${user.email} : ${user.quotaPercent} % (${user.tokensUsed.toLocaleString("fr-CH")} tokens).
+      `Usage du mois de ${user.email} : ${user.quotaPercent} % (${nombre(user.tokensUsed)} tokens).
 
 ` +
         "Laissez vide pour remettre le compteur à zéro, ou entrez un nombre " +
@@ -677,7 +677,7 @@ function JaugeQuota({
       title={
         illimite
           ? "Quota illimité"
-          : `${utilises.toLocaleString("fr-CH")} sur ${quota.toLocaleString("fr-CH")} tokens`
+          : `${nombre(utilises)} sur ${nombre(quota)} tokens`
       }
     >
       <div
@@ -690,7 +690,7 @@ function JaugeQuota({
         }}
       >
         <span>{illimite ? "illimité" : `${percent} %`}</span>
-        <span>{utilises.toLocaleString("fr-CH")}</span>
+        <span>{nombre(utilises)}</span>
       </div>
       <div
         style={{

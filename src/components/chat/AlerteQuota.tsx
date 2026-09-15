@@ -107,7 +107,7 @@ export function AlerteQuota({
               flex: 1,
               textAlign: "center",
               padding: "9px 14px",
-              background: c.accent,
+              background: c.accentDeep,
               color: c.card,
               border: `2px solid ${c.ink}`,
               borderRadius: 10,

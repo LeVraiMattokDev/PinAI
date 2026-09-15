@@ -65,7 +65,7 @@ export function VerifyPanel({ token }: { token: string }) {
           style={{
             textAlign: "center",
             padding: "12px 18px",
-            background: c.accent,
+            background: c.accentDeep,
             color: c.card,
             border: `2px solid ${c.ink}`,
             borderRadius: 11,

@@ -16,7 +16,6 @@ const fieldStyle = {
   borderRadius: 10,
   fontSize: 15,
   color: c.ink,
-  outline: "none",
 } as const;
 
 const labelStyle = { fontSize: 13, fontWeight: 600 } as const;
@@ -264,6 +263,7 @@ export function ConnexionView({
 
             {error ? (
               <p
+                role="alert"
                 style={{
                   margin: 0,
                   padding: "10px 12px",
@@ -317,7 +317,7 @@ export function ConnexionView({
                 padding: 0,
                 fontSize: 14.5,
                 fontWeight: 600,
-                color: c.accent,
+                color: c.accentDeep,
                 cursor: "pointer",
                 textDecoration: "underline",
               }}
@@ -403,7 +403,7 @@ export function ConnexionView({
             borderBottom: `2px solid ${c.accent}`,
             paddingBottom: 2,
           }}
-          hover={{ color: c.accent }}
+          hover={{ color: c.accentDeep }}
         >
           Découvrir le produit →
         </HLink>

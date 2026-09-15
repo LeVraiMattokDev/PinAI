@@ -208,7 +208,7 @@ export function EncadreEtudiant({
             connecte ? (
               <HButton
                 onClick={() => setOuvert((v) => !v)}
-                style={{ ...bouton, background: ouvert ? c.card : c.accent, color: ouvert ? c.ink : c.card }}
+                style={{ ...bouton, background: ouvert ? c.card : c.accentDeep, color: ouvert ? c.ink : c.card }}
                 hover={{ background: ouvert ? c.sand : c.accentHover }}
               >
                 {ouvert
@@ -247,7 +247,7 @@ export function EncadreEtudiant({
                 display: "flex",
                 alignItems: "center",
                 gap: 10,
-                background: applique ? c.accent : c.card,
+                background: applique ? c.accentDeep : c.card,
                 color: applique ? c.card : c.ink,
               }}
               hover={{ background: applique ? c.accentHover : c.sand }}
@@ -263,7 +263,7 @@ export function EncadreEtudiant({
                   background: applique ? c.card : "transparent",
                   border: `1.5px solid ${applique ? c.card : c.ink}`,
                   borderRadius: 4,
-                  color: c.accent,
+                  color: c.accentDeep,
                   fontSize: 11,
                   lineHeight: 1,
                 }}
@@ -463,7 +463,7 @@ const mention = {
 
 const bouton = {
   padding: "10px 16px",
-  background: c.accent,
+  background: c.accentDeep,
   color: c.card,
   border: `2px solid ${c.ink}`,
   borderRadius: 11,
@@ -492,5 +492,4 @@ const champ = {
   fontSize: 14,
   fontFamily: f.sans,
   color: c.ink,
-  outline: "none",
 } as const;

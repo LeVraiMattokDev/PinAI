@@ -308,7 +308,7 @@ export function TeamsPanel({ plans, onError }: { plans: AdminPlan[]; onError: (m
               <input type="checkbox" checked={complimentary} onChange={(event) => setComplimentary(event.target.checked)} style={{ marginTop: 2 }} />
               <span><strong>Offre administrateur</strong><small style={{ ...small, marginTop: 1 }}>Active les sièges sans paiement Stripe.</small></span>
             </label>
-            <HButton type="submit" disabled={busy || creationSeatCount === 0 || !teamName.trim() || !ownerEmail.trim()} style={{ ...button, background: c.accent, color: c.card, opacity: busy || creationSeatCount === 0 || !teamName.trim() || !ownerEmail.trim() ? .55 : 1 }}>{busy ? "Préparation…" : complimentary ? "Créer et offrir l'équipe" : creationRequiresPayment ? "Préparer le paiement" : "Créer l'équipe"}</HButton>
+            <HButton type="submit" disabled={busy || creationSeatCount === 0 || !teamName.trim() || !ownerEmail.trim()} style={{ ...button, background: c.accentDeep, color: c.card, opacity: busy || creationSeatCount === 0 || !teamName.trim() || !ownerEmail.trim() ? .55 : 1 }}>{busy ? "Préparation…" : complimentary ? "Créer et offrir l'équipe" : creationRequiresPayment ? "Préparer le paiement" : "Créer l'équipe"}</HButton>
           </form>
         </section>
 
@@ -330,7 +330,7 @@ export function TeamsPanel({ plans, onError }: { plans: AdminPlan[]; onError: (m
           <header style={{ display: "flex", alignItems: "flex-start", gap: 12, flexWrap: "wrap", paddingBottom: 16, borderBottom: `1.5px solid ${line(.2)}` }}>
             <div style={{ flex: 1 }}><h2 style={{ ...heading, marginBottom: 3 }}>{selected.name}</h2><p style={hint}>Propriétaire : {selected.owner.name ?? selected.owner.email} · {selected.owner.email}</p></div>
             <span style={{ ...badge, background: selected.billing?.status === "active" ? c.greenBg : c.blush }}>{complimentaryTeam ? "Offre administrateur" : `Facturation : ${billingLabel(selected.billing?.status)}`}</span>
-            {!teamBillingGrantsAccess(selected.billing?.status) && selected.seats.some((seat) => seat.plan.priceMonthlyCents > 0) ? <HButton onClick={() => void preparePayment()} disabled={busy} style={{ ...button, background: c.accent, color: c.card }}>{busy ? "Préparation…" : "Créer le lien de paiement"}</HButton> : null}
+            {!teamBillingGrantsAccess(selected.billing?.status) && selected.seats.some((seat) => seat.plan.priceMonthlyCents > 0) ? <HButton onClick={() => void preparePayment()} disabled={busy} style={{ ...button, background: c.accentDeep, color: c.card }}>{busy ? "Préparation…" : "Créer le lien de paiement"}</HButton> : null}
             {!teamBillingGrantsAccess(selected.billing?.status) && !selected.billing?.stripeSubscriptionId ? <HButton disabled={busy} onClick={() => window.confirm("Confirmer que cette équipe est payée et activer ses sièges sans paiement Stripe ?") && void action({ action: "billing.mark_paid" })} style={{ ...button, background: c.greenBg }}>Marquer comme payée</HButton> : null}
             <HButton onClick={() => void rename()} disabled={busy} style={button}>Renommer</HButton>
             <HButton onClick={() => void deleteTeam()} disabled={busy} style={{ ...button, color: c.red }}>Supprimer</HButton>
@@ -357,7 +357,7 @@ export function TeamsPanel({ plans, onError }: { plans: AdminPlan[]; onError: (m
                 <input aria-label="E-mail du membre" required type="email" value={memberEmail} onChange={(event) => setMemberEmail(event.target.value)} placeholder="collegue@entreprise.ch" style={input}/>
                 <select aria-label="Rôle du membre" value={memberRole} onChange={(event) => setMemberRole(event.target.value as "ADMIN" | "MEMBER")} style={input}><option value="MEMBER">Membre</option><option value="ADMIN">Admin</option></select>
                 <select aria-label="Siège attribué" value={memberSeatId} onChange={(event) => setMemberSeatId(event.target.value)} style={input}><option value="">Sans siège</option>{freeSeats.map((seat) => <option key={seat.id} value={seat.id}>{seat.plan.name}</option>)}</select>
-                <HButton type="submit" disabled={busy || !memberEmail.trim()} style={{ ...button, background: c.accent, color: c.card }}>Inviter</HButton>
+                <HButton type="submit" disabled={busy || !memberEmail.trim()} style={{ ...button, background: c.accentDeep, color: c.card }}>Inviter</HButton>
               </form>
               {selected.invitations.length ? <div style={{ ...list, marginTop: 10 }}>{selected.invitations.map((invitation) => <div key={invitation.id} style={row}><span style={{ flex: 1 }}><strong>{invitation.email}</strong><small style={small}>{roleLabel(invitation.role)} · {invitation.status.toLowerCase()} · expire le {formatDate(invitation.expiresAt)}</small></span>{invitation.status === "PENDING" ? <HButton disabled={busy} onClick={() => void action({ action: "invitation.revoke", invitationId: invitation.id })} style={{ ...button, color: c.red }}>Annuler</HButton> : null}</div>)}</div> : <p style={{ ...hint, marginTop: 10 }}>Aucune invitation en attente.</p>}
             </section>
@@ -367,7 +367,7 @@ export function TeamsPanel({ plans, onError }: { plans: AdminPlan[]; onError: (m
               <p style={{ ...hint, marginBottom: 9 }}>Ajoutez les guides et procédures que PinAI pourra consulter pour cette équipe.</p>
               <form onSubmit={uploadKnowledge} style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 9 }}>
                 <input aria-label="Document à ajouter" name="file" type="file" required accept=".pdf,.docx,.txt,.md,.csv,.json" style={{ ...input, maxWidth: "100%" }}/>
-                <HButton type="submit" disabled={busy} style={{ ...button, background: c.accent, color: c.card }}>{busy ? "Ajout…" : "Ajouter un document"}</HButton>
+                <HButton type="submit" disabled={busy} style={{ ...button, background: c.accentDeep, color: c.card }}>{busy ? "Ajout…" : "Ajouter un document"}</HButton>
               </form>
               <div style={list}>{selected.knowledgeDocuments.map((document) => <div key={document.id} style={row}><span style={{ flex: 1 }}><strong>{document.name}</strong><small style={small}>{document.mimeType || "Fichier"} · {knowledgeStatusLabel(document.status)} · {document._count.chunks} extraits</small></span><HButton disabled={busy} onClick={() => window.confirm(`Supprimer « ${document.name} » ?`) && void action({ action: "knowledge.delete", documentId: document.id })} style={{ ...button, color: c.red }}>Supprimer</HButton></div>)}{selected.knowledgeDocuments.length === 0 ? <div style={{ padding: 14 }}><strong>Aucun document pour l&apos;instant</strong><p style={{ ...hint, marginTop: 4 }}>Ajoutez un guide, une procédure ou une FAQ pour enrichir les réponses de l&apos;équipe.</p></div> : null}</div>
             </section>

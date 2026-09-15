@@ -24,7 +24,6 @@ const field = {
   borderRadius: 9,
   fontSize: 14,
   color: c.ink,
-  outline: "none",
 } as const;
 
 const select = { ...field, padding: "6px 9px", fontSize: 13, cursor: "pointer" };
@@ -252,7 +251,7 @@ export function StatusPanel({
             style={{
               flex: "none",
               padding: "9px 16px",
-              background: c.accent,
+              background: c.accentDeep,
               color: c.card,
               border: `2px solid ${c.ink}`,
               borderRadius: 10,
@@ -327,7 +326,7 @@ export function StatusPanel({
           style={{
             alignSelf: "flex-start",
             padding: "9px 18px",
-            background: c.accent,
+            background: c.accentDeep,
             color: c.card,
             border: `2px solid ${c.ink}`,
             borderRadius: 10,

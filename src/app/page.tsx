@@ -3,6 +3,7 @@ import { SiteShell } from "@/components/site/SiteShell";
 import { HLink } from "@/components/ui/interactive";
 import Image from "next/image";
 import { getDoc } from "@/lib/cms/content";
+import { auth } from "@/lib/auth";
 import { c, f, line } from "@/lib/theme";
 
 export const dynamic = "force-dynamic";
@@ -26,7 +27,17 @@ type Landing = {
 };
 
 export default async function LandingPage() {
-  const d = await getDoc<Landing>("landing");
+  const [d, session] = await Promise.all([getDoc<Landing>("landing"), auth()]);
+
+  /**
+   * Un visiteur déjà connecté se voyait proposer « Créer un compte » dans le
+   * héros et en bas de page, alors que l'en-tête affichait « Ouvrir l'app » et
+   * son nom. On aligne les deux appels à l'action sur la barre de navigation.
+   */
+  const connecte = Boolean(session?.user?.id);
+  const cta = connecte
+    ? { href: "/chat", principal: "Ouvrir l’app", final: "Ouvrir l’app" }
+    : { href: "/connexion?mode=signup", principal: d.ctaPrimary, final: d.closingCta };
 
   return (
     <SiteShell active="">
@@ -81,10 +92,10 @@ export default async function LandingPage() {
         </p>
         <div style={{ display: "flex", gap: 12, marginTop: 6 }}>
           <HLink
-            href="/connexion?mode=signup"
+            href={cta.href}
             style={{
               padding: "13px 24px",
-              background: c.accent,
+              background: c.accentDeep,
               color: c.card,
               border: `2px solid ${c.ink}`,
               borderRadius: 12,
@@ -93,7 +104,7 @@ export default async function LandingPage() {
             }}
             hover={{ background: c.accentHover, color: c.card }}
           >
-            {d.ctaPrimary}
+            {cta.principal}
           </HLink>
           <HLink
             href="#produit"
@@ -408,11 +419,11 @@ export default async function LandingPage() {
             {d.closingBody}
           </p>
           <HLink
-            href="/connexion?mode=signup"
+            href={cta.href}
             style={{
               marginTop: 8,
               padding: "14px 26px",
-              background: c.accent,
+              background: c.accentDeep,
               color: c.card,
               border: `2px solid ${c.ink}`,
               borderRadius: 12,
@@ -421,7 +432,7 @@ export default async function LandingPage() {
             }}
             hover={{ background: c.accentHover, color: c.card }}
           >
-            {d.closingCta}
+            {cta.final}
           </HLink>
         </div>
       </section>

@@ -166,7 +166,7 @@ export function ContactView({ content }: { content: ContactContent }) {
               style={{
                 fontSize: 14,
                 fontWeight: 600,
-                color: c.accent,
+                color: c.accentDeep,
                 marginTop: 2,
               }}
             >

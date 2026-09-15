@@ -32,6 +32,7 @@ import { HButton } from "@/components/ui/interactive";
 import { LogoMark } from "@/components/ui/Logo";
 import type { SiteStats } from "@/lib/admin/stats";
 import { c, f, line } from "@/lib/theme";
+import { nombre } from "@/lib/format";
 
 /**
  * Console d'administration. La mise en page reprend PinAI Admin.dc.html ;
@@ -184,14 +185,14 @@ export function AdminView(props: Props) {
   const kpiCards = [
     {
       label: "Comptes",
-      value: props.kpis.userCount.toLocaleString("fr-CH"),
+      value: nombre(props.kpis.userCount),
       delta: `+${props.kpis.newUsers} sur 30 j`,
       color: c.greenText,
     },
     {
       label: "Tokens / jour",
-      value: perDay.toLocaleString("fr-CH"),
-      delta: `${props.kpis.tokens30.toLocaleString("fr-CH")} sur 30 j`,
+      value: nombre(perDay),
+      delta: `${nombre(props.kpis.tokens30)} sur 30 j`,
       color: c.muted,
     },
     {
@@ -205,8 +206,8 @@ export function AdminView(props: Props) {
     },
     {
       label: "Notes en mémoire",
-      value: props.kpis.memoryCount.toLocaleString("fr-CH"),
-      delta: `${props.kpis.conversationCount.toLocaleString("fr-CH")} conversations`,
+      value: nombre(props.kpis.memoryCount),
+      delta: `${nombre(props.kpis.conversationCount)} conversations`,
       color: c.muted,
     },
   ];
@@ -439,6 +440,10 @@ export function AdminView(props: Props) {
         className="admin-contenu"
         style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column" }}
       >
+        {/* La console n'affiche aucun titre d'écran — le nom de la section
+            active sert d'en-tête. Ce h1 donne malgré tout un point d'entrée à
+            la navigation par titres. */}
+        <h1 className="sr-only">Console d&apos;administration</h1>
         <header
           style={{
             display: "flex",
@@ -608,7 +613,7 @@ export function AdminView(props: Props) {
                       return (
                         <div
                           key={i}
-                          title={`${d.label} — ${(d.chat + d.internal).toLocaleString("fr-CH")} tokens`}
+                          title={`${d.label} — ${nombre(d.chat + d.internal)} tokens`}
                           style={{
                             flex: 1,
                             display: "flex",

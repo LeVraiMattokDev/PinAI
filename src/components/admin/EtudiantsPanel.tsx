@@ -222,7 +222,7 @@ export function EtudiantsPanel({
                       padding: "6px 12px",
                       fontSize: 13,
                       fontWeight: 600,
-                      background: c.accent,
+                      background: c.accentDeep,
                       color: c.card,
                       border: `1.5px solid ${c.ink}`,
                       borderRadius: 9,

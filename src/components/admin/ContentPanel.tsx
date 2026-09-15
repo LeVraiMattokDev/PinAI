@@ -21,7 +21,6 @@ const field = {
   borderRadius: 9,
   fontSize: 14,
   color: c.ink,
-  outline: "none",
   width: "100%",
   fontFamily: "inherit",
 } as const;
@@ -424,7 +423,7 @@ export function ContentPanel({
             {d.title}
             {stored[d.key] ? (
               <span
-                style={{ color: c.accent, marginLeft: 6, fontSize: 12 }}
+                style={{ color: c.accentDeep, marginLeft: 6, fontSize: 12 }}
                 title="Modifié"
               >
                 ●
@@ -478,7 +477,7 @@ export function ContentPanel({
             style={{
               flex: "none",
               padding: "8px 18px",
-              background: c.accent,
+              background: c.accentDeep,
               color: c.card,
               border: `2px solid ${c.ink}`,
               borderRadius: 10,

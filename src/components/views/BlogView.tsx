@@ -116,7 +116,7 @@ export function BlogView({ posts: all }: { posts: BlogEntry[] }) {
               justifyContent: "center",
             }}
           >
-            <span style={{ fontFamily: f.mono, fontSize: 12, color: c.accent }}>
+            <span style={{ fontFamily: f.mono, fontSize: 12, color: c.accentDeep }}>
               À la une · {featured.tag}
             </span>
             <h2
@@ -193,7 +193,7 @@ export function BlogView({ posts: all }: { posts: BlogEntry[] }) {
               <ArticleCover seed={p.slug} />
             </div>
             <span
-              style={{ fontFamily: f.mono, fontSize: 11.5, color: c.accent }}
+              style={{ fontFamily: f.mono, fontSize: 11.5, color: c.accentDeep }}
             >
               {p.tag}
             </span>
@@ -267,7 +267,7 @@ export function BlogView({ posts: all }: { posts: BlogEntry[] }) {
             href="/contact"
             style={{
               padding: "11px 20px",
-              background: c.accent,
+              background: c.accentDeep,
               color: c.card,
               border: `2px solid ${c.ink}`,
               borderRadius: 11,

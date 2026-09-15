@@ -86,9 +86,19 @@ export default async function StatutPage() {
           gap: 20,
         }}
       >
-        <span style={{ fontFamily: f.mono, fontSize: 12.5, color: c.faint }}>
+        {/* C'est le titre de la page : il était en `span`, si bien que /statut
+            était la seule page publique sans h1. Le style ne change pas. */}
+        <h1
+          style={{
+            margin: 0,
+            fontFamily: f.mono,
+            fontSize: 12.5,
+            fontWeight: 400,
+            color: c.faint,
+          }}
+        >
           Statut des services
-        </span>
+        </h1>
         <div
           style={{
             display: "flex",
@@ -374,7 +384,7 @@ export default async function StatutPage() {
 
         <p style={{ margin: "6px 0 0", fontSize: 14, color: c.faint }}>
           Pour être prévenu des incidents en cours, écrivez-nous à{" "}
-          <Link href="/contact" style={{ color: c.accent }}>
+          <Link href="/contact" style={{ color: c.accentDeep }}>
             contact@pinstudio.ch
           </Link>
           .

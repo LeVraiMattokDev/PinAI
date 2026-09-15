@@ -88,6 +88,9 @@ export function TarifsView({
    * qu'il voit affiché.
    */
   async function subscribe(plan: PublicPlan) {
+    // Chemin de paiement : deux clics rapides ouvraient deux sessions Stripe
+    // Checkout. Le curseur `wait` seul ne bloquait rien.
+    if (busy) return;
     setBusy(plan.id);
     setError(null);
     try {
@@ -318,6 +321,7 @@ export function TarifsView({
         ) : null}
         {error ? (
           <p
+            role="alert"
             style={{
               margin: "0 0 18px",
               padding: "12px 16px",
@@ -387,7 +391,7 @@ export function TarifsView({
                           padding: "4px 10px",
                           fontSize: 11.5,
                           fontWeight: 600,
-                          background: c.accent,
+                          background: c.accentDeep,
                           color: c.card,
                           border: `1.5px solid ${c.ink}`,
                           borderRadius: 99,
@@ -454,7 +458,7 @@ export function TarifsView({
                           key={it}
                           style={{ display: "flex", gap: 9, fontSize: 14.5 }}
                         >
-                          <span style={{ color: c.accent }}>–</span>
+                          <span style={{ color: c.accentDeep }}>–</span>
                           <span>{it}</span>
                         </div>
                       ))}
@@ -482,7 +486,7 @@ export function TarifsView({
                         marginTop: "auto",
                         textAlign: "center",
                         padding: "11px 18px",
-                        background: p.highlighted ? c.accent : c.card,
+                        background: p.highlighted ? c.accentDeep : c.card,
                         color: p.highlighted ? c.card : c.ink,
                         border: `2px solid ${c.ink}`,
                         borderRadius: 11,
@@ -495,15 +499,17 @@ export function TarifsView({
                   ) : p.purchasable || p.free ? (
                     <HButton
                       onClick={() => subscribe(p)}
+                      disabled={!!busy}
                       style={{
                         marginTop: "auto",
                         padding: "11px 18px",
-                        background: p.highlighted ? c.accent : c.card,
+                        background: p.highlighted ? c.accentDeep : c.card,
                         color: p.highlighted ? c.card : c.ink,
                         border: `2px solid ${c.ink}`,
                         borderRadius: 11,
                         fontWeight: 600,
                         cursor: busy ? "wait" : "pointer",
+                        opacity: busy && busy !== p.id ? .6 : 1,
                       }}
                       hover={{ background: c.accentHover, color: c.card }}
                     >

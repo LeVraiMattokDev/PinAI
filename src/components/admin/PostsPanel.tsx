@@ -36,7 +36,6 @@ const field = {
   borderRadius: 9,
   fontSize: 14,
   color: c.ink,
-  outline: "none",
   width: "100%",
   fontFamily: "inherit",
 } as const;
@@ -439,7 +438,7 @@ function PostForm({
           onClick={onSubmit}
           style={{
             padding: "9px 18px",
-            background: c.accent,
+            background: c.accentDeep,
             color: c.card,
             border: `2px solid ${c.ink}`,
             borderRadius: 10,
@@ -534,7 +533,7 @@ export function PostsPanel({
             alignItems: "center",
             gap: 8,
             padding: "9px 16px",
-            background: c.accent,
+            background: c.accentDeep,
             color: c.card,
             border: `2px solid ${c.ink}`,
             borderRadius: 10,
@@ -600,7 +599,7 @@ export function PostsPanel({
             >
               <div style={{ display: "flex", alignItems: "center", gap: 9 }}>
                 <span
-                  style={{ fontFamily: f.mono, fontSize: 11.5, color: c.accent }}
+                  style={{ fontFamily: f.mono, fontSize: 11.5, color: c.accentDeep }}
                 >
                   {post.tag}
                 </span>
@@ -613,7 +612,7 @@ export function PostsPanel({
                       padding: "2px 9px",
                       fontSize: 11,
                       fontWeight: 600,
-                      background: c.accent,
+                      background: c.accentDeep,
                       color: c.card,
                       border: `1.5px solid ${c.ink}`,
                       borderRadius: 99,

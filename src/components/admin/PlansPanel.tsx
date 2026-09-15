@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { HButton } from "@/components/ui/interactive";
 import { ChampLignes, ChampNombre } from "@/components/admin/champs";
 import { c, f, line } from "@/lib/theme";
+import { nombre } from "@/lib/format";
 import { emptyPlan, type AdminPlan, type PlanDraft } from "@/components/admin/types";
 
 const field = {
@@ -14,7 +15,6 @@ const field = {
   borderRadius: 9,
   fontSize: 14,
   color: c.ink,
-  outline: "none",
   width: "100%",
 } as const;
 
@@ -343,7 +343,7 @@ function PlanForm({
           onClick={onSubmit}
           style={{
             padding: "9px 18px",
-            background: c.accent,
+            background: c.accentDeep,
             color: c.card,
             border: `2px solid ${c.ink}`,
             borderRadius: 10,
@@ -487,7 +487,7 @@ export function PlansPanel({
             alignItems: "center",
             gap: 8,
             padding: "9px 16px",
-            background: c.accent,
+            background: c.accentDeep,
             color: c.card,
             border: `2px solid ${c.ink}`,
             borderRadius: 10,
@@ -571,7 +571,7 @@ export function PlansPanel({
                       padding: "2px 9px",
                       fontSize: 11,
                       fontWeight: 600,
-                      background: c.accent,
+                      background: c.accentDeep,
                       color: c.card,
                       border: `1.5px solid ${c.ink}`,
                       borderRadius: 99,
@@ -596,19 +596,19 @@ export function PlansPanel({
                 ) : null}
               </div>
               <span style={{ fontSize: 13.5, color: c.muted }}>
-                {(plan.priceMonthlyCents / 100).toLocaleString("fr-CH")}{" "}
+                {nombre(plan.priceMonthlyCents / 100)}{" "}
                 {plan.currency} {plan.perLabel}
                 {plan.priceYearlyCents !== null
-                  ? ` · ${(plan.priceYearlyCents / 100).toLocaleString("fr-CH")} ${plan.currency} ${plan.perLabelYearly ?? "à l'année"}`
+                  ? ` · ${nombre(plan.priceYearlyCents / 100)} ${plan.currency} ${plan.perLabelYearly ?? "à l'année"}`
                   : ""}
                 {" · "}
                 {plan.tokenQuota === 0
                   ? "sans limite"
-                  : `${plan.tokenQuota.toLocaleString("fr-CH")} tokens / semaine`}
+                  : `${nombre(plan.tokenQuota)} tokens / semaine`}
                 {" · "}
                 {plan.imageQuota === 0
                   ? "aucune image"
-                  : `${plan.imageQuota.toLocaleString("fr-CH")} image${plan.imageQuota > 1 ? "s" : ""} / cycle`}
+                  : `${nombre(plan.imageQuota)} image${plan.imageQuota > 1 ? "s" : ""} / cycle`}
                 {plan.priceMonthlyCents > 0 && !plan.stripePriceMonthly
                   ? " · ⚠ sans prix Stripe, non achetable"
                   : ""}

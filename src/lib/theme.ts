@@ -23,25 +23,54 @@ export const c = {
   ink: "#3A281E",
   /** Texte secondaire */
   muted: "#6B5749",
-  /** Texte tertiaire, légendes */
-  faint: "#8A7A6D",
+  /**
+   * Texte tertiaire, légendes. Assombri depuis `#8A7A6D`, qui plafonnait à
+   * 3,75:1 sur `paper` alors que ce jeton habille surtout de la petite
+   * typographie (horodatages, mentions, aides de champ).
+   * 5,06:1 sur `paper`, 5,39:1 sur `card`, 4,79:1 sur `sand`.
+   * Sur `blush`, `clay` et `redBg` — plus sombres — préférer `muted`.
+   */
+  faint: "#75655A",
 
-  /** Accent principal */
+  /** Accent principal : bordures, icônes, aplats décoratifs (seuil 3:1) */
   accent: "#D96845",
-  /** Accent survolé */
-  accentHover: "#C75C3B",
-  /** Accent lien survolé (écran de chat) */
+  /**
+   * Accent survolé, fond des boutons au survol. Assombri depuis `#C75C3B` :
+   * celui-ci ne tenait que 4,04:1 avec `card`, donc survoler un bouton faisait
+   * *baisser* son contraste sous les 4,94:1 du repos. 5,96:1 désormais.
+   */
+  accentHover: "#A04629",
+  /**
+   * Accent lisible : fond des boutons d'action et liens du chat.
+   * `accent` ne tient que 3,37:1 avec `card` en texte dessus, sous les 4,5:1
+   * exigés ; celui-ci donne 4,94:1. À utiliser dès qu'un texte se pose sur
+   * l'accent ou que l'accent est lui-même du texte.
+   */
   accentDeep: "#B44F31",
 
-  /** Vert des états opérationnels */
-  green: "#7E9A5E",
-  greenText: "#6B7F4E",
+  /**
+   * Vert des états opérationnels. `green` ne sert que de pastille, de bordure
+   * et de remplissage de jauge — seuil non-texte de 3:1, que `#7E9A5E`
+   * n'atteignait pas (2,70:1 sur `sand`). 3,92:1 sur `sand`, 4,14:1 sur
+   * `paper`. `greenText` est du texte : 5,03:1 sur `sand`, 5,32:1 sur `paper`.
+   */
+  green: "#647E42",
+  greenText: "#586B3C",
   greenBg: "#EDF0E4",
-  /** Ambre des états dégradés */
-  amber: "#D9A445",
+  /**
+   * Ambre des états dégradés. Même rôle non-texte que `green`, mais `#D9A445`
+   * tombait à 1,80:1 sur `amberBg` — une pastille « dégradé » indiscernable de
+   * son propre bandeau. 3,19:1 sur `amberBg`, 3,42:1 sur `sand`.
+   */
+  amber: "#A87619",
   amberBg: "#F6E4C4",
-  /** Rouge des pannes et des actions destructrices */
-  red: "#C0553F",
+  /**
+   * Rouge des pannes et des actions destructrices. `#C0553F` ne tenait que
+   * 3,13:1 sur `redBg` : le message d'erreur était le moins lisible de
+   * l'écran. 4,64:1 sur `redBg`, 6,12:1 sur `paper`, 6,52:1 sur `card` — et
+   * 6,52:1 en fond de bouton avec `card` en texte.
+   */
+  red: "#9E3B28",
   redBg: "#F0CFC5",
 } as const;
 

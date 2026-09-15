@@ -1,3 +1,37 @@
+/** Espace fine insécable : le séparateur de milliers du français. */
+const SEPARATEUR = " ";
+
+/**
+ * « 2 812 488 » — séparateur de milliers, identique partout.
+ *
+ * On n'utilise pas `toLocaleString("fr-CH")` : le résultat ne dépend pas de la
+ * locale demandée mais des données ICU compilées dans le moteur. Un serveur
+ * Node en `small-icu` rend « 2,812,488 » (repli en-US), une version d'ICU plus
+ * ancienne sépare avec U+00A0 au lieu de U+202F, et `--without-intl` ne sépare
+ * pas du tout. Rendu dans un composant client, le moindre de ces écarts entre
+ * le HTML du serveur et le navigateur casse l'hydratation : c'était la cause
+ * de l'erreur React #418 observée à chaque chargement de /admin.
+ *
+ * Les dates échappent au problème parce qu'elles sont formatées côté serveur
+ * puis passées en chaînes ; les nombres en étaient la seule exception.
+ */
+export function nombre(valeur: number) {
+  if (!Number.isFinite(valeur)) return "0";
+
+  const negatif = valeur < 0;
+  const absolu = Math.abs(valeur);
+  const brut = String(absolu);
+
+  // Au-delà de 1e21, `String` bascule en notation exponentielle : la découpe
+  // par milliers n'a plus de sens, on rend la valeur telle quelle.
+  if (brut.includes("e")) return String(valeur);
+
+  const [entier, decimales] = brut.split(".");
+  const groupe = entier.replace(/\B(?=(\d{3})+(?!\d))/g, SEPARATEUR);
+
+  return `${negatif ? "-" : ""}${groupe}${decimales ? `,${decimales}` : ""}`;
+}
+
 /** « 12 € », « 9,60 € » — les montants sont stockés en centimes. */
 export function formatPrice(cents: number, currency: string) {
   const symbol =

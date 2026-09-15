@@ -47,7 +47,6 @@ const inputStyle = {
   borderRadius: 9,
   fontSize: 14,
   color: c.ink,
-  outline: "none",
 } as const;
 
 /**

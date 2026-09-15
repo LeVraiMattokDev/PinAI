@@ -110,7 +110,7 @@ export default async function ProduitPage() {
               }}
             >
               <span
-                style={{ fontFamily: f.mono, fontSize: 12.5, color: c.accent }}
+                style={{ fontFamily: f.mono, fontSize: 12.5, color: c.accentDeep }}
               >
                 {b.n}
               </span>
@@ -139,7 +139,7 @@ export default async function ProduitPage() {
               >
                 {b.items.map((it) => (
                   <div key={it} style={{ display: "flex", gap: 10, fontSize: 15 }}>
-                    <span style={{ color: c.accent }}>–</span>
+                    <span style={{ color: c.accentDeep }}>–</span>
                     <span>{it}</span>
                   </div>
                 ))}
@@ -217,7 +217,7 @@ export default async function ProduitPage() {
                   style={{
                     fontFamily: f.mono,
                     fontSize: 13,
-                    color: c.accent,
+                    color: c.accentDeep,
                     paddingTop: 5,
                     flex: "none",
                   }}
@@ -284,7 +284,7 @@ export default async function ProduitPage() {
             href="/chat"
             style={{
               padding: "13px 24px",
-              background: c.accent,
+              background: c.accentDeep,
               color: c.card,
               border: `2px solid ${c.ink}`,
               borderRadius: 12,

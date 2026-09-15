@@ -180,7 +180,7 @@ export function NavBar({
                 href="/chat"
                 style={{
                   padding: "9px 16px",
-                  background: c.accent,
+                  background: c.accentDeep,
                   color: c.card,
                   border: `2px solid ${c.ink}`,
                   borderRadius: 10,
@@ -206,7 +206,7 @@ export function NavBar({
                 href="/connexion?mode=signup"
                 style={{
                   padding: "9px 16px",
-                  background: c.accent,
+                  background: c.accentDeep,
                   color: c.card,
                   border: `2px solid ${c.ink}`,
                   borderRadius: 10,
@@ -359,7 +359,7 @@ export function NavBar({
                     flex: 1,
                     textAlign: "center",
                     padding: "11px 14px",
-                    background: c.accent,
+                    background: c.accentDeep,
                     color: c.card,
                     border: `2px solid ${c.ink}`,
                     borderRadius: 10,
@@ -395,7 +395,7 @@ export function NavBar({
                     flex: 1,
                     textAlign: "center",
                     padding: "11px 14px",
-                    background: c.accent,
+                    background: c.accentDeep,
                     color: c.card,
                     border: `2px solid ${c.ink}`,
                     borderRadius: 10,

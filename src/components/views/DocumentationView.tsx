@@ -60,7 +60,7 @@ export function DocumentationView({
               // eslint-disable-next-line @next/next/no-img-element
               <img src={article.coverImage} alt="" style={{ width: "100%", maxHeight: 190, objectFit: "cover", border: `1.5px solid ${c.ink}`, borderRadius: 9 }} />
             ) : null}
-            <span style={{ fontFamily: f.mono, fontSize: 11.5, color: c.accent }}>{article.category}</span>
+            <span style={{ fontFamily: f.mono, fontSize: 11.5, color: c.accentDeep }}>{article.category}</span>
             <h2 style={{ margin: 0, fontFamily: f.serif, fontWeight: 500, fontSize: 24, lineHeight: 1.2 }}>{article.title}</h2>
             <p style={{ margin: 0, color: c.muted, fontSize: 14.5, textWrap: "pretty" }}>{article.excerpt}</p>
             <span style={{ marginTop: "auto", paddingTop: 10, borderTop: `1.5px solid ${line(0.16)}`, fontSize: 12.5, color: c.faint }}>{article.meta}</span>

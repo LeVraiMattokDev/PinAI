@@ -238,7 +238,7 @@ export default async function AssistantsPage() {
                 alignSelf: "flex-start",
                 marginTop: 6,
                 padding: "13px 24px",
-                background: c.accent,
+                background: c.accentDeep,
                 color: c.card,
                 border: `2px solid ${c.ink}`,
                 borderRadius: 12,

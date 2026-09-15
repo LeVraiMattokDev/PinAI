@@ -92,7 +92,7 @@ export default async function ArticlePage({ params }: Params) {
           >
             ← Tous les articles
           </Link>
-          <span style={{ fontFamily: f.mono, fontSize: 12.5, color: c.accent }}>
+          <span style={{ fontFamily: f.mono, fontSize: 12.5, color: c.accentDeep }}>
             {post.tag}
           </span>
           <h1
@@ -347,7 +347,7 @@ export default async function ArticlePage({ params }: Params) {
                     style={{
                       fontFamily: f.mono,
                       fontSize: 11.5,
-                      color: c.accent,
+                      color: c.accentDeep,
                     }}
                   >
                     {n.tag}

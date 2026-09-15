@@ -24,7 +24,10 @@ export const SERVICE_STATES: Record<
   { label: string; dot: string; text: string }
 > = {
   OPERATIONAL: { label: "Opérationnel", dot: "#5F7A47", text: c.greenText },
-  DEGRADED: { label: "Dégradé", dot: c.amber, text: "#9C6B22" },
+  // Le texte « Dégradé » se pose sur `amberBg` dans le bandeau de tête :
+  // `#9C6B22` n'y tenait que 3,97:1. `#82560F` donne 5,11:1 sur `amberBg` et
+  // 5,79:1 sur `paper`.
+  DEGRADED: { label: "Dégradé", dot: c.amber, text: "#82560F" },
   OUTAGE: { label: "En panne", dot: c.red, text: c.red },
   MAINTENANCE: { label: "En maintenance", dot: "#7B6A4E", text: c.muted },
 };

@@ -13,7 +13,6 @@ const field = {
   borderRadius: 9,
   fontSize: 14,
   color: c.ink,
-  outline: "none",
   width: "100%",
 } as const;
 
@@ -305,7 +304,7 @@ export function EmailsPanel({
               padding: "11px 20px",
               fontSize: 14,
               fontWeight: 600,
-              background: pret && !busy ? c.accent : c.clay,
+              background: pret && !busy ? c.accentDeep : c.clay,
               color: pret && !busy ? c.card : c.faint,
               border: `2px solid ${c.ink}`,
               borderRadius: 10,

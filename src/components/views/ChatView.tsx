@@ -660,52 +660,95 @@ export function ChatView(props: Props) {
 
   // ─── Conversations ─────────────────────────────────────────────────────
 
+  /**
+   * Ces sept fonctions annonçaient toutes leur succès sans jamais regarder la
+   * réponse du serveur : le titre semblait changé, la note semblait supprimée,
+   * et tout revenait au rechargement suivant. On vérifie `res.ok`, et les
+   * mutations optimistes restaurent l'état précédent en cas d'échec.
+   */
   async function renameConversation() {
     if (!convId) return;
     const title = window.prompt("Nouveau titre", props.activeTitle);
     if (!title?.trim()) return;
-    await fetch(`/api/conversations/${convId}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ title: title.trim() }),
-    });
     setMenuOpen(false);
-    router.refresh();
+    try {
+      const res = await fetch(`/api/conversations/${convId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ title: title.trim() }),
+      });
+      if (!res.ok) throw new Error(String(res.status));
+      router.refresh();
+    } catch (cause) {
+      console.error("chat: renommage", cause);
+      setError(
+        "Cette conversation n'a pas pu être renommée. Réessayez dans un instant.",
+      );
+    }
   }
 
   async function deleteConversation() {
     if (!convId) return;
     if (!window.confirm("Supprimer définitivement cette conversation ?")) return;
-    await fetch(`/api/conversations/${convId}`, { method: "DELETE" });
     setMenuOpen(false);
-    router.push("/chat");
+    try {
+      const res = await fetch(`/api/conversations/${convId}`, {
+        method: "DELETE",
+      });
+      if (!res.ok) throw new Error(String(res.status));
+      router.push("/chat");
+    } catch (cause) {
+      console.error("chat: suppression conversation", cause);
+      setError(
+        "Cette conversation n'a pas pu être supprimée. Réessayez dans un instant.",
+      );
+    }
   }
 
   // ─── Mémoire ───────────────────────────────────────────────────────────
 
   async function toggleMemory() {
     const next = !memoryOn;
+    const precedent = memoryOn;
     setMemoryOn(next);
-    await fetch("/api/settings", {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ memoryEnabled: next }),
-    });
+    try {
+      const res = await fetch("/api/settings", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ memoryEnabled: next }),
+      });
+      if (!res.ok) throw new Error(String(res.status));
+    } catch (cause) {
+      console.error("chat: bascule mémoire", cause);
+      setMemoryOn(precedent);
+      setError(
+        "La mémoire n'a pas pu être modifiée. Réessayez dans un instant.",
+      );
+    }
   }
 
   async function addMemory() {
     const content = newMemory.trim();
     if (content.length < 3) return;
     setNewMemory("");
-    const res = await fetch("/api/memory", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ content }),
-    });
-    if (res.ok) router.refresh();
+    try {
+      const res = await fetch("/api/memory", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ content }),
+      });
+      if (!res.ok) throw new Error(String(res.status));
+      router.refresh();
+    } catch (cause) {
+      console.error("chat: ajout mémoire", cause);
+      // On rend sa saisie à l'utilisateur : le champ a déjà été vidé.
+      setNewMemory(content);
+      setError("Cette note n'a pas pu être ajoutée. Réessayez dans un instant.");
+    }
   }
 
   async function saveMemory(id: string, content: string) {
+    const precedent = memories;
     setMemories((prev) =>
       prev.map((m) =>
         m.id === id
@@ -713,24 +756,51 @@ export function ChatView(props: Props) {
           : m
       )
     );
-    await fetch(`/api/memory/${id}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ content }),
-    });
+    try {
+      const res = await fetch(`/api/memory/${id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ content }),
+      });
+      if (!res.ok) throw new Error(String(res.status));
+    } catch (cause) {
+      console.error("chat: modification mémoire", cause);
+      setMemories(precedent);
+      setError(
+        "Cette note n'a pas pu être modifiée. Réessayez dans un instant.",
+      );
+    }
   }
 
   async function removeMemory(id: string) {
+    const precedent = memories;
     setMemories((prev) => prev.filter((m) => m.id !== id));
-    await fetch(`/api/memory/${id}`, { method: "DELETE" });
-    router.refresh();
+    try {
+      const res = await fetch(`/api/memory/${id}`, { method: "DELETE" });
+      if (!res.ok) throw new Error(String(res.status));
+      router.refresh();
+    } catch (cause) {
+      console.error("chat: suppression mémoire", cause);
+      setMemories(precedent);
+      setError(
+        "Cette note n'a pas pu être supprimée. Réessayez dans un instant.",
+      );
+    }
   }
 
   async function clearMemory() {
     if (!window.confirm("Effacer tout ce que PinAI retient de vous ?")) return;
+    const precedent = memories;
     setMemories([]);
-    await fetch("/api/memory", { method: "DELETE" });
-    router.refresh();
+    try {
+      const res = await fetch("/api/memory", { method: "DELETE" });
+      if (!res.ok) throw new Error(String(res.status));
+      router.refresh();
+    } catch (cause) {
+      console.error("chat: effacement mémoire", cause);
+      setMemories(precedent);
+      setError("La mémoire n'a pas pu être effacée. Réessayez dans un instant.");
+    }
   }
 
   const unlimited = props.quota.unlimited;
@@ -844,7 +914,7 @@ export function ChatView(props: Props) {
             gap: 8,
             width: "100%",
             padding: "11px 14px",
-            background: c.accent,
+            background: c.accentDeep,
             color: c.card,
             border: `2px solid ${c.ink}`,
             borderRadius: 11,
@@ -945,7 +1015,7 @@ export function ChatView(props: Props) {
           }}
           hover={{ background: c.blush }}
         >
-          <span style={{ fontSize: 13 }}>⚙</span>
+          <span aria-hidden style={{ fontSize: 13 }}>⚙</span>
           Paramètres
         </HLink>
 
@@ -1312,17 +1382,22 @@ export function ChatView(props: Props) {
               minWidth: 0,
             }}
           >
-            <span
+            {/* Seul titre de niveau de l'écran : la conversation en est le
+                sujet. Sans lui, /chat n'avait aucun h1 et la navigation par
+                titres des lecteurs d'écran n'y trouvait rien. */}
+            <h1
               style={{
+                margin: 0,
                 fontFamily: f.serif,
                 fontSize: 20,
+                fontWeight: 500,
                 whiteSpace: "nowrap",
                 overflow: "hidden",
                 textOverflow: "ellipsis",
               }}
             >
               {props.activeTitle}
-            </span>
+            </h1>
             <span style={{ fontSize: 12, color: c.faint }}>
               {messages.length} message{messages.length > 1 ? "s" : ""}
               {props.activeDate ? ` · ${props.activeDate}` : ""}
@@ -1440,9 +1515,16 @@ export function ChatView(props: Props) {
                 }}
               >
                 <LogoMark size={52} />
-                <span style={{ fontFamily: f.serif, fontSize: 26 }}>
+                <h2
+                  style={{
+                    margin: 0,
+                    fontFamily: f.serif,
+                    fontSize: 26,
+                    fontWeight: 500,
+                  }}
+                >
                   Que puis-je faire pour vous ?
-                </span>
+                </h2>
                 <span style={{ fontSize: 14, color: c.faint }}>
                   Posez une question, collez un texte, joignez une image.
                 </span>
@@ -1569,7 +1651,7 @@ export function ChatView(props: Props) {
                             disabled={!edition.texte.trim()}
                             style={{
                               padding: "5px 11px",
-                              background: c.accent,
+                              background: c.accentDeep,
                               color: c.card,
                               border: `1.5px solid ${c.ink}`,
                               borderRadius: 8,
@@ -1766,6 +1848,7 @@ export function ChatView(props: Props) {
 
             {error ? (
               <div
+                role="alert"
                 style={{
                   padding: "12px 15px",
                   background: c.redBg,
@@ -1807,7 +1890,7 @@ export function ChatView(props: Props) {
                 style={{
                   flex: "none",
                   padding: "8px 14px",
-                  background: c.accent,
+                  background: c.accentDeep,
                   color: c.card,
                   border: `2px solid ${c.ink}`,
                   borderRadius: 10,
@@ -1971,7 +2054,6 @@ export function ChatView(props: Props) {
                 width: "100%",
                 resize: "none",
                 border: "none",
-                outline: "none",
                 background: "transparent",
                 color: c.ink,
                 fontSize: 15,
@@ -2138,7 +2220,7 @@ export function ChatView(props: Props) {
                   display: "flex",
                   alignItems: "center",
                   justifyContent: "center",
-                  background: c.accent,
+                  background: c.accentDeep,
                   color: c.card,
                   border: `2px solid ${c.ink}`,
                   borderRadius: 11,
@@ -2251,7 +2333,12 @@ function MemoryDrawer({
           }}
         >
           <div style={{ display: "flex", flexDirection: "column", gap: 3 }}>
-            <span style={{ fontFamily: f.serif, fontSize: 22 }}>Mémoire</span>
+            <h2
+              id="memoire-titre"
+              style={{ margin: 0, fontFamily: f.serif, fontSize: 22, fontWeight: 500 }}
+            >
+              Mémoire
+            </h2>
             <span style={{ fontSize: 12.5, color: c.faint }}>
               Ce que PinAI retient d&apos;une conversation à l&apos;autre
             </span>
@@ -2305,7 +2392,10 @@ function MemoryDrawer({
             type="button"
             onClick={onToggle}
             aria-pressed={memoryOn}
-            aria-label="Activer la mémoire"
+            // Le nom accessible doit suivre l'action disponible : figé sur
+            // « Activer », il contredisait `aria-pressed` une fois la mémoire
+            // active.
+            aria-label={memoryOn ? "Désactiver la mémoire" : "Activer la mémoire"}
             style={{
               width: 44,
               height: 25,
@@ -2343,7 +2433,7 @@ function MemoryDrawer({
             gap: 12,
           }}
         >
-          {memories.map((note) => (
+          {memories.map((note, rang) => (
             <div
               key={note.id}
               style={{
@@ -2360,7 +2450,9 @@ function MemoryDrawer({
             >
               <textarea
                 defaultValue={note.content}
-                aria-label="Note de mémoire"
+                // Toutes les notes portaient le même nom : dans la liste de
+                // champs d'un lecteur d'écran, elles étaient indiscernables.
+                aria-label={`Note de mémoire ${rang + 1} sur ${memories.length}`}
                 onBlur={(e) => {
                   const v = e.target.value.trim();
                   if (v && v !== note.content) onSave(note.id, v);
@@ -2376,7 +2468,6 @@ function MemoryDrawer({
                   fontSize: 14.5,
                   lineHeight: 1.5,
                   color: c.ink,
-                  outline: "none",
                   resize: "none",
                   overflow: "hidden",
                 }}
@@ -2456,7 +2547,6 @@ function MemoryDrawer({
                 borderRadius: 10,
                 fontSize: 14,
                 color: c.ink,
-                outline: "none",
               }}
             />
             <HButton
@@ -2464,7 +2554,7 @@ function MemoryDrawer({
               style={{
                 flex: "none",
                 padding: "10px 15px",
-                background: c.accent,
+                background: c.accentDeep,
                 color: c.card,
                 border: `2px solid ${c.ink}`,
                 borderRadius: 10,

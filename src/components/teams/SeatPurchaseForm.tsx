@@ -37,7 +37,7 @@ export function SeatPurchaseForm({
       <input type="checkbox" checked={complimentary} onChange={(event) => setComplimentary(event.target.checked)} />
       Ajouter sans facturation Stripe (offre administrateur)
     </label> : null}
-    <button type="button" disabled={busy || !seats.length} onClick={() => void submit()} style={{ marginTop: 14, padding: "9px 12px", background: c.accent, color: c.card, border: `1.5px solid ${c.ink}`, borderRadius: 8, fontWeight: 700, cursor: busy || !seats.length ? "not-allowed" : "pointer", opacity: busy || !seats.length ? .55 : 1 }}>
+    <button type="button" disabled={busy || !seats.length} onClick={() => void submit()} style={{ marginTop: 14, padding: "9px 12px", background: c.accentDeep, color: c.card, border: `1.5px solid ${c.ink}`, borderRadius: 8, fontWeight: 700, cursor: busy || !seats.length ? "not-allowed" : "pointer", opacity: busy || !seats.length ? .55 : 1 }}>
       {busy ? "Paiement en cours…" : admin && complimentary ? "Ajouter les sièges offerts" : "Payer et ajouter les sièges"}
     </button>
   </section>;

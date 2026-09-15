@@ -10,7 +10,6 @@ const field = {
   borderRadius: 10,
   fontSize: 15,
   color: c.ink,
-  outline: "none",
   width: "100%",
 } as const;
 

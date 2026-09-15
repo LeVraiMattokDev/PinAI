@@ -13,6 +13,23 @@ import { FUSEAU } from "@/lib/dates";
 // de l'application porte le nom du produit, rien d'autre.
 export const metadata: Metadata = { title: { absolute: "PinAI" } };
 
+/**
+ * Bornes de ce que la page charge d'un coup.
+ *
+ * Les deux requêtes n'en avaient aucune : la barre latérale recevait la
+ * totalité des conversations, et le fil ouvert la totalité de ses messages —
+ * colonnes `images` (data URL en base64) et `documents` (texte extrait des
+ * pièces jointes) comprises. Le tout est sérialisé en props vers `ChatView`,
+ * qui est un composant client : ça part donc aussi dans la charge utile RSC.
+ * Un fil un peu long avec quelques images, et c'étaient des dizaines de Mo
+ * transférés à chaque ouverture de /chat — chez l'utilisateur, pas chez nous.
+ *
+ * L'index `@@index([userId, updatedAt(sort: Desc)])` sert déjà la liste.
+ */
+const CONVERSATIONS_AFFICHEES = 50;
+/** Même borne que l'historique envoyé au modèle (`HISTORY_LIMIT`), en plus large. */
+const MESSAGES_AFFICHES = 100;
+
 const dayFormat = new Intl.DateTimeFormat("fr-CH", {
   timeZone: FUSEAU,
   day: "numeric",
@@ -64,6 +81,7 @@ export default async function ChatPage({
     prisma.conversation.findMany({
       where: { userId },
       orderBy: { updatedAt: "desc" },
+      take: CONVERSATIONS_AFFICHEES,
       select: { id: true, title: true, updatedAt: true },
     }),
     requestedId
@@ -71,7 +89,11 @@ export default async function ChatPage({
           where: { id: requestedId, userId },
           include: {
             messages: {
-              orderBy: { createdAt: "asc" },
+              // On prend les plus récents, donc en ordre décroissant, puis on
+              // rétablit l'ordre de lecture juste après. Même motif que
+              // `src/app/api/chat/route.ts` pour l'historique du modèle.
+              orderBy: { createdAt: "desc" },
+              take: MESSAGES_AFFICHES,
               include: { persona: { select: { name: true } } },
             },
           },
@@ -87,6 +109,10 @@ export default async function ChatPage({
     imageQuotaFor(userId),
     resolveUserEntitlement(userId),
   ]);
+
+  // Les messages sont arrivés du plus récent au plus ancien pour que `take`
+  // retienne la fin du fil : on les remet dans l'ordre de lecture.
+  active?.messages.reverse();
 
   const personas = await availablePersonas(entitlement.planId);
 

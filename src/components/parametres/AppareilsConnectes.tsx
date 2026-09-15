@@ -194,11 +194,14 @@ export function AppareilsConnectes({
         }}
       >
         <span
+          // L'erreur remplace le texte d'aide au même endroit, sans rien qui
+          // signale le changement : `role="alert"` la fait annoncer.
+          role={erreur ? "alert" : undefined}
           style={{
             flex: 1,
             minWidth: 0,
             fontSize: 13,
-            color: c.muted,
+            color: erreur ? c.red : c.muted,
             textWrap: "pretty",
           }}
         >

@@ -12,7 +12,6 @@ const field = {
   borderRadius: 10,
   fontSize: 15,
   color: c.ink,
-  outline: "none",
   width: "100%",
 } as const;
 
@@ -57,7 +56,7 @@ export function ResetForm({ token }: { token: string }) {
     return (
       <p style={{ margin: 0, fontSize: 15, textWrap: "pretty" }}>
         Ce lien est incomplet.{" "}
-        <Link href="/mot-de-passe-oublie" style={{ color: c.accent }}>
+        <Link href="/mot-de-passe-oublie" style={{ color: c.accentDeep }}>
           Demandez-en un nouveau
         </Link>
         .

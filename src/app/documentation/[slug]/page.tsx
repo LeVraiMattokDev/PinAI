@@ -45,7 +45,7 @@ export default async function DocumentationArticlePage({ params }: Params) {
       <article style={{ maxWidth: 1120, margin: "0 auto", padding: "48px 40px 76px", display: "grid", gridTemplateColumns: "minmax(0, 1fr) 200px", gap: 56, alignItems: "start" }}>
         <div style={{ minWidth: 0, display: "flex", flexDirection: "column", gap: 22 }}>
           <Link href="/documentation" style={{ width: "fit-content", fontSize: 14, color: c.faint }}>← Toute la documentation</Link>
-          <span style={{ fontFamily: f.mono, fontSize: 12.5, color: c.accent }}>{article.tag}</span>
+          <span style={{ fontFamily: f.mono, fontSize: 12.5, color: c.accentDeep }}>{article.tag}</span>
           <h1 style={{ margin: 0, maxWidth: "22ch", fontFamily: f.serif, fontWeight: 500, fontSize: 48, lineHeight: 1.1, letterSpacing: "-0.02em", textWrap: "balance" }}>{article.title}</h1>
           <span style={{ paddingBottom: 20, borderBottom: `2px solid ${c.ink}`, fontSize: 13, color: c.faint }}>{formatDate(article.publishedAt)}{article.readingTime ? ` · ${article.readingTime}` : ""}</span>
           {article.lead ? <p style={{ margin: 0, fontFamily: f.serif, fontSize: 22, lineHeight: 1.52, color: c.muted, whiteSpace: "pre-wrap", textWrap: "pretty" }}>{article.lead}</p> : null}

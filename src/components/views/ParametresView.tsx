@@ -194,6 +194,12 @@ type Props = {
   emailNews: boolean;
   isAdmin: boolean;
   emailVerified: boolean;
+  /**
+   * Le compte a-t-il un mot de passe local ? Les comptes Google n'en ont pas,
+   * et la suppression ne peut alors s'appuyer que sur la confirmation par
+   * adresse. Quand il y en a un, l'API l'exige (403 `MOT_DE_PASSE_REQUIS`).
+   */
+  aMotDePasse: boolean;
   billing: BillingState;
   /** Le texte à coller dans l'autre assistant, réglé depuis la console. */
   importInvite: string;
@@ -222,6 +228,13 @@ export function ParametresView(props: Props) {
   const [memoryOn, setMemoryOn] = useState(props.memoryEnabled);
   const [memories, setMemories] = useState(props.memories);
   const [portalBusy, setPortalBusy] = useState(false);
+  const [saveBusy, setSaveBusy] = useState(false);
+  const [motDePasse, setMotDePasse] = useState("");
+  const [verifyBusy, setVerifyBusy] = useState(false);
+  const [deleteBusy, setDeleteBusy] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+  /** Ce qui n'a pas pu être enregistré, affiché près du bouton concerné. */
+  const [saveError, setSaveError] = useState<string | null>(null);
   const [verifySent, setVerifySent] = useState<{
     ok: boolean;
     texte: string;
@@ -229,21 +242,45 @@ export function ParametresView(props: Props) {
 
   /** Ouvre le portail Stripe : factures, moyen de paiement, résiliation. */
   const openPortal = async () => {
+    if (portalBusy) return;
     setPortalBusy(true);
+    setSaveError(null);
     try {
       const res = await fetch("/api/billing/portal", { method: "POST" });
       const detail = await res.json().catch(() => null);
       if (!res.ok) {
-        window.alert(detail?.error ?? "Le portail est indisponible.");
+        // `window.alert` était le seul de l'écran : boîte bloquante, non
+        // stylable et hors charte, alors que tout le reste passe par une
+        // bannière.
+        setSaveError(
+          detail?.error ??
+            "Le portail de facturation n'a pas pu être ouvert. Réessayez dans un instant.",
+        );
         return;
       }
       window.location.assign(detail.url);
+    } catch (cause) {
+      console.error("parametres: portail de facturation", cause);
+      setSaveError(
+        "Le portail de facturation n'a pas pu être ouvert. Vérifiez votre connexion et réessayez.",
+      );
     } finally {
       setPortalBusy(false);
     }
   };
 
   const resendVerification = async () => {
+    // Sans garde, un clic répété partait en rafale d'e-mails.
+    if (verifyBusy) return;
+    setVerifyBusy(true);
+    try {
+      await envoyerVerification();
+    } finally {
+      setVerifyBusy(false);
+    }
+  };
+
+  const envoyerVerification = async () => {
     const res = await fetch("/api/auth/verify", { method: "PUT" });
     const detail = await res.json().catch(() => null);
     setVerifySent(
@@ -264,72 +301,171 @@ export function ParametresView(props: Props) {
 
   const current = TABS.find((t) => t.key === tab) ?? TABS[0];
 
-  /** Le nom affiché, l'historique et les deux seuils d'alerte. */
+  /**
+   * Le nom affiché, l'historique et les deux seuils d'alerte.
+   *
+   * On teste `res.ok` avant d'annoncer quoi que ce soit : « Enregistré ✓ »
+   * s'affichait auparavant même sur un 500. Sur des bascules de
+   * confidentialité comme l'historique, c'est une promesse non tenue.
+   */
   const onSave = async () => {
-    await Promise.all([
-      fetch("/api/profile", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name: fields.name.trim() || null }),
-      }),
-      fetch("/api/settings", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          historyEnabled: toggles.history,
-          quotaWarn80: toggles.quota80,
-          quotaWarn95: toggles.quota95,
-          emailNews: toggles.news,
+    if (saveBusy) return;
+    setSaveBusy(true);
+    setSaveError(null);
+    try {
+      const [profil, reglages] = await Promise.all([
+        fetch("/api/profile", {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ name: fields.name.trim() || null }),
         }),
-      }),
-    ]);
-    setSaved(true);
-    router.refresh();
-    setTimeout(() => setSaved(false), 2000);
+        fetch("/api/settings", {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            historyEnabled: toggles.history,
+            quotaWarn80: toggles.quota80,
+            quotaWarn95: toggles.quota95,
+            emailNews: toggles.news,
+          }),
+        }),
+      ]);
+      if (!profil.ok || !reglages.ok) {
+        setSaveError(
+          "Vos réglages n'ont pas pu être enregistrés. Réessayez dans un instant.",
+        );
+        return;
+      }
+      setSaved(true);
+      router.refresh();
+      setTimeout(() => setSaved(false), 2000);
+    } catch {
+      setSaveError(
+        "Vos réglages n'ont pas pu être enregistrés. Vérifiez votre connexion et réessayez.",
+      );
+    } finally {
+      setSaveBusy(false);
+    }
   };
 
+  /** Bascule optimiste : on remet l'interrupteur en place si le serveur refuse. */
   const toggleMemory = async () => {
     const next = !memoryOn;
+    const precedent = memoryOn;
     setMemoryOn(next);
-    await fetch("/api/settings", {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ memoryEnabled: next }),
-    });
+    setSaveError(null);
+    try {
+      const res = await fetch("/api/settings", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ memoryEnabled: next }),
+      });
+      if (!res.ok) throw new Error(String(res.status));
+    } catch (cause) {
+      console.error("parametres: bascule mémoire", cause);
+      setMemoryOn(precedent);
+      setSaveError(
+        "La mémoire n'a pas pu être modifiée. Réessayez dans un instant.",
+      );
+    }
   };
 
+  /**
+   * Suppression optimiste : la note disparaissait de l'écran même quand le
+   * DELETE échouait, et réapparaissait au rechargement suivant. On garde la
+   * liste précédente pour la restaurer.
+   */
   const removeMemory = async (id: string) => {
+    const precedent = memories;
     setMemories((prev) => prev.filter((m) => m.id !== id));
-    await fetch(`/api/memory/${id}`, { method: "DELETE" });
-    router.refresh();
+    setSaveError(null);
+    try {
+      const res = await fetch(`/api/memory/${id}`, { method: "DELETE" });
+      if (!res.ok) throw new Error(String(res.status));
+      router.refresh();
+    } catch (cause) {
+      console.error("parametres: suppression mémoire", cause);
+      setMemories(precedent);
+      setSaveError(
+        "Cette note n'a pas pu être supprimée. Réessayez dans un instant.",
+      );
+    }
   };
 
   const clearMemories = async () => {
     if (!window.confirm("Effacer tout ce que PinAI retient de vous ?")) return;
+    const precedent = memories;
     setMemories([]);
-    await fetch("/api/memory", { method: "DELETE" });
-    router.refresh();
+    setSaveError(null);
+    try {
+      const res = await fetch("/api/memory", { method: "DELETE" });
+      if (!res.ok) throw new Error(String(res.status));
+      router.refresh();
+    } catch (cause) {
+      console.error("parametres: effacement mémoire", cause);
+      setMemories(precedent);
+      setSaveError(
+        "La mémoire n'a pas pu être effacée. Réessayez dans un instant.",
+      );
+    }
   };
 
-  /** Suppression du compte : confirmée en retapant l'adresse e-mail. */
+  /**
+   * Suppression du compte : confirmée en retapant l'adresse e-mail, et — quand
+   * le compte a un mot de passe local — en le saisissant.
+   *
+   * L'adresse est affichée à l'écran : la ressaisir ne prouve rien de plus
+   * qu'un onglet resté ouvert. C'est le mot de passe qui prouve la possession
+   * du compte, et l'API le refuse sans (403 `MOT_DE_PASSE_REQUIS`).
+   */
   const deleteAccount = async () => {
+    if (deleteBusy) return;
+    setDeleteError(null);
+
+    if (props.aMotDePasse && !motDePasse) {
+      setDeleteError(
+        "Saisissez votre mot de passe actuel pour confirmer la suppression.",
+      );
+      return;
+    }
+
     const typed = window.prompt(
       `Cette action est irréversible : conversations, messages et mémoire seront effacés.\n\nTapez « ${props.user.email} » pour confirmer.`,
     );
     if (!typed) return;
 
-    const res = await fetch("/api/account", {
-      method: "DELETE",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ confirmEmail: typed }),
-    });
+    setDeleteBusy(true);
+    try {
+      const res = await fetch("/api/account", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          confirmEmail: typed,
+          // Absent pour les comptes sans mot de passe local : l'API ne le
+          // réclame que si le compte en a un.
+          ...(props.aMotDePasse ? { password: motDePasse } : null),
+        }),
+      });
 
-    if (!res.ok) {
-      const detail = await res.json().catch(() => null);
-      window.alert(detail?.error ?? "La suppression a échoué.");
-      return;
+      if (!res.ok) {
+        const detail = await res.json().catch(() => null);
+        setDeleteError(
+          detail?.error ??
+            "Votre compte n'a pas pu être supprimé. Réessayez dans un instant.",
+        );
+        // Un mot de passe refusé ne doit pas rester en clair dans le champ.
+        if (detail?.code === "MOT_DE_PASSE_REQUIS") setMotDePasse("");
+        return;
+      }
+      await signOut({ callbackUrl: "/" });
+    } catch (cause) {
+      console.error("parametres: suppression du compte", cause);
+      setDeleteError(
+        "Votre compte n'a pas pu être supprimé. Vérifiez votre connexion et réessayez.",
+      );
+    } finally {
+      setDeleteBusy(false);
     }
-    await signOut({ callbackUrl: "/" });
   };
 
   return (
@@ -458,6 +594,9 @@ export function ParametresView(props: Props) {
               key={t.key}
               type="button"
               onClick={() => setTab(t.key)}
+              // L'onglet actif ne se signalait que par la graisse, le fond et
+              // la bordure : rien qu'un lecteur d'écran puisse annoncer.
+              aria-current={t.key === tab ? "page" : undefined}
               style={{
                 width: "100%",
                 textAlign: "left",
@@ -549,6 +688,10 @@ export function ParametresView(props: Props) {
           flexDirection: "column",
         }}
       >
+        {/* La maquette n'affiche pas de titre d'écran : le nom de la section
+            active tient lieu d'en-tête. Ce h1 rend quand même la page
+            navigable au raccourci « H » d'un lecteur d'écran. */}
+        <h1 className="sr-only">Paramètres</h1>
         <header
           style={{
             display: "flex",
@@ -567,31 +710,58 @@ export function ParametresView(props: Props) {
               lineHeight: 1.25,
             }}
           >
-            <span style={{ fontFamily: f.serif, fontSize: 22 }}>
+            <h2
+              style={{
+                margin: 0,
+                fontFamily: f.serif,
+                fontSize: 22,
+                fontWeight: 500,
+              }}
+            >
               {current.title}
-            </span>
+            </h2>
             <span style={{ fontSize: 12.5, color: c.faint }}>
               {current.sub}
             </span>
           </div>
           <HButton
             onClick={onSave}
+            disabled={saveBusy}
             style={{
               padding: "9px 18px",
-              background: c.accent,
+              background: c.accentDeep,
               color: c.card,
               border: `2px solid ${c.ink}`,
               borderRadius: 10,
               boxShadow: `3px 3px 0 ${c.ink}`,
               fontSize: 14,
               fontWeight: 600,
-              cursor: "pointer",
+              cursor: saveBusy ? "wait" : "pointer",
+              opacity: saveBusy ? 0.6 : 1,
             }}
             hover={{ background: c.accentHover }}
           >
-            {saved ? "Enregistré ✓" : "Enregistrer"}
+            {saveBusy ? "Enregistrement…" : saved ? "Enregistré ✓" : "Enregistrer"}
           </HButton>
         </header>
+        {/* Une seule bannière pour tous les échecs d'enregistrement de l'écran :
+            réglages, bascule de mémoire et suppressions de notes. */}
+        {saveError ? (
+          <p
+            role="alert"
+            style={{
+              margin: "0 24px",
+              padding: "10px 14px",
+              background: c.redBg,
+              border: `1.5px solid ${c.red}`,
+              borderRadius: 9,
+              color: c.ink,
+              fontSize: 13.5,
+            }}
+          >
+            {saveError}
+          </p>
+        ) : null}
 
         <div
           style={{
@@ -878,6 +1048,7 @@ export function ParametresView(props: Props) {
                   </div>
                   <HButton
                     onClick={resendVerification}
+                    disabled={verifyBusy}
                     style={{
                       flex: "none",
                       padding: "8px 14px",
@@ -886,12 +1057,13 @@ export function ParametresView(props: Props) {
                       background: c.card,
                       border: `1.5px solid ${c.ink}`,
                       borderRadius: 9,
-                      cursor: "pointer",
+                      cursor: verifyBusy ? "wait" : "pointer",
+                      opacity: verifyBusy ? 0.6 : 1,
                       color: c.ink,
                     }}
                     hover={{ background: c.blush }}
                   >
-                    Renvoyer le lien
+                    {verifyBusy ? "Envoi…" : "Renvoyer le lien"}
                   </HButton>
                 </div>
 
@@ -1009,9 +1181,10 @@ export function ParametresView(props: Props) {
                       {props.billing.hasCustomer ? (
                         <HButton
                           onClick={openPortal}
+                          disabled={portalBusy}
                           style={{
                             padding: "9px 16px",
-                            background: c.accent,
+                            background: c.accentDeep,
                             color: c.card,
                             border: `2px solid ${c.ink}`,
                             borderRadius: 10,
@@ -1184,7 +1357,6 @@ export function ParametresView(props: Props) {
                           borderRadius: 9,
                           fontSize: 14.5,
                           color: r.readOnly ? c.muted : c.ink,
-                          outline: "none",
                         }}
                       />
                     ) : null}
@@ -1294,8 +1466,8 @@ export function ParametresView(props: Props) {
               <div
                 style={{
                   display: "flex",
-                  alignItems: "center",
-                  gap: 18,
+                  flexDirection: "column",
+                  gap: 14,
                   padding: "20px 22px",
                   background: c.card,
                   border: `2px solid ${c.red}`,
@@ -1303,39 +1475,97 @@ export function ParametresView(props: Props) {
                 }}
               >
                 <div
-                  style={{ display: "flex", flexDirection: "column", flex: 1 }}
+                  className="param-ligne"
+                  style={{ display: "flex", alignItems: "center", gap: 18 }}
                 >
-                  <span style={{ fontSize: 15, fontWeight: 600 }}>
-                    Supprimer le compte
-                  </span>
-                  <span
+                  <div
                     style={{
-                      fontSize: 13,
-                      color: c.muted,
-                      textWrap: "pretty",
+                      display: "flex",
+                      flexDirection: "column",
+                      flex: 1,
                     }}
                   >
-                    Conversations, messages et mémoire sont effacés
-                    immédiatement. Action irréversible.
-                  </span>
+                    <span style={{ fontSize: 15, fontWeight: 600 }}>
+                      Supprimer le compte
+                    </span>
+                    <span
+                      style={{
+                        fontSize: 13,
+                        color: c.muted,
+                        textWrap: "pretty",
+                      }}
+                    >
+                      Conversations, messages et mémoire sont effacés
+                      immédiatement. Action irréversible.
+                    </span>
+                  </div>
+                  <HButton
+                    onClick={deleteAccount}
+                    disabled={deleteBusy}
+                    style={{
+                      flex: "none",
+                      padding: "9px 16px",
+                      fontSize: 14,
+                      fontWeight: 600,
+                      background: c.redBg,
+                      border: `2px solid ${c.red}`,
+                      borderRadius: 10,
+                      cursor: deleteBusy ? "wait" : "pointer",
+                      color: c.ink,
+                      opacity: deleteBusy ? 0.6 : 1,
+                    }}
+                    hover={{ background: "#E9BCB0" }}
+                  >
+                    {deleteBusy ? "Suppression…" : "Supprimer"}
+                  </HButton>
                 </div>
-                <HButton
-                  onClick={deleteAccount}
-                  style={{
-                    flex: "none",
-                    padding: "9px 16px",
-                    fontSize: 14,
-                    fontWeight: 600,
-                    background: c.redBg,
-                    border: `2px solid ${c.red}`,
-                    borderRadius: 10,
-                    cursor: "pointer",
-                    color: c.ink,
-                  }}
-                  hover={{ background: "#E9BCB0" }}
-                >
-                  Supprimer
-                </HButton>
+
+                {/* Ré-authentification : exigée par l'API dès que le compte a
+                    un mot de passe local. Un compte Google n'en a pas, et le
+                    champ n'aurait alors rien à vérifier. */}
+                {props.aMotDePasse ? (
+                  <div
+                    style={{ display: "flex", flexDirection: "column", gap: 6 }}
+                  >
+                    <label
+                      htmlFor="suppression-mot-de-passe"
+                      style={{ fontSize: 13, fontWeight: 600 }}
+                    >
+                      Votre mot de passe actuel
+                    </label>
+                    <input
+                      id="suppression-mot-de-passe"
+                      type="password"
+                      autoComplete="current-password"
+                      value={motDePasse}
+                      onChange={(e) => setMotDePasse(e.target.value)}
+                      style={{
+                        maxWidth: 320,
+                        padding: "9px 11px",
+                        border: `1.5px solid ${c.ink}`,
+                        borderRadius: 8,
+                        background: c.paper,
+                        font: "inherit",
+                        fontSize: 14,
+                        color: c.ink,
+                      }}
+                    />
+                  </div>
+                ) : null}
+
+                {deleteError ? (
+                  <p
+                    role="alert"
+                    style={{
+                      margin: 0,
+                      fontSize: 13.5,
+                      color: c.red,
+                      fontWeight: 500,
+                    }}
+                  >
+                    {deleteError}
+                  </p>
+                ) : null}
               </div>
             ) : null}
           </div>

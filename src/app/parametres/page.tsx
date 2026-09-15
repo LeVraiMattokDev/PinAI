@@ -91,6 +91,11 @@ export default async function ParametresPage() {
         where: { id: userId },
         select: {
           stripeCustomerId: true,
+          // Sert uniquement à savoir s'il faut demander le mot de passe avant
+          // de supprimer le compte : les comptes Google n'en ont pas
+          // localement. L'empreinte ne quitte jamais le serveur, seule la
+          // réponse « oui / non » descend jusqu'à la vue.
+          passwordHash: true,
           plan: {
             select: {
               name: true,
@@ -130,6 +135,7 @@ export default async function ParametresPage() {
             : `Ajouté par vous · ${dayFormat.format(m.createdAt)}`,
       }))}
       isAdmin={session.user.role === "ADMIN"}
+      aMotDePasse={Boolean(account?.passwordHash)}
       emailVerified={settings.emailVerified}
       memoryEnabled={settings.memoryEnabled}
       historyEnabled={settings.historyEnabled}

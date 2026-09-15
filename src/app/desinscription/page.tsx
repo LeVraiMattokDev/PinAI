@@ -47,7 +47,7 @@ export default async function DesinscriptionPage({
         style={{
           alignSelf: "flex-start",
           padding: "11px 18px",
-          background: c.accent,
+          background: c.accentDeep,
           color: c.card,
           border: `2px solid ${c.ink}`,
           borderRadius: 10,
