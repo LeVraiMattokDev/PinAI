@@ -55,6 +55,18 @@ export async function generateMetadata(): Promise<Metadata> {
     // L'image d'aperçu vient de `opengraph-image.tsx` ; il ne reste qu'à
     // demander le grand format, sinon elle s'affiche en vignette.
     twitter: { card: "summary_large_image" },
+    /**
+     * Propriété « https://ai.pinstudio.ch » de la Search Console.
+     *
+     * Ce jeton n'est pas un secret : Google le lit dans le HTML de la page
+     * d'accueil, donc n'importe qui peut l'y voir. Il est écrit ici plutôt que
+     * dans une variable d'environnement parce qu'il ne doit jamais disparaître
+     * — Google revérifie régulièrement, et une balise absente retire la
+     * propriété, avec elle l'accès aux rapports d'indexation. Une variable
+     * oubliée lors d'une réinstallation produirait exactement cette panne,
+     * sans rien dire.
+     */
+    verification: { google: "EV4-c76NGvCHsWM2SwPXQGS1WvGq0ffmwz7s55y5xDA" },
   };
 }
 
