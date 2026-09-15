@@ -104,9 +104,10 @@ summary:focus-visible,
  * l'endroit le plus fréquenté du site, pour trois mouvements que des
  * images-clés savent décrire.
  *
- * Les proportions viennent de la composition, dont la boîte fait 1254 unités,
- * ramenées au `viewBox` de 512 : facteur 0,408. Le saut des points y vaut 34,
- * il vaut donc 14 ici.
+ * Toutes les proportions viennent de la composition et sont exprimées en
+ * pourcentage de sa boîte de 1254 unités — d'où les décimales. Rien n'est en
+ * pixels, donc la marque se tient à 32 px dans un pied de page comme à 160 px
+ * sur un écran d'accueil, sans qu'on ait à y revenir.
  *
  * Deux enveloppes imbriquées, comme dans la composition d'origine : l'extérieure
  * porte l'atterrissage, l'intérieure le balancement. Séparées parce que le skew
@@ -128,7 +129,7 @@ summary:focus-visible,
     transform: translateY(0);
   }
   4.5% {
-    transform: translateY(-14px);
+    transform: translateY(-32.69%);
   }
   9% {
     transform: translateY(0);
@@ -150,7 +151,7 @@ summary:focus-visible,
     transform: translateY(0);
   }
   21% {
-    transform: translateY(-14px);
+    transform: translateY(-32.69%);
   }
   42%,
   100% {
@@ -219,9 +220,8 @@ summary:focus-visible,
 
 .pinai-balance {
   /* Pivot bas, sous la bulle : le dessin s'appuie dessus au lieu de tourner
-     autour de son milieu. Coordonnées du `viewBox`, d'où `view-box`. */
-  transform-box: view-box;
-  transform-origin: 249px 378px;
+     autour de son milieu. 611 / 925 de la composition, sur 1254. */
+  transform-origin: 48.72% 73.76%;
 }
 
 .pinai-mark:hover .pinai-balance {
@@ -246,12 +246,18 @@ summary:focus-visible,
 }
 
 .pinai-onde {
-  fill: none;
-  /* `c.ink` du thème : aucune variable CSS n'est définie dans ce projet. */
-  stroke: #3a281e;
-  stroke-width: 4;
-  transform-box: view-box;
-  transform-origin: 249px 304px;
+  position: absolute;
+  /* Rayon 320 sur 1254, centré sur 611 / 745. */
+  left: 23.2%;
+  top: 33.89%;
+  width: 51.04%;
+  height: 51.04%;
+  border-radius: 50%;
+  /* L'épaisseur vaut 10 unités de la composition, et une bordure ne s'exprime
+     pas en pourcentage : `--pinai-taille`, posée par le composant, la fait
+     suivre le logo au lieu de l'épaissir quand il rétrécit. */
+  border: calc(var(--pinai-taille, 36px) * 0.008) solid #3a2015;
+  transform-origin: center;
   /* Invisibles tant que personne ne survole : sans cela, elles s'afficheraient
      figées à leur taille de départ. */
   opacity: 0;
@@ -322,10 +328,9 @@ summary:focus-visible,
 }
 
 .pinai-arrivee {
-  transform-box: view-box;
   /* Plus bas que le pivot du balancement : le logo s'écrase sur son point
-     d'appui, pas sur son centre. */
-  transform-origin: 249px 402px;
+     d'appui, pas sur son centre. 611 / 985 sur 1254. */
+  transform-origin: 48.72% 78.55%;
   animation:
     pinai-chute 0.82s cubic-bezier(0.215, 0.61, 0.355, 1) both,
     pinai-ecrasement 1.62s ease-out both,

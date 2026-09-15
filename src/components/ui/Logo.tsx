@@ -1,20 +1,26 @@
-import { c } from "@/lib/theme";
+import Image from "next/image";
 
 /**
- * Bulle de dialogue orange à trois points, marque de PinAI.
+ * La marque de PinAI : la bulle à oreilles, et ses trois points.
  *
- * Le mouvement reprend la composition « Logo Animation » de Claude Design, en
- * gardant son principe : **le logo reste intact**. Rien n'est découpé en
- * calques — le balancement vient d'un skew amorti appliqué au dessin entier,
- * et seuls les trois points sont animés par-dessus. Les proportions viennent
- * de la composition d'origine, ramenées de sa boîte de 1254 unités au
- * `viewBox` de 512 (facteur 0,408) : un saut de 34 y devient 14 ici.
+ * Le dessin vient de `layers/logo.png` du projet Claude Design « Animating the
+ * logo », réduit de 1254 à 512 px et converti en WebP (735 Ko → 23 Ko : c'est
+ * une image présente dans l'en-tête et le pied de page de chaque écran).
  *
- * Les valeurs numériques sont dans `globals.css`, avec les images-clés.
+ * Les trois points ne sont **pas** dans l'image — vérifié pixel par pixel :
+ * aux coordonnées des points, le fichier est orange. C'est voulu, et c'est ce
+ * qui permet de les faire sauter par-dessus un logo qui, lui, reste intact.
  *
- * `bouncing` anime les points. `rings` ajoute les ondes au survol. `arrivee`
- * rejoue l'atterrissage — voir plus bas pourquoi il est éteint par défaut.
+ * Toute la géométrie est en pourcentage de la boîte, reprise de la composition
+ * et divisée par ses 1254 unités. Le logo est donc net à n'importe quelle
+ * taille, et les points restent alignés sans qu'on ait à y revenir.
+ *
+ * Le mouvement est décrit dans `globals.css`.
  */
+
+/** Centres des trois points, en pourcentage de la largeur (455, 611, 768 / 1254). */
+const POINTS = [36.28, 48.72, 61.24];
+
 export function LogoMark({
   size = 36,
   bouncing = true,
@@ -28,44 +34,73 @@ export function LogoMark({
    * L'entrée en scène : le logo tombe, atterrit, s'écrase, se rétablit.
    *
    * Éteint par défaut, et ce n'est pas un oubli : `SiteShell` est rendu par
-   * page et non depuis une mise en page partagée, donc l'en-tête est remonté
-   * à chaque navigation. Allumé partout, l'atterrissage se rejouerait à
-   * chaque clic de menu — une entrée en scène ne vaut que si elle n'arrive
-   * qu'une fois. À réserver à un écran où le logo est le sujet.
+   * page et non depuis une mise en page partagée, donc l'en-tête est remonté à
+   * chaque navigation. Allumé partout, l'atterrissage se rejouerait à chaque
+   * clic de menu — une entrée en scène ne vaut que si elle n'arrive qu'une
+   * fois. À réserver à un écran où le logo est le sujet.
    */
   arrivee?: boolean;
 }) {
-  const dot = bouncing ? "pinai-dot" : undefined;
   return (
-    <svg
-      viewBox="0 0 512 512"
-      style={{ width: size, height: size, flex: "none", overflow: "visible" }}
-      aria-label="PinAI"
+    <span
       role="img"
+      aria-label="PinAI"
+      style={{
+        position: "relative",
+        display: "inline-block",
+        width: size,
+        height: size,
+        flex: "none",
+        // Sert à l'épaisseur des ondes, seule mesure qui ne peut pas s'écrire
+        // en pourcentage.
+        ["--pinai-taille" as string]: `${size}px`,
+      }}
     >
-      <g className={arrivee ? "pinai-arrivee" : undefined}>
+      <span
+        className={arrivee ? "pinai-arrivee" : undefined}
+        style={{ position: "absolute", inset: 0 }}
+      >
         {/* Les ondes restent hors du balancement : elles partent de la bulle,
             elles ne la suivent pas dans son mouvement. */}
         {rings ? (
           <>
-            <circle className="pinai-onde" cx="249" cy="304" r="131" />
-            <circle className="pinai-onde" cx="249" cy="304" r="131" />
+            <span className="pinai-onde" />
+            <span className="pinai-onde" />
           </>
         ) : null}
 
-        <g className="pinai-balance">
-          <path
-            d="M256 54C149 54 66 125 66 215c0 54 29 102 76 132l-30 89c-4 13 10 23 22 16l87-50c11 2 23 4 35 4 107 0 190-71 190-161S363 54 256 54Z"
-            fill={c.accent}
-            stroke={c.ink}
-            strokeWidth={20}
-            strokeLinejoin="round"
+        <span className="pinai-balance" style={{ position: "absolute", inset: 0 }}>
+          <Image
+            src="/logo-pinai.webp"
+            alt=""
+            width={512}
+            height={512}
+            // Une marque d'en-tête n'a pas à attendre le défilement : le
+            // chargement différé la ferait apparaître après le reste. Pas
+            // `priority` pour autant, qui poserait une balise de préchargement
+            // par instance — et il y en a jusqu'à quatre sur l'écran de chat.
+            loading="eager"
+            style={{ width: "100%", height: "100%", display: "block" }}
           />
-          <circle className={dot} cx="176" cy="220" r="34" fill={c.ink} />
-          <circle className={dot} cx="256" cy="220" r="34" fill={c.ink} />
-          <circle className={dot} cx="336" cy="220" r="34" fill={c.ink} />
-        </g>
-      </g>
-    </svg>
+          {POINTS.map((gauche) => (
+            <span
+              key={gauche}
+              className={bouncing ? "pinai-dot" : undefined}
+              style={{
+                position: "absolute",
+                // 52/1254 de rayon, donc 8,294 % de diamètre, centré sur son point.
+                left: `${gauche - 4.147}%`,
+                top: `${57.58 - 4.147}%`,
+                width: "8.294%",
+                height: "8.294%",
+                borderRadius: "50%",
+                // `DARK` de la composition, plus sombre que l'encre du site.
+                background: "#3A2015",
+              }}
+            />
+          ))}
+        </span>
+      </span>
+    </span>
   );
 }
