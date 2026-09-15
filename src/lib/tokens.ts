@@ -48,13 +48,15 @@ export async function consumeToken(token: string, purpose: TokenPurpose) {
 
   if (!row) return null;
   if (row.purpose !== purpose) return null;
-  if (row.usedAt) return null;
-  if (row.expiresAt < new Date()) return null;
 
-  await prisma.authToken.update({
-    where: { id: row.id },
+  // La condition est portée par l'écriture elle-même, et non par une lecture
+  // préalable : deux requêtes arrivées ensemble liraient toutes deux un
+  // `usedAt` nul et consommeraient le même jeton. `count` tranche.
+  const reclame = await prisma.authToken.updateMany({
+    where: { id: row.id, usedAt: null, expiresAt: { gt: new Date() } },
     data: { usedAt: new Date() },
   });
+  if (reclame.count !== 1) return null;
 
   return row.userId;
 }

@@ -56,12 +56,24 @@ export function rateLimit(
 }
 
 /**
- * Adresse de l'appelant. Derrière nginx, `x-forwarded-for` porte la vraie
- * adresse ; on prend la première, qui est celle du client.
+ * Adresse de l'appelant.
+ *
+ * `x-forwarded-for` est une liste à laquelle chaque relais ajoute une entrée
+ * à droite. La partie gauche vient donc du client et ne prouve rien : un
+ * appelant qui envoie son propre en-tête se donne une clé neuve à chaque
+ * requête et échappe à toutes les bornes ci-dessus. Notre nginx étant le
+ * seul relais de confiance, la seule entrée digne de foi est la dernière,
+ * celle qu'il vient d'ajouter.
  */
 export function clientIp(request: Request) {
   const forwarded = request.headers.get("x-forwarded-for");
-  if (forwarded) return forwarded.split(",")[0].trim();
+  if (forwarded) {
+    const relais = forwarded
+      .split(",")
+      .map((v) => v.trim())
+      .filter(Boolean);
+    if (relais.length) return relais[relais.length - 1];
+  }
   return request.headers.get("x-real-ip") ?? "inconnu";
 }
 

@@ -46,11 +46,19 @@ test("un refus ne consomme pas de crédit supplémentaire", () => {
   assert.ok(dixieme.retryAfterSeconds <= premier.retryAfterSeconds);
 });
 
-test("l'adresse du client est celle que le proxy transmet", () => {
+test("l'adresse du client est celle que notre propre proxy a ajoutée", () => {
+  // Notre nginx ajoute son observation à droite. Tout ce qui précède a été
+  // écrit par l'appelant : le retenir lui laisserait choisir sa clé de
+  // limitation, et donc contourner la borne sur les tentatives de connexion.
   const avec = new Request("http://x/", {
     headers: { "x-forwarded-for": "203.0.113.7, 10.0.0.1" },
   });
-  assert.equal(clientIp(avec), "203.0.113.7");
+  assert.equal(clientIp(avec), "10.0.0.1");
+
+  const forge = new Request("http://x/", {
+    headers: { "x-forwarded-for": "1.1.1.1, 2.2.2.2, 10.0.0.1" },
+  });
+  assert.equal(clientIp(forge), "10.0.0.1");
 
   const reel = new Request("http://x/", {
     headers: { "x-real-ip": "203.0.113.9" },

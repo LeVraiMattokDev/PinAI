@@ -1,5 +1,6 @@
 import bcrypt from "bcryptjs";
 import { z } from "zod";
+import { fermerLesAutres } from "@/lib/appareils";
 import { prisma } from "@/lib/prisma";
 import { clientIp, rateLimit, tooManyRequests } from "@/lib/ratelimit";
 import { consumeToken } from "@/lib/tokens";
@@ -46,6 +47,13 @@ export async function POST(request: Request) {
     create: { userId, emailVerified: true },
     update: { emailVerified: true },
   });
+
+  // Une réinitialisation est le geste par lequel on reprend la main sur un
+  // compte que l'on croit compromis. Les sessions sont des jetons signés :
+  // sans cette fermeture, celle de l'attaquant survivrait au changement de
+  // mot de passe et le contrôle ne servirait qu'à rassurer. `null` comme
+  // appareil à garder n'en épargne aucun.
+  await fermerLesAutres(userId, null);
 
   return Response.json({ ok: true });
 }

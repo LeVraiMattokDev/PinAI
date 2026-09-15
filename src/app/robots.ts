@@ -18,6 +18,13 @@ export default function robots(): MetadataRoute.Robots {
         "/admin",
         "/chat",
         "/parametres",
+        // `/teams` sans rien derrière est la page de présentation, qui a sa
+        // place dans les résultats ; ce sont les espaces d'équipe qui n'en
+        // ont pas.
+        "/teams/",
+        // L'écran de consentement OAuth n'a de sens qu'au bout d'une
+        // redirection portant des paramètres.
+        "/oauth/",
         // Écrans qui n'existent qu'au bout d'un lien reçu par e-mail.
         "/verifier",
         "/reinitialiser",

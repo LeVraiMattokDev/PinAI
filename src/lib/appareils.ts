@@ -28,8 +28,17 @@ async function signalement() {
   try {
     const h = await headers();
     const ua = h.get("user-agent") ?? "";
+    // Même précaution que dans `clientIp` : seule la dernière entrée vient
+    // de notre nginx. Prendre la première laisserait un attaquant choisir
+    // l'adresse que la victime lit dans son alerte « nouvelle connexion ».
     const avance = h.get("x-forwarded-for");
-    const brute = avance ? avance.split(",")[0].trim() : h.get("x-real-ip");
+    const relais = avance
+      ? avance
+          .split(",")
+          .map((v) => v.trim())
+          .filter(Boolean)
+      : [];
+    const brute = relais.length ? relais[relais.length - 1] : h.get("x-real-ip");
     return {
       userAgent: ua.slice(0, 400),
       label: etiquetteAppareil(ua),

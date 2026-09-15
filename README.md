@@ -329,6 +329,13 @@ Il faut du HTTPS devant : PM2 sert du HTTP en clair. Le proxy doit transmettre
 `X-Forwarded-For`, sans quoi la limitation de débit verra tout le trafic venir
 d'une seule adresse.
 
+L'application retient la **dernière** entrée de `X-Forwarded-For`, celle que le
+proxy vient d'ajouter : les précédentes ont été écrites par l'appelant et ne
+prouvent rien. Cela suppose **un seul** proxy de confiance devant
+l'application — NPMplus *ou* le nginx local, pas les deux en cascade. Avec deux
+relais enchaînés, toutes les requêtes se retrouveraient sur la clé du relais
+intermédiaire et les bornes de débit deviendraient globales.
+
 Le déploiement de référence passe par **NPMplus**, sur une autre machine. Le
 script n'installe donc rien de ce côté ; il vous affiche à la fin l'hôte
 mandataire à créer. Trois réglages à mettre dans l'onglet *Advanced*, sans quoi
@@ -466,6 +473,12 @@ achetable.
       bon dans une base d'essai.
 - [ ] Renseigner `ALERTE_WEBHOOK_URL`, et brancher une surveillance extérieure
       sur `/api/sante`.
+- [ ] Passer la politique de sécurité de contenu en application. Elle part en
+      observation (`Content-Security-Policy-Report-Only` dans `next.config.ts`)
+      pour ne rien casser en silence : parcourir le site — connexion Google
+      comprise —, vérifier qu'aucune violation n'apparaît en console, puis
+      renommer la clé en `Content-Security-Policy`. Les autres en-têtes
+      (`X-Frame-Options`, HSTS, `Permissions-Policy`) sont déjà effectifs.
 
 ## Scripts
 

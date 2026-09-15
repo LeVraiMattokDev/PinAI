@@ -28,7 +28,8 @@ const EXTENSIONS: Record<string, string> = {
   "image/webp": "webp",
   "image/gif": "gif",
   "image/avif": "avif",
-  "image/svg+xml": "svg",
+  // Pas de SVG : servi depuis notre origine, il est rendu comme un document
+  // et exécute ses scripts. Une illustration ne vaut pas ce risque.
 };
 
 export async function POST(request: Request) {
