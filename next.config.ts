@@ -41,9 +41,21 @@ const enTetesSecurite = [
       "form-action 'self'",
       "object-src 'none'",
       // Les images du chat et les cartes d'étudiant sont des data URL.
-      "img-src 'self' data: blob:",
+      // `google-analytics.com` sert le pixel de repli quand `fetch` échoue.
+      "img-src 'self' data: blob: https://*.google-analytics.com",
       "style-src 'self' 'unsafe-inline'",
-      "connect-src 'self'",
+      // La mesure d'audience n'est chargée qu'après un consentement explicite,
+      // mais la politique, elle, est statique : il faut donc autoriser l'hôte
+      // de Google ici de toute façon, sans quoi le script serait refusé au
+      // moment même où le visiteur vient de dire oui.
+      //
+      // Pas de `'unsafe-inline'` : il viderait `script-src` de sa raison
+      // d'être. L'extrait de configuration de gtag est inline, comme les
+      // scripts d'hydratation de Next — c'est la même question, et elle se
+      // règle par un nonce, à faire avant de passer la politique en
+      // application. D'ici là, elle reste en observation.
+      "script-src 'self' https://www.googletagmanager.com",
+      "connect-src 'self' https://*.google-analytics.com https://*.analytics.google.com https://www.googletagmanager.com",
     ].join("; "),
   },
 ];

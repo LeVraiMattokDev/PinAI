@@ -3,6 +3,7 @@ import { JetBrains_Mono, Newsreader, Work_Sans } from "next/font/google";
 import { appUrl } from "@/lib/app-url";
 import { getDoc } from "@/lib/cms/content";
 import { DonneesStructurees } from "@/components/site/DonneesStructurees";
+import { Mesure } from "@/components/site/Mesure";
 import { jsonLd, organisation } from "@/lib/donnees-structurees";
 import "./globals.css";
 
@@ -87,6 +88,9 @@ export default async function RootLayout({
           {jsonLd(organisation(site.footerTagline))}
         </DonneesStructurees>
         {children}
+        {/* Le bandeau ne s'affiche qu'à défaut de choix, et le script de
+            mesure n'est rendu que sur un « oui ». */}
+        <Mesure />
       </body>
     </html>
   );

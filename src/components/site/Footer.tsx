@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { LogoMark } from "@/components/ui/Logo";
+import { BoutonCookies } from "@/components/site/Mesure";
 import { DiscordLogo } from "@/components/ui/DiscordLogo";
 import { getDoc } from "@/lib/cms/content";
 import { prisma } from "@/lib/prisma";
@@ -249,6 +250,9 @@ export async function Footer() {
               {link.label}
             </Link>
           ))}
+          {/* Parmi les liens légaux, là où on le cherche : de quoi revenir sur
+              son choix de mesure d'audience aussi facilement qu'on l'a fait. */}
+          <BoutonCookies />
         </nav>
         {version ? <span style={{ fontFamily: f.mono }}>{version}</span> : null}
       </div>
