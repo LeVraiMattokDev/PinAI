@@ -1,6 +1,7 @@
 import { revalidateTag } from "next/cache";
 import { personaSchema } from "@/app/api/admin/personas/route";
 import { requireAdmin } from "@/lib/admin";
+import { champsRecus } from "@/lib/champs-recus";
 import { TAGS } from "@/lib/cache";
 import { prisma } from "@/lib/prisma";
 
@@ -10,9 +11,8 @@ export async function PATCH(request: Request, { params }: Params) {
   const guard = await requireAdmin();
   if (guard.error) return guard.error;
 
-  const parsed = personaSchema
-    .partial()
-    .safeParse(await request.json().catch(() => null));
+  const brut = await request.json().catch(() => null);
+  const parsed = personaSchema.partial().safeParse(brut);
   if (!parsed.success) {
     return Response.json(
       { error: parsed.error.issues[0]?.message ?? "Assistant invalide." },
@@ -20,21 +20,23 @@ export async function PATCH(request: Request, { params }: Params) {
     );
   }
 
+  const champs = champsRecus(parsed.data, brut);
+
   const { id } = await params;
-  if (parsed.data.slug) {
+  if (champs.slug) {
     const clash = await prisma.persona.findFirst({
-      where: { slug: parsed.data.slug, NOT: { id } },
+      where: { slug: champs.slug, NOT: { id } },
       select: { id: true },
     });
     if (clash) {
       return Response.json(
-        { error: `Le slug « ${parsed.data.slug} » est déjà pris.` },
+        { error: `Le slug « ${champs.slug} » est déjà pris.` },
         { status: 409 }
       );
     }
   }
 
-  if (parsed.data.isDefault) {
+  if (champs.isDefault) {
     await prisma.persona.updateMany({
       where: { NOT: { id } },
       data: { isDefault: false },
@@ -43,7 +45,7 @@ export async function PATCH(request: Request, { params }: Params) {
 
   const updated = await prisma.persona.updateMany({
     where: { id },
-    data: parsed.data,
+    data: champs,
   });
   if (updated.count === 0) {
     return Response.json({ error: "Assistant introuvable." }, { status: 404 });

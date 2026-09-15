@@ -1,6 +1,7 @@
 import { revalidateTag } from "next/cache";
 import { TAGS } from "@/lib/cache";
 import { requireAdmin } from "@/lib/admin";
+import { champsRecus } from "@/lib/champs-recus";
 import { postSchema } from "@/app/api/admin/posts/route";
 import { prisma } from "@/lib/prisma";
 
@@ -16,9 +17,8 @@ export async function PATCH(request: Request, { params }: Params) {
   const guard = await requireAdmin();
   if (guard.error) return guard.error;
 
-  const parsed = postSchema
-    .partial()
-    .safeParse(await request.json().catch(() => null));
+  const brut = await request.json().catch(() => null);
+  const parsed = postSchema.partial().safeParse(brut);
   if (!parsed.success) {
     return Response.json(
       { error: parsed.error.issues[0]?.message ?? "Article invalide." },
@@ -26,21 +26,23 @@ export async function PATCH(request: Request, { params }: Params) {
     );
   }
 
+  const champs = champsRecus(parsed.data, brut);
+
   const { id } = await params;
-  if (parsed.data.slug) {
+  if (champs.slug) {
     const clash = await prisma.blogPost.findFirst({
-      where: { slug: parsed.data.slug, NOT: { id } },
+      where: { slug: champs.slug, NOT: { id } },
       select: { id: true },
     });
     if (clash) {
       return Response.json(
-        { error: `Le slug « ${parsed.data.slug} » est déjà pris.` },
+        { error: `Le slug « ${champs.slug} » est déjà pris.` },
         { status: 409 }
       );
     }
   }
 
-  const { publishedAt, ...rest } = parsed.data;
+  const { publishedAt, ...rest } = champs;
   const updated = await prisma.blogPost.updateMany({
     where: { id, kind: kindFor(request) },
     data: {

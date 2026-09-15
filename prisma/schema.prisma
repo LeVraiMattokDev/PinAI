@@ -210,6 +210,9 @@ model Message {
   persona      Persona?     @relation(fields: [personaId], references: [id], onDelete: SetNull)
 
   @@index([conversationId, createdAt])
+  /// Les agrégats de la console filtrent sur la seule date : aucun index
+  /// commençant par `conversationId` ne peut les servir.
+  @@index([createdAt])
   @@map("messages")
 }
 
@@ -790,6 +793,9 @@ model TokenUsage {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId, createdAt])
+  /// `kind <> 'AJUSTEMENT'` borné par une fenêtre de dates revient dans presque
+  /// toutes les statistiques de la console.
+  @@index([kind, createdAt])
   @@map("token_usage")
 }
 

@@ -79,10 +79,16 @@ function etape(titre, commande, args, { capturer = false } = {}) {
 }
 
 etape("Dépendances", npm, ["ci"]);
-// La sortie des migrations est capturée pour pouvoir expliquer un échec.
-etape("Migrations", npm, ["run", "db:deploy"], { capturer: true });
 
+// Le build passe avant les migrations, et non l'inverse : une compilation qui
+// échoue ne doit pas laisser derrière elle une base déjà migrée que l'ancien
+// code ne sait plus lire. Dans cet ordre, un échec de build est sans
+// conséquence — on n'a touché ni à la base, ni au service.
 process.stdout.write(`\n${GRAS}── Nettoyage du build précédent${FIN}\n`);
+// Reste une coupure : PM2 sert encore depuis `.next` pendant qu'on le vide,
+// et les visiteurs en cours perdent leurs fragments le temps du build. Pour
+// la supprimer il faudrait compiler dans un autre `distDir` et le permuter
+// juste avant le redémarrage ; ce n'est pas fait ici.
 rmSync(join(RACINE, ".next"), { recursive: true, force: true });
 
 etape("Build", npm, ["run", "build"]);
@@ -93,6 +99,9 @@ if (!existsSync(join(RACINE, ".next", "BUILD_ID"))) {
   );
   process.exit(1);
 }
+
+// La sortie des migrations est capturée pour pouvoir expliquer un échec.
+etape("Migrations", npm, ["run", "db:deploy"], { capturer: true });
 
 // PM2 n'est pas toujours là : en développement, le build seul suffit.
 const connu = spawnSync(pm2, ["describe", "pinai"], {

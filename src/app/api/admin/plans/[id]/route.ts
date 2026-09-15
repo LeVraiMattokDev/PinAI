@@ -1,6 +1,7 @@
 import { revalidateTag } from "next/cache";
 import { TAGS } from "@/lib/cache";
 import { planInputSchema, requireAdmin } from "@/lib/admin";
+import { champsRecus } from "@/lib/champs-recus";
 import { appliquerForfaitGratuit } from "@/lib/admin/forfait-gratuit";
 import { prisma } from "@/lib/prisma";
 import { synchroniserForfait } from "@/lib/stripe-plans";
@@ -11,25 +12,25 @@ export async function PATCH(request: Request, { params }: Params) {
   const guard = await requireAdmin();
   if (guard.error) return guard.error;
 
-  const parsed = planInputSchema
-    .partial()
-    .safeParse(await request.json().catch(() => null));
+  const brut = await request.json().catch(() => null);
+  const parsed = planInputSchema.partial().safeParse(brut);
   if (!parsed.success) {
     return Response.json(
       { error: parsed.error.issues[0]?.message ?? "Forfait invalide." },
       { status: 400 }
     );
   }
+  const champs = champsRecus(parsed.data, brut);
 
   const { id } = await params;
-  if (parsed.data.slug) {
+  if (champs.slug) {
     const clash = await prisma.plan.findFirst({
-      where: { slug: parsed.data.slug, NOT: { id } },
+      where: { slug: champs.slug, NOT: { id } },
       select: { id: true },
     });
     if (clash) {
       return Response.json(
-        { error: `Le slug « ${parsed.data.slug} » est déjà pris.` },
+        { error: `Le slug « ${champs.slug} » est déjà pris.` },
         { status: 409 }
       );
     }
@@ -37,7 +38,7 @@ export async function PATCH(request: Request, { params }: Params) {
 
   const updated = await prisma.plan.updateMany({
     where: { id },
-    data: parsed.data,
+    data: champs,
   });
   if (updated.count === 0) {
     return Response.json({ error: "Forfait introuvable." }, { status: 404 });
@@ -45,7 +46,7 @@ export async function PATCH(request: Request, { params }: Params) {
 
   // Un prix Stripe est immuable : changer un montant cree un nouveau prix et
   // archive l'ancien, sans toucher aux abonnements en cours.
-  if (parsed.data.isFree) await appliquerForfaitGratuit(id);
+  if (champs.isFree) await appliquerForfaitGratuit(id);
 
   const stripe = await synchroniserForfait(id);
   const plan = await prisma.plan.findUnique({ where: { id } });
@@ -60,8 +61,21 @@ export async function DELETE(_request: Request, { params }: Params) {
   if (guard.error) return guard.error;
 
   const { id } = await params;
-  // Les comptes rattachés ne sont pas supprimés : la relation passe à null
-  // (onDelete: SetNull), ils se retrouvent simplement sans forfait.
+
+  // Les comptes rattachés, eux, survivent : `User.plan` est en `SetNull`, ils
+  // se retrouvent simplement sans forfait. Les sièges d'équipe sont en
+  // `Restrict` : sans ce contrôle, la base refuserait la suppression et
+  // l'éditeur ne verrait qu'un 500 sans explication.
+  const sieges = await prisma.organizationSeat.count({ where: { planId: id } });
+  if (sieges > 0) {
+    return Response.json(
+      {
+        error: `Ce forfait est occupé par ${sieges} siège(s) d'équipe. Changez-les de forfait avant de le supprimer.`,
+      },
+      { status: 409 }
+    );
+  }
+
   const deleted = await prisma.plan.deleteMany({ where: { id } });
   if (deleted.count === 0) {
     return Response.json({ error: "Forfait introuvable." }, { status: 404 });

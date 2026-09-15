@@ -5,6 +5,8 @@ import { rateLimit, tooManyRequests } from "@/lib/ratelimit";
 
 /** Nombre de résultats rendus par une recherche. */
 const MAX_RESULTATS = 40;
+/** Borne d'une page demandée explicitement, quoi qu'on réclame. */
+const MAX_PAR_PAGE = 100;
 /** Ce qu'on montre du message trouvé, autour du mot cherché. */
 const LONGUEUR_EXTRAIT = 120;
 
@@ -41,7 +43,17 @@ export async function GET(request: Request) {
   const userId = await currentUserId();
   if (!userId) return Response.json({ error: "Non connecté." }, { status: 401 });
 
-  const cherche = (new URL(request.url).searchParams.get("q") ?? "").trim();
+  const parametres = new URL(request.url).searchParams;
+  const cherche = (parametres.get("q") ?? "").trim();
+
+  // Pagination facultative : sans `take`, la réponse reste exactement celle
+  // d'avant — la liste complète — pour ne rien casser côté navigateur. Avec
+  // `take`, la réponse porte en plus le curseur de la page suivante.
+  const demande = Number(parametres.get("take"));
+  const take = Number.isInteger(demande) && demande > 0
+    ? Math.min(demande, MAX_PAR_PAGE)
+    : null;
+  const curseur = parametres.get("curseur");
 
   // Une recherche parcourt tous les messages du compte : bornée, sinon un
   // champ de saisie qui envoie à chaque frappe suffit à occuper la base.
@@ -66,8 +78,13 @@ export async function GET(request: Request) {
           ],
         }
       : { userId },
-    orderBy: { updatedAt: "desc" },
-    ...(cherche ? { take: MAX_RESULTATS } : {}),
+    // `id` départage deux conversations de même date : sans lui, le curseur
+    // sauterait ou répéterait des lignes d'une page à l'autre.
+    orderBy: [{ updatedAt: "desc" }, { id: "desc" }],
+    // Une page de plus est demandée : sa présence dit s'il reste une suite,
+    // sans compter la table entière.
+    ...(take ? { take: take + 1 } : cherche ? { take: MAX_RESULTATS } : {}),
+    ...(take && curseur ? { cursor: { id: curseur }, skip: 1 } : {}),
     select: {
       id: true,
       title: true,
@@ -86,8 +103,14 @@ export async function GET(request: Request) {
     },
   });
 
+  const page = take ? conversations.slice(0, take) : conversations;
+  const curseurSuivant = take && conversations.length > take
+    ? page[page.length - 1]?.id ?? null
+    : null;
+
   return Response.json({
-    conversations: conversations.map((c) => ({
+    ...(take ? { curseurSuivant } : {}),
+    conversations: page.map((c) => ({
       id: c.id,
       title: c.title,
       updatedAt: c.updatedAt,

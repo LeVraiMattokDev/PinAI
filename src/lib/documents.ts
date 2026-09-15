@@ -85,7 +85,44 @@ function couper(texte: string): Extraction {
   return { texte: texte.slice(0, MAX_CARACTERES), tronque: true };
 }
 
+/**
+ * Au-delà, on abandonne.
+ *
+ * L'extraction est synchrone du point de vue de la boucle d'événements et PM2
+ * tourne en processus unique : un PDF pathologique de 15 Mo ne ralentit pas
+ * seulement celui qui l'a déposé, il fige le service pour tout le monde. La
+ * borne est ici, dans la fonction, et non dans chaque appelant — c'est le
+ * genre de protection qu'on oublie d'ajouter au troisième.
+ */
+const DELAI_EXTRACTION_MS = 20_000;
+
 export async function extraireTexte(
+  nom: string,
+  type: string,
+  donnees: ArrayBuffer
+): Promise<Extraction> {
+  let minuterie: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      extraire(nom, type, donnees),
+      new Promise<never>((_, rejeter) => {
+        minuterie = setTimeout(
+          () =>
+            rejeter(
+              new Error(
+                "Ce fichier est trop long à analyser. Réduisez-le puis réessayez."
+              )
+            ),
+          DELAI_EXTRACTION_MS
+        );
+      }),
+    ]);
+  } finally {
+    clearTimeout(minuterie);
+  }
+}
+
+async function extraire(
   nom: string,
   type: string,
   donnees: ArrayBuffer
