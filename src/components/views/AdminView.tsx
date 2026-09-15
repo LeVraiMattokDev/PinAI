@@ -22,6 +22,7 @@ import { UsersPanel } from "@/components/admin/UsersPanel";
 import { ConversationsPanel } from "@/components/admin/ConversationsPanel";
 import { TeamsPanel } from "@/components/admin/TeamsPanel";
 import { PinCodePanel } from "@/components/admin/PinCodePanel";
+import { VersionsPanel } from "@/components/admin/VersionsPanel";
 import type {
   AdminIncident,
   AdminPlan,
@@ -154,6 +155,12 @@ const NAV = [
     label: "Documentation",
     title: "Documentation",
     sub: "Catégories, guides, brouillons et publication",
+  },
+  {
+    key: "versions",
+    label: "Versions",
+    title: "Versions et migrations",
+    sub: "Ce qui tourne en ligne, et sur quoi tourne le parc PinCode",
   },
   {
     key: "emails",
@@ -826,6 +833,8 @@ export function AdminView(props: Props) {
               onError={setError}
             />
           ) : null}
+
+          {page === "versions" ? <VersionsPanel onError={setError} /> : null}
 
           {page === "emails" ? (
             <EmailsPanel

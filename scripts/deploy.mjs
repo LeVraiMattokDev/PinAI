@@ -18,7 +18,7 @@
  */
 
 import { spawnSync } from "node:child_process";
-import { existsSync, rmSync } from "node:fs";
+import { existsSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -99,6 +99,25 @@ if (!existsSync(join(RACINE, ".next", "BUILD_ID"))) {
   );
   process.exit(1);
 }
+
+// Laisse dans le build de quoi répondre, depuis la console, à « qu'est-ce qui
+// tourne au juste ? ». Sans cette trace, la seule réponse passe par SSH.
+const git = (...args) => {
+  const r = spawnSync("git", args, { cwd: RACINE, encoding: "utf8" });
+  return r.status === 0 ? r.stdout.trim() : null;
+};
+writeFileSync(
+  join(RACINE, ".next", "pinai-deploy.json"),
+  JSON.stringify(
+    {
+      commit: git("rev-parse", "HEAD"),
+      branche: git("rev-parse", "--abbrev-ref", "HEAD"),
+      construitLe: new Date().toISOString(),
+    },
+    null,
+    2
+  )
+);
 
 // La sortie des migrations est capturée pour pouvoir expliquer un échec.
 etape("Migrations", npm, ["run", "db:deploy"], { capturer: true });

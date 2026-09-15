@@ -28,6 +28,8 @@ type Changelog = {
     image?: string;
     /** « ÉTIQUETTE : texte ». Sans étiquette reconnue, la ligne passe en AMÉLIORÉ. */
     items: string[];
+    /** Préparée mais pas encore annoncée : elle ne sort pas d'ici. */
+    brouillon?: boolean;
   }[];
 };
 
@@ -62,7 +64,10 @@ function illustrationDisponible(image: string | undefined) {
 }
 
 export default async function ChangelogPage() {
-  const d = await getDoc<Changelog>("changelog");
+  const doc = await getDoc<Changelog>("changelog");
+  // Le brouillon sert à rédiger les notes d'une version avant sa sortie : il
+  // est écarté ici, une fois, plutôt qu'à chaque endroit qui lit la liste.
+  const d = { ...doc, releases: doc.releases.filter((r) => !r.brouillon) };
   const slug = (version: string) =>
     version.toLowerCase().replace(/[^a-z0-9]+/g, "-");
   const index = d.releases.map((r) => ({

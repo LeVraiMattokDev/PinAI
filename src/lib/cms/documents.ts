@@ -523,6 +523,12 @@ const changelog: DocSpec = {
       itemLabel: "livraison",
       ajoutEnTete: true,
       fields: [
+        {
+          kind: "switch",
+          key: "brouillon",
+          label: "Brouillon",
+          hint: "Coché, la livraison reste invisible sur la page publique. De quoi préparer les notes d'une version avant de la mettre en ligne.",
+        },
         { kind: "text", key: "version", label: "Version" },
         { kind: "text", key: "date", label: "Date" },
         { kind: "text", key: "title", label: "Titre" },
