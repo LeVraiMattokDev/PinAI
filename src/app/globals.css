@@ -95,25 +95,81 @@ summary:focus-visible,
   background: transparent;
 }
 
-/* Trois points qui rebondissent l'un après l'autre dans le logo. */
-@keyframes pinai-bounce {
-  0%,
-  58%,
+/*
+ * Le logo animé — d'après la composition « Logo Animation » de Claude Design.
+ *
+ * Tout est en CSS, sans une ligne de JavaScript : la marque est dans l'en-tête
+ * et le pied de page de chaque écran, y compris côté serveur. La porter en
+ * composant client pour l'animer aurait ajouté une frontière d'hydratation à
+ * l'endroit le plus fréquenté du site, pour trois mouvements que des
+ * images-clés savent décrire.
+ *
+ * Les proportions viennent de la composition, dont la boîte fait 1254 unités,
+ * ramenées au `viewBox` de 512 : facteur 0,408. Le saut des points y vaut 34,
+ * il vaut donc 14 ici.
+ *
+ * Deux enveloppes imbriquées, comme dans la composition d'origine : l'extérieure
+ * porte l'atterrissage, l'intérieure le balancement. Séparées parce que le skew
+ * et la translation ne peuvent pas cohabiter dans une même propriété
+ * `transform` animée.
+ */
+
+/*
+ * Le saut des points, au repos.
+ *
+ * L'arc est celui de la composition — une demi-sinusoïde, pas un palier —,
+ * mais la cadence, elle, est celle du site. La composition fait rebondir les
+ * points toutes les 0,74 s : juste pour ses 2,8 secondes de scène « Message ».
+ * Dans un en-tête présent en permanence, ce battement deviendrait une gêne.
+ * On garde donc le cycle calme de 3,4 s, et le saut occupe les 9 % du début.
+ */
+@keyframes pinai-saut-repos {
+  0% {
+    transform: translateY(0);
+  }
+  4.5% {
+    transform: translateY(-14px);
+  }
+  9% {
+    transform: translateY(0);
+  }
   100% {
     transform: translateY(0);
   }
-  68% {
-    transform: translateY(-30px);
+}
+
+/*
+ * Le même saut, au survol : là, c'est la cadence de la composition.
+ *
+ * 0,74 s de cycle dont 42 % en l'air, ce qui donne la cascade continue de la
+ * scène « Message ». Bornée au survol, elle est demandée par l'utilisateur et
+ * s'arrête quand il s'en va.
+ */
+@keyframes pinai-saut-actif {
+  0% {
+    transform: translateY(0);
   }
-  80% {
+  21% {
+    transform: translateY(-14px);
+  }
+  42%,
+  100% {
     transform: translateY(0);
   }
 }
 
 .pinai-dot {
-  animation: pinai-bounce 3.4s cubic-bezier(0.4, 0, 0.3, 1) infinite;
+  animation: pinai-saut-repos 3.4s cubic-bezier(0.33, 0, 0.3, 1) infinite;
 }
 
+/*
+ * Le décalage entre les points.
+ *
+ * La composition retarde chaque point de 0,17 de cycle. Au repos le cycle dure
+ * 3,4 s, mais un décalage proportionnel (0,58 s) casserait la cascade : c'est
+ * le retard *absolu* qui se lit, pas sa part du cycle. On garde donc celui du
+ * survol, où les trois sauts se suivent réellement.
+ */
 .pinai-dot:nth-of-type(2) {
   animation-delay: 0.13s;
 }
@@ -123,7 +179,163 @@ summary:focus-visible,
 }
 
 .pinai-mark:hover .pinai-dot {
-  animation-duration: 1.1s;
+  animation-name: pinai-saut-actif;
+  animation-duration: 0.74s;
+}
+
+/*
+ * Le balancement élastique.
+ *
+ * `sin(t × 7,4) × 5,2`, amorti sur 2,6 s — repris tel quel de la composition,
+ * échantillonné à chaque crête. Le skew accompagne la rotation : c'est ce qui
+ * fait onduler le contour sans jamais le détacher du dessin.
+ */
+@keyframes pinai-balancement {
+  0% {
+    transform: skewX(0deg) rotate(0deg);
+  }
+  8.2% {
+    transform: skewX(-2.63deg) rotate(2.15deg);
+  }
+  24.5% {
+    transform: skewX(2.16deg) rotate(-1.77deg);
+  }
+  40.8% {
+    transform: skewX(-1.69deg) rotate(1.39deg);
+  }
+  57.2% {
+    transform: skewX(1.23deg) rotate(-1deg);
+  }
+  73.5% {
+    transform: skewX(-0.76deg) rotate(0.62deg);
+  }
+  89.8% {
+    transform: skewX(0.29deg) rotate(-0.24deg);
+  }
+  100% {
+    transform: skewX(0deg) rotate(0deg);
+  }
+}
+
+.pinai-balance {
+  /* Pivot bas, sous la bulle : le dessin s'appuie dessus au lieu de tourner
+     autour de son milieu. Coordonnées du `viewBox`, d'où `view-box`. */
+  transform-box: view-box;
+  transform-origin: 249px 378px;
+}
+
+.pinai-mark:hover .pinai-balance {
+  animation: pinai-balancement 2.6s cubic-bezier(0.37, 0, 0.63, 1);
+}
+
+/*
+ * Les ondes de la scène « Message ».
+ *
+ * Deux anneaux qui s'écartent et s'effacent, décalés de 0,85 s. Ils ne tournent
+ * pas avec le balancement : ils partent de la bulle, ils ne la suivent pas.
+ */
+@keyframes pinai-onde {
+  from {
+    transform: scale(0.72);
+    opacity: 0.26;
+  }
+  to {
+    transform: scale(1.57);
+    opacity: 0;
+  }
+}
+
+.pinai-onde {
+  fill: none;
+  /* `c.ink` du thème : aucune variable CSS n'est définie dans ce projet. */
+  stroke: #3a281e;
+  stroke-width: 4;
+  transform-box: view-box;
+  transform-origin: 249px 304px;
+  /* Invisibles tant que personne ne survole : sans cela, elles s'afficheraient
+     figées à leur taille de départ. */
+  opacity: 0;
+}
+
+.pinai-mark:hover .pinai-onde {
+  animation: pinai-onde 1.25s ease-out infinite;
+}
+
+.pinai-mark:hover .pinai-onde:nth-of-type(2) {
+  animation-delay: 0.85s;
+}
+
+/*
+ * L'arrivée : le logo tombe, atterrit, s'écrase, se rétablit.
+ *
+ * Trois propriétés distinctes — `translate`, `scale`, `rotate` — plutôt qu'une
+ * seule `transform` : elles s'animent indépendamment, là où trois animations
+ * sur `transform` se seraient écrasées l'une l'autre.
+ */
+@keyframes pinai-chute {
+  from {
+    translate: 0 -160%;
+  }
+  to {
+    translate: 0 0;
+  }
+}
+
+/*
+ * L'écrasement, à volume conservé : la composition pose `sx = 1 + (1 − sy) ×
+ * 0,65`, donc le dessin s'élargit exactement de ce qu'il perd en hauteur.
+ * Étiré pendant la chute, écrasé à l'impact, puis deux rebonds qui s'éteignent.
+ */
+@keyframes pinai-ecrasement {
+  0%,
+  38.3% {
+    scale: 0.909 1.14;
+  }
+  50.6% {
+    scale: 1.13 0.8;
+  }
+  64.2% {
+    scale: 0.955 1.07;
+  }
+  81.5% {
+    scale: 1.013 0.98;
+  }
+  100% {
+    scale: 1 1;
+  }
+}
+
+@keyframes pinai-inclinaison {
+  0%,
+  35% {
+    rotate: -5deg;
+  }
+  52.5% {
+    rotate: 3.5deg;
+  }
+  75% {
+    rotate: -1.4deg;
+  }
+  100% {
+    rotate: 0deg;
+  }
+}
+
+.pinai-arrivee {
+  transform-box: view-box;
+  /* Plus bas que le pivot du balancement : le logo s'écrase sur son point
+     d'appui, pas sur son centre. */
+  transform-origin: 249px 402px;
+  animation:
+    pinai-chute 0.82s cubic-bezier(0.215, 0.61, 0.355, 1) both,
+    pinai-ecrasement 1.62s ease-out both,
+    pinai-inclinaison 2s ease-out both;
+}
+
+/* Le balancement de l'arrivée vit sur l'enveloppe intérieure, comme au
+   survol : c'est là qu'est le bon pivot. */
+.pinai-arrivee .pinai-balance {
+  animation: pinai-balancement 2.6s 0.55s cubic-bezier(0.37, 0, 0.63, 1) both;
 }
 
 /* Indicateur « PinAI rédige… » dans le fil de conversation. */
@@ -1513,9 +1725,24 @@ summary:focus-visible,
 @media (prefers-reduced-motion: reduce) {
   .pinai-dot,
   .pinai-mark:hover .pinai-dot,
+  .pinai-balance,
+  .pinai-mark:hover .pinai-balance,
+  .pinai-onde,
+  .pinai-mark:hover .pinai-onde,
+  .pinai-arrivee,
+  .pinai-arrivee .pinai-balance,
   .pinai-typing-dot,
   .pincode-cursor {
     animation: none !important;
+  }
+
+  /* L'arrivée se joue avec `both` : sans animation, la règle de remplissage ne
+     s'applique plus et le logo reprend sa place — c'est bien ce qu'on veut,
+     mais on l'écrit pour que personne ne le retire par mégarde. */
+  .pinai-arrivee {
+    translate: none;
+    rotate: none;
+    scale: none;
   }
 
   /* Les points de saisie sont à 0,45 d'opacité en début de cycle : sans
