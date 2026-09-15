@@ -14,6 +14,8 @@ import {
   type TarifsContent,
 } from "@/components/views/TarifsView";
 import { metaPage } from "@/lib/metadonnees";
+import { DonneesStructurees } from "@/components/site/DonneesStructurees";
+import { jsonLd, logiciel, questionsFrequentes } from "@/lib/donnees-structurees";
 
 export const metadata: Metadata = metaPage(
   "Tarifs",
@@ -40,6 +42,25 @@ export default async function TarifsPage() {
 
   return (
     <SiteShell active="tarifs">
+      {/* Les deux blocs décrivent ce que cette page affiche réellement : les
+          forfaits viennent des mêmes lignes que la grille, la FAQ des mêmes
+          entrées que l'accordéon. Un balisage qui promettrait autre chose se
+          paierait en pénalité. */}
+      <DonneesStructurees>
+        {jsonLd(
+          logiciel(
+            content.intro,
+            plans.map((p) => ({
+              name: p.name,
+              priceMonthlyCents: p.priceMonthlyCents,
+              currency: p.currency,
+            })),
+          ),
+        )}
+      </DonneesStructurees>
+      {content.faq.length > 0 ? (
+        <DonneesStructurees>{jsonLd(questionsFrequentes(content.faq))}</DonneesStructurees>
+      ) : null}
       <TarifsView
         content={content}
         isAuthenticated={Boolean(session?.user?.id)}

@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import { JetBrains_Mono, Newsreader, Work_Sans } from "next/font/google";
 import { appUrl } from "@/lib/app-url";
 import { getDoc } from "@/lib/cms/content";
+import { DonneesStructurees } from "@/components/site/DonneesStructurees";
+import { jsonLd, organisation } from "@/lib/donnees-structurees";
 import "./globals.css";
 
 const workSans = Work_Sans({
@@ -56,14 +58,22 @@ export async function generateMetadata(): Promise<Metadata> {
   };
 }
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
+  const site = await getDoc<{ footerTagline: string }>("site");
+
   return (
     <html lang="fr">
       <body
         className={`${workSans.variable} ${newsreader.variable} ${jetbrainsMono.variable}`}
       >
+        {/* Décrit l'éditeur une fois pour tout le site. Les autres blocs s'y
+            rattachent par `@id`, ce qui évite de le répéter et dit aux moteurs
+            que l'article, le logiciel et l'association sont la même entité. */}
+        <DonneesStructurees>
+          {jsonLd(organisation(site.footerTagline))}
+        </DonneesStructurees>
         {children}
       </body>
     </html>

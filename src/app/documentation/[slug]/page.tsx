@@ -1,4 +1,10 @@
 import type { Metadata } from "next";
+import { DonneesStructurees } from "@/components/site/DonneesStructurees";
+import {
+  article as balisageArticle,
+  filDAriane,
+  jsonLd,
+} from "@/lib/donnees-structurees";
 import Link from "next/link";
 import Image from "next/image";
 import { notFound } from "next/navigation";
@@ -42,6 +48,27 @@ export default async function DocumentationArticlePage({ params }: Params) {
 
   return (
     <SiteShell active="documentation">
+      <DonneesStructurees>
+        {jsonLd(
+          balisageArticle({
+            type: "TechArticle",
+            titre: article.title,
+            description: article.excerpt,
+            chemin: `/documentation/${article.slug}`,
+            publieLe: toDate(article.publishedAt)?.toISOString() ?? null,
+            modifieLe: toDate(article.updatedAt)?.toISOString() ?? null,
+          }),
+        )}
+      </DonneesStructurees>
+      <DonneesStructurees>
+        {jsonLd(
+          filDAriane([
+            { nom: "Accueil", chemin: "/" },
+            { nom: "Documentation", chemin: "/documentation" },
+            { nom: article.title, chemin: `/documentation/${article.slug}` },
+          ]),
+        )}
+      </DonneesStructurees>
       <article style={{ maxWidth: 1120, margin: "0 auto", padding: "48px 40px 76px", display: "grid", gridTemplateColumns: "minmax(0, 1fr) 200px", gap: 56, alignItems: "start" }}>
         <div style={{ minWidth: 0, display: "flex", flexDirection: "column", gap: 22 }}>
           <Link href="/documentation" style={{ width: "fit-content", fontSize: 14, color: c.faint }}>← Toute la documentation</Link>

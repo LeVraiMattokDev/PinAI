@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import { DonneesStructurees } from "@/components/site/DonneesStructurees";
+import { article, filDAriane, jsonLd } from "@/lib/donnees-structurees";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { SiteShell } from "@/components/site/SiteShell";
@@ -67,6 +69,27 @@ export default async function ArticlePage({ params }: Params) {
 
   return (
     <SiteShell active="blog">
+      <DonneesStructurees>
+        {jsonLd(
+          article({
+            type: "BlogPosting",
+            titre: post.title,
+            description: post.excerpt,
+            chemin: `/blog/${post.slug}`,
+            publieLe: toDate(post.publishedAt)?.toISOString() ?? null,
+            modifieLe: toDate(post.updatedAt)?.toISOString() ?? null,
+          }),
+        )}
+      </DonneesStructurees>
+      <DonneesStructurees>
+        {jsonLd(
+          filDAriane([
+            { nom: "Accueil", chemin: "/" },
+            { nom: "Blog", chemin: "/blog" },
+            { nom: post.title, chemin: `/blog/${post.slug}` },
+          ]),
+        )}
+      </DonneesStructurees>
       <article
         style={{
           maxWidth: 1120,
