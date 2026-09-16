@@ -85,6 +85,11 @@ export async function recordUsage(
    */
   coefficient = 1,
   source: UsageSource = "PINAI",
+  /**
+   * Ce que l'appel a été facturé aux crédits, en micro-euros. Zéro pour le
+   * chat et PinCode, couverts par l'abonnement.
+   */
+  prixMicros = 0,
 ) {
   const factures = Math.round(usage.totalTokens * Math.max(0, coefficient));
   const cout = coutDeLAppel(usage.coutMicros, factures);
@@ -105,6 +110,7 @@ export async function recordUsage(
         // pour l'historique, et sert de base au repli quand il se tait.
         coutMicros: cout.micros,
         coutMesure: cout.mesure,
+        prixMicros,
         estimated: usage.estimated,
         source,
       },

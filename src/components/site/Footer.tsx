@@ -18,7 +18,7 @@ const PRODUCT_LINKS = [
 
 const RESOURCE_LINKS = [
   { label: "Blog", href: "/blog" },
-  { label: "API développeurs", href: "/developpeurs" },
+  { label: "Console API", href: "/console" },
   { label: "Statut des services", href: "/statut" },
   { label: "Contact", href: "/contact" },
   { label: "Se connecter", href: "/connexion" },

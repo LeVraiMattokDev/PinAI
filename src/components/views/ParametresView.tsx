@@ -552,6 +552,25 @@ export function ParametresView(props: Props) {
           Applications connectées
         </HLink>
 
+        <HLink
+          href="/console"
+          style={{
+            display: "flex",
+            alignItems: "center",
+            gap: 8,
+            padding: "8px 12px",
+            background: c.card,
+            border: `1.5px solid ${c.ink}`,
+            borderRadius: 10,
+            fontSize: 13.5,
+            fontWeight: 600,
+            color: c.ink,
+          }}
+          hover={{ background: c.blush }}
+        >
+          Console API
+        </HLink>
+
         {props.isAdmin ? (
           <Link
             href="/admin"

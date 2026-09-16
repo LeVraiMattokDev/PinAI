@@ -30,6 +30,12 @@ export const personaSchema = z.object({
   isPublic: z.boolean().default(true),
   position: z.number().int().min(0).max(999).default(0),
   allowedPlanIds: z.array(z.string().min(1)).max(20).default([]),
+  /// Tarif public de l'API, en micro-euros par million de jetons. Les deux
+  /// doivent être posés pour que l'assistant soit proposé à l'API : tarifé en
+  /// entrée seulement, il serait facturé à moitié, et la sortie est la partie
+  /// chère. Plafond à 100 € le million, au-delà c'est une faute de frappe.
+  prixEntreeMicros: z.number().int().min(0).max(100_000_000).default(0),
+  prixSortieMicros: z.number().int().min(0).max(100_000_000).default(0),
 });
 
 export async function GET() {

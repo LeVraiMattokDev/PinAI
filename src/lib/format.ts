@@ -59,3 +59,21 @@ export function dollars(micros: number) {
   const decimales = Math.abs(montant) < 0.01 && montant !== 0 ? 4 : 2;
   return `$${montant.toFixed(decimales).replace(".", ",")}`;
 }
+
+/**
+ * « 12,40 € » — un montant de crédits API, stocké en micro-euros.
+ *
+ * Pendant de `dollars`, et distinct de `formatPrice` qui part de centimes et
+ * porte la monnaie du forfait. Les trois coexistent parce que les trois
+ * unités coexistent : les fournisseurs facturent en dollars, les forfaits en
+ * centimes d'euro, les crédits en micro-euros.
+ *
+ * Sous le centime, deux décimales de plus : un appel coûte un millième de
+ * centime, et « 0,00 € » sur toute une colonne ne dirait rien.
+ */
+export function euros(micros: number) {
+  if (!Number.isFinite(micros)) return "0,00 €";
+  const montant = micros / 1_000_000;
+  const decimales = Math.abs(montant) < 0.01 && montant !== 0 ? 4 : 2;
+  return `${montant.toFixed(decimales).replace(".", ",")} €`;
+}

@@ -4,6 +4,7 @@ import {
   doitRecharger,
   eurosParMillion,
   marge,
+  payeParCredits,
   peutDebiter,
   prixDeLAppel,
   tarifePourLAPI,
@@ -81,4 +82,24 @@ test("la recharge automatique demande un seuil et un montant", () => {
 test("un seuil ou un montant absent désactive la recharge", () => {
   assert.equal(doitRecharger(0, 0, 5_000), false);
   assert.equal(doitRecharger(0, 1_000, 0), false);
+});
+
+test("les clés API et les intégrations se paient aux crédits", () => {
+  assert.equal(payeParCredits("API"), true);
+  assert.equal(payeParCredits("INTEGRATION"), true);
+});
+
+test("le chat et PinCode restent couverts par l'abonnement", () => {
+  // PinCode est vendu avec le forfait, pas à l'usage : le basculer sur les
+  // crédits couperait du jour au lendemain tous les postes installés.
+  assert.equal(payeParCredits("PINAI"), false);
+  assert.equal(payeParCredits("PINCODE"), false);
+});
+
+test("un compteur manquant ne produit jamais un prix NaN", () => {
+  // NaN passerait le test « > 0 » en silence : le débit serait sauté et la
+  // colonne recevrait NaN.
+  const absent = undefined as unknown as number;
+  assert.equal(prixDeLAppel(absent, absent, ENTREE, SORTIE), 0);
+  assert.equal(prixDeLAppel(Number.NaN, 100, ENTREE, SORTIE), 300);
 });

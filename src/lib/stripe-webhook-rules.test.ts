@@ -4,7 +4,10 @@ import {
   abonnementDuCheckout,
   CLE_CHECKOUT_EN_COURS,
   CLE_EQUIPE,
+  CLE_CREDIT_CENTIMES,
+  CLE_CREDIT_COMPTE,
   metadonneesDeFinalisation,
+  rechargeDuCheckout,
   suiteAbonnement,
 } from "./stripe-webhook-rules";
 
@@ -96,4 +99,39 @@ test("un abonnement finalisé est aussitôt traité comme une équipe", () => {
     suiteAbonnement({ metadata: metadonneesDeFinalisation("org_7") }),
     "equipe"
   );
+});
+
+test("une recharge de crédits se reconnaît à ses métadonnées", () => {
+  assert.deepEqual(
+    rechargeDuCheckout({
+      metadata: { [CLE_CREDIT_COMPTE]: "user_1", [CLE_CREDIT_CENTIMES]: "1000" },
+    }),
+    // 1 000 centimes = 10 €, soit dix millions de micro-euros.
+    { userId: "user_1", micros: 10_000_000 },
+  );
+});
+
+test("un checkout ordinaire n'est jamais pris pour une recharge", () => {
+  assert.equal(rechargeDuCheckout({ metadata: {} }), null);
+  assert.equal(rechargeDuCheckout({}), null);
+  assert.equal(rechargeDuCheckout({ metadata: null }), null);
+});
+
+test("une recharge sans compte ou sans montant ne crédite personne", () => {
+  // Mieux vaut ne rien créditer que de créditer au hasard : le paiement est
+  // retrouvable chez Stripe, un crédit fantôme ne l'est pas.
+  assert.equal(rechargeDuCheckout({ metadata: { [CLE_CREDIT_CENTIMES]: "1000" } }), null);
+  assert.equal(rechargeDuCheckout({ metadata: { [CLE_CREDIT_COMPTE]: "user_1" } }), null);
+});
+
+test("un montant négatif, nul ou illisible est refusé", () => {
+  for (const centimes of ["-500", "0", "abc", "12.5"]) {
+    assert.equal(
+      rechargeDuCheckout({
+        metadata: { [CLE_CREDIT_COMPTE]: "user_1", [CLE_CREDIT_CENTIMES]: centimes },
+      }),
+      null,
+      centimes,
+    );
+  }
 });

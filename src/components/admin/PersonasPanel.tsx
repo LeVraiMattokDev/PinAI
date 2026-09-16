@@ -21,6 +21,9 @@ export type AdminPersona = {
   /** Effort imposé à cet assistant. Nul = celui du document global. */
   effort: Effort | null;
   coefficient: number;
+  /** Tarif public de l'API, en micro-euros par million de jetons. */
+  prixEntreeMicros: number;
+  prixSortieMicros: number;
   systemPrompt: string | null;
   memoryInstructions: string | null;
   isDefault: boolean;
@@ -60,6 +63,8 @@ const blank: Draft = {
   temperature: null,
   effort: null,
   coefficient: 1,
+  prixEntreeMicros: 0,
+  prixSortieMicros: 0,
   systemPrompt: "",
   memoryInstructions: "",
   isDefault: false,
@@ -283,6 +288,40 @@ function PersonaForm({
             vide={1}
             max={50}
             placeholder="1"
+            style={field}
+          />
+        </Field>
+      </div>
+
+      {/* Le tarif de l'API, à part du coefficient : celui-ci pèse sur le quota
+          de l'abonnement, ceux-là se facturent aux crédits. Saisis en euros
+          par million de jetons — l'unité que tous les fournisseurs publient et
+          que les développeurs savent comparer — et stockés en micro-euros.
+          Les deux doivent être posés pour que l'assistant sorte à l'API. */}
+      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 14 }}>
+        <Field
+          title="Prix API, entrée (€ / M jetons)"
+          hint="0 des deux côtés : l'assistant n'est pas proposé à l'API."
+        >
+          <ChampDecimal
+            value={draft.prixEntreeMicros / 1_000_000}
+            onChange={(n) => set("prixEntreeMicros", Math.round((n ?? 0) * 1_000_000))}
+            vide={0}
+            max={100}
+            placeholder="0.75"
+            style={field}
+          />
+        </Field>
+        <Field
+          title="Prix API, sortie (€ / M jetons)"
+          hint="La sortie se paie trois à cinq fois l'entrée."
+        >
+          <ChampDecimal
+            value={draft.prixSortieMicros / 1_000_000}
+            onChange={(n) => set("prixSortieMicros", Math.round((n ?? 0) * 1_000_000))}
+            vide={0}
+            max={100}
+            placeholder="3.00"
             style={field}
           />
         </Field>

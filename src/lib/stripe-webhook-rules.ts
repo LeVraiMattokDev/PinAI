@@ -78,3 +78,28 @@ export function metadonneesDeFinalisation(organizationId: string): Metadonnees {
     [CLE_CHECKOUT_EN_COURS]: "",
   };
 }
+
+export const CLE_CREDIT_COMPTE = "pinai_credit_userId";
+export const CLE_CREDIT_CENTIMES = "pinai_credit_centimes";
+
+/**
+ * La recharge de crédits qu'un `checkout.session.completed` vient de payer.
+ *
+ * Reconnue à ses métadonnées et non à son mode : un paiement unique pourrait
+ * un jour servir à autre chose, et l'absence de ces deux clés doit alors
+ * laisser l'événement suivre son chemin plutôt que de créditer au hasard.
+ *
+ * Le montant est relu depuis les métadonnées posées par notre propre route,
+ * jamais depuis `amount_total` : les deux devraient coïncider, mais seule la
+ * première a été décidée par nous.
+ */
+export function rechargeDuCheckout(session: {
+  metadata?: Metadonnees | null;
+}): { userId: string; micros: number } | null {
+  const userId = session.metadata?.[CLE_CREDIT_COMPTE];
+  const centimes = Number(session.metadata?.[CLE_CREDIT_CENTIMES]);
+  if (!userId) return null;
+  if (!Number.isInteger(centimes) || centimes <= 0) return null;
+  // Centimes d'euro vers micro-euros.
+  return { userId, micros: centimes * 10_000 };
+}

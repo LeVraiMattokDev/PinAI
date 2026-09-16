@@ -8,6 +8,7 @@ import { PINCODE_ACTIVE_STATUSES, pinCodeAdminFilters } from "@/lib/pincode-tele
 // Règles pures : la route est éprouvée avec l'arithmétique qui tourne en
 // production, pas avec une imitation qui pourrait diverger sans qu'on le voie.
 import { coutEstimeDeLAppel, peutPayer } from "@/lib/budget-rules";
+import { payeParCredits, peutDebiter, prixDeLAppel, tarifePourLAPI } from "@/lib/credits-rules";
 
 // Exercise the actual route source, with dependencies supplied explicitly so
 // tests cannot open the configured database or call a real model provider.
@@ -29,6 +30,8 @@ function fixture() {
     percent: 42, exceeded: false, calls: 0, providerErrors: 0, recordedRequests: 0, quotas: 0,
     // Un cycle Lite en micro-dollars, largement entamé mais pas épuisé.
     used: 126_000, limit: 300_000,
+    // Dix euros de crédits, et un tarif d'assistant ouvert à l'API.
+    solde: 10_000_000, debits: 0, prixEntreeMicros: 750_000, prixSortieMicros: 3_000_000,
     stream: async function* ({ signal }: { signal: AbortSignal }) { if (signal.aborted) throw new DOMException("Cancelled", "AbortError"); yield { type: "text", value: "Answer" }; },
   };
   const dependencies = {
@@ -38,13 +41,18 @@ function fixture() {
     "@/lib/effort": { EFFORTS: ["auto", "low", "medium", "high"] },
     "@/lib/entitlement": { resolveUserEntitlement: async () => ({ planId: "plan" }) },
     "@/lib/llm": {
-      complete: async () => { state.calls++; return { text: "Answer", usage: { input: 1, output: 1 } }; },
+      complete: async () => { state.calls++; return { text: "Answer", usage: { promptTokens: 1_000, completionTokens: 200, totalTokens: 1_200, estimated: false, coutMicros: null } }; },
       streamChat: (options: { signal: AbortSignal }) => { state.calls++; return state.stream(options); },
       messagePourUtilisateur: () => "Provider error",
       estimateTokens: (text: string) => Math.max(1, Math.ceil(text.length / 4)),
     },
     "@/lib/budget-rules": { coutEstimeDeLAppel, peutPayer },
-    "@/lib/personas": { resolvePersona: async () => ({ id: state.selectedPersona, name: "Public assistant", model: "private-model-id", llmProvider: "provider", coefficient: 1 }) },
+    "@/lib/credits-rules": { payeParCredits, peutDebiter, prixDeLAppel, tarifePourLAPI },
+    "@/lib/credits": {
+      soldeDeCredits: async () => state.solde,
+      debiterCredits: async (_id: string, montant: number) => { state.debits += montant; return true; },
+    },
+    "@/lib/personas": { resolvePersona: async () => ({ id: state.selectedPersona, name: "Public assistant", model: "private-model-id", llmProvider: "provider", coefficient: 1, prixEntreeMicros: state.prixEntreeMicros, prixSortieMicros: state.prixSortieMicros }) },
     "@/lib/ratelimit": { clientIp: () => "127.0.0.1", rateLimit: () => ({ ok: true }), tooManyRequests: () => new Response(null, { status: 429 }) },
     "@/lib/team-knowledge": { retrieveTeamKnowledge: async () => ({ context: "", sources: [] }) },
     "@/lib/usage": {
@@ -206,4 +214,46 @@ test("expired or absent tasks do not expose retained event details", async () =>
     "@/lib/pincode-telemetry": { maintainPinCodeTelemetry: async () => {} },
   });
   assert.equal((await GET(new Request("https://test.invalid/api/admin/pincode?task_id=expired"))).status, 404);
+});
+
+test("an API key is billed to credits, never to the plan allowance", async () => {
+  const { state, dependencies } = fixture();
+  state.source = "API";
+  const { POST } = route("../app/api/v1/responses/route.ts", dependencies);
+
+  const res = await POST(generation({ pincode_task_id: undefined }));
+  assert.equal(res.status, 200);
+  // Le quota du forfait n'est même pas consulté : les deux bourses sont
+  // séparées, et épuiser l'une ne doit jamais couper l'autre.
+  assert.equal(state.quotas, 0);
+  // 1 000 jetons lus à 0,75 € le million et 200 écrits à 3,00 € : 750 + 600
+  // micro-euros. C'est la sortie qui pèse, malgré cinq fois moins de jetons.
+  assert.equal(state.debits, 1_350);
+});
+
+test("an API call is refused when the assistant carries no public tariff", async () => {
+  const { state, dependencies } = fixture();
+  state.source = "API";
+  state.prixEntreeMicros = 0;
+  state.prixSortieMicros = 0;
+  const { POST } = route("../app/api/v1/responses/route.ts", dependencies);
+
+  const res = await POST(generation({ pincode_task_id: undefined }));
+  assert.equal(res.status, 403);
+  // Rien n'est parti chez le fournisseur : un assistant sans tarif serait
+  // servi gratuitement, et la sortie est la partie chère.
+  assert.equal(state.calls, 0);
+});
+
+test("an empty credit balance stops the API without touching the plan", async () => {
+  const { state, dependencies } = fixture();
+  state.source = "API";
+  state.solde = 0;
+  const { POST } = route("../app/api/v1/responses/route.ts", dependencies);
+
+  const res = await POST(generation({ pincode_task_id: undefined }));
+  assert.equal(res.status, 402);
+  assert.equal(((await res.json()) as { error: { type: string } }).error.type, "insufficient_credits");
+  assert.equal(state.calls, 0);
+  assert.equal(state.quotas, 0);
 });

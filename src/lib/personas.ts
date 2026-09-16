@@ -163,6 +163,9 @@ export type ResolvedPersona = {
   effort: Effort;
   /** Poids d'un jeton de cet assistant dans le quota. */
   coefficient: number;
+  /** Tarif API, en micro-euros par million de jetons. Zéro : non facturable. */
+  prixEntreeMicros: number;
+  prixSortieMicros: number;
   identity: string;
   memoryInstructions: string;
 };
@@ -200,6 +203,9 @@ export async function resolvePersona(
       temperature: settings.temperature,
       effort: settings.effort,
       coefficient: 1,
+      // Aucun assistant résolu : rien à facturer à l'API, qui refusera.
+      prixEntreeMicros: 0,
+      prixSortieMicros: 0,
       identity: settings.identity,
       memoryInstructions: settings.memoryInstructions,
     };
@@ -220,6 +226,8 @@ export async function resolvePersona(
     // règle que pour la température et les prompts.
     effort: estEffort(chosen.effort) ? chosen.effort : settings.effort,
     coefficient: chosen.coefficient,
+    prixEntreeMicros: chosen.prixEntreeMicros,
+    prixSortieMicros: chosen.prixSortieMicros,
     identity: chosen.systemPrompt?.trim() || settings.identity,
     memoryInstructions:
       chosen.memoryInstructions?.trim() || settings.memoryInstructions,

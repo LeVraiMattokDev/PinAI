@@ -38,8 +38,12 @@ export function prixDeLAppel(
   prixEntreeMicros: number,
   prixSortieMicros: number,
 ): number {
-  const entree = (Math.max(0, jetonsEntree) * Math.max(0, prixEntreeMicros)) / 1_000_000;
-  const sortie = (Math.max(0, jetonsSortie) * Math.max(0, prixSortieMicros)) / 1_000_000;
+  // Un compteur absent rend NaN au premier produit, et `NaN > 0` est faux :
+  // le débit serait sauté sans bruit et la colonne recevrait NaN. On ramène
+  // donc tout ce qui n'est pas un nombre fini à zéro, explicitement.
+  const sain = (valeur: number) => (Number.isFinite(valeur) ? Math.max(0, valeur) : 0);
+  const entree = (sain(jetonsEntree) * sain(prixEntreeMicros)) / 1_000_000;
+  const sortie = (sain(jetonsSortie) * sain(prixSortieMicros)) / 1_000_000;
   return Math.round(entree + sortie);
 }
 
@@ -104,4 +108,18 @@ export function doitRecharger(
 ): boolean {
   if (seuilMicros <= 0 || rechargeMicros <= 0) return false;
   return soldeMicros < seuilMicros;
+}
+
+/** Les provenances facturées aux crédits, par opposition à l'abonnement. */
+const SOURCES_CREDITS = new Set(["API", "INTEGRATION"]);
+
+/**
+ * Cet appel se paie-t-il aux crédits ou au forfait ?
+ *
+ * Le chat est couvert par l'abonnement, et PinCode aussi : il est vendu avec
+ * le forfait, pas à l'usage. Restent les clés API et les intégrations OAuth,
+ * qui sont exactement ce que la console développeur facture.
+ */
+export function payeParCredits(source: string): boolean {
+  return SOURCES_CREDITS.has(source);
 }

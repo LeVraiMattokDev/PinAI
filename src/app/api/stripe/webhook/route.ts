@@ -13,8 +13,10 @@ import { journal } from "@/lib/journal";
 import {
   abonnementDuCheckout,
   metadonneesDeFinalisation,
+  rechargeDuCheckout,
   suiteAbonnement,
 } from "@/lib/stripe-webhook-rules";
+import { crediterCredits } from "@/lib/credits";
 
 /**
  * Webhooks Stripe.
@@ -55,6 +57,25 @@ export async function POST(request: Request) {
     switch (event.type) {
       case "checkout.session.completed": {
         const session = event.data.object;
+
+        // Recharge de crédits : un paiement unique, reconnu à ses métadonnées.
+        // Il n'ouvre aucun abonnement, donc la branche suivante le laisserait
+        // passer sans rien faire.
+        const credit = rechargeDuCheckout(session);
+        if (credit) {
+          // L'identifiant de session sert de référence, et le crédit est
+          // idempotent par contrainte d'unicité : Stripe rejoue ses webhooks
+          // trois jours durant, et un compte ne doit être crédité qu'une fois.
+          await crediterCredits(
+            credit.userId,
+            credit.micros,
+            "ACHAT",
+            `Recharge de ${(credit.micros / 1_000_000).toFixed(2)} €`,
+            session.id,
+          );
+          break;
+        }
+
         const id = abonnementDuCheckout(session);
         if (id) {
           const subscription = await stripe().subscriptions.retrieve(id);

@@ -8,6 +8,8 @@ import { resolvePersona } from "@/lib/personas";
 import { clientIp, rateLimit, tooManyRequests } from "@/lib/ratelimit";
 import { retrieveTeamKnowledge } from "@/lib/team-knowledge";
 import { coutEstimeDeLAppel, peutPayer } from "@/lib/budget-rules";
+import { debiterCredits, soldeDeCredits } from "@/lib/credits";
+import { payeParCredits, peutDebiter, prixDeLAppel, tarifePourLAPI } from "@/lib/credits-rules";
 import { quotaFor, recordUsage } from "@/lib/usage";
 import { membershipFor } from "@/lib/organizations";
 import { journal } from "@/lib/journal";
@@ -64,8 +66,12 @@ export async function POST(request: Request) {
   if (!parsed.success) return Response.json({ error: { message: parsed.error.issues[0]?.message ?? "Requête invalide.", type: "invalid_request_error" } }, { status: 400 });
 
   const entitlement = await resolveUserEntitlement(principal.userId);
-  const quota = await quotaFor(principal.userId);
-  if (quota.exceeded) return Response.json({ error: { message: "La limite incluse dans le forfait est atteinte.", type: "quota_error" } }, { status: 402 });
+  // Deux bourses distinctes : le chat et PinCode consomment le forfait, les
+  // clés API et les intégrations consomment des crédits prépayés. Épuiser
+  // l'une ne coupe jamais l'autre.
+  const auxCredits = payeParCredits(principal.source);
+  const quota = auxCredits ? null : await quotaFor(principal.userId);
+  if (quota?.exceeded) return Response.json({ error: { message: "La limite incluse dans le forfait est atteinte.", type: "quota_error" } }, { status: 402 });
   if (parsed.data.organization_id && !principal.scopes.includes("team_knowledge.read")) return Response.json({ error: { message: "Cet accès n'autorise pas les connaissances d'équipe.", type: "permission_error" } }, { status: 403 });
   if (parsed.data.organization_id && !(await membershipFor(parsed.data.organization_id, principal.userId))) return Response.json({ error: { message: "Cet accès n'appartient pas à cette équipe.", type: "permission_error" } }, { status: 403 });
 
@@ -101,18 +107,67 @@ export async function POST(request: Request) {
   // 99 % du budget, un tour d'agent entier passait donc encore et le dépassait
   // d'un coup : un compte Lite a fini à 147 % de son cycle de cette façon.
   // Celui-ci demande si l'appel qu'on s'apprête à lancer tient dans le reste.
-  const coutEstime = coutEstimeDeLAppel(
-    estimateTokens(JSON.stringify(messages)),
-    parsed.data.max_output_tokens ?? 8_192,
-    persona.coefficient,
-  );
-  if (!peutPayer(quota.used, quota.limit, coutEstime)) {
-    return Response.json({ error: { message: "Cette demande dépasserait la limite incluse dans votre forfait. Attendez le prochain cycle, ou changez de forfait.", type: "quota_error" } }, { status: 402 });
+  const jetonsEntree = estimateTokens(JSON.stringify(messages));
+  const sortieMax = parsed.data.max_output_tokens ?? 8_192;
+
+  if (quota) {
+    const coutEstime = coutEstimeDeLAppel(jetonsEntree, sortieMax, persona.coefficient);
+    if (!peutPayer(quota.used, quota.limit, coutEstime)) {
+      return Response.json({ error: { message: "Cette demande dépasserait la limite incluse dans votre forfait. Attendez le prochain cycle, ou changez de forfait.", type: "quota_error" } }, { status: 402 });
+    }
+  } else {
+    // Même raisonnement côté crédits, et la même estimation pessimiste : on
+    // vérifie qu'on peut payer l'appel avant de le lancer, pas seulement que
+    // le solde est encore positif.
+    if (!tarifePourLAPI(persona)) {
+      return Response.json({ error: { message: "Cet assistant n'est pas ouvert à l'API.", type: "model_unavailable" } }, { status: 403 });
+    }
+    const prixMaximum = prixDeLAppel(jetonsEntree, sortieMax, persona.prixEntreeMicros, persona.prixSortieMicros);
+    if (!peutDebiter(await soldeDeCredits(principal.userId), prixMaximum)) {
+      return Response.json({ error: { message: "Crédits insuffisants pour cette demande. Rechargez votre solde depuis la console.", type: "insufficient_credits" } }, { status: 402 });
+    }
   }
 
   const trackRequest = () => principal.source === "PINCODE"
     ? recordPinCodeRequest(principal.userId, parsed.data.pincode_task_id, persona).catch((error) => journal.avert("Suivi d'un appel PinCode impossible", error))
     : Promise.resolve();
+
+  /**
+   * Compte l'appel, et le débite quand il se paie aux crédits.
+   *
+   * Le prix se calcule sur les jetons réellement consommés, pas sur
+   * l'estimation qui a servi au contrôle : on réserve au maximum, on facture
+   * au réel. Un débit refusé n'annule rien — la réponse est déjà produite et
+   * payée au fournisseur — mais laisse le solde à zéro, ce qui refusera
+   * l'appel suivant.
+   */
+  /**
+   * Ce qui reste, dans l'unité de la bourse utilisée.
+   *
+   * Un pourcentage pour le forfait — c'est ce que PinCode lit pour s'arrêter
+   * avant de dépasser — et un solde en micro-euros pour les crédits, où un
+   * pourcentage ne voudrait rien dire : il n'y a pas de plafond, seulement ce
+   * qu'on a mis. Les deux clés coexistent pour qu'un client existant ne voie
+   * pas sa réponse changer de forme.
+   */
+  const restant = async () => {
+    if (auxCredits) {
+      return { remaining_percent: null, credits_remaining_micros: await soldeDeCredits(principal.userId) };
+    }
+    const apres = await quotaFor(principal.userId);
+    return { remaining_percent: apres.unlimited ? null : Math.max(0, 100 - apres.percent) };
+  };
+
+  const facturer = async (usage: Usage) => {
+    const prixMicros = auxCredits
+      ? prixDeLAppel(usage.promptTokens, usage.completionTokens, persona.prixEntreeMicros, persona.prixSortieMicros)
+      : 0;
+    if (prixMicros > 0) {
+      await debiterCredits(principal.userId, prixMicros, `Appel API · ${persona.name}`)
+        .catch((error) => journal.erreur("Débit de crédits impossible", error));
+    }
+    await recordUsage(principal.userId, "CHAT", persona.model, usage, persona.coefficient, principal.source, prixMicros);
+  };
 
   if (parsed.data.stream) {
     const cancellation = new AbortController();
@@ -131,7 +186,7 @@ export async function POST(request: Request) {
           await trackRequest();
           signal.throwIfAborted();
           const onUsage = (usage: Usage) => {
-            comptabilisation = recordUsage(principal.userId, "CHAT", persona.model, usage, persona.coefficient, principal.source);
+            comptabilisation = facturer(usage);
           };
           for await (const chunk of streamChat({ ...options, signal, onUsage })) {
             if (chunk.type === "reasoning" || chunk.type === "usage") continue;
@@ -139,8 +194,7 @@ export async function POST(request: Request) {
             send({ type: "response.output_text.delta", delta: chunk.value });
           }
           await comptabilisation;
-          const after = await quotaFor(principal.userId);
-          send({ type: "response.completed", response: { output_text: output, sources: knowledge.sources.map((source) => ({ name: source.name, page: source.page })) }, usage: { remaining_percent: after.unlimited ? null : Math.max(0, 100 - after.percent) } });
+          send({ type: "response.completed", response: { output_text: output, sources: knowledge.sources.map((source) => ({ name: source.name, page: source.page })) }, usage: await restant() });
         } catch (error) {
           if (!signal.aborted) await recordPinCodeProviderError(principal.userId, parsed.data.pincode_task_id, error)
             .catch((telemetryError) => journal.avert("Erreur PinCode non enregistrée", telemetryError));
@@ -159,15 +213,14 @@ export async function POST(request: Request) {
     await trackRequest();
     request.signal.throwIfAborted();
     const generated = await complete(options);
-    await recordUsage(principal.userId, "CHAT", persona.model, generated.usage, persona.coefficient, principal.source);
-    const after = await quotaFor(principal.userId);
+    await facturer(generated.usage);
     return Response.json({
       id: `resp_${crypto.randomUUID().replaceAll("-", "")}`,
       object: "response",
       output: [{ type: "message", role: "assistant", content: [{ type: "output_text", text: generated.text }] }],
       output_text: generated.text,
       sources: knowledge.sources.map((source) => ({ name: source.name, page: source.page })),
-      usage: { remaining_percent: after.unlimited ? null : Math.max(0, 100 - after.percent) },
+      usage: await restant(),
     });
   } catch (error) {
     if (!request.signal.aborted) await recordPinCodeProviderError(principal.userId, parsed.data.pincode_task_id, error)
