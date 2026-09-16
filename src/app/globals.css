@@ -1849,3 +1849,18 @@ summary:focus-visible,
     }
   }
 }
+
+/*
+ * L'accroche des cartes d'assistant, sur petit écran.
+ *
+ * La règle générique plus haut ramène tous les `h3` du site à 19 px — ce qui
+ * est bon pour les titres de section, mais met le nom de l'assistant
+ * exactement à la taille de son accroche. Les deux lignes deviennent alors
+ * indiscernables et la carte n'a plus de tête. L'accroche descend donc d'un
+ * cran pour rendre au nom sa préséance.
+ */
+@media (max-width: 900px) {
+  .pinai-assistant-accroche {
+    font-size: 16.5px !important;
+  }
+}

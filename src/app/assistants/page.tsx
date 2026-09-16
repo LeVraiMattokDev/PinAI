@@ -191,6 +191,7 @@ export default async function AssistantsPage() {
                     l'accroche qui se lit en diagonale. */}
                 {a.tagline?.trim() ? (
                   <p
+                    className="pinai-assistant-accroche"
                     style={{
                       margin: 0,
                       fontFamily: f.serif,
