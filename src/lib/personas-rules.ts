@@ -81,24 +81,27 @@ export function multiplicateur(coefficient: number, leplusSobre: number): string
 }
 
 /**
- * L'identité envoyée au modèle : la globale, plus celle de l'assistant.
+ * L'identité envoyée au modèle, et les règles qui ne la quittent jamais.
  *
- * Le prompt propre d'un assistant remplaçait l'identité générale. Un assistant
- * réglé dans la console perdait donc d'un coup son nom, son éditeur et les
- * règles de confidentialité — il ne savait plus qu'il s'appelait PinAI, ni
- * qu'il ne doit jamais nommer le modèle qui le sert.
+ * Le prompt propre d'un assistant **remplace** l'identité générale, et c'est
+ * voulu : en pratique chacun en est une copie où le nom a été substitué —
+ * « Tu t'appelles Bunny 1. C'est ton seul nom. ». Envoyer les deux ferait
+ * partir deux noms contradictoires dans le même prompt, et le modèle
+ * choisirait.
  *
- * Les deux partent désormais ensemble, l'identité d'abord : elle pose qui il
- * est, le prompt de l'assistant précise ce qu'il fait. C'est un ajout, pas une
- * substitution, et la console le dit dans l'aide du champ.
+ * Ce qui ne doit jamais disparaître, en revanche, repart systématiquement :
+ * l'éditeur, l'interdiction de nommer le modèle qui sert la réponse et celle
+ * de recracher ses instructions. Un assistant créé plus tard avec un prompt
+ * bâclé garde donc ces garde-fous, sans qu'on ait à lui imposer un nom.
  */
 export function identiteComposee(
   globale: string,
   propreALAssistant: string | null | undefined,
+  invariables = "",
 ): string {
   const propre = propreALAssistant?.trim();
-  const base = globale.trim();
-  if (!propre) return base;
-  if (!base) return propre;
-  return `${base}\n\n${propre}`;
+  // Sans prompt propre, l'identité générale porte déjà ces règles : les
+  // répéter n'ajouterait que du bruit.
+  if (!propre) return globale.trim();
+  return [propre, invariables.trim()].filter(Boolean).join("\n\n");
 }

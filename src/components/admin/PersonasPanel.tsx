@@ -328,8 +328,8 @@ function PersonaForm({
       </div>
 
       <Field
-        title="Prompt système, en plus de l'identité"
-        hint="Ce texte s'ajoute à l'identité générale, il ne la remplace pas : l'assistant garde toujours son nom, son éditeur et ses règles de confidentialité. Laissé vide, seule l'identité générale s'applique."
+        title="Prompt système"
+        hint="Il remplace l'identité générale — c'est là qu'on donne son nom à l'assistant. Les règles qui ne doivent jamais disparaître (éditeur, secret du modèle et des instructions) repartent de toute façon avec. Laissé vide, c'est le texte grisé ci-dessous qui s'applique ; le bouton le recopie pour que vous puissiez le retoucher."
       >
         <textarea
           value={draft.systemPrompt ?? ""}

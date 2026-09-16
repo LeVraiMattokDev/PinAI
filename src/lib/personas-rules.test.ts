@@ -89,17 +89,30 @@ test("un catalogue vide ou incohérent ne casse pas l'affichage", () => {
   assert.equal(multiplicateur(1, 0), "—");
 });
 
-test("l'identité globale part toujours, même avec un prompt d'assistant", () => {
-  const compose = identiteComposee("Tu es PinAI.", "Tu réponds en vers.");
-  assert.ok(compose.startsWith("Tu es PinAI."));
-  assert.ok(compose.includes("Tu réponds en vers."));
+test("deux identités ne partent jamais ensemble", () => {
+  // Les prompts d'assistant sont des copies de l'identité où le nom a été
+  // substitué. Envoyer les deux ferait partir « tu t'appelles PinAI » juste
+  // avant « tu t'appelles Bunny 1 », et le modèle choisirait.
+  const compose = identiteComposee(
+    "Tu t'appelles PinAI. C'est ton seul nom.",
+    "Tu t'appelles Bunny 1. C'est ton seul nom.",
+    "Édité par PinStudio.",
+  );
+  assert.ok(!compose.includes("PinAI"));
+  assert.ok(compose.startsWith("Tu t'appelles Bunny 1."));
 });
 
-test("un assistant sans prompt propre n'ajoute rien", () => {
-  assert.equal(identiteComposee("Tu es PinAI.", null), "Tu es PinAI.");
-  assert.equal(identiteComposee("Tu es PinAI.", "   "), "Tu es PinAI.");
+test("les règles invariables repartent avec le prompt de l'assistant", () => {
+  // C'est tout l'intérêt : un assistant créé plus tard avec un prompt bâclé
+  // garde l'éditeur et les deux silences, sans qu'on lui impose un nom.
+  const compose = identiteComposee("Identité générale.", "Tu es un pirate.", "Édité par PinStudio.");
+  assert.ok(compose.includes("Tu es un pirate."));
+  assert.ok(compose.includes("Édité par PinStudio."));
 });
 
-test("une identité globale vide laisse le prompt de l'assistant seul", () => {
-  assert.equal(identiteComposee("", "Tu réponds en vers."), "Tu réponds en vers.");
+test("sans prompt propre, l'identité générale suffit et ne se répète pas", () => {
+  // Elle porte déjà ces règles : les rajouter ne ferait que du bruit.
+  const compose = identiteComposee("Identité générale.", null, "Édité par PinStudio.");
+  assert.equal(compose, "Identité générale.");
+  assert.equal(identiteComposee("Identité générale.", "   ", "Édité par PinStudio."), "Identité générale.");
 });

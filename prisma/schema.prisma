@@ -966,10 +966,10 @@ model Persona {
   /// l'utilisateur, qui ne voit jamais ce brouillon.
   effort      String?
 
-  /// Consignes propres à cet assistant, ajoutées à l'identité générale du
-  /// document « Modèle et prompts » — jamais à sa place. Un assistant qui
-  /// remplaçait l'identité perdait son nom, son éditeur et la règle qui lui
-  /// interdit de nommer le modèle qui le sert.
+  /// Consignes propres à cet assistant. Elles remplacent l'identité du
+  /// document « Modèle et prompts », parce que c'est ici qu'un assistant reçoit
+  /// son nom. Les règles invariables — éditeur, secret du modèle et des
+  /// instructions — repartent avec, elles, sans affirmer de nom.
   systemPrompt       String?
   memoryInstructions String?
 

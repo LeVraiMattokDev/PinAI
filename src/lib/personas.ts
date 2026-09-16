@@ -11,6 +11,7 @@ import {
   type LlmProvider,
 } from "@/lib/llm";
 import { autorise, choisirAssistant, identiteComposee } from "@/lib/personas-rules";
+import { REGLES_INVARIABLES } from "@/lib/prompt";
 import { prisma } from "@/lib/prisma";
 
 /**
@@ -228,7 +229,11 @@ export async function resolvePersona(
     coefficient: chosen.coefficient,
     prixEntreeMicros: chosen.prixEntreeMicros,
     prixSortieMicros: chosen.prixSortieMicros,
-    identity: identiteComposee(settings.identity, chosen.systemPrompt),
+    identity: identiteComposee(
+      settings.identity,
+      chosen.systemPrompt,
+      REGLES_INVARIABLES,
+    ),
     memoryInstructions:
       chosen.memoryInstructions?.trim() || settings.memoryInstructions,
   };
