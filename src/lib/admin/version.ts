@@ -2,6 +2,10 @@ import "server-only";
 
 import { readFile, readdir } from "node:fs/promises";
 import { join } from "node:path";
+import {
+  etatDesMigrations,
+  type EtatMigrations,
+} from "@/lib/admin/migrations-rules";
 import { prisma } from "@/lib/prisma";
 
 /**
@@ -25,22 +29,7 @@ export type EtatDeployment = {
   /** Date de construction, ISO. Nulle si le dépôt n'a jamais été déployé. */
   construitLe: string | null;
   environnement: string;
-  migrations: {
-    /** Migrations présentes dans le dépôt. */
-    attendues: number;
-    /** Migrations que la base dit avoir appliquées, sans échec. */
-    appliquees: number;
-    /**
-     * Celles qui manquent en base.
-     *
-     * Non vide, c'est que `prisma migrate deploy` n'a pas tourné : le code
-     * s'attend à des colonnes qui n'existent pas encore, et les erreurs qui
-     * suivront n'auront aucun rapport apparent avec un déploiement.
-     */
-    enAttente: string[];
-    /** Une migration interrompue laisse une ligne en échec qui bloque tout. */
-    enEchec: string[];
-  };
+  migrations: EtatMigrations;
 };
 
 /** Écrit par le script de déploiement, juste après un build réussi. */
@@ -112,12 +101,6 @@ export async function etatDuDeploiement(): Promise<EtatDeployment> {
       .catch(() => []),
   ]);
 
-  const terminees = new Set(
-    appliquees
-      .filter((m) => m.finished_at !== null && m.rolled_back_at === null)
-      .map((m) => m.migration_name)
-  );
-
   return {
     version,
     buildId,
@@ -125,14 +108,7 @@ export async function etatDuDeploiement(): Promise<EtatDeployment> {
     branche: empreinte.branche ?? null,
     construitLe: empreinte.construitLe ?? null,
     environnement: process.env.NODE_ENV ?? "development",
-    migrations: {
-      attendues: attendues.length,
-      appliquees: terminees.size,
-      enAttente: attendues.filter((nom) => !terminees.has(nom)),
-      enEchec: appliquees
-        .filter((m) => m.finished_at === null || m.rolled_back_at !== null)
-        .map((m) => m.migration_name),
-    },
+    migrations: etatDesMigrations(attendues, appliquees),
   };
 }
 
