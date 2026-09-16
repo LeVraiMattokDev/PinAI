@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import Link from "next/link";
 import { signOut } from "next-auth/react";
 import { ContentPanel } from "@/components/admin/ContentPanel";
@@ -78,93 +78,120 @@ type Props = {
   currentAdminId: string;
 };
 
+/**
+ * Les quinze onglets de la console, rangés par métier.
+ *
+ * À plat, la colonne faisait quinze lignes d'égale importance : on la
+ * parcourait entière à chaque fois pour retrouver « Forfaits ». Les groupes ne
+ * retirent rien et n'ajoutent aucun clic — ils donnent des points de repère
+ * dans une liste qu'on lit vingt fois par jour.
+ *
+ * L'ordre du tableau est l'ordre d'affichage, et les entrées d'un même groupe
+ * doivent donc se suivre : c'est un changement de `groupe` qui déclenche un
+ * intertitre.
+ */
 const NAV = [
   {
     key: "overview",
+    groupe: "Pilotage",
     label: "Vue d'ensemble",
     title: "Vue d'ensemble",
     sub: "Activité du service et répartition des forfaits",
   },
   {
     key: "stats",
+    groupe: "Pilotage",
     label: "Statistiques",
     title: "Statistiques",
     sub: "Inscriptions, conversations, messages et usage des fonctions",
   },
   {
-    key: "users",
-    label: "Comptes",
-    title: "Comptes",
-    sub: "Rôles, forfaits, mots de passe et suspensions",
-  },
-  {
-    key: "pincode",
-    label: "PinCode",
-    title: "Activité PinCode",
-    sub: "Utilisateurs, modèles, tâches et erreurs collectées automatiquement",
-  },
-  {
-    key: "conversations",
-    label: "Conversations",
-    title: "Conversations",
-    sub: "Consulter les échanges utilisateurs depuis la console",
-  },
-  {
-    key: "teams",
-    label: "Équipes",
-    title: "Équipes",
-    sub: "Créer et administrer les équipes, sièges et connaissances",
-  },
-  {
-    key: "plans",
-    label: "Forfaits",
-    title: "Forfaits",
-    sub: "Ce que voit la page Tarifs",
-  },
-  {
-    key: "etudiants",
-    label: "Étudiants",
-    title: "Demandes de tarif étudiant",
-    sub: "Accorder ou refuser la remise, et dire pourquoi",
-  },
-  {
     key: "status",
+    groupe: "Pilotage",
     label: "Statut",
     title: "État des services",
     sub: "Ce que voit la page de statut, incidents compris",
   },
   {
+    key: "versions",
+    groupe: "Pilotage",
+    label: "Versions",
+    title: "Versions et migrations",
+    sub: "Ce qui tourne en ligne, et sur quoi tourne le parc PinCode",
+  },
+  {
+    key: "users",
+    groupe: "Comptes",
+    label: "Comptes",
+    title: "Comptes",
+    sub: "Rôles, forfaits, mots de passe et suspensions",
+  },
+  {
+    key: "teams",
+    groupe: "Comptes",
+    label: "Équipes",
+    title: "Équipes",
+    sub: "Créer et administrer les équipes, sièges et connaissances",
+  },
+  {
+    key: "etudiants",
+    groupe: "Comptes",
+    label: "Étudiants",
+    title: "Demandes de tarif étudiant",
+    sub: "Accorder ou refuser la remise, et dire pourquoi",
+  },
+  {
+    key: "plans",
+    groupe: "Offre",
+    label: "Forfaits",
+    title: "Forfaits",
+    sub: "Ce que voit la page Tarifs",
+  },
+  {
     key: "personas",
+    groupe: "Offre",
     label: "Assistants",
     title: "Assistants",
     sub: "Les noms proposés dans le chat, leur modèle et leurs consignes",
   },
   {
+    key: "conversations",
+    groupe: "Usage",
+    label: "Conversations",
+    title: "Conversations",
+    sub: "Consulter les échanges utilisateurs depuis la console",
+  },
+  {
+    key: "pincode",
+    groupe: "Usage",
+    label: "PinCode",
+    title: "Activité PinCode",
+    sub: "Utilisateurs, modèles, tâches et erreurs collectées automatiquement",
+  },
+  {
     key: "content",
+    groupe: "Publication",
     label: "Contenu",
     title: "Contenu du site",
     sub: "Les textes des pages publiques, et les prompts du modèle",
   },
   {
     key: "posts",
+    groupe: "Publication",
     label: "Blog",
     title: "Blog",
     sub: "Rédaction, brouillons et publication",
   },
   {
     key: "documentation",
+    groupe: "Publication",
     label: "Documentation",
     title: "Documentation",
     sub: "Catégories, guides, brouillons et publication",
   },
   {
-    key: "versions",
-    label: "Versions",
-    title: "Versions et migrations",
-    sub: "Ce qui tourne en ligne, et sur quoi tourne le parc PinCode",
-  },
-  {
     key: "emails",
+    groupe: "Publication",
     label: "Annonces",
     title: "Annonces par e-mail",
     sub: "Écrire à tout le monde, aux abonnés, ou à un forfait précis",
@@ -290,9 +317,25 @@ export function AdminView(props: Props) {
           className="admin-liens"
           style={{ display: "flex", flexDirection: "column", gap: 4 }}
         >
-          {NAV.map((n) => (
+          {NAV.map((n, i) => (
+            <Fragment key={n.key}>
+              {i === 0 || NAV[i - 1].groupe !== n.groupe ? (
+                <span
+                  style={{
+                    marginTop: i === 0 ? 0 : 12,
+                    marginBottom: 2,
+                    padding: "0 12px",
+                    fontFamily: f.mono,
+                    fontSize: 10.5,
+                    letterSpacing: "0.09em",
+                    textTransform: "uppercase",
+                    color: c.faint,
+                  }}
+                >
+                  {n.groupe}
+                </span>
+              ) : null}
             <button
-              key={n.key}
               type="button"
               onClick={() => {
                 setPage(n.key);
@@ -305,10 +348,10 @@ export function AdminView(props: Props) {
                 gap: 8,
                 width: "100%",
                 textAlign: "left",
-                padding: "9px 12px",
+                padding: "7px 12px",
                 borderRadius: 9,
                 cursor: "pointer",
-                fontSize: 14.5,
+                fontSize: 14,
                 fontWeight: n.key === page ? 600 : 400,
                 background: n.key === page ? c.blush : "transparent",
                 border: `1.5px solid ${n.key === page ? c.ink : "transparent"}`,
@@ -345,6 +388,7 @@ export function AdminView(props: Props) {
                 </span>
               ) : null}
             </button>
+            </Fragment>
           ))}
         </div>
 
