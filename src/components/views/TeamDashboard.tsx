@@ -185,6 +185,26 @@ export function TeamDashboard({ organizationId }: { organizationId: string }) {
       setBusy(false);
     }
   }
+  /**
+   * Sortir de son propre chef.
+   *
+   * Symétrique de `deleteTeam`, et réservée à qui n'est pas propriétaire :
+   * rejoindre une équipe ne devait pas être réversible d'un seul côté.
+   */
+  async function leaveTeam() {
+    if (!window.confirm("Quitter cette équipe ? Votre siège est libéré et vous perdez l'accès à ses connaissances. Vos conversations et vos données personnelles restent sur votre compte.")) return;
+    setBusy(true); setError(null); setNotice(null);
+    try {
+      const res = await fetch(`/api/organizations/${organizationId}/leave`, { method: "POST" });
+      const body = await res.json().catch(() => null);
+      if (!res.ok) throw new Error(body?.error ?? "La sortie de l'équipe a échoué.");
+      router.replace("/teams");
+      router.refresh();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "La sortie de l'équipe a échoué.");
+      setBusy(false);
+    }
+  }
   if (!data) return <main className="team-dashboard-shell" style={shell}><p style={{ color: c.muted }}>{error ?? "Chargement de l'équipe…"}</p></main>;
   const { organization, membership } = data;
   const canManage = membership.role !== "MEMBER";
@@ -221,7 +241,7 @@ export function TeamDashboard({ organizationId }: { organizationId: string }) {
     </> : null}
     {tab === "knowledge" ? <Knowledge organization={organization} canManage={canManage} busy={busy} refresh={refresh} setBusy={setBusy} setError={setError} /> : null}
     {tab === "billing" ? <section style={card}><h2 style={heading}>Facturation centralisée</h2><p>Chaque siège garde le prix du forfait PinAI correspondant. Les membres ne partagent jamais leur quota.</p><p style={{ color: c.muted }}>État actuel : {billingStatusLabel(organization.billing?.status)}.</p>{membership.role === "OWNER" ? <button disabled={busy} onClick={() => void openBilling(billingActive ? "/api/billing/portal" : `/api/organizations/${organization.id}/billing/checkout`)} style={button}>{busy ? "Ouverture…" : billingActive ? organization.billing?.stripeSubscriptionId ? "Gérer la facturation" : "Acheter des places" : "Finaliser le paiement"}</button> : null}</section> : null}
-    {tab === "settings" ? <Settings organization={organization} owner={membership.role === "OWNER"} busy={busy} refresh={refresh} setError={setError} onDelete={deleteTeam} /> : null}
+    {tab === "settings" ? <Settings organization={organization} owner={membership.role === "OWNER"} busy={busy} refresh={refresh} setError={setError} onDelete={deleteTeam} onLeave={leaveTeam} /> : null}
   </main>;
 }
 function Overview({ organization, byPlan }: { organization: Dashboard["organization"]; byPlan: Map<string, Dashboard["organization"]["seats"]> }) { return <section style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 16 }} className="team-overview-grid"><article style={card}><small style={eyebrow}>MEMBRES</small><strong style={number}>{organization.members.length}</strong><span style={{ color: c.muted }}>personnes dans l’équipe</span></article><article style={card}><small style={eyebrow}>INVITATIONS</small><strong style={number}>{organization.invitations.length}</strong><span style={{ color: c.muted }}>en attente</span></article><article style={card}><small style={eyebrow}>CONNAISSANCES</small><strong style={number}>{organization.knowledgeDocuments.length}</strong><span style={{ color: c.muted }}>documents indexés</span></article><article style={{ ...card, gridColumn: "1 / -1" }}><h2 style={heading}>Sièges</h2><div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(190px, 1fr))", gap: 12 }}>{[...byPlan.values()].map((seats) => <div key={seats[0].plan.id} style={{ padding: 14, background: c.sand, borderRadius: 10 }}><strong>{seats[0].plan.name}</strong><p style={{ margin: "4px 0 0", color: c.muted }}>{seats.length} sièges · {seats.filter((seat) => seat.userId).length} utilisés · {seats.filter((seat) => !seat.userId).length} disponibles</p></div>)}</div></article></section> }
@@ -314,12 +334,12 @@ function unreservedSeats(organization: Dashboard["organization"]) {
   return organization.seats.filter((seat) => !seat.userId && !reserved.has(seat.id));
 }
 
-function Settings({ organization, owner, busy, refresh, setError, onDelete }: { organization: Dashboard["organization"]; owner: boolean; busy: boolean; refresh: () => Promise<void>; setError: (value: string | null) => void; onDelete: () => Promise<void> }) { const [name, setName] = useState(organization.name);
+function Settings({ organization, owner, busy, refresh, setError, onDelete, onLeave }: { organization: Dashboard["organization"]; owner: boolean; busy: boolean; refresh: () => Promise<void>; setError: (value: string | null) => void; onDelete: () => Promise<void>; onLeave: () => Promise<void> }) { const [name, setName] = useState(organization.name);
   // `busy` vient du parent et n'était jamais posé par cette fonction : le
   // bouton « Enregistrer » n'était donc jamais désactivé pendant son propre
   // envoi. D'où un état local dédié.
   const [envoi, setEnvoi] = useState(false);
-  async function save(event: FormEvent) { event.preventDefault(); if (envoi) return; setEnvoi(true); setError(null); try { const res = await fetch(`/api/organizations/${organization.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name }) }); if (!res.ok) { setError((await res.json().catch(() => null))?.error ?? "Le nom de l'équipe n'a pas pu être modifié. Réessayez dans un instant."); return; } await refresh(); } catch (cause) { console.error("equipe: renommage", cause); setError("Le nom de l'équipe n'a pas pu être modifié. Vérifiez votre connexion et réessayez."); } finally { setEnvoi(false); } } return <section style={card}><h2 style={heading}>Paramètres</h2><form onSubmit={save} style={{ display: "flex", gap: 8, flexWrap: "wrap" }}><input disabled={!owner || busy || envoi} value={name} onChange={(event) => setName(event.target.value)} aria-label="Nom de l'équipe" style={input}/>{owner ? <button disabled={busy || envoi} style={button}>{envoi ? "Enregistrement…" : "Enregistrer"}</button> : null}</form>{owner ? <section style={{ marginTop: 28, paddingTop: 20, borderTop: `1.5px solid ${line(.25)}` }}><h3 style={{ margin: 0, fontFamily: f.serif, fontSize: 21, color: c.red }}>Supprimer l&apos;équipe</h3><p style={{ color: c.muted }}>La facturation est arrêtée. Les conversations, fichiers et données personnelles des membres restent sur leurs comptes.</p><button type="button" disabled={busy} onClick={() => void onDelete()} style={{ ...button, background: c.red, color: c.card }}>{busy ? "Suppression…" : "Supprimer définitivement l'équipe"}</button></section> : null}</section> }
+  async function save(event: FormEvent) { event.preventDefault(); if (envoi) return; setEnvoi(true); setError(null); try { const res = await fetch(`/api/organizations/${organization.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name }) }); if (!res.ok) { setError((await res.json().catch(() => null))?.error ?? "Le nom de l'équipe n'a pas pu être modifié. Réessayez dans un instant."); return; } await refresh(); } catch (cause) { console.error("equipe: renommage", cause); setError("Le nom de l'équipe n'a pas pu être modifié. Vérifiez votre connexion et réessayez."); } finally { setEnvoi(false); } } return <section style={card}><h2 style={heading}>Paramètres</h2><form onSubmit={save} style={{ display: "flex", gap: 8, flexWrap: "wrap" }}><input disabled={!owner || busy || envoi} value={name} onChange={(event) => setName(event.target.value)} aria-label="Nom de l'équipe" style={input}/>{owner ? <button disabled={busy || envoi} style={button}>{envoi ? "Enregistrement…" : "Enregistrer"}</button> : null}</form>{owner ? <section style={{ marginTop: 28, paddingTop: 20, borderTop: `1.5px solid ${line(.25)}` }}><h3 style={{ margin: 0, fontFamily: f.serif, fontSize: 21, color: c.red }}>Supprimer l&apos;équipe</h3><p style={{ color: c.muted }}>La facturation est arrêtée. Les conversations, fichiers et données personnelles des membres restent sur leurs comptes.</p><button type="button" disabled={busy} onClick={() => void onDelete()} style={{ ...button, background: c.red, color: c.card }}>{busy ? "Suppression…" : "Supprimer définitivement l'équipe"}</button></section> : <section style={{ marginTop: 28, paddingTop: 20, borderTop: `1.5px solid ${line(.25)}` }}><h3 style={{ margin: 0, fontFamily: f.serif, fontSize: 21 }}>Quitter l&apos;équipe</h3><p style={{ color: c.muted }}>Votre siège est libéré et vous perdez l&apos;accès aux connaissances partagées. Vos conversations et vos données personnelles restent sur votre compte.</p><button type="button" disabled={busy} onClick={() => void onLeave()} style={{ ...button, background: c.red, color: c.card }}>{busy ? "Sortie…" : "Quitter l'équipe"}</button></section>}</section> }
 const shell = { maxWidth: 1120, margin: "0 auto", padding: "48px 40px 80px", fontFamily: f.sans, color: c.ink };
 const card = { padding: 20, background: c.card, border: `1.5px solid ${c.ink}`, borderRadius: 14 };
 const heading = { margin: "0 0 12px", fontFamily: f.serif, fontSize: 28, fontWeight: 500 };
