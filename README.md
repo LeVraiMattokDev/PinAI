@@ -189,6 +189,26 @@ npm run admin:grant -- vous@exemple.ch           # promeut un compte existant
 `db:seed` est idempotent : relancé, il ne duplique rien et n'écrase pas les
 forfaits modifiés depuis la console. `admin:grant -- … --revoke` retire le rôle.
 
+### Réconcilier Stripe
+
+```bash
+npm run stripe:reconcilier                       # lit, compare, énumère
+npm run stripe:reconcilier -- --appliquer        # réaligne la base sur Stripe
+```
+
+Les webhooks sont la seule chose qui écrit la facturation locale. Une panne de
+base pendant une rafale, un secret tourné sans redéploiement, un événement
+abandonné par Stripe après ses trois jours de réessais, et le compte reste sur
+l'ancien forfait en payant le nouveau — ou l'inverse. Rien ne le signale, parce
+que l'application ne relit jamais Stripe.
+
+Sans `--appliquer`, le script ne touche à rien et sort en code 1 s'il trouve
+quelque chose : il se pose donc tel quel dans une tâche planifiée. Avec, il
+réaligne statut, prix, fin de période, résiliation programmée et forfait du
+compte, par la même règle que le webhook. Rien n'est jamais poussé vers Stripe,
+et les sièges d'équipe ne sont pas touchés : leur nombre se règle dans la
+console, et en fabriquer d'autorité retirerait l'accès à quelqu'un.
+
 ## Déploiement
 
 Cible : une machine Debian dans les locaux de l'association, l'application
@@ -499,6 +519,7 @@ achetable.
 | `./scripts/sauvegarde.sh` | Vide la base, purge, et copie hors machine |
 | `./scripts/restaure.sh <archive> [base]` | Restaure une sauvegarde |
 | `npm run admin:grant -- <e-mail>` | Donne le rôle administrateur |
+| `npm run stripe:reconcilier` | Compare Stripe à la base, sans rien écrire |
 
 ### Tests
 
