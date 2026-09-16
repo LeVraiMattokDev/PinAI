@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { JetBrains_Mono, Newsreader, Work_Sans } from "next/font/google";
 import { appUrl } from "@/lib/app-url";
 import { getDoc } from "@/lib/cms/content";
@@ -29,6 +29,16 @@ const jetbrainsMono = JetBrains_Mono({
   display: "swap",
 });
 
+/**
+ * La couleur de la barre système une fois l'application installée.
+ *
+ * Elle reprend l'encre du site : sans elle, Android affiche une barre blanche
+ * qui coupe l'écran en deux au-dessus du fond sable.
+ */
+export const viewport: Viewport = {
+  themeColor: "#3A281E",
+};
+
 export async function generateMetadata(): Promise<Metadata> {
   const site = await getDoc<{ metaTitle: string; metaDescription: string }>(
     "site"
@@ -41,6 +51,10 @@ export async function generateMetadata(): Promise<Metadata> {
     title: { default: site.metaTitle, template: "%s · PinAI" },
     description: site.metaDescription,
     applicationName: "PinAI",
+    // iOS ne lit pas `display: standalone` du manifeste : c'est cette balise
+    // qui décide qu'une PinAI posée sur l'écran d'accueil s'ouvre sans barre
+    // d'adresse Safari.
+    appleWebApp: { capable: true, title: "PinAI", statusBarStyle: "default" },
     alternates: {
       canonical: "/",
       types: { "application/rss+xml": "/blog/rss.xml" },
