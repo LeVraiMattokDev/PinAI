@@ -10,7 +10,7 @@ import {
   normalizeLlmProvider,
   type LlmProvider,
 } from "@/lib/llm";
-import { autorise, choisirAssistant } from "@/lib/personas-rules";
+import { autorise, choisirAssistant, identiteComposee } from "@/lib/personas-rules";
 import { prisma } from "@/lib/prisma";
 
 /**
@@ -228,7 +228,7 @@ export async function resolvePersona(
     coefficient: chosen.coefficient,
     prixEntreeMicros: chosen.prixEntreeMicros,
     prixSortieMicros: chosen.prixSortieMicros,
-    identity: chosen.systemPrompt?.trim() || settings.identity,
+    identity: identiteComposee(settings.identity, chosen.systemPrompt),
     memoryInstructions:
       chosen.memoryInstructions?.trim() || settings.memoryInstructions,
   };

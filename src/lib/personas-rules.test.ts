@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   choisirAssistant,
+  identiteComposee,
   multiplicateur,
   niveauDeConsommation,
   type Candidat,
@@ -86,4 +87,19 @@ test("le multiplicateur se lit par rapport au plus sobre", () => {
 
 test("un catalogue vide ou incohérent ne casse pas l'affichage", () => {
   assert.equal(multiplicateur(1, 0), "—");
+});
+
+test("l'identité globale part toujours, même avec un prompt d'assistant", () => {
+  const compose = identiteComposee("Tu es PinAI.", "Tu réponds en vers.");
+  assert.ok(compose.startsWith("Tu es PinAI."));
+  assert.ok(compose.includes("Tu réponds en vers."));
+});
+
+test("un assistant sans prompt propre n'ajoute rien", () => {
+  assert.equal(identiteComposee("Tu es PinAI.", null), "Tu es PinAI.");
+  assert.equal(identiteComposee("Tu es PinAI.", "   "), "Tu es PinAI.");
+});
+
+test("une identité globale vide laisse le prompt de l'assistant seul", () => {
+  assert.equal(identiteComposee("", "Tu réponds en vers."), "Tu réponds en vers.");
 });

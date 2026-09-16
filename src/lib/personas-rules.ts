@@ -79,3 +79,26 @@ export function multiplicateur(coefficient: number, leplusSobre: number): string
   if (leplusSobre <= 0) return "—";
   return `×${Math.round(coefficient / leplusSobre)}`;
 }
+
+/**
+ * L'identité envoyée au modèle : la globale, plus celle de l'assistant.
+ *
+ * Le prompt propre d'un assistant remplaçait l'identité générale. Un assistant
+ * réglé dans la console perdait donc d'un coup son nom, son éditeur et les
+ * règles de confidentialité — il ne savait plus qu'il s'appelait PinAI, ni
+ * qu'il ne doit jamais nommer le modèle qui le sert.
+ *
+ * Les deux partent désormais ensemble, l'identité d'abord : elle pose qui il
+ * est, le prompt de l'assistant précise ce qu'il fait. C'est un ajout, pas une
+ * substitution, et la console le dit dans l'aide du champ.
+ */
+export function identiteComposee(
+  globale: string,
+  propreALAssistant: string | null | undefined,
+): string {
+  const propre = propreALAssistant?.trim();
+  const base = globale.trim();
+  if (!propre) return base;
+  if (!base) return propre;
+  return `${base}\n\n${propre}`;
+}
