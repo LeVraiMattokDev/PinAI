@@ -1,6 +1,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { choisirAssistant, type Candidat } from "./personas-rules";
+import {
+  choisirAssistant,
+  multiplicateur,
+  niveauDeConsommation,
+  type Candidat,
+} from "./personas-rules";
 
 const bunny: Candidat = { id: "bunny", isDefault: false, allowedPlanIds: [] };
 const rabbit: Candidat = { id: "rabbit", isDefault: true, allowedPlanIds: [] };
@@ -57,4 +62,28 @@ test("un catalogue vide rend null plutôt qu'une erreur", () => {
 
 test("aucun assistant autorisé rend null", () => {
   assert.equal(choisirAssistant([fast], null, "free", null), null);
+});
+
+test("les cinq crans de consommation séparent bien les assistants réels", () => {
+  // Bunny 0,25 · Fast 0,5 · Rabbit 1,1 · Hare 7
+  assert.equal(niveauDeConsommation(0.25), 1);
+  assert.equal(niveauDeConsommation(0.5), 2);
+  assert.equal(niveauDeConsommation(1.1), 3);
+  assert.equal(niveauDeConsommation(7), 5);
+});
+
+test("un modèle encore plus gourmand ne déborde pas de l'échelle", () => {
+  assert.equal(niveauDeConsommation(50), 5);
+  assert.equal(niveauDeConsommation(0), 1);
+});
+
+test("le multiplicateur se lit par rapport au plus sobre", () => {
+  assert.equal(multiplicateur(0.25, 0.25), "×1");
+  assert.equal(multiplicateur(0.5, 0.25), "×2");
+  assert.equal(multiplicateur(1.1, 0.25), "×4");
+  assert.equal(multiplicateur(7, 0.25), "×28");
+});
+
+test("un catalogue vide ou incohérent ne casse pas l'affichage", () => {
+  assert.equal(multiplicateur(1, 0), "—");
 });

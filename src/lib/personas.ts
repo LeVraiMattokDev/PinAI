@@ -67,6 +67,20 @@ export type PublicPersona = {
 };
 
 /**
+ * Ce que la page « Assistants » montre en plus du texte.
+ *
+ * Le coefficient sort ici, pas le modèle : il est déjà énoncé en toutes
+ * lettres dans les descriptions (« quatre fois moins gourmand »), et c'est la
+ * seule grandeur qui permette de comparer trois assistants d'un coup d'œil.
+ * L'identifiant du modèle, lui, ne quitte jamais le serveur.
+ */
+export type AssistantDuCatalogue = PublicPersona & {
+  plans: string[];
+  coefficient: number;
+  parDefaut: boolean;
+};
+
+/**
  * Le catalogue public, restrictions comprises.
  *
  * `availablePersonas` sert le chat : elle ne rend que ce que le compte peut
@@ -77,9 +91,7 @@ export type PublicPersona = {
  * Les forfaits sont nommés, jamais désignés par leur identifiant : c'est un
  * texte destiné à être lu.
  */
-export async function catalogueDesAssistants(): Promise<
-  (PublicPersona & { plans: string[] })[]
-> {
+export async function catalogueDesAssistants(): Promise<AssistantDuCatalogue[]> {
   const [personas, plans] = await Promise.all([
     readPersonas(),
     prisma.plan.findMany({ select: { id: true, name: true } }),
@@ -96,6 +108,8 @@ export async function catalogueDesAssistants(): Promise<
     plans: p.allowedPlanIds
       .map((id) => nom.get(id))
       .filter((n): n is string => Boolean(n)),
+    coefficient: p.coefficient,
+    parDefaut: p.isDefault,
   }));
 }
 

@@ -4,6 +4,10 @@ import { HLink } from "@/components/ui/interactive";
 import { ChatIllustration } from "@/components/ui/illustrations";
 import { getDoc } from "@/lib/cms/content";
 import { catalogueDesAssistants } from "@/lib/personas";
+import {
+  multiplicateur,
+  niveauDeConsommation,
+} from "@/lib/personas-rules";
 import { c, f, line } from "@/lib/theme";
 import { metaPage } from "@/lib/metadonnees";
 
@@ -43,6 +47,10 @@ export default async function AssistantsPage() {
     getDoc<Assistants>("assistants"),
     catalogueDesAssistants(),
   ]);
+
+  // Référence du multiplicateur : l'assistant le plus sobre du catalogue, et
+  // non une constante. Retirer Bunny 1 ne doit pas rendre la page fausse.
+  const leplusSobre = Math.min(...assistants.map((a) => a.coefficient), 1);
 
   return (
     <SiteShell active="assistants">
@@ -115,62 +123,158 @@ export default async function AssistantsPage() {
           <div
             style={{
               display: "grid",
-              gridTemplateColumns: "repeat(2,1fr)",
+              // `auto-fit` plutôt qu'un nombre fixe de colonnes : trois
+              // assistants tiennent sur une ligne, un quatrième ne laisse pas
+              // d'orphelin, et la grille se replie seule sur un téléphone.
+              gridTemplateColumns: "repeat(auto-fit, minmax(290px, 1fr))",
               gap: 18,
-              alignItems: "start",
+              // Toutes les cartes à la même hauteur : sans cela les jauges de
+              // consommation ne s'alignent pas, et ne se comparent donc plus.
+              gridAutoRows: "1fr",
             }}
           >
             {assistants.map((a) => (
-              <div
+              <article
                 key={a.id}
                 style={{
                   display: "flex",
                   flexDirection: "column",
-                  gap: 10,
-                  padding: "24px 24px 26px",
+                  gap: 12,
+                  padding: "24px 24px 20px",
                   background: c.card,
                   border: `2px solid ${c.ink}`,
                   borderRadius: 16,
+                  // L'assistant par défaut se distingue par le relief, pas par
+                  // une couleur de plus.
+                  boxShadow: a.parDefaut ? `5px 5px 0 ${c.ink}` : "none",
                 }}
               >
-                <span
+                <div
                   style={{
-                    fontFamily: f.serif,
-                    fontSize: 26,
-                    lineHeight: 1.2,
+                    display: "flex",
+                    alignItems: "baseline",
+                    justifyContent: "space-between",
+                    gap: 10,
                   }}
                 >
-                  {a.name}
-                </span>
+                  <h3
+                    style={{
+                      margin: 0,
+                      fontFamily: f.serif,
+                      fontWeight: 500,
+                      fontSize: 26,
+                      lineHeight: 1.2,
+                    }}
+                  >
+                    {a.name}
+                  </h3>
+                  {a.parDefaut ? (
+                    <span
+                      style={{
+                        flex: "none",
+                        padding: "4px 10px",
+                        background: c.accentDeep,
+                        color: c.card,
+                        border: `1.5px solid ${c.ink}`,
+                        borderRadius: 999,
+                        fontSize: 13,
+                        fontWeight: 600,
+                      }}
+                    >
+                      Par défaut
+                    </span>
+                  ) : null}
+                </div>
+
+                {/* L'accroche était perdue : la carte n'affichait que la
+                    description dès qu'il y en avait une. C'est pourtant
+                    l'accroche qui se lit en diagonale. */}
+                {a.tagline?.trim() ? (
+                  <p
+                    style={{
+                      margin: 0,
+                      fontFamily: f.serif,
+                      fontSize: 19,
+                      lineHeight: 1.35,
+                      textWrap: "pretty",
+                    }}
+                  >
+                    {a.tagline.trim()}
+                  </p>
+                ) : null}
+
                 <p
                   style={{
                     margin: 0,
                     color: c.muted,
-                    fontSize: 17,
+                    fontSize: 16,
+                    lineHeight: 1.55,
                     textWrap: "pretty",
                   }}
                 >
-                  {a.description?.trim() ||
-                    a.tagline?.trim() ||
-                    "Assistant de conversation."}
+                  {a.description?.trim() || "Assistant de conversation."}
                 </p>
+
                 {a.plans.length > 0 ? (
                   <span
                     style={{
                       alignSelf: "flex-start",
-                      marginTop: 2,
                       padding: "5px 10px",
                       background: c.blush,
                       border: `1.5px solid ${c.ink}`,
                       borderRadius: 999,
-                      fontSize: 14.5,
+                      fontSize: 14,
                       textWrap: "pretty",
                     }}
                   >
-                    Uniquement pour les forfaits : {a.plans.join(", ")}
+                    Forfaits {a.plans.join(", ")}
                   </span>
                 ) : null}
-              </div>
+
+                {/* Collée en bas de carte : c'est ce qui permet de comparer
+                    trois assistants sans lire trois paragraphes. */}
+                <div
+                  style={{
+                    marginTop: "auto",
+                    paddingTop: 16,
+                    borderTop: `1.5px solid ${line(0.18)}`,
+                    display: "flex",
+                    alignItems: "center",
+                    gap: 10,
+                  }}
+                >
+                  <span style={{ fontSize: 14, color: c.faint, flex: "none" }}>
+                    Consommation
+                  </span>
+                  <span aria-hidden style={{ display: "flex", gap: 3 }}>
+                    {[1, 2, 3, 4, 5].map((cran) => (
+                      <span
+                        key={cran}
+                        style={{
+                          width: 16,
+                          height: 8,
+                          borderRadius: 2,
+                          border: `1.5px solid ${c.ink}`,
+                          background:
+                            cran <= niveauDeConsommation(a.coefficient)
+                              ? c.accentDeep
+                              : "transparent",
+                        }}
+                      />
+                    ))}
+                  </span>
+                  <span
+                    style={{
+                      marginLeft: "auto",
+                      fontFamily: f.mono,
+                      fontSize: 13.5,
+                      color: c.muted,
+                    }}
+                  >
+                    {multiplicateur(a.coefficient, leplusSobre)}
+                  </span>
+                </div>
+              </article>
             ))}
           </div>
         )}

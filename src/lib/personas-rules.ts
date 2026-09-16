@@ -49,3 +49,33 @@ export function choisirAssistant<T extends Candidat>(
     null
   );
 }
+
+/**
+ * Le poids d'un assistant sur le volume, en cinq crans.
+ *
+ * Le coefficient brut ne se montre pas : entre 0,25 et 7, l'écart est tel
+ * qu'une barre linéaire écraserait les trois assistants légers contre le bord
+ * gauche et ne dirait plus rien. Cinq paliers se lisent d'un coup d'œil et
+ * survivent à l'arrivée d'un modèle encore plus gourmand.
+ */
+export function niveauDeConsommation(coefficient: number): 1 | 2 | 3 | 4 | 5 {
+  if (coefficient <= 0.3) return 1;
+  if (coefficient <= 0.7) return 2;
+  if (coefficient <= 1.5) return 3;
+  if (coefficient <= 4) return 4;
+  return 5;
+}
+
+/**
+ * « ×4 » — ce que l'assistant consomme par rapport au plus sobre du catalogue.
+ *
+ * Rendu comme texte, arrondi : « ×4,4 » donnerait une fausse précision sur une
+ * grandeur qui dépend déjà de la longueur des réponses.
+ *
+ * Toujours de la forme « ×N », y compris pour la référence : une mention plus
+ * bavarde passait à la ligne dans la jauge et tassait la carte.
+ */
+export function multiplicateur(coefficient: number, leplusSobre: number): string {
+  if (leplusSobre <= 0) return "—";
+  return `×${Math.round(coefficient / leplusSobre)}`;
+}
