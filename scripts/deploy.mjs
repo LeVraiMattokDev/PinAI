@@ -55,7 +55,7 @@ function expliquerMigration(sortie) {
   );
 }
 
-function etape(titre, commande, args, { capturer = false } = {}) {
+function etape(titre, commande, args, { capturer = false, note = null } = {}) {
   process.stdout.write(`\n${GRAS}── ${titre}${FIN}\n`);
   const r = spawnSync(commande, args, {
     cwd: RACINE,
@@ -74,16 +74,33 @@ function etape(titre, commande, args, { capturer = false } = {}) {
     process.stderr.write(
       `\n${ROUGE}Échec : ${titre}. Rien n'a été rechargé.${FIN}\n`
     );
+    if (note) process.stderr.write(`${AMBRE}${note}${FIN}\n`);
     process.exit(1);
   }
 }
 
 etape("Dépendances", npm, ["ci"]);
 
-// Le build passe avant les migrations, et non l'inverse : une compilation qui
-// échoue ne doit pas laisser derrière elle une base déjà migrée que l'ancien
-// code ne sait plus lire. Dans cet ordre, un échec de build est sans
-// conséquence — on n'a touché ni à la base, ni au service.
+// Les migrations passent avant le build, et il a fallu s'y résoudre.
+//
+// L'ordre inverse semblait plus prudent : une compilation qui échoue ne
+// laissait pas derrière elle une base déjà migrée. Sauf que **le build lit la
+// base** — il prérend /assistants, qui interroge les assistants et les
+// forfaits. Toute migration ajoutant une colonne que le nouveau code lit
+// faisait donc échouer le build contre l'ancien schéma, et le déploiement ne
+// pouvait plus aboutir sans migrer à la main d'abord.
+//
+// La sécurité vient maintenant d'une règle sur les migrations elles-mêmes, et
+// non de leur position : une migration doit rester lisible par le code qui
+// tourne encore. On ajoute dans un déploiement, on retire dans le suivant —
+// une colonne nouvelle est ignorée par l'ancien code, une colonne supprimée le
+// casse. Un build qui échoue laisse alors une base que la version en ligne
+// continue de servir.
+//
+// Une suppression de colonne ne se met donc jamais dans le même déploiement
+// que le code qui cesse de l'utiliser.
+etape("Migrations", npm, ["run", "db:deploy"], { capturer: true });
+
 process.stdout.write(`\n${GRAS}── Nettoyage du build précédent${FIN}\n`);
 // Reste une coupure : PM2 sert encore depuis `.next` pendant qu'on le vide,
 // et les visiteurs en cours perdent leurs fragments le temps du build. Pour
@@ -91,7 +108,12 @@ process.stdout.write(`\n${GRAS}── Nettoyage du build précédent${FIN}\n`);
 // juste avant le redémarrage ; ce n'est pas fait ici.
 rmSync(join(RACINE, ".next"), { recursive: true, force: true });
 
-etape("Build", npm, ["run", "build"]);
+etape("Build", npm, ["run", "build"], {
+  note:
+    "   Les migrations, elles, sont passées : la base est en avance sur la\n" +
+    "   version qui tourne. C'est sans conséquence tant que la migration se\n" +
+    "   contente d'ajouter — corrigez le build et relancez `npm run deploy`.",
+});
 
 if (!existsSync(join(RACINE, ".next", "BUILD_ID"))) {
   process.stderr.write(
@@ -118,9 +140,6 @@ writeFileSync(
     2
   )
 );
-
-// La sortie des migrations est capturée pour pouvoir expliquer un échec.
-etape("Migrations", npm, ["run", "db:deploy"], { capturer: true });
 
 // PM2 n'est pas toujours là : en développement, le build seul suffit.
 const connu = spawnSync(pm2, ["describe", "pinai"], {

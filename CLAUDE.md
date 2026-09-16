@@ -114,6 +114,11 @@ Deux précautions apprises :
   modélisé.
 - **Le cycle est hebdomadaire et anniversaire**, calé sur la date d'abonnement
   ou de création du compte (`debutDuCycle`), jamais sur le calendrier.
+- **Une migration doit rester lisible par le code qui tourne encore.** Le
+  déploiement applique les migrations *avant* le build, parce que le build lit
+  la base — il prérend `/assistants`. On ajoute donc dans un déploiement et on
+  retire dans le suivant : un `DROP COLUMN` livré avec le code qui cesse de
+  s'en servir casse la version en ligne si le build échoue derrière.
 - **Ni le nom du modèle ni aucun montant n'atteint le navigateur.**
   L'utilisateur ne voit qu'un nom d'assistant et un pourcentage. Toute la
   chaîne persona → modèle existe pour cela ; ne pas la trahir en exposant un

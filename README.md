@@ -312,6 +312,18 @@ installé une dépendance nouvellement ajoutée échoue à mi-chemin et laisse u
 JavaScript manque, ce qui se traduit par un écran blanc et un fichier en 500 —
 sans message qui désigne la cause.
 
+Les migrations passent **avant** le build, et c'est contraint : le build lit la
+base — il prérend `/assistants`, qui interroge les assistants et les forfaits.
+Une migration qui ajoute une colonne lue par le nouveau code ferait donc échouer
+le build contre l'ancien schéma.
+
+D'où une règle sur les migrations elles-mêmes : **une migration doit rester
+lisible par le code qui tourne encore**. On ajoute dans un déploiement, on
+retire dans le suivant. Une colonne nouvelle est ignorée par l'ancien code, une
+colonne supprimée le casse — donc un `DROP COLUMN` ne se met jamais dans le
+même déploiement que le code qui cesse de s'en servir. Ainsi un build qui
+échoue laisse une base que la version en ligne continue de servir.
+
 L'application tourne en mode `fork`, une seule instance : chaque instance ouvre
 son propre pool Postgres, donc passer en cluster multiplie les connexions. Pour
 monter en charge, augmentez `instances` dans `ecosystem.config.cjs` et divisez
