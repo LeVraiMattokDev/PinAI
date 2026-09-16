@@ -1,0 +1,84 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import {
+  doitRecharger,
+  eurosParMillion,
+  marge,
+  peutDebiter,
+  prixDeLAppel,
+  tarifePourLAPI,
+} from "./credits-rules";
+
+// 0,75 € et 3,00 € par million : le tarif d'exemple de Rabbit 1.
+const ENTREE = 750_000;
+const SORTIE = 3_000_000;
+
+test("un appel est facturé à l'entrée et à la sortie séparément", () => {
+  // 2 000 jetons lus, 300 écrits.
+  assert.equal(prixDeLAppel(2_000, 300, ENTREE, SORTIE), 2_400);
+});
+
+test("la sortie pèse bien plus lourd que l'entrée", () => {
+  const lecture = prixDeLAppel(1_000, 0, ENTREE, SORTIE);
+  const ecriture = prixDeLAppel(0, 1_000, ENTREE, SORTIE);
+  assert.equal(lecture, 750);
+  assert.equal(ecriture, 3_000);
+});
+
+test("un appel sans jeton ne coûte rien", () => {
+  assert.equal(prixDeLAppel(0, 0, ENTREE, SORTIE), 0);
+});
+
+test("des compteurs absurdes ne produisent pas un prix négatif", () => {
+  assert.equal(prixDeLAppel(-5, -5, ENTREE, SORTIE), 0);
+});
+
+test("un assistant n'est proposé à l'API qu'avec ses deux prix", () => {
+  assert.equal(tarifePourLAPI({ prixEntreeMicros: ENTREE, prixSortieMicros: SORTIE }), true);
+  assert.equal(tarifePourLAPI({ prixEntreeMicros: 0, prixSortieMicros: 0 }), false);
+});
+
+test("un tarif à moitié réglé ne suffit pas", () => {
+  // La sortie est la partie chère : la facturer à zéro par oubli de console
+  // serait une perte silencieuse à chaque appel.
+  assert.equal(tarifePourLAPI({ prixEntreeMicros: ENTREE, prixSortieMicros: 0 }), false);
+  assert.equal(tarifePourLAPI({ prixEntreeMicros: 0, prixSortieMicros: SORTIE }), false);
+});
+
+test("on ne débite que ce qu'on peut payer", () => {
+  assert.equal(peutDebiter(10_000, 9_999), true);
+  assert.equal(peutDebiter(10_000, 10_000), true);
+  assert.equal(peutDebiter(10_000, 10_001), false);
+});
+
+test("un solde vide bloque l'API, contrairement à un budget nul", () => {
+  // Zéro ne veut pas dire « illimité » ici : c'est toute la différence entre
+  // un abonnement et du prépayé.
+  assert.equal(peutDebiter(0, 1), false);
+  assert.equal(peutDebiter(0, 0), true);
+});
+
+test("la marge convertit le coût en euros avant de soustraire", () => {
+  // 2 400 µ€ facturés, 1 000 µ$ de coût réel : 2 400 − 920 = 1 480.
+  assert.equal(marge(2_400, 1_000), 1_480);
+});
+
+test("un appel vendu sous son prix de revient rend une marge négative", () => {
+  assert.equal(marge(500, 1_000), -420);
+});
+
+test("un tarif se lit en euros par million", () => {
+  assert.equal(eurosParMillion(750_000), 0.75);
+  assert.equal(eurosParMillion(3_000_000), 3);
+  assert.equal(eurosParMillion(0), 0);
+});
+
+test("la recharge automatique demande un seuil et un montant", () => {
+  assert.equal(doitRecharger(500, 1_000, 5_000), true);
+  assert.equal(doitRecharger(1_500, 1_000, 5_000), false);
+});
+
+test("un seuil ou un montant absent désactive la recharge", () => {
+  assert.equal(doitRecharger(0, 0, 5_000), false);
+  assert.equal(doitRecharger(0, 1_000, 0), false);
+});

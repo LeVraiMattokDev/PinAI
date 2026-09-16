@@ -1,0 +1,107 @@
+/**
+ * Les crédits API, en micro-euros.
+ *
+ * Le chat se paie à l'abonnement, l'API se paie à l'usage. Ce sont deux
+ * bourses distinctes et elles ne communiquent pas : épuiser son quota de chat
+ * ne coupe pas l'API, et vider ses crédits ne coupe pas le chat.
+ *
+ * L'unité est le micro-euro, millionième d'euro, pour la même raison que le
+ * budget : un appel coûte un millième de centime, et la virgule flottante n'a
+ * rien à faire sur le chemin de l'argent.
+ *
+ * Attention aux deux monnaies. Les fournisseurs facturent en dollars, les
+ * forfaits et les crédits sont en euros. `coutMicros` d'une ligne d'usage est
+ * en micro-dollars, `prixMicros` en micro-euros : les soustraire directement
+ * donnerait une marge fausse, d'où `marge` plus bas.
+ */
+
+/**
+ * Taux dollar vers euro appliqué pour lire une marge.
+ *
+ * Volontairement une constante et non un cours en direct : la marge affichée
+ * dans la console sert à décider d'un tarif, pas à tenir une comptabilité, et
+ * un tarif ne se change pas à chaque variation de change. À revoir quand
+ * l'écart devient gênant.
+ */
+export const EURO_PAR_DOLLAR = 0.92;
+
+/**
+ * Ce qu'un appel est facturé au compte.
+ *
+ * Les prix sont donnés par million de jetons, comme chez tous les
+ * fournisseurs : c'est l'unité que les développeurs savent comparer, et elle
+ * évite d'inventer une monnaie maison dont personne ne connaît le taux.
+ */
+export function prixDeLAppel(
+  jetonsEntree: number,
+  jetonsSortie: number,
+  prixEntreeMicros: number,
+  prixSortieMicros: number,
+): number {
+  const entree = (Math.max(0, jetonsEntree) * Math.max(0, prixEntreeMicros)) / 1_000_000;
+  const sortie = (Math.max(0, jetonsSortie) * Math.max(0, prixSortieMicros)) / 1_000_000;
+  return Math.round(entree + sortie);
+}
+
+/**
+ * Un assistant n'est proposé à l'API que s'il porte ses deux prix.
+ *
+ * Exiger les deux n'est pas une formalité : un assistant tarifé en entrée et
+ * pas en sortie serait facturé à moitié, et la sortie est la partie chère.
+ * Un oubli de console deviendrait une perte silencieuse à chaque appel.
+ */
+export function tarifePourLAPI(persona: {
+  prixEntreeMicros: number;
+  prixSortieMicros: number;
+}): boolean {
+  return persona.prixEntreeMicros > 0 && persona.prixSortieMicros > 0;
+}
+
+/**
+ * Reste-t-il de quoi payer cet appel ?
+ *
+ * Un solde nul n'est pas « illimité » ici, contrairement aux budgets de
+ * forfait : sans crédits, l'API ne répond pas. C'est toute la différence entre
+ * un abonnement et du prépayé.
+ */
+export function peutDebiter(soldeMicros: number, montantMicros: number): boolean {
+  if (montantMicros <= 0) return true;
+  return soldeMicros >= montantMicros;
+}
+
+/**
+ * La marge d'un appel, en micro-euros.
+ *
+ * `coutMicros` vient du fournisseur et donc en micro-dollars ; `prixMicros`
+ * est ce qu'on a facturé, en micro-euros. La conversion se fait ici et nulle
+ * part ailleurs, pour qu'on ne puisse pas soustraire deux monnaies par
+ * distraction.
+ */
+export function marge(prixMicros: number, coutMicrosDollars: number): number {
+  return Math.round(prixMicros - coutMicrosDollars * EURO_PAR_DOLLAR);
+}
+
+/**
+ * Le tarif à annoncer publiquement, en euros par million de jetons.
+ *
+ * La console règle des micro-euros parce que la facturation en a besoin ; la
+ * page des modèles, elle, affiche « 0,75 € » et non « 750000 ».
+ */
+export function eurosParMillion(micros: number): number {
+  return Math.round(micros / 10_000) / 100;
+}
+
+/**
+ * Faut-il déclencher une recharge automatique ?
+ *
+ * Un seuil nul la désactive, et une recharge nulle aussi : les deux doivent
+ * être réglés pour que quoi que ce soit se prélève sans qu'on le demande.
+ */
+export function doitRecharger(
+  soldeMicros: number,
+  seuilMicros: number,
+  rechargeMicros: number,
+): boolean {
+  if (seuilMicros <= 0 || rechargeMicros <= 0) return false;
+  return soldeMicros < seuilMicros;
+}

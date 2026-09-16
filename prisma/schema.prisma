@@ -36,6 +36,7 @@ model User {
   memories                     UserMemory[]
   usage                        TokenUsage[]
   imageQuotaAdjustments        ImageQuotaAdjustment[]
+  creditAccount                CreditAccount?
   tokens                       AuthToken[]
   subscription                 Subscription?
   settings                     UserSettings?
@@ -82,27 +83,27 @@ model Plan {
   /// il n'est jamais montré à l'utilisateur, qui ne voit qu'un pourcentage.
   budgetMensuelCents Int      @default(0)
   /// Images incluses par cycle. 0 désactive la génération pour ce forfait.
-  imageQuota          Int      @default(0)
+  imageQuota         Int      @default(0)
   /// Forfait appliqué aux comptes qui n'en ont aucun. Un seul devrait porter
   /// ce drapeau ; s'il y en a plusieurs, le premier par position l'emporte.
   /// Sans lui, ces comptes retombent sur la variable d'environnement, qui ne
   /// se règle pas depuis la console.
-  isFree              Boolean  @default(false)
-  features            String[] @default([])
+  isFree             Boolean  @default(false)
+  features           String[] @default([])
   /// Étiquette affichée sur la carte, par exemple « Populaire ».
-  badge               String?
+  badge              String?
   /// Carte mise en avant sur la page Tarifs.
-  highlighted         Boolean  @default(false)
+  highlighted        Boolean  @default(false)
   /// Masquer sans supprimer.
-  isPublic            Boolean  @default(true)
+  isPublic           Boolean  @default(true)
   /// Le tarif étudiant s'applique-t-il à ce forfait ?
   ///
   /// Faux par défaut, et coché sur les premiers paliers seulement : personne
   /// n'étudie en payant le forfait le plus cher, et c'est justement là qu'un
   /// tiers de remise coûte le plus en valeur absolue. Un forfait créé plus
   /// tard n'hérite donc pas de l'offre sans qu'on l'ait voulu.
-  etudiantEligible    Boolean  @default(false)
-  position            Int      @default(0)
+  etudiantEligible   Boolean  @default(false)
+  position           Int      @default(0)
 
   /// Assistant proposé d'emblée aux comptes de ce forfait.
   ///
@@ -807,6 +808,10 @@ model TokenUsage {
   /// fournisseur qui ne facture pas au jeton, ou appel dont les compteurs
   /// eux-mêmes sont estimés.
   coutMesure       Boolean     @default(false)
+  /// Ce que l'appel a été facturé au compte, en micro-euros, quand il est payé
+  /// aux crédits. Zéro pour le chat, qui est couvert par l'abonnement. La
+  /// marge d'un appel API est donc `prixMicros` moins `coutMicros` converti.
+  prixMicros       Int         @default(0)
   source           UsageSource @default(PINAI)
   createdAt        DateTime    @default(now())
 
@@ -975,6 +980,12 @@ model Persona {
   /// Forfaits autorisés. Vide = accessible à tous.
   allowedPlanIds String[] @default([])
 
+  /// Tarif public de l'API, en micro-euros par million de jetons. Facturé aux
+  /// crédits, jamais au forfait. Zéro des deux côtés : l'assistant n'est pas
+  /// proposé à l'API, quel que soit son statut public dans le chat.
+  prixEntreeMicros Int @default(0)
+  prixSortieMicros Int @default(0)
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
@@ -986,6 +997,63 @@ model Persona {
 
   @@index([isPublic, position])
   @@map("personas")
+}
+
+// ─── Crédits API ────────────────────────────────────────────────────────────
+
+/// Le solde prépayé d'un compte, en micro-euros.
+///
+/// Le solde est une colonne et non la somme du journal : c'est ce qui permet
+/// de débiter avec un `UPDATE ... WHERE solde >= montant`, seule façon
+/// d'empêcher deux requêtes simultanées de passer le compte en négatif. Le
+/// journal reste la vérité comptable, la colonne est l'exécutoire.
+model CreditAccount {
+  id             String   @id @default(cuid())
+  userId         String   @unique
+  soldeMicros    Int      @default(0)
+  /// Recharge automatique : sous ce seuil, on prélève `rechargeMicros`.
+  /// Zéro désactive.
+  seuilMicros    Int      @default(0)
+  rechargeMicros Int      @default(0)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  user    User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  entrees CreditEntry[]
+
+  @@map("credit_accounts")
+}
+
+enum CreditEntryKind {
+  /// Recharge payée par Stripe.
+  ACHAT
+  /// Consommation d'un appel API.
+  USAGE
+  /// Crédit offert : promotion, geste commercial.
+  CADEAU
+  /// Correction manuelle depuis la console.
+  AJUSTEMENT
+}
+
+/// Un mouvement de crédit. Positif ajoute, négatif retire.
+model CreditEntry {
+  id            String          @id @default(cuid())
+  accountId     String
+  kind          CreditEntryKind
+  /// Micro-euros. Négatif pour une consommation.
+  montantMicros Int
+  /// Ce qui a produit ce mouvement : session Stripe, ligne d'usage, admin.
+  reference     String?
+  libelle       String
+  createdAt     DateTime        @default(now())
+
+  account CreditAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
+
+  /// Une session Stripe ne doit créditer qu'une fois, même si le webhook est
+  /// rejoué — Stripe réessaie trois jours durant.
+  @@unique([accountId, kind, reference])
+  @@index([accountId, createdAt])
+  @@map("credit_entries")
 }
 
 // ─── Contenu éditorial ──────────────────────────────────────────────────────
