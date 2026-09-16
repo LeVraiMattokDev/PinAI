@@ -27,7 +27,7 @@ export const DOCS: Record<string, LegalDoc> = {
   privacy: {
     label: "Confidentialité",
     title: "Politique de confidentialité",
-    updated: "1er septembre 2026",
+    updated: "16 septembre 2026",
     sections: [
       {
         h: "Qui traite vos données",
@@ -64,6 +64,15 @@ export const DOCS: Record<string, LegalDoc> = {
         list: null,
       },
       {
+        h: "Cookies et mesure d'audience",
+        paras: [
+          "Le service dépose deux sortes de cookies. Les premiers sont indispensables : ils maintiennent votre session ouverte et protègent les formulaires. Ils ne se refusent pas, parce que sans eux il n'y a pas de connexion possible.",
+          "Les seconds servent à la mesure d'audience, par Google Analytics, et ne concernent que le site vitrine : quelles pages sont lues, dans quel ordre, depuis quel type d'appareil. Ils ne partent qu'après votre accord explicite, demandé à votre première visite ; tant que vous n'avez rien accepté, aucune requête n'est envoyée à Google. Le contenu de vos conversations n'y figure jamais.",
+          "Votre choix se change quand vous voulez, par le lien « Cookies » du pied de page.",
+        ],
+        list: null,
+      },
+      {
         h: "Durée de conservation",
         paras: [
           "Une conversation supprimée l'est immédiatement et définitivement, ses messages avec. Il en va de même des notes de mémoire. La suppression de votre compte, possible depuis vos paramètres, efface l'ensemble des contenus associés, hors obligations comptables légales portant sur les factures.",
@@ -92,7 +101,7 @@ export const DOCS: Record<string, LegalDoc> = {
   terms: {
     label: "Conditions d'utilisation",
     title: "Conditions générales d'utilisation",
-    updated: "1er septembre 2026",
+    updated: "16 septembre 2026",
     sections: [
       {
         h: "Objet",
@@ -115,7 +124,8 @@ export const DOCS: Record<string, LegalDoc> = {
       {
         h: "Limites d'usage",
         paras: [
-          "Chaque forfait inclut un volume mensuel de traitement, exprimé en pourcentage d'usage dans l'application. Une fois ce volume atteint, l'envoi de nouveaux messages est suspendu jusqu'au renouvellement, le premier du mois. Aucun dépassement n'est facturé sans votre accord.",
+          "Chaque forfait inclut un volume hebdomadaire de traitement, exprimé en pourcentage d'usage dans l'application. Le compteur repart chaque semaine à la date anniversaire de votre compte — celle de l'abonnement s'il y en a un, sinon celle de l'inscription : quelqu'un qui s'inscrit un jeudi voit son quota repartir tous les jeudis. La même règle vaut pour le nombre d'images.",
+          "Une fois le volume atteint, l'envoi de nouveaux messages est suspendu jusqu'au cycle suivant. Aucun dépassement n'est facturé sans votre accord.",
         ],
         list: null,
       },
@@ -192,7 +202,7 @@ export const DOCS: Record<string, LegalDoc> = {
   subprocessors: {
     label: "Sous-traitants",
     title: "Liste des sous-traitants",
-    updated: "1er septembre 2026",
+    updated: "16 septembre 2026",
     sections: [
       {
         h: "Infrastructure",
@@ -221,6 +231,17 @@ export const DOCS: Record<string, LegalDoc> = {
           "Stripe, paiements, abonnements et factures.",
           "SMTP2GO, e-mails transactionnels : confirmation d'adresse et réinitialisation de mot de passe.",
         ],
+      },
+      {
+        // Google ne figure pas dans la section précédente : celle-ci promet un
+        // accès aux seules données de compte, et la mesure d'audience voit
+        // exactement l'inverse — la navigation, jamais le compte.
+        h: "Mesure d'audience",
+        paras: [
+          "Google Ireland Limited (Google Analytics) reçoit les pages consultées sur le site vitrine, et uniquement si vous avez accepté les cookies de mesure. Tant que vous n'avez rien accepté, aucune requête ne part vers Google.",
+          "Ce prestataire n'a accès ni à vos conversations, ni à votre compte, ni à votre adresse e-mail. Vous pouvez revenir sur votre choix à tout moment depuis le lien « Cookies » du pied de page.",
+        ],
+        list: null,
       },
       {
         h: "Notification des changements",
