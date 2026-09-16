@@ -85,6 +85,7 @@ test("OpenRouter conserve son contrat HTTP et ses options", async () => {
             completionTokens: 7,
             totalTokens: 18,
             estimated: false,
+            coutMicros: null,
           });
         },
       );
@@ -123,6 +124,7 @@ test("OpenRouter génère une image via son endpoint dédié", async () => {
             completionTokens: 7,
             totalTokens: 12,
             estimated: false,
+            coutMicros: null,
           });
         },
       );
@@ -164,6 +166,7 @@ test("SaladCloud transmet la conversation et normalise les tokens", async () => 
             completionTokens: 5,
             totalTokens: 18,
             estimated: false,
+            coutMicros: null,
           });
         },
       );
@@ -247,7 +250,7 @@ test("SaladCloud stream SSE rend le texte et le décompte final", async () => {
             { type: "text", value: "jour" },
             {
               type: "usage",
-              usage: { promptTokens: 9, completionTokens: 2, totalTokens: 11, estimated: false },
+              usage: { promptTokens: 9, completionTokens: 2, totalTokens: 11, estimated: false, coutMicros: null },
             },
           ]);
         },
@@ -283,7 +286,7 @@ test("SaladCloud masque les balises think brutes avant le flux Piney", async () 
             { type: "text", value: "jour" },
             {
               type: "usage",
-              usage: { promptTokens: 12, completionTokens: 2, totalTokens: 14, estimated: true },
+              usage: { promptTokens: 12, completionTokens: 2, totalTokens: 14, estimated: true, coutMicros: null },
             },
           ]);
         },
@@ -482,6 +485,7 @@ test("une génération menée à terme n'est comptée qu'une fois", async () => 
             completionTokens: 2,
             totalTokens: 11,
             estimated: false,
+            coutMicros: null,
           });
         },
       );
@@ -493,4 +497,65 @@ test("les secrets SaladCloud ne sont jamais des variables publiques", async () =
   const source = await readFile(new URL("./llm.ts", import.meta.url), "utf8");
   assert.equal(source.includes("NEXT_PUBLIC_SALAD"), false);
   assert.match(source, /import "server-only"/);
+});
+
+test("le coût renvoyé par OpenRouter est converti en micro-dollars", async () => {
+  await withEnv(
+    {
+      LLM_PROVIDER: "openrouter",
+      OPENROUTER_API_KEY: "openrouter-secret",
+      OPENROUTER_BASE_URL: "https://router.test/v1",
+      OPENROUTER_MODEL: "openrouter/model",
+    },
+    async () => {
+      await withFetch(
+        (async (_url, init) => {
+          // C'est ce drapeau qui fait revenir `cost` : sans lui, le quota
+          // retomberait silencieusement sur le coût modélisé.
+          assert.deepEqual(JSON.parse(String(init?.body)).usage, { include: true });
+          return Response.json({
+            choices: [{ message: { content: "réponse" }, finish_reason: "stop" }],
+            usage: {
+              prompt_tokens: 2000,
+              completion_tokens: 300,
+              total_tokens: 2300,
+              // $0,00096 — un message ordinaire sur Rabbit 1.
+              cost: 0.00096,
+            },
+          });
+        }) as typeof fetch,
+        async () => {
+          const result = await complete({ messages });
+          assert.equal(result.usage.coutMicros, 960);
+          assert.equal(result.usage.estimated, false);
+        },
+      );
+    },
+  );
+});
+
+test("un fournisseur muet sur le coût laisse le repli décider", async () => {
+  await withEnv(
+    {
+      LLM_PROVIDER: "openrouter",
+      OPENROUTER_API_KEY: "openrouter-secret",
+      OPENROUTER_BASE_URL: "https://router.test/v1",
+      OPENROUTER_MODEL: "openrouter/model",
+    },
+    async () => {
+      await withFetch(
+        (async () =>
+          Response.json({
+            choices: [{ message: { content: "réponse" }, finish_reason: "stop" }],
+            usage: { prompt_tokens: 10, completion_tokens: 5, total_tokens: 15 },
+          })) as typeof fetch,
+        async () => {
+          const result = await complete({ messages });
+          // Null, et non zéro : zéro serait un appel gratuit, et offrirait le
+          // quota. C'est `coutDeLAppel` qui tranche ensuite.
+          assert.equal(result.usage.coutMicros, null);
+        },
+      );
+    },
+  );
 });

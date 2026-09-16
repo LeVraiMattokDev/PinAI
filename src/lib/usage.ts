@@ -10,6 +10,7 @@ import {
   imageUsageWithAdjustments,
   type ImageQuota,
 } from "@/lib/image-quota";
+import { budgetDuCycle, coutDeLAppel } from "@/lib/budget-rules";
 import { debutDuCycle, finDuCycle } from "@/lib/dates";
 import { nombreEnv } from "@/lib/env";
 import { prisma } from "@/lib/prisma";
@@ -37,10 +38,7 @@ export {
  * marqué « gratuit » dans la console. Une variable d'environnement ne se règle
  * pas depuis l'interface : mieux vaut déclarer un forfait gratuit.
  */
-const FALLBACK_QUOTA = nombreEnv(
-  "WEEKLY_TOKEN_QUOTA",
-  nombreEnv("MONTHLY_TOKEN_QUOTA", 500_000),
-);
+const FALLBACK_BUDGET = nombreEnv("MONTHLY_BUDGET_CENTS", 65);
 
 /**
  * Forfait appliqué aux comptes qui n'en ont aucun.
@@ -54,7 +52,7 @@ const forfaitGratuit = unstable_cache(
     prisma.plan.findFirst({
       where: { isFree: true },
       orderBy: [{ position: "asc" }, { createdAt: "asc" }],
-      select: { name: true, tokenQuota: true, imageQuota: true },
+      select: { name: true, budgetMensuelCents: true, imageQuota: true },
     }),
   ["forfait-gratuit"],
   { tags: [TAGS.plans] },
@@ -79,13 +77,17 @@ export async function recordUsage(
   model: string,
   usage: Usage,
   /**
-   * Ce qu'un jeton de cet assistant pèse dans le quota. Un modèle quatre fois
-   * plus cher se règle à 4 : l'utilisateur voit son pourcentage descendre
-   * quatre fois plus vite, sans jamais savoir pourquoi.
+   * Le prix relatif de cet assistant, un modèle quatre fois plus cher valant
+   * 4. Depuis que le quota est un budget, il ne décide plus de ce que l'appel
+   * retire au compte — c'est le coût renvoyé par le fournisseur qui le fait.
+   * Il garde deux rôles : la jauge publique de la page Assistants, et la base
+   * du coût modélisé quand le fournisseur ne dit rien.
    */
   coefficient = 1,
   source: UsageSource = "PINAI",
 ) {
+  const factures = Math.round(usage.totalTokens * Math.max(0, coefficient));
+  const cout = coutDeLAppel(usage.coutMicros, factures);
   try {
     await prisma.tokenUsage.create({
       data: {
@@ -97,7 +99,12 @@ export async function recordUsage(
         totalTokens: usage.totalTokens,
         // Le brut et le facturé côte à côte : sans le premier, on ne saurait
         // plus dire si une semaine chère vient du volume ou de la pondération.
-        billedTokens: Math.round(usage.totalTokens * Math.max(0, coefficient)),
+        billedTokens: factures,
+        // Ce que l'appel a réellement coûté, quand le fournisseur le dit.
+        // C'est ce montant qui décide du quota ; `billedTokens` reste à côté
+        // pour l'historique, et sert de base au repli quand il se tait.
+        coutMicros: cout.micros,
+        coutMesure: cout.mesure,
         estimated: usage.estimated,
         source,
       },
@@ -108,7 +115,13 @@ export async function recordUsage(
 }
 
 export type Quota = {
-  /** Tokens inclus par mois. 0 = illimité. */
+  /**
+   * Budget du cycle en cours, en micro-dollars. 0 = illimité.
+   *
+   * Le forfait porte un budget mensuel ; celui-ci en est la part
+   * hebdomadaire. Rien de tout cela n'atteint le navigateur : `percent` est
+   * la seule de ces valeurs que l'utilisateur voit.
+   */
   limit: number;
   used: number;
   /** Pourcentage consommé, plafonné à 100. Nul si illimité. */
@@ -169,7 +182,7 @@ export async function quotaFor(userId: string): Promise<Quota> {
     where: { id: userId },
     select: {
       createdAt: true,
-      plan: { select: { name: true, tokenQuota: true } },
+      plan: { select: { name: true, budgetMensuelCents: true } },
       subscription: { select: { createdAt: true } },
     },
   }), resolveUserEntitlement(userId)]);
@@ -181,14 +194,14 @@ export async function quotaFor(userId: string): Promise<Quota> {
   const used = await prisma.tokenUsage
     .aggregate({
       where: { userId, createdAt: { gte: periodStart } },
-      _sum: { billedTokens: true },
+      _sum: { coutMicros: true },
     })
-    .then((r) => r._sum.billedTokens ?? 0);
+    .then((r) => r._sum.coutMicros ?? 0);
 
   const gratuit = entitlement.plan ? null : await forfaitGratuit();
   const forfait = entitlement.plan ?? gratuit;
 
-  const limit = forfait?.tokenQuota ?? FALLBACK_QUOTA;
+  const limit = budgetDuCycle(forfait?.budgetMensuelCents ?? FALLBACK_BUDGET);
   const unlimited = limit === 0;
 
   return {

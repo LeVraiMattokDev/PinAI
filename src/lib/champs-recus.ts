@@ -5,7 +5,7 @@
  * `.default()` du schéma : un corps qui ne porte qu'un champ ressort enrichi
  * de toutes les valeurs par défaut. Écrire ce résultat tel quel remettrait à
  * zéro les champs que l'appelant n'a jamais mentionnés — et sur un forfait,
- * `tokenQuota: 0` signifie « illimité ».
+ * `budgetMensuelCents: 0` signifie « illimité ».
  *
  * On ne retient donc que les clés effectivement reçues. Les valeurs, elles,
  * restent celles que Zod a validées et converties.

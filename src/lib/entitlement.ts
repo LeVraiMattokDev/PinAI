@@ -19,7 +19,7 @@ export type UserEntitlement = {
   plan: {
     id: string;
     name: string;
-    tokenQuota: number;
+    budgetMensuelCents: number;
     imageQuota: number;
     priceMonthlyCents: number;
   } | null;
@@ -31,14 +31,14 @@ export type UserEntitlement = {
 const entitlementSelect = {
   id: true,
   plan: {
-    select: { id: true, name: true, tokenQuota: true, imageQuota: true, priceMonthlyCents: true },
+    select: { id: true, name: true, budgetMensuelCents: true, imageQuota: true, priceMonthlyCents: true },
   },
   organizationMemberships: { select: { organizationId: true } },
   assignedOrganizationSeats: {
     select: {
       organizationId: true,
       billingSource: true,
-      plan: { select: { id: true, name: true, tokenQuota: true, imageQuota: true, priceMonthlyCents: true } },
+      plan: { select: { id: true, name: true, budgetMensuelCents: true, imageQuota: true, priceMonthlyCents: true } },
       organization: { select: { name: true, billing: { select: { status: true } } } },
     },
   },

@@ -1,6 +1,7 @@
 import "server-only";
 
 import { appUrl } from "@/lib/app-url";
+import { microsDepuisDollars } from "@/lib/budget-rules";
 import { effortDemande, type Effort } from "@/lib/effort";
 import { nombreEnv, texteEnv } from "@/lib/env";
 
@@ -43,6 +44,13 @@ export type Usage = {
   totalTokens: number;
   /** true quand le fournisseur n'a rien renvoyé et qu'on a estimé. */
   estimated: boolean;
+  /**
+   * Ce que l'appel a coûté d'après le fournisseur, en micro-dollars, ou null
+   * s'il ne le dit pas. OpenRouter le renvoie parce que `requestBody` demande
+   * `usage: { include: true }` ; un GPU loué à l'heure, lui, n'a pas de prix
+   * par appel. C'est ce montant qui décide du quota, le repli étant modélisé.
+   */
+  coutMicros: number | null;
 };
 
 export type GeneratedImage = {
@@ -213,6 +221,7 @@ export async function generateImage(prompt: string): Promise<GeneratedImage> {
       completionTokens: 0,
       totalTokens: estimateTokens(prompt),
       estimated: true,
+      coutMicros: null,
     },
   };
 }
@@ -384,17 +393,20 @@ function textOf(messages: ChatMessage[]) {
 }
 
 function readUsage(raw: unknown): Usage | null {
-  const u = (raw as { usage?: { prompt_tokens?: number; completion_tokens?: number; total_tokens?: number } })?.usage;
+  const u = (raw as { usage?: { prompt_tokens?: number; completion_tokens?: number; total_tokens?: number; cost?: number } })?.usage;
   if (!u) return null;
   const prompt = u.prompt_tokens ?? 0;
   const completion = u.completion_tokens ?? 0;
-  return { promptTokens: prompt, completionTokens: completion, totalTokens: u.total_tokens ?? prompt + completion, estimated: false };
+  // `cost` est en dollars et couvre tout ce qu'OpenRouter facture pour cet
+  // appel, plugins compris — la recherche web y est donc enfin comptée.
+  const cout = typeof u.cost === "number" ? microsDepuisDollars(u.cost) : null;
+  return { promptTokens: prompt, completionTokens: completion, totalTokens: u.total_tokens ?? prompt + completion, estimated: false, coutMicros: cout };
 }
 
 function estimatedUsage(messages: ChatMessage[], text: string): Usage {
   const promptTokens = estimateTokens(textOf(messages));
   const completionTokens = estimateTokens(text);
-  return { promptTokens, completionTokens, totalTokens: promptTokens + completionTokens, estimated: true };
+  return { promptTokens, completionTokens, totalTokens: promptTokens + completionTokens, estimated: true, coutMicros: null };
 }
 
 /** Qwen peut renvoyer le raisonnement brut si son parser vLLM est absent. */

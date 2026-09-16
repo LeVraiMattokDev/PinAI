@@ -2,7 +2,7 @@
 
 import type { SiteStats } from "@/lib/admin/stats";
 import { c, f, line } from "@/lib/theme";
-import { nombre } from "@/lib/format";
+import { dollars, nombre } from "@/lib/format";
 
 /**
  * Onglet « Statistiques » de la console.
@@ -493,7 +493,7 @@ export function StatsPanel({ stats }: { stats: SiteStats }) {
 
       <Tableau
         titre="Les plus gros usages"
-        sous="ce mois-ci, quota compris"
+        sous="sur le cycle en cours, corrections comprises"
         vide={gros.length === 0}
       >
         {gros.map((g) => (
@@ -507,11 +507,11 @@ export function StatsPanel({ stats }: { stats: SiteStats }) {
                   ? " · personnel"
                   : ""
             }`}
-            valeur={`${abrege(g.tokens)} · ${g.quota === 0 ? "illimité" : `${g.percent} %`}`}
+            valeur={`${dollars(g.coutMicros)} · ${g.quota === 0 ? "illimité" : `${g.percent} %`}`}
             // La barre compare les comptes entre eux, pas au quota : celui de
             // tête donne l'échelle. Rapportée au quota, elle serait à zéro
             // pour tout le monde et ne classerait plus rien.
-            proportion={g.tokens / Math.max(1, gros[0]?.tokens ?? 1)}
+            proportion={g.coutMicros / Math.max(1, gros[0]?.coutMicros ?? 1)}
             teinte={g.percent >= 90 ? c.red : g.percent >= 70 ? c.amber : c.accent}
           />
         ))}

@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { requireAdmin } from "@/lib/admin";
+import { microsDepuisCentimes } from "@/lib/budget-rules";
 import { prisma } from "@/lib/prisma";
 import {
   ancreDuCycle,
@@ -18,7 +19,11 @@ import {
  * compte de la correction.
  *
  * Deux gestes possibles : remettre le compteur à zéro, ou rendre (ou
- * reprendre) un nombre précis de tokens.
+ * reprendre) un montant précis.
+ *
+ * Le montant se saisit en centimes. Un appel coûte un millième de centime, et
+ * la base compte en micro-dollars, mais personne ne rend « 500 000 » à un
+ * compte : on rend cinquante centimes.
  */
 
 const tokenSchema = z.union([
@@ -26,7 +31,7 @@ const tokenSchema = z.union([
   z.object({
     /** Négatif pour rendre du quota, positif pour en consommer. */
     scope: z.literal("tokens").optional(),
-    tokens: z.number().int().min(-1_000_000_000).max(1_000_000_000),
+    centimes: z.number().int().min(-1_000_000).max(1_000_000),
   }),
 ]);
 
@@ -95,15 +100,15 @@ export async function POST(request: Request, { params }: Params) {
     const consomme = await prisma.tokenUsage
       .aggregate({
         where: { userId: id, createdAt: { gte: debut } },
-        _sum: { billedTokens: true },
+        _sum: { coutMicros: true },
       })
-      .then((r) => r._sum.billedTokens ?? 0);
+      .then((r) => r._sum.coutMicros ?? 0);
     if (consomme === 0) {
       return Response.json({ quota: await quotaFor(id), applique: 0 });
     }
     delta = -consomme;
   } else {
-    delta = parsed.data.tokens;
+    delta = microsDepuisCentimes(parsed.data.centimes);
   }
 
   if (delta !== 0) {
@@ -114,9 +119,13 @@ export async function POST(request: Request, { params }: Params) {
         model: "console",
         promptTokens: 0,
         completionTokens: 0,
-        totalTokens: delta,
-        // Une correction porte sur le quota : elle vaut telle quelle.
-        billedTokens: delta,
+        totalTokens: 0,
+        billedTokens: 0,
+        // Une correction porte sur le quota, qui est un budget : elle s'écrit
+        // donc en argent, et n'invente aucun jeton. `coutMesure` reste faux —
+        // ce montant vient de la console, pas d'un fournisseur.
+        coutMicros: delta,
+        coutMesure: false,
         estimated: false,
       },
     });

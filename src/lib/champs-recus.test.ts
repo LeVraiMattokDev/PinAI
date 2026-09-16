@@ -5,7 +5,7 @@ import { champsRecus } from "./champs-recus";
 
 const schema = z.object({
   slug: z.string(),
-  tokenQuota: z.number().int().default(0),
+  budgetMensuelCents: z.number().int().default(0),
   features: z.array(z.string()).default([]),
   isPublic: z.boolean().default(true),
 });
@@ -15,19 +15,19 @@ test("un corps partiel n'emporte pas les valeurs par défaut du schéma", () => 
   const parsed = schema.partial().parse(brut);
 
   // Le piège : Zod 4 a rempli les défauts, alors qu'on n'a envoyé qu'un champ.
-  assert.equal(parsed.tokenQuota, 0);
+  assert.equal(parsed.budgetMensuelCents, 0);
   assert.deepEqual(parsed.features, []);
 
   assert.deepEqual(champsRecus(parsed, brut), { slug: "pro" });
 });
 
 test("les champs réellement envoyés sont conservés, convertis par Zod", () => {
-  const brut = { slug: "pro", tokenQuota: 8_000_000, isPublic: false };
+  const brut = { slug: "pro", budgetMensuelCents: 8_000_000, isPublic: false };
   const parsed = schema.partial().parse(brut);
 
   assert.deepEqual(champsRecus(parsed, brut), {
     slug: "pro",
-    tokenQuota: 8_000_000,
+    budgetMensuelCents: 8_000_000,
     isPublic: false,
   });
 });

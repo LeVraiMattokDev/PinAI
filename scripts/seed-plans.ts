@@ -24,7 +24,7 @@ const PLANS = [
     priceYearlyCents: null,
     perLabel: "/ mois",
     perLabelYearly: null,
-    tokenQuota: 60_000,
+    budgetMensuelCents: 8,
     features: [
       "De quoi essayer sans se presser",
       "Mémoire persistante incluse",
@@ -45,7 +45,7 @@ const PLANS = [
     priceYearlyCents: 960,
     perLabel: "/ mois",
     perLabelYearly: "/ mois, à l'année",
-    tokenQuota: 8_000_000,
+    budgetMensuelCents: 1_044,
     features: [
       "Usage quotidien confortable",
       "Lecture de documents et d'images",
@@ -68,7 +68,7 @@ const PLANS = [
     priceYearlyCents: 2720,
     perLabel: "/ mois / siège",
     perLabelYearly: "/ mois / siège, à l'année",
-    tokenQuota: 0,
+    budgetMensuelCents: 0,
     features: [
       "Usage sans limite",
       "Support sous 24 h",

@@ -10,6 +10,7 @@
  * réservée aux administrateurs.
  */
 
+import { budgetDuCycle } from "@/lib/budget-rules";
 import { DEBUT_DE_PERIODE } from "@/lib/cycle-sql";
 import { nombreEnv } from "@/lib/env";
 import { prisma } from "@/lib/prisma";
@@ -108,7 +109,9 @@ export type SiteStats = {
     plan: string | null;
     planSource: "personal" | "organization" | "none";
     organizationName: string | null;
-    tokens: number;
+    /** Dépensé dans le cycle en cours, en micro-dollars. */
+    coutMicros: number;
+    /** Budget du cycle, en micro-dollars. 0 = illimité. */
     quota: number;
     percent: number;
   }[];
@@ -359,7 +362,7 @@ export async function siteStats(): Promise<SiteStats> {
       }[]
     >`
       SELECT u.id, u.name AS nom, u.email,
-             coalesce(sum(t."billedTokens"), 0) AS total
+             coalesce(sum(t."coutMicros"), 0) AS total
         FROM users u
         LEFT JOIN subscriptions s ON s."userId" = u.id
         LEFT JOIN token_usage t
@@ -376,7 +379,7 @@ export async function siteStats(): Promise<SiteStats> {
     prisma.plan.findFirst({
       where: { isFree: true },
       orderBy: [{ position: "asc" }, { createdAt: "asc" }],
-      select: { name: true, tokenQuota: true },
+      select: { name: true, budgetMensuelCents: true },
     }),
   ]);
 
@@ -521,11 +524,9 @@ export async function siteStats(): Promise<SiteStats> {
   const conversationsTotal = n(conv[0]?.total);
   const actifs30 = n(activite[0]?.actifs30);
   const totalModeles = modeles.reduce((somme, m) => somme + n(m.total), 0);
-  // Un compte sans forfait retombe sur le quota d'environnement.
-  const REPLI = nombreEnv(
-    "WEEKLY_TOKEN_QUOTA",
-    nombreEnv("MONTHLY_TOKEN_QUOTA", 500_000),
-  );
+  // Un compte sans forfait retombe sur le budget d'environnement, en centimes
+  // par mois. Mieux vaut déclarer un forfait gratuit dans la console.
+  const REPLI = nombreEnv("MONTHLY_BUDGET_CENTS", 65);
 
   return {
     comptes: {
@@ -622,7 +623,7 @@ export async function siteStats(): Promise<SiteStats> {
     gros: gros.map((g) => {
       const entitlement = grosEntitlements.get(g.id);
       const plan = entitlement?.plan ?? freePlan;
-      const quota = plan?.tokenQuota ?? REPLI;
+      const quota = budgetDuCycle(plan?.budgetMensuelCents ?? REPLI);
       const utilises = n(g.total);
       return {
         id: g.id,
@@ -631,7 +632,7 @@ export async function siteStats(): Promise<SiteStats> {
         plan: plan?.name ?? null,
         planSource: entitlement?.source ?? "none",
         organizationName: entitlement?.organizationName ?? null,
-        tokens: utilises,
+        coutMicros: utilises,
         quota,
         percent:
           quota === 0 ? 0 : Math.min(100, Math.round((utilises / quota) * 100)),

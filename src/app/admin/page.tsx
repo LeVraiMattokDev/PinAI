@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { budgetDuCycle } from "@/lib/budget-rules";
 import { debutDuCycle, imageQuotaFor } from "@/lib/usage";
 import { resolveUserEntitlements } from "@/lib/entitlement";
 import { getAllDocs } from "@/lib/cms/content";
@@ -149,7 +150,7 @@ export default async function AdminPage() {
         role: true,
         blocked: true,
         createdAt: true,
-        plan: { select: { id: true, name: true, tokenQuota: true, imageQuota: true } },
+        plan: { select: { id: true, name: true, budgetMensuelCents: true, imageQuota: true } },
         subscription: { select: { createdAt: true } },
         _count: { select: { conversations: true, memories: true } },
       },
@@ -189,16 +190,16 @@ export default async function AdminPage() {
         const periodStart = debutDuCycle(u.subscription?.createdAt ?? u.createdAt);
         const usage = await prisma.tokenUsage.aggregate({
           where: { userId: u.id, createdAt: { gte: periodStart } },
-          _sum: { billedTokens: true },
+          _sum: { coutMicros: true },
         });
-        return [u.id, usage._sum.billedTokens ?? 0] as const;
+        return [u.id, usage._sum.coutMicros ?? 0] as const;
       }),
     ),
     Promise.all(users.map(async (u) => [u.id, await imageQuotaFor(u.id)] as const)),
   ]);
   const usedByUser = new Map(usageEntries);
   const imageUsageByUser = new Map(imageEntries);
-  const fallbackQuota = Number(process.env.MONTHLY_TOKEN_QUOTA ?? 2_000_000);
+  const fallbackBudget = Number(process.env.MONTHLY_BUDGET_CENTS ?? 65);
   const freePlan = plans.find((plan) => plan.isFree) ?? null;
   const effectiveUsersByPlan = new Map<string, number>();
   let withoutEffectivePlan = 0;
@@ -243,7 +244,7 @@ export default async function AdminPage() {
         currency: p.currency,
         perLabel: p.perLabel,
         perLabelYearly: p.perLabelYearly,
-        tokenQuota: p.tokenQuota,
+        budgetMensuelCents: p.budgetMensuelCents,
         imageQuota: p.imageQuota,
         stripePriceMonthly: p.stripePriceMonthly,
         stripePriceYearly: p.stripePriceYearly,
@@ -277,7 +278,7 @@ export default async function AdminPage() {
         const used = usedByUser.get(u.id) ?? 0;
         const entitlement = entitlementsByUser.get(u.id);
         const effectivePlan = entitlement?.plan ?? freePlan;
-        const limit = effectivePlan?.tokenQuota ?? fallbackQuota;
+        const limit = budgetDuCycle(effectivePlan?.budgetMensuelCents ?? fallbackBudget);
         return {
           id: u.id,
           name: u.name,
@@ -292,8 +293,8 @@ export default async function AdminPage() {
           createdAt: dayFormat.format(u.createdAt),
           conversationCount: u._count.conversations,
           memoryCount: u._count.memories,
-          tokensUsed: used,
-          tokenQuota: limit,
+          coutUtiliseMicros: used,
+          budgetCycleMicros: limit,
           quotaPercent:
             limit === 0 ? 0 : Math.min(100, Math.round((used / limit) * 100)),
           imageQuota: imageUsageByUser.get(u.id)?.limit ?? 0,

@@ -77,32 +77,32 @@ model Plan {
   stripePriceMonthly String?
   stripePriceYearly  String?
 
-  /// Tokens inclus par semaine, entrée et sortie confondues. 0 = illimité.
-  /// Jamais montré tel quel à l'utilisateur : l'app n'affiche qu'un
-  /// pourcentage de consommation.
-  tokenQuota       Int      @default(0)
+  /// Budget de modèles inclus par mois, en micro-dollars. 0 = illimité.
+  /// L'app le découpe elle-même en cycles hebdomadaires (voir budgetDuCycle) ;
+  /// il n'est jamais montré à l'utilisateur, qui ne voit qu'un pourcentage.
+  budgetMensuelCents Int      @default(0)
   /// Images incluses par cycle. 0 désactive la génération pour ce forfait.
-  imageQuota       Int      @default(0)
+  imageQuota          Int      @default(0)
   /// Forfait appliqué aux comptes qui n'en ont aucun. Un seul devrait porter
   /// ce drapeau ; s'il y en a plusieurs, le premier par position l'emporte.
   /// Sans lui, ces comptes retombent sur la variable d'environnement, qui ne
   /// se règle pas depuis la console.
-  isFree           Boolean  @default(false)
-  features         String[] @default([])
+  isFree              Boolean  @default(false)
+  features            String[] @default([])
   /// Étiquette affichée sur la carte, par exemple « Populaire ».
-  badge            String?
+  badge               String?
   /// Carte mise en avant sur la page Tarifs.
-  highlighted      Boolean  @default(false)
+  highlighted         Boolean  @default(false)
   /// Masquer sans supprimer.
-  isPublic         Boolean  @default(true)
+  isPublic            Boolean  @default(true)
   /// Le tarif étudiant s'applique-t-il à ce forfait ?
   ///
   /// Faux par défaut, et coché sur les premiers paliers seulement : personne
   /// n'étudie en payant le forfait le plus cher, et c'est justement là qu'un
   /// tiers de remise coûte le plus en valeur absolue. Un forfait créé plus
   /// tard n'hérite donc pas de l'offre sans qu'on l'ait voulu.
-  etudiantEligible Boolean  @default(false)
-  position         Int      @default(0)
+  etudiantEligible    Boolean  @default(false)
+  position            Int      @default(0)
 
   /// Assistant proposé d'emblée aux comptes de ce forfait.
   ///
@@ -799,6 +799,14 @@ model TokenUsage {
   /// true si les compteurs sont une estimation, le fournisseur n'ayant rien
   /// renvoyé pour cet appel.
   estimated        Boolean     @default(false)
+  /// Ce que l'appel a réellement coûté, en micro-dollars. C'est lui qui décide
+  /// du quota depuis que celui-ci est un budget ; `billedTokens` reste à côté
+  /// pour l'historique et pour servir de base au repli modélisé.
+  coutMicros       Int         @default(0)
+  /// true quand le montant vient du fournisseur, false quand il est modélisé —
+  /// fournisseur qui ne facture pas au jeton, ou appel dont les compteurs
+  /// eux-mêmes sont estimés.
+  coutMesure       Boolean     @default(false)
   source           UsageSource @default(PINAI)
   createdAt        DateTime    @default(now())
 
@@ -970,11 +978,11 @@ model Persona {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  conversations Conversation[]
-  messages      Message[]
+  conversations  Conversation[]
+  messages       Message[]
   /// Forfaits qui ouvrent sur cet assistant. Sert à prévenir avant de le
   /// supprimer, plutôt que de laisser les forfaits retomber en silence.
-  plansParDefaut Plan[] @relation("PlanDefaultPersona")
+  plansParDefaut Plan[]         @relation("PlanDefaultPersona")
 
   @@index([isPublic, position])
   @@map("personas")

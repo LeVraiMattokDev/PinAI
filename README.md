@@ -38,7 +38,7 @@ L'application écoute sur http://localhost:3000.
 | `AUTH_GOOGLE_ID` / `_SECRET` | non       | Active le bouton « Continuer avec Google ».               |
 | `PINCODE_RELEASE_REPOSITORY` | si PinCode | Dépôt privé qui contient les Releases PinCode.            |
 | `PINCODE_RELEASE_GITHUB_TOKEN` | si PinCode privé | Jeton finement limité au dépôt, permission Contents: Read. |
-| `MONTHLY_TOKEN_QUOTA`      | non         | Quota de repli, en tokens, pour un compte sans forfait. Défaut : 2 000 000. |
+| `MONTHLY_BUDGET_CENTS`     | non         | Budget de repli, en centimes de dollar par mois, pour un compte sans forfait. Défaut : 65. |
 | `DATABASE_POOL_*`          | non         | Taille du pool et délais. Voir `.env.example`.            |
 | `SMTP_*`                   | en prod     | SMTP2GO. Sans eux, pas de confirmation d'adresse ni de réinitialisation. |
 | `STRIPE_SECRET_KEY`        | si paiement | Clé secrète Stripe. Commencez en mode test.               |
@@ -570,17 +570,34 @@ limites, ainsi que les consignes d'usage de la mémoire. Il est injecté à chaq
 requête et n'est jamais visible par l'utilisateur. Il interdit explicitement de
 nommer le modèle sous-jacent ou son fournisseur.
 
-### Les tokens et le quota
+### Le budget et le quota
 
-Les forfaits comptent des tokens, entrée et sortie confondues, tâches internes
-comprises. Le décompte vient du fournisseur
-quand il le renvoie ; sinon une estimation prend le relais, pour qu'un quota
-reste appliqué même avec un modèle qui ne compte pas. Chaque appel laisse une
-ligne dans `token_usage`.
+Un forfait porte un **budget mensuel de modèles**, en centimes de dollar.
+L'application le découpe elle-même en cycles hebdomadaires — voir
+`budgetDuCycle` dans `budget-rules.ts` — en divisant par 365,25 / 12 / 7, et
+non par 4 : l'année compte 52,18 semaines, et diviser par 4 distribuerait
+treize budgets mensuels par an au lieu de douze.
 
-**Le nombre de tokens n'est jamais montré à l'utilisateur** : la barre latérale
-n'affiche qu'un pourcentage, et le message de dépassement ne cite aucun chiffre.
-La console, elle, les affiche — c'est là qu'on règle les forfaits.
+Ce que chaque appel retire à ce budget est **le coût réel renvoyé par le
+fournisseur**. OpenRouter le donne parce que la requête porte
+`usage: { include: true }` ; le montant couvre tout ce qu'il facture pour cet
+appel, plugins compris, donc la recherche web y est comptée. Un fournisseur qui
+ne facture pas au jeton — un GPU loué à l'heure — ne renvoie rien : le coût est
+alors modélisé à partir des jetons facturés, et la ligne est marquée
+`coutMesure = false` pour que la console distingue un chiffre d'une supposition.
+
+Le `coefficient` d'un assistant ne décide plus du quota. Il reste le prix
+relatif du modèle : il nourrit la jauge publique de la page Assistants, et sert
+de base au coût modélisé quand le fournisseur se tait.
+
+Chaque appel laisse une ligne dans `token_usage`, avec les jetons bruts à côté
+du montant : sans les deux, on ne saurait plus dire si un cycle cher vient du
+volume ou du prix.
+
+**Ni les montants ni les tokens ne sont montrés à l'utilisateur** : la barre
+latérale n'affiche qu'un pourcentage, et le message de dépassement ne cite
+aucun chiffre. La console, elle, les affiche en dollars — c'est là qu'on règle
+les forfaits, et c'est là que la marge se lit.
 
 Quota atteint : l'envoi est refusé en 402, la zone de saisie est désactivée et
 une bannière renvoie vers la page Tarifs.
@@ -948,7 +965,7 @@ Quelques règles appliquées côté serveur :
   le transmet lui-même. Les sessions ouvertes ne sont pas coupées pour autant —
   suspendez puis réactivez le compte si vous voulez les fermer ;
 - supprimer un forfait ne supprime aucun compte : les comptes rattachés se
-  retrouvent simplement sans forfait, et retombent sur `MONTHLY_TOKEN_QUOTA`.
+  retrouvent simplement sans forfait, et retombent sur `MONTHLY_BUDGET_CENTS`.
 
 ## API
 

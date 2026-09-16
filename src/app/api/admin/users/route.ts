@@ -2,6 +2,7 @@ import { requireAdmin } from "@/lib/admin";
 import { DEBUT_DE_PERIODE } from "@/lib/cycle-sql";
 import { nombreEnv } from "@/lib/env";
 import { prisma } from "@/lib/prisma";
+import { budgetDuCycle } from "@/lib/budget-rules";
 import { debutDuCycle, imageQuotaFor } from "@/lib/usage";
 import { FUSEAU } from "@/lib/dates";
 import { resolveUserEntitlements } from "@/lib/entitlement";
@@ -74,7 +75,7 @@ export async function GET(request: Request) {
         blocked: true,
         createdAt: true,
         passwordHash: true,
-        plan: { select: { id: true, name: true, tokenQuota: true, imageQuota: true } },
+        plan: { select: { id: true, name: true, budgetMensuelCents: true, imageQuota: true } },
         subscription: { select: { createdAt: true } },
         _count: { select: { conversations: true, memories: true } },
       },
@@ -91,9 +92,9 @@ export async function GET(request: Request) {
         const debut = debutDuCycle(u.subscription?.createdAt ?? u.createdAt);
         const somme = await prisma.tokenUsage.aggregate({
           where: { userId: u.id, createdAt: { gte: debut } },
-          _sum: { billedTokens: true },
+          _sum: { coutMicros: true },
         });
-        return [u.id, somme._sum.billedTokens ?? 0] as const;
+        return [u.id, somme._sum.coutMicros ?? 0] as const;
       }),
     ),
   );
@@ -119,12 +120,9 @@ export async function GET(request: Request) {
   const gratuit = await prisma.plan.findFirst({
     where: { isFree: true },
     orderBy: [{ position: "asc" }, { createdAt: "asc" }],
-    select: { name: true, tokenQuota: true },
+    select: { name: true, budgetMensuelCents: true },
   });
-  const fallbackQuota = nombreEnv(
-    "WEEKLY_TOKEN_QUOTA",
-    nombreEnv("MONTHLY_TOKEN_QUOTA", 500_000),
-  );
+  const fallbackBudget = nombreEnv("MONTHLY_BUDGET_CENTS", 65);
 
   return Response.json({
     total,
@@ -145,7 +143,7 @@ export async function GET(request: Request) {
         const used = usedBy.get(id) ?? 0;
         const entitlement = entitlementsBy.get(id);
         const forfait = entitlement?.plan ?? gratuit;
-        const limit = forfait?.tokenQuota ?? fallbackQuota;
+        const limit = budgetDuCycle(forfait?.budgetMensuelCents ?? fallbackBudget);
         return {
           id,
           name,
@@ -162,8 +160,8 @@ export async function GET(request: Request) {
           createdAt: dayFormat.format(createdAt),
           conversationCount: _count.conversations,
           memoryCount: _count.memories,
-          tokensUsed: used,
-          tokenQuota: limit,
+          coutUtiliseMicros: used,
+          budgetCycleMicros: limit,
           quotaPercent:
             limit === 0 ? 0 : Math.min(100, Math.round((used / limit) * 100)),
           imageQuota: imagesBy.get(id)?.limit ?? 0,

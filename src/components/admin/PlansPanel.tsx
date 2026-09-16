@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { HButton } from "@/components/ui/interactive";
 import { ChampLignes, ChampNombre } from "@/components/admin/champs";
 import { c, f, line } from "@/lib/theme";
-import { nombre } from "@/lib/format";
+import { dollars, nombre } from "@/lib/format";
 import { emptyPlan, type AdminPlan, type PlanDraft } from "@/components/admin/types";
 
 const field = {
@@ -59,7 +59,7 @@ function toDraft(plan: AdminPlan): PlanDraft {
     currency: plan.currency,
     perLabel: plan.perLabel,
     perLabelYearly: plan.perLabelYearly,
-    tokenQuota: plan.tokenQuota,
+    budgetMensuelCents: plan.budgetMensuelCents,
     imageQuota: plan.imageQuota,
     stripePriceMonthly: plan.stripePriceMonthly,
     stripePriceYearly: plan.stripePriceYearly,
@@ -233,10 +233,10 @@ function PlanForm({
             style={field}
           />
         </Field>
-        <Field title="Tokens / semaine (0 = illimité)">
+        <Field title="Budget modèles, centimes $ / mois (0 = illimité)">
           <ChampNombre
-            value={draft.tokenQuota}
-            onChange={(n) => set("tokenQuota", n)}
+            value={draft.budgetMensuelCents}
+            onChange={(n) => set("budgetMensuelCents", n)}
             style={field}
           />
         </Field>
@@ -675,9 +675,9 @@ export function PlansPanel({
                   ? ` · ${nombre(plan.priceYearlyCents / 100)} ${plan.currency} ${plan.perLabelYearly ?? "à l'année"}`
                   : ""}
                 {" · "}
-                {plan.tokenQuota === 0
+                {plan.budgetMensuelCents === 0
                   ? "sans limite"
-                  : `${nombre(plan.tokenQuota)} tokens / semaine`}
+                  : `${dollars(plan.budgetMensuelCents * 10_000)} de modèles / mois`}
                 {" · "}
                 {plan.imageQuota === 0
                   ? "aucune image"

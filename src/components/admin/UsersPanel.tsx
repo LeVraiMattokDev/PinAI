@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { HButton } from "@/components/ui/interactive";
 import { c, f, line } from "@/lib/theme";
-import { nombre } from "@/lib/format";
+import { dollars } from "@/lib/format";
 import type { AdminPlan, AdminUser } from "@/components/admin/types";
 
 const inputStyle = {
@@ -211,11 +211,11 @@ export function UsersPanel({
    */
   async function ajusterUsage(user: AdminUser) {
     const reponse = window.prompt(
-      `Usage du mois de ${user.email} : ${user.quotaPercent} % (${nombre(user.tokensUsed)} tokens).
+      `Usage du cycle de ${user.email} : ${user.quotaPercent} % (${dollars(user.coutUtiliseMicros)} sur ${dollars(user.budgetCycleMicros)}).
 
 ` +
         "Laissez vide pour remettre le compteur à zéro, ou entrez un nombre " +
-        "de tokens à retrancher (par exemple 50000) ou à ajouter (-50000).",
+        "de centimes à rendre (par exemple 50) ou à retrancher (-50).",
       ""
     );
     if (reponse === null) return;
@@ -227,11 +227,11 @@ export function UsersPanel({
     }
     const n = Number(brut);
     if (!Number.isFinite(n) || !Number.isInteger(n)) {
-      onError("Entrez un nombre entier de tokens, ou rien pour remettre à zéro.");
+      onError("Entrez un nombre entier de centimes, ou rien pour remettre à zéro.");
       return;
     }
-    // Retrancher de l'usage se dit en positif : on envoie donc l'oppose.
-    await call(user.id, { method: "POST", body: JSON.stringify({ tokens: -n }) }, "/usage");
+    // Rendre du quota se dit en positif : on envoie donc l'opposé.
+    await call(user.id, { method: "POST", body: JSON.stringify({ centimes: -n }) }, "/usage");
   }
 
   /**
@@ -630,8 +630,8 @@ export function UsersPanel({
             </div>
 
             <JaugeQuota
-              utilises={u.tokensUsed}
-              quota={u.tokenQuota}
+              utilises={u.coutUtiliseMicros}
+              quota={u.budgetCycleMicros}
               percent={u.quotaPercent}
             />
 
@@ -859,6 +859,8 @@ function JaugeQuota({
 }) {
   const illimite = quota === 0;
   const teinte = percent >= 90 ? c.red : percent >= 70 ? c.amber : c.accent;
+  // Des micro-dollars : l'administrateur veut lire un montant, pas un entier
+  // à sept chiffres.
 
   return (
     <div
@@ -871,7 +873,7 @@ function JaugeQuota({
       title={
         illimite
           ? "Quota illimité"
-          : `${nombre(utilises)} sur ${nombre(quota)} tokens`
+          : `${dollars(utilises)} de modèles sur ${dollars(quota)} ce cycle`
       }
     >
       <div
@@ -884,7 +886,7 @@ function JaugeQuota({
         }}
       >
         <span>{illimite ? "illimité" : `${percent} %`}</span>
-        <span>{nombre(utilises)}</span>
+        <span>{dollars(utilises)}</span>
       </div>
       <div
         style={{

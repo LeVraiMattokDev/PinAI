@@ -42,3 +42,20 @@ export function formatPrice(cents: number, currency: string) {
     : amount.toFixed(2).replace(".", ",");
   return `${text} ${symbol}`;
 }
+
+/**
+ * « $3,22 » — un montant de modèles, stocké en micro-dollars.
+ *
+ * Les coûts des fournisseurs sont en dollars, jamais dans la monnaie des
+ * forfaits : les mélanger dans un même symbole donnerait une marge fausse.
+ * Réservé à la console ; l'utilisateur ne voit qu'un pourcentage.
+ *
+ * Sous le centime, deux décimales de plus : un message coûte un millième de
+ * centime, et « $0,00 » sur toute une colonne ne dirait rien.
+ */
+export function dollars(micros: number) {
+  if (!Number.isFinite(micros)) return "$0,00";
+  const montant = micros / 1_000_000;
+  const decimales = Math.abs(montant) < 0.01 && montant !== 0 ? 4 : 2;
+  return `$${montant.toFixed(decimales).replace(".", ",")}`;
+}

@@ -14,7 +14,7 @@ export type AdminPlan = {
   currency: string;
   perLabel: string;
   perLabelYearly: string | null;
-  tokenQuota: number;
+  budgetMensuelCents: number;
   imageQuota: number;
   stripePriceMonthly: string | null;
   stripePriceYearly: string | null;
@@ -46,10 +46,10 @@ export type AdminUser = {
   createdAt: string;
   conversationCount: number;
   memoryCount: number;
-  /** Tokens consommés depuis le début du mois. Réservé à l'administration. */
-  tokensUsed: number;
-  /** Quota du forfait, ou quota de repli si le compte n'en a pas. 0 = illimité. */
-  tokenQuota: number;
+  /** Dépensé dans le cycle en cours, en micro-dollars. Réservé à l'administration. */
+  coutUtiliseMicros: number;
+  /** Budget du cycle, en micro-dollars, repli compris. 0 = illimité. */
+  budgetCycleMicros: number;
   quotaPercent: number;
   /** Images générées dans le cycle courant, corrections administratives incluses. */
   imagesUsed: number;
@@ -71,7 +71,7 @@ export const emptyPlan: PlanDraft = {
   currency: "EUR",
   perLabel: "/ mois",
   perLabelYearly: null,
-  tokenQuota: 0,
+  budgetMensuelCents: 0,
   imageQuota: 0,
   stripePriceMonthly: null,
   stripePriceYearly: null,
