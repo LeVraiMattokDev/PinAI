@@ -119,6 +119,34 @@ Deux précautions apprises :
   chaîne persona → modèle existe pour cela ; ne pas la trahir en exposant un
   identifiant de modèle ou un nombre de jetons dans une réponse d'API.
 
+## Console développeur — décisions arrêtées le 16 septembre 2026
+
+Projet décidé, pas encore commencé : une console de paiement à l'usage pour
+l'API, séparée du chat et de la vitrine. Le socle existe déjà — clés API,
+OAuth 2.0 + PKCE, `/v1/models`, `/v1/responses`, `/v1/usage` — et depuis la
+bascule du quota en budget, le coût réel de chaque appel est en base.
+
+Ce qui est tranché :
+
+- **Crédits prépayés**, jamais de facturation à terme : pas d'impayé, pas de
+  recouvrement, pas d'exposition au *chargeback* d'une carte volée.
+- **Facturation en EUR**, comme les forfaits, malgré des coûts en USD.
+- **Pas de remboursement.**
+- **Pas de TVA appliquée.**
+- **Crédit promotionnel optionnel** (de l'ordre de 10 ct), activable et
+  désactivable depuis la console quand on veut en faire une offre.
+- **PinCode garde les deux chemins** : exemption et crédits coexistent. Son
+  dépôt est voisin de celui-ci, dans `1_Code/PinCode`.
+- **Pas de seconde application Next.** La console est un route group
+  `(console)` avec son propre layout ; une adresse dédiée, si elle est voulue,
+  se règle dans le reverse proxy.
+
+Les deux pièges identifiés, à traiter dès la première ligne : le débit doit
+être un `UPDATE ... WHERE solde >= montant` atomique, sinon deux requêtes
+simultanées passent le solde en négatif ; et un flux streamé ne connaît son
+coût qu'à la fin, donc il faut réserver un maximum estimé à l'ouverture et
+solder à la fermeture.
+
 ## En attente de Mathys — au 16 septembre 2026
 
 - `DESTINATION` vide dans `scripts/sauvegarde.sh` : **aucune sauvegarde n'a
