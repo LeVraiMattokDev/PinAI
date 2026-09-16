@@ -5,6 +5,9 @@ import { Script } from "node:vm";
 import ts from "typescript";
 import { z } from "zod";
 import { PINCODE_ACTIVE_STATUSES, pinCodeAdminFilters } from "@/lib/pincode-telemetry-admin";
+// Règles pures : la route est éprouvée avec l'arithmétique qui tourne en
+// production, pas avec une imitation qui pourrait diverger sans qu'on le voie.
+import { coutEstimeDeLAppel, peutPayer } from "@/lib/budget-rules";
 
 // Exercise the actual route source, with dependencies supplied explicitly so
 // tests cannot open the configured database or call a real model provider.
@@ -24,6 +27,8 @@ function fixture() {
   const state = {
     authenticated: true, scopes: ["ai.generate"], source: "PINCODE", selectedPersona: "allowed", unlimited: false,
     percent: 42, exceeded: false, calls: 0, providerErrors: 0, recordedRequests: 0, quotas: 0,
+    // Un cycle Lite en micro-dollars, largement entamé mais pas épuisé.
+    used: 126_000, limit: 300_000,
     stream: async function* ({ signal }: { signal: AbortSignal }) { if (signal.aborted) throw new DOMException("Cancelled", "AbortError"); yield { type: "text", value: "Answer" }; },
   };
   const dependencies = {
@@ -36,12 +41,14 @@ function fixture() {
       complete: async () => { state.calls++; return { text: "Answer", usage: { input: 1, output: 1 } }; },
       streamChat: (options: { signal: AbortSignal }) => { state.calls++; return state.stream(options); },
       messagePourUtilisateur: () => "Provider error",
+      estimateTokens: (text: string) => Math.max(1, Math.ceil(text.length / 4)),
     },
+    "@/lib/budget-rules": { coutEstimeDeLAppel, peutPayer },
     "@/lib/personas": { resolvePersona: async () => ({ id: state.selectedPersona, name: "Public assistant", model: "private-model-id", llmProvider: "provider", coefficient: 1 }) },
     "@/lib/ratelimit": { clientIp: () => "127.0.0.1", rateLimit: () => ({ ok: true }), tooManyRequests: () => new Response(null, { status: 429 }) },
     "@/lib/team-knowledge": { retrieveTeamKnowledge: async () => ({ context: "", sources: [] }) },
     "@/lib/usage": {
-      quotaFor: async () => { state.quotas++; return { exceeded: state.exceeded, unlimited: state.unlimited, percent: state.percent, resetAt: new Date("2026-09-21T00:00:00Z") }; },
+      quotaFor: async () => { state.quotas++; return { exceeded: state.exceeded, unlimited: state.unlimited, percent: state.percent, used: state.used, limit: state.limit, resetAt: new Date("2026-09-21T00:00:00Z") }; },
       recordUsage: async () => {},
     },
     "@/lib/organizations": { membershipFor: async () => ({}) },
@@ -90,6 +97,29 @@ test("invalid input and exhausted quota do not record model calls", async () => 
   assert.equal((await POST(generation())).status, 402);
   assert.equal(state.calls, 0);
   assert.equal(state.recordedRequests, 0);
+});
+
+test("a call that would not fit in the remaining cycle is refused before it runs", async () => {
+  const { state, dependencies } = fixture();
+  const { POST } = route("../app/api/v1/responses/route.ts", dependencies);
+
+  // Le cycle n'est pas dépassé — c'est tout l'intérêt du cas. L'ancien
+  // contrôle laissait donc passer, et un tour d'agent entier finissait par
+  // porter le compte à 147 % de son budget.
+  state.exceeded = false;
+  state.used = 299_000;
+  state.limit = 300_000;
+  const refus = await POST(generation());
+  assert.equal(refus.status, 402);
+  assert.equal(((await refus.json()) as { error: { type: string } }).error.type, "quota_error");
+  // Rien n'a été demandé au fournisseur : c'est ce qui borne le dépassement.
+  assert.equal(state.calls, 0);
+  assert.equal(state.recordedRequests, 0);
+
+  // Le même appel passe dès qu'il reste de quoi le payer.
+  state.used = 0;
+  assert.equal((await POST(generation())).status, 200);
+  assert.equal(state.calls, 1);
 });
 
 test("stream consumer cancellation reaches the provider and is not a provider error", async () => {
