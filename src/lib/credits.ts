@@ -149,3 +149,47 @@ export async function mouvementsDeCredits(
     },
   });
 }
+
+/**
+ * Correction manuelle depuis la console d'administration.
+ *
+ * Accepte les deux sens, contrairement aux mouvements ordinaires : on ajoute
+ * un geste commercial, on retire un crédit accordé par erreur. Un retrait est
+ * borné au solde disponible — un compte ne descend pas sous zéro, faute de
+ * quoi la prochaine recharge servirait d'abord à éponger une dette que
+ * personne n'a contractée.
+ *
+ * Rend le montant réellement appliqué, qui peut être plus petit que celui
+ * demandé, pour que la console dise ce qui s'est passé plutôt que ce qu'on
+ * avait tapé.
+ */
+export async function ajusterCredits(
+  userId: string,
+  montantMicros: number,
+  libelle: string,
+): Promise<number> {
+  if (!Number.isFinite(montantMicros) || montantMicros === 0) return 0;
+  const compte = await compteDeCredits(userId);
+
+  const applique =
+    montantMicros < 0
+      ? -Math.min(compte.soldeMicros, -montantMicros)
+      : montantMicros;
+  if (applique === 0) return 0;
+
+  await prisma.$transaction([
+    prisma.creditEntry.create({
+      data: {
+        accountId: compte.id,
+        kind: "AJUSTEMENT",
+        montantMicros: applique,
+        libelle,
+      },
+    }),
+    prisma.creditAccount.update({
+      where: { id: compte.id },
+      data: { soldeMicros: { increment: applique } },
+    }),
+  ]);
+  return applique;
+}

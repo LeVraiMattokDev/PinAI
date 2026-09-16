@@ -50,6 +50,8 @@ export type AdminUser = {
   coutUtiliseMicros: number;
   /** Budget du cycle, en micro-dollars, repli compris. 0 = illimité. */
   budgetCycleMicros: number;
+  /** Crédits API prépayés, en micro-euros. Sans rapport avec le forfait. */
+  creditsMicros: number;
   quotaPercent: number;
   /** Images générées dans le cycle courant, corrections administratives incluses. */
   imagesUsed: number;

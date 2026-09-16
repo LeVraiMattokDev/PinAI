@@ -814,6 +814,44 @@ const emails: DocSpec = {
   },
 };
 
+const console_: DocSpec = {
+  key: "console",
+  title: "Console API",
+  description:
+    "L'offre de bienvenue proposée aux développeurs. Le montant est réglé ici ; il est crédité une seule fois par compte, quand la personne le réclame.",
+  fields: [
+    {
+      kind: "switch",
+      key: "offreActive",
+      label: "Proposer des crédits de bienvenue",
+      hint: "Coupée, la fenêtre n'apparaît plus et l'offre n'est plus réclamable, même par quelqu'un qui connaîtrait l'adresse. Les crédits déjà accordés restent acquis.",
+    },
+    {
+      kind: "text",
+      key: "offreMontant",
+      label: "Montant offert, en euros",
+      hint: "Par exemple 0.10 pour dix centimes. Crédité une seule fois par compte : changer le montant n'accorde pas de complément à qui a déjà réclamé.",
+    },
+    { kind: "text", key: "offreTitre", label: "Fenêtre · titre" },
+    {
+      kind: "textarea",
+      key: "offreTexte",
+      label: "Fenêtre · texte",
+      rows: 3,
+      hint: "{montant} est remplacé par la somme offerte.",
+    },
+    { kind: "text", key: "offreBouton", label: "Fenêtre · bouton" },
+  ],
+  defaults: {
+    offreActive: true,
+    offreMontant: "0.10",
+    offreTitre: "Vos premiers crédits sont offerts",
+    offreTexte:
+      "Nous vous offrons {montant} pour essayer l'API, sans carte bancaire. De quoi envoyer vos premières requêtes et voir ce que ça donne.",
+    offreBouton: "Récupérer mes crédits",
+  },
+};
+
 export const DOCUMENTS: DocSpec[] = [
   landing,
   produit,
@@ -825,6 +863,7 @@ export const DOCUMENTS: DocSpec[] = [
   site,
   model,
   emails,
+  console_,
 ];
 
 export function docSpec(key: string) {

@@ -4,6 +4,8 @@ import { redirect } from "next/navigation";
 import { auth } from "@/lib/auth";
 import { Carte, ConsoleShell } from "@/components/console/ConsoleShell";
 import { etatDeLaConsole } from "@/lib/console";
+import { OffreBienvenue } from "@/components/console/OffreBienvenue";
+import { offreDejaPrise, offreDeCredits } from "@/lib/offre-credits";
 import { c, f, line } from "@/lib/theme";
 import { euros, nombre } from "@/lib/format";
 
@@ -19,7 +21,14 @@ export const metadata: Metadata = {
 export default async function ConsolePage() {
   const session = await auth();
   if (!session?.user?.id) redirect("/connexion?next=/console");
-  const etat = await etatDeLaConsole(session.user.id);
+  const [etat, offre, dejaPrise] = await Promise.all([
+    etatDeLaConsole(session.user.id),
+    offreDeCredits(),
+    offreDejaPrise(session.user.id),
+  ]);
+  // La décision est prise ici : le navigateur ne reçoit la fenêtre que s'il y
+  // a réellement quelque chose à prendre.
+  const montreOffre = offre.active && !dejaPrise;
 
   const maxJour = Math.max(1, ...etat.jours.map((j) => j.prixMicros));
 
@@ -29,6 +38,14 @@ export default async function ConsolePage() {
       titre="Votre console"
       sous="Ce que vos clés consomment, ce qu'il vous reste, et ce que chaque assistant vous coûte. Rien de tout cela ne touche votre forfait : l'API se paie en crédits."
     >
+      {montreOffre ? (
+        <OffreBienvenue
+          titre={offre.titre}
+          texte={offre.texte.replaceAll("{montant}", euros(offre.micros))}
+          bouton={offre.bouton}
+        />
+      ) : null}
+
       <div
         style={{
           display: "grid",

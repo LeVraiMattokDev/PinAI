@@ -198,6 +198,16 @@ export default async function AdminPage() {
     Promise.all(users.map(async (u) => [u.id, await imageQuotaFor(u.id)] as const)),
   ]);
   const usedByUser = new Map(usageEntries);
+  // Une seule requête pour tous les soldes : la boucle par compte au-dessus
+  // existe parce que chaque période est différente, ce qui n'est pas le cas ici.
+  const creditsParCompte = new Map(
+    (
+      await prisma.creditAccount.findMany({
+        where: { userId: { in: users.map((u) => u.id) } },
+        select: { userId: true, soldeMicros: true },
+      })
+    ).map((c) => [c.userId, c.soldeMicros]),
+  );
   const imageUsageByUser = new Map(imageEntries);
   const fallbackBudget = Number(process.env.MONTHLY_BUDGET_CENTS ?? 65);
   const freePlan = plans.find((plan) => plan.isFree) ?? null;
@@ -295,6 +305,7 @@ export default async function AdminPage() {
           memoryCount: u._count.memories,
           coutUtiliseMicros: used,
           budgetCycleMicros: limit,
+          creditsMicros: creditsParCompte.get(u.id) ?? 0,
           quotaPercent:
             limit === 0 ? 0 : Math.min(100, Math.round((used / limit) * 100)),
           imageQuota: imageUsageByUser.get(u.id)?.limit ?? 0,

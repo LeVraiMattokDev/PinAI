@@ -123,3 +123,17 @@ const SOURCES_CREDITS = new Set(["API", "INTEGRATION"]);
 export function payeParCredits(source: string): boolean {
   return SOURCES_CREDITS.has(source);
 }
+
+/**
+ * Le montant offert, tel qu'il est saisi dans la console.
+ *
+ * Le champ est un texte libre : la virgule est ce qu'on tape naturellement en
+ * français, et tout ce qui n'est pas un nombre strictement positif vaut zéro —
+ * donc pas d'offre du tout. Une saisie ratée ferme l'offre au lieu de
+ * distribuer une somme imprévue.
+ */
+export function montantOffert(brut: string | undefined): number {
+  const valeur = Number(String(brut ?? "").replace(",", "."));
+  if (!Number.isFinite(valeur) || valeur <= 0) return 0;
+  return Math.round(valeur * 1_000_000);
+}

@@ -4,6 +4,7 @@ import {
   doitRecharger,
   eurosParMillion,
   marge,
+  montantOffert,
   payeParCredits,
   peutDebiter,
   prixDeLAppel,
@@ -102,4 +103,16 @@ test("un compteur manquant ne produit jamais un prix NaN", () => {
   const absent = undefined as unknown as number;
   assert.equal(prixDeLAppel(absent, absent, ENTREE, SORTIE), 0);
   assert.equal(prixDeLAppel(Number.NaN, 100, ENTREE, SORTIE), 300);
+});
+
+test("le montant offert se saisit avec un point ou une virgule", () => {
+  assert.equal(montantOffert("0.10"), 100_000);
+  assert.equal(montantOffert("0,10"), 100_000);
+  assert.equal(montantOffert("5"), 5_000_000);
+});
+
+test("une saisie ratée ferme l'offre plutôt que de distribuer au hasard", () => {
+  for (const brut of ["", "  ", "abc", "-1", "0", undefined]) {
+    assert.equal(montantOffert(brut), 0, String(brut));
+  }
 });

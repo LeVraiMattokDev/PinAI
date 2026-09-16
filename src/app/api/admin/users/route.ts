@@ -98,6 +98,14 @@ export async function GET(request: Request) {
       }),
     ),
   );
+  const creditsBy = new Map(
+    (
+      await prisma.creditAccount.findMany({
+        where: { userId: { in: users.map((u) => u.id) } },
+        select: { userId: true, soldeMicros: true },
+      })
+    ).map((c) => [c.userId, c.soldeMicros]),
+  );
   const imagesBy = new Map(
     await Promise.all(
       users.map(async (u) => [u.id, await imageQuotaFor(u.id)] as const),
@@ -162,6 +170,7 @@ export async function GET(request: Request) {
           memoryCount: _count.memories,
           coutUtiliseMicros: used,
           budgetCycleMicros: limit,
+          creditsMicros: creditsBy.get(id) ?? 0,
           quotaPercent:
             limit === 0 ? 0 : Math.min(100, Math.round((used / limit) * 100)),
           imageQuota: imagesBy.get(id)?.limit ?? 0,

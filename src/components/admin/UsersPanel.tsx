@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { HButton } from "@/components/ui/interactive";
 import { c, f, line } from "@/lib/theme";
-import { dollars } from "@/lib/format";
+import { dollars, euros } from "@/lib/format";
 import type { AdminPlan, AdminUser } from "@/components/admin/types";
 
 const inputStyle = {
@@ -232,6 +232,30 @@ export function UsersPanel({
     }
     // Rendre du quota se dit en positif : on envoie donc l'opposé.
     await call(user.id, { method: "POST", body: JSON.stringify({ centimes: -n }) }, "/usage");
+  }
+
+  /**
+   * Les crédits API sont une troisième bourse, sans rapport avec le quota du
+   * forfait ni avec les images : ils se paient d'avance et servent l'API.
+   * Offrir dix centimes à quelqu'un ne touche donc pas son abonnement.
+   */
+  async function ajusterCredits(user: AdminUser) {
+    const reponse = window.prompt(
+      `Crédits API de ${user.email} : ${euros(user.creditsMicros)}.
+
+` +
+        "Entrez un nombre de centimes à offrir (par exemple 50) ou à retirer (-50). " +
+        "Un retrait s'arrête au solde disponible.",
+      "",
+    );
+    if (reponse === null) return;
+
+    const n = Number(reponse.trim().replace(",", "."));
+    if (!Number.isFinite(n) || !Number.isInteger(n) || n === 0) {
+      onError("Entrez un nombre entier de centimes, positif ou négatif.");
+      return;
+    }
+    await call(user.id, { method: "POST", body: JSON.stringify({ centimes: n }) }, "/credits");
   }
 
   /**
@@ -720,6 +744,22 @@ export function UsersPanel({
                 hover={{ background: c.blush }}
               >
                 Usage
+              </HButton>
+              <HButton
+                onClick={() => ajusterCredits(u)}
+                title={`Crédits API : ${euros(u.creditsMicros)}`}
+                style={{
+                  padding: "5px 10px",
+                  fontSize: 12.5,
+                  background: c.card,
+                  border: `1.5px solid ${c.ink}`,
+                  borderRadius: 8,
+                  cursor: "pointer",
+                  color: c.ink,
+                }}
+                hover={{ background: c.blush }}
+              >
+                Crédits
               </HButton>
               <HButton
                 onClick={() => ajusterImages(u)}
