@@ -124,33 +124,36 @@ Deux précautions apprises :
   chaîne persona → modèle existe pour cela ; ne pas la trahir en exposant un
   identifiant de modèle ou un nombre de jetons dans une réponse d'API.
 
-## Console développeur — décisions arrêtées le 16 septembre 2026
+## Console développeur
 
-Projet décidé, pas encore commencé : une console de paiement à l'usage pour
-l'API, séparée du chat et de la vitrine. Le socle existe déjà — clés API,
-OAuth 2.0 + PKCE, `/v1/models`, `/v1/responses`, `/v1/usage` — et depuis la
-bascule du quota en budget, le coût réel de chaque appel est en base.
+Livrée le 16 septembre 2026. `/console`, sa propre enveloppe
+(`components/console/ConsoleShell`), cinq écrans : vue d'ensemble, crédits,
+utilisation, modèles, clés. `/developpeurs` y redirige.
 
-Ce qui est tranché :
+**Deux bourses qui ne communiquent pas.** Les clés API et les intégrations
+OAuth se paient en crédits prépayés (`payeParCredits`) ; le chat et PinCode
+restent sur le budget du forfait. PinCode est vendu avec l'abonnement — le
+basculer couperait tous les postes installés.
 
-- **Crédits prépayés**, jamais de facturation à terme : pas d'impayé, pas de
-  recouvrement, pas d'exposition au *chargeback* d'une carte volée.
-- **Facturation en EUR**, comme les forfaits, malgré des coûts en USD.
-- **Pas de remboursement.**
-- **Pas de TVA appliquée.**
-- **Crédit promotionnel optionnel** (de l'ordre de 10 ct), activable et
-  désactivable depuis la console quand on veut en faire une offre.
-- **PinCode garde les deux chemins** : exemption et crédits coexistent. Son
-  dépôt est voisin de celui-ci, dans `1_Code/PinCode`.
-- **Pas de seconde application Next.** La console est un route group
-  `(console)` avec son propre layout ; une adresse dédiée, si elle est voulue,
-  se règle dans le reverse proxy.
+Ce qui est tranché, et qui ne se redécute pas sans raison : crédits prépayés
+jamais facturés à terme, facturation en EUR malgré des coûts en USD, pas de
+remboursement, pas de TVA appliquée, crédit promotionnel optionnel activable
+depuis la console.
 
-Les deux pièges identifiés, à traiter dès la première ligne : le débit doit
-être un `UPDATE ... WHERE solde >= montant` atomique, sinon deux requêtes
-simultanées passent le solde en négatif ; et un flux streamé ne connaît son
-coût qu'à la fin, donc il faut réserver un maximum estimé à l'ouverture et
-solder à la fermeture.
+Trois pièges déjà payés, à ne pas réintroduire :
+
+- le débit part en **un seul `UPDATE ... WHERE solde >= montant`** ; lire puis
+  écrire laisse deux requêtes simultanées lire le même solde ;
+- le crédit Stripe est **idempotent par contrainte d'unicité** sur la session,
+  parce que Stripe rejoue ses webhooks trois jours durant, et c'est le webhook
+  qui crédite — pas le retour du navigateur ;
+- un compteur de jetons non fini ramenait le prix à `NaN`, et `NaN > 0` étant
+  faux, **le débit était sauté en silence**. `prixDeLAppel` coerce désormais.
+
+Reste à faire : recharge automatique (les colonnes `seuilMicros` et
+`rechargeMicros` existent, rien ne les lit), crédit promotionnel, et la
+réservation en début de flux — un appel streamé ne connaît son coût qu'à la
+fin, donc le dépassement reste borné à un appel.
 
 ## En attente de Mathys — au 16 septembre 2026
 
