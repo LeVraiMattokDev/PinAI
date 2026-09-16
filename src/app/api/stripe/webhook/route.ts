@@ -5,12 +5,16 @@ import {
   fulfillOrganizationSeatPurchase,
   fulfillPendingOrganizationCheckout,
   isOrganizationSubscription,
-  isPendingOrganizationSubscription,
   markPendingOrganizationCheckoutFailed,
   stripe,
   stripeEnabled,
 } from "@/lib/stripe";
 import { journal } from "@/lib/journal";
+import {
+  abonnementDuCheckout,
+  metadonneesDeFinalisation,
+  suiteAbonnement,
+} from "@/lib/stripe-webhook-rules";
 
 /**
  * Webhooks Stripe.
@@ -51,21 +55,13 @@ export async function POST(request: Request) {
     switch (event.type) {
       case "checkout.session.completed": {
         const session = event.data.object;
-        if (session.mode === "subscription" && session.subscription) {
-          const id =
-            typeof session.subscription === "string"
-              ? session.subscription
-              : session.subscription.id;
+        const id = abonnementDuCheckout(session);
+        if (id) {
           const subscription = await stripe().subscriptions.retrieve(id);
           const pendingOrganizationId = await fulfillPendingOrganizationCheckout(session, subscription);
           if (pendingOrganizationId) {
             const finalized = await stripe().subscriptions.update(subscription.id, {
-              metadata: {
-                pinai_organization_id: pendingOrganizationId,
-                // Stripe retire cette clé vide : les futurs changements de
-                // souscription doivent ensuite suivre l'équipe créée.
-                pinai_pending_organization_checkout_id: "",
-              },
+              metadata: metadonneesDeFinalisation(pendingOrganizationId),
             });
             await applyOrganizationSubscription(finalized);
             break;
@@ -82,13 +78,17 @@ export async function POST(request: Request) {
       case "customer.subscription.created":
       case "customer.subscription.updated":
       case "customer.subscription.deleted":
-        if (isPendingOrganizationSubscription(event.data.object)) break;
-        if (isOrganizationSubscription(event.data.object)) {
-          await applyOrganizationSubscription(event.data.object);
-          break;
-        }
-        if (!(await applyOrganizationSubscription(event.data.object))) {
-          await applySubscription(event.data.object);
+        switch (suiteAbonnement(event.data.object)) {
+          case "attendre":
+            break;
+          case "equipe":
+            await applyOrganizationSubscription(event.data.object);
+            break;
+          case "equipe-puis-personnel":
+            if (!(await applyOrganizationSubscription(event.data.object))) {
+              await applySubscription(event.data.object);
+            }
+            break;
         }
         break;
 

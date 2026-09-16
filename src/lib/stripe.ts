@@ -419,10 +419,6 @@ export async function createPendingOrganizationCheckoutSession(
   return { url: session.url };
 }
 
-export function isPendingOrganizationSubscription(subscription: Stripe.Subscription) {
-  return Boolean(subscription.metadata.pinai_pending_organization_checkout_id);
-}
-
 /** Empêche qu'un abonnement Team orphelin soit interprété comme personnel. */
 export function isOrganizationSubscription(subscription: Stripe.Subscription) {
   return Boolean(subscription.metadata.pinai_organization_id);
