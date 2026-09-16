@@ -3,10 +3,11 @@ import { apiGenerationMessages } from "@/lib/api-response-messages";
 import { authenticateApiPrincipal } from "@/lib/api-principal";
 import { EFFORTS } from "@/lib/effort";
 import { resolveUserEntitlement } from "@/lib/entitlement";
-import { complete, streamChat, type ChatMessage, type Usage, messagePourUtilisateur } from "@/lib/llm";
+import { complete, estimateTokens, streamChat, type ChatMessage, type Usage, messagePourUtilisateur } from "@/lib/llm";
 import { resolvePersona } from "@/lib/personas";
 import { clientIp, rateLimit, tooManyRequests } from "@/lib/ratelimit";
 import { retrieveTeamKnowledge } from "@/lib/team-knowledge";
+import { coutEstimeDeLAppel, peutPayer } from "@/lib/budget-rules";
 import { quotaFor, recordUsage } from "@/lib/usage";
 import { membershipFor } from "@/lib/organizations";
 import { journal } from "@/lib/journal";
@@ -96,6 +97,19 @@ export async function POST(request: Request) {
     effort: parsed.data.effort ?? persona.effort,
     signal: request.signal,
   };
+  // Le contrôle plus haut ne répond qu'à « le cycle est-il déjà dépassé ». À
+  // 99 % du budget, un tour d'agent entier passait donc encore et le dépassait
+  // d'un coup : un compte Lite a fini à 147 % de son cycle de cette façon.
+  // Celui-ci demande si l'appel qu'on s'apprête à lancer tient dans le reste.
+  const coutEstime = coutEstimeDeLAppel(
+    estimateTokens(JSON.stringify(messages)),
+    parsed.data.max_output_tokens ?? 8_192,
+    persona.coefficient,
+  );
+  if (!peutPayer(quota.used, quota.limit, coutEstime)) {
+    return Response.json({ error: { message: "Cette demande dépasserait la limite incluse dans votre forfait. Attendez le prochain cycle, ou changez de forfait.", type: "quota_error" } }, { status: 402 });
+  }
+
   const trackRequest = () => principal.source === "PINCODE"
     ? recordPinCodeRequest(principal.userId, parsed.data.pincode_task_id, persona).catch((error) => journal.avert("Suivi d'un appel PinCode impossible", error))
     : Promise.resolve();

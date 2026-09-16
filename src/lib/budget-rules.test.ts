@@ -3,10 +3,12 @@ import test from "node:test";
 import {
   budgetDuCycle,
   coutDeLAppel,
+  coutEstimeDeLAppel,
   coutModelise,
   dollarsDepuisMicros,
   microsDepuisCentimes,
   microsDepuisDollars,
+  peutPayer,
   SEMAINES_PAR_MOIS,
 } from "./budget-rules";
 
@@ -88,4 +90,27 @@ test("l'affichage admin retombe sur des dollars au centime", () => {
   // Un message ordinaire vaut un dixième de centime : il disparaît à cette
   // précision, et c'est bien pour cela que le stockage est en micro-dollars.
   assert.equal(dollarsDepuisMicros(960), 0);
+});
+
+test("le coût estimé compte la sortie maximale, pas la sortie probable", () => {
+  // 20 000 jetons d'entrée, 8 192 de sortie autorisée, coefficient 1.
+  assert.equal(coutEstimeDeLAppel(20_000, 8_192, 1), 8_458);
+  // Un assistant deux fois plus cher coûte deux fois plus.
+  assert.equal(coutEstimeDeLAppel(20_000, 8_192, 2), 16_915);
+});
+
+test("un appel qui tient dans le reste est autorisé", () => {
+  assert.equal(peutPayer(200_000, 300_000, 50_000), true);
+  // Pile à la limite : autorisé, le budget est fait pour être dépensé.
+  assert.equal(peutPayer(250_000, 300_000, 50_000), true);
+});
+
+test("un appel qui dépasserait le cycle est refusé avant d'être lancé", () => {
+  // Le cas observé : 99 % consommés, et un tour d'agent qui coûterait bien
+  // plus que le 1 % restant.
+  assert.equal(peutPayer(297_000, 300_000, 15_600), false);
+});
+
+test("un budget illimité laisse tout passer", () => {
+  assert.equal(peutPayer(999_999_999, 0, 999_999), true);
 });

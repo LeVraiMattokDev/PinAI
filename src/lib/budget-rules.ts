@@ -101,3 +101,42 @@ export function microsDepuisCentimes(centimes: number): number {
 export function dollarsDepuisMicros(micros: number): number {
   return Math.round(micros / 10_000) / 100;
 }
+
+/**
+ * Ce qu'un appel va coûter, au plus, avant de l'avoir lancé.
+ *
+ * Volontairement pessimiste : on compte la sortie maximale autorisée, alors
+ * que la plupart des réponses sont bien plus courtes. C'est le but — il vaut
+ * mieux refuser un appel qui serait passé que d'en laisser passer un qui fait
+ * exploser le cycle.
+ *
+ * Le coefficient de l'assistant entre ici, parce que c'est la seule mesure du
+ * prix relatif dont on dispose avant de connaître le coût réel.
+ */
+export function coutEstimeDeLAppel(
+  jetonsEntree: number,
+  jetonsSortieMax: number,
+  coefficient: number,
+): number {
+  const jetons = Math.max(0, jetonsEntree) + Math.max(0, jetonsSortieMax);
+  return coutModelise(Math.round(jetons * Math.max(0, coefficient)));
+}
+
+/**
+ * Reste-t-il de quoi payer cet appel ?
+ *
+ * La question n'était pas posée : on vérifiait seulement si le cycle était
+ * *déjà* dépassé. À 99 % du budget, un tour d'agent avec tout son historique
+ * passait donc encore, et le dépassait d'un coup — un compte Lite a fini à
+ * 147 % de son cycle de cette façon.
+ *
+ * Un budget nul reste illimité.
+ */
+export function peutPayer(
+  utilise: number,
+  limite: number,
+  coutEstime: number,
+): boolean {
+  if (limite <= 0) return true;
+  return utilise + coutEstime <= limite;
+}
