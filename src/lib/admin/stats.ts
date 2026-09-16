@@ -16,6 +16,7 @@ import { prisma } from "@/lib/prisma";
 import { FUSEAU } from "@/lib/dates";
 import {
   mensualise,
+  partSortie,
   rapporte,
   variation,
   type Variation,
@@ -78,6 +79,19 @@ export type SiteStats = {
     estimes: number;
     /** Moyenne sur les comptes qui ont écrit ce mois-ci. */
     parCompteActif: number;
+    /** Jetons envoyés au modèle sur 30 jours : contexte, mémoire, question. */
+    entree: number;
+    /** Jetons rédigés par le modèle sur 30 jours. */
+    sortie: number;
+    /**
+     * Part rédigée, en pourcentage des 30 derniers jours.
+     *
+     * C'est elle qui décide de la facture : chez tous les fournisseurs, un
+     * jeton de sortie se paie trois à cinq fois le prix d'un jeton d'entrée.
+     * Deux installations qui consomment le même total ne coûtent donc pas la
+     * même chose si l'une répond long et l'autre lit long.
+     */
+    partSortie: number;
   };
   modeles: {
     nom: string;
@@ -306,13 +320,17 @@ export async function siteStats(): Promise<SiteStats> {
         chat: bigint;
         interne: bigint;
         estimes: bigint;
+        entree: bigint;
+        sortie: bigint;
       }[]
     >`
       SELECT coalesce(sum("totalTokens") FILTER (WHERE "createdAt" >= date_trunc('month', now())), 0) AS mois,
              coalesce(sum("totalTokens") FILTER (WHERE "createdAt" >= now() - interval '30 days'), 0) AS trente,
              coalesce(sum("totalTokens") FILTER (WHERE kind = 'CHAT'), 0) AS chat,
              coalesce(sum("totalTokens") FILTER (WHERE kind IN ('MEMORY', 'TITLE')), 0) AS interne,
-             coalesce(sum("totalTokens") FILTER (WHERE estimated), 0) AS estimes
+             coalesce(sum("totalTokens") FILTER (WHERE estimated), 0) AS estimes,
+             coalesce(sum("promptTokens") FILTER (WHERE "createdAt" >= now() - interval '30 days'), 0) AS entree,
+             coalesce(sum("completionTokens") FILTER (WHERE "createdAt" >= now() - interval '30 days'), 0) AS sortie
         FROM token_usage
        WHERE kind <> 'AJUSTEMENT'`,
 
@@ -590,6 +608,9 @@ export async function siteStats(): Promise<SiteStats> {
       interne: n(tokens[0]?.interne),
       estimes: n(tokens[0]?.estimes),
       parCompteActif: Math.round(n(tokens[0]?.mois) / Math.max(1, actifs30)),
+      entree: n(tokens[0]?.entree),
+      sortie: n(tokens[0]?.sortie),
+      partSortie: partSortie(n(tokens[0]?.entree), n(tokens[0]?.sortie)),
     },
     modeles: modeles.map((m) => ({
       nom: m.nom,

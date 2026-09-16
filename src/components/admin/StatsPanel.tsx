@@ -454,6 +454,14 @@ export function StatsPanel({ stats }: { stats: SiteStats }) {
           valeur={abrege(tokens.interne)}
           note="mémoire et titrage"
         />
+        {/* Le total seul ne dit rien de la facture : un jeton rédigé se paie
+            trois à cinq fois le prix d'un jeton lu. C'est cette part-là qu'il
+            faut regarder bouger avant de conclure qu'un mois coûte cher. */}
+        <Carte
+          label="Part rédigée"
+          valeur={`${tokens.partSortie} %`}
+          note={`${abrege(tokens.entree)} lus · ${abrege(tokens.sortie)} écrits, sur 30 jours`}
+        />
         <Carte
           label="Décomptes estimés"
           valeur={abrege(tokens.estimes)}

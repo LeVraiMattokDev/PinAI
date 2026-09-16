@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { mensualise, rapporte, variation } from "./stats-rules";
+import { mensualise, partSortie, rapporte, variation } from "./stats-rules";
 
 test("une progression se lit en pourcentage arrondi", () => {
   assert.deepEqual(variation(120, 100), {
@@ -45,4 +45,17 @@ test("les statuts qui rapportent encore, et les autres", () => {
   for (const statut of ["canceled", "incomplete", "unpaid", "paused"]) {
     assert.equal(rapporte(statut), false, statut);
   }
+});
+
+test("la part rédigée se lit en pourcentage du total", () => {
+  assert.equal(partSortie(750, 250), 25);
+  assert.equal(partSortie(500, 500), 50);
+});
+
+test("une installation neuve affiche 0 % et non une division par zéro", () => {
+  assert.equal(partSortie(0, 0), 0);
+});
+
+test("du volume sans aucune entrée reste lisible", () => {
+  assert.equal(partSortie(0, 400), 100);
 });

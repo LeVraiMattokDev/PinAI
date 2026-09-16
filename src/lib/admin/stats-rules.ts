@@ -60,3 +60,20 @@ export function mensualise(priceId: string, plan: TarifDuForfait): number {
 export function rapporte(status: string): boolean {
   return status === "active" || status === "trialing" || status === "past_due";
 }
+
+/**
+ * Quelle part du volume le modèle a rédigée, en pourcentage.
+ *
+ * Le total de jetons ne dit pas ce que coûte une installation : un jeton de
+ * sortie se paie trois à cinq fois le prix d'un jeton d'entrée. Deux mois au
+ * même total n'ont donc pas la même facture, et c'est ce déplacement-là qu'on
+ * veut voir bouger dans la console.
+ *
+ * Un mois sans aucun jeton rend 0 plutôt qu'une division par zéro : il n'y a
+ * pas de part à montrer, et « 0 % » se lit correctement à côté d'un total nul.
+ */
+export function partSortie(entree: number, sortie: number): number {
+  const total = entree + sortie;
+  if (total <= 0) return 0;
+  return Math.round((sortie / total) * 100);
+}
