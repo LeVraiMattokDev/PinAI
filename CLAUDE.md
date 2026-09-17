@@ -127,8 +127,15 @@ Deux précautions apprises :
 ## Console développeur
 
 Livrée le 16 septembre 2026. `/console`, sa propre enveloppe
-(`components/console/ConsoleShell`), cinq écrans : vue d'ensemble, crédits,
-utilisation, modèles, clés. `/developpeurs` y redirige.
+(`components/console/ConsoleShell`), six écrans : vue d'ensemble, crédits,
+utilisation, modèles, clés, documentation. `/developpeurs` y redirige.
+
+La documentation de l'API est la **seule page de la console sans session** :
+on évalue une API avant d'ouvrir un compte. Elle vit dans le code et non dans
+le CMS, contrairement au reste de la vitrine, parce qu'elle décrit des routes
+et des bornes — un texte modifiable sans déploiement décrirait tôt ou tard une
+version qui n'est plus en ligne. La corriger fait donc partie de tout
+changement d'API.
 
 **Deux bourses qui ne communiquent pas.** Les clés API et les intégrations
 OAuth se paient en crédits prépayés (`payeParCredits`) ; le chat et PinCode

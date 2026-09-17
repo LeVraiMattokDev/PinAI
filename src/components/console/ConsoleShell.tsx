@@ -11,7 +11,7 @@ import { c, f, line } from "@/lib/theme";
  * découpage qu'ont Anthropic et OpenAI, pour la même raison.
  */
 
-export type OngletConsole = "apercu" | "credits" | "utilisation" | "modeles" | "cles";
+export type OngletConsole = "apercu" | "credits" | "utilisation" | "modeles" | "cles" | "documentation";
 
 const ONGLETS: { cle: OngletConsole; libelle: string; href: string }[] = [
   { cle: "apercu", libelle: "Vue d'ensemble", href: "/console" },
@@ -19,6 +19,7 @@ const ONGLETS: { cle: OngletConsole; libelle: string; href: string }[] = [
   { cle: "utilisation", libelle: "Utilisation", href: "/console/utilisation" },
   { cle: "modeles", libelle: "Modèles", href: "/console/modeles" },
   { cle: "cles", libelle: "Clés API", href: "/console/cles" },
+  { cle: "documentation", libelle: "Documentation", href: "/console/documentation" },
 ];
 
 export function ConsoleShell({

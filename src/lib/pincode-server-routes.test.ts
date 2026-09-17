@@ -97,6 +97,12 @@ test("usage requires authentication and scope, returning only personal percentag
   assert.match(result.headers.get("Cache-Control")!, /no-store/);
   state.unlimited = true;
   assert.equal((await (await GET(new Request("https://test.invalid"))).json()).remaining_percent, null);
+
+  // Une clé qui se paie aux crédits reçoit son solde, pas le pourcentage d un
+  // forfait que ses appels n entament pas.
+  state.source = "API";
+  const credits = await (await GET(new Request("https://test.invalid"))).json();
+  assert.deepEqual(credits, { remaining_percent: null, credits_remaining_micros: 10_000_000, reset_at: null });
 });
 
 test("the catalogue advertises only assistants the generation endpoint will serve", async () => {
