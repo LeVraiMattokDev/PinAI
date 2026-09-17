@@ -144,6 +144,26 @@ test("a named assistant that cannot be served is refused, never silently swapped
   assert.equal(state.calls, 1);
 });
 
+test("the purse follows the credential's declared provenance", async () => {
+  const { state, dependencies } = fixture();
+  const { genererReponse: POST } = route("../lib/api-generation.ts", dependencies);
+
+  // Une clé créée pour PinCode porte cette provenance : le suivi de tâche est
+  // accepté et c'est le forfait qui paie, comme pour une connexion OAuth.
+  state.source = "PINCODE";
+  assert.equal((await POST(generation())).status, 200);
+  assert.equal(state.debits, 0);
+  assert.ok(state.quotas > 0);
+  assert.equal(state.recordedRequests, 1);
+
+  // La même clé déclarée « intégration » se paie aux crédits, et le suivi de
+  // tâche ne la concerne pas.
+  state.source = "API";
+  assert.equal((await POST(generation())).status, 400);
+  assert.equal((await POST(generation({ pincode_task_id: undefined }))).status, 200);
+  assert.ok(state.debits > 0);
+});
+
 test("PinCode cannot silently fall back from an unavailable or omitted assistant", async () => {
   const { state, dependencies } = fixture();
   const { genererReponse: POST } = route("../lib/api-generation.ts", dependencies);

@@ -625,6 +625,9 @@ model ApiKey {
   prefix     String
   keyHash    String    @unique
   scopes     String[]  @default([])
+  /// D'où viennent les appels de cette clé, comme pour une application OAuth :
+  /// c'est ce qui décide de la bourse qui paie.
+  usageSource UsageSource @default(API)
   lastUsedAt DateTime?
   revokedAt  DateTime?
   createdAt  DateTime  @default(now())
