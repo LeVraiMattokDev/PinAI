@@ -88,6 +88,14 @@ export async function POST(request: Request) {
   if (principal.source === "PINCODE" && !demandeServie) {
     return Response.json({ error: { message: "Ce modèle n'est plus disponible. Choisissez un modèle autorisé avec /model.", type: "model_unavailable" } }, { status: 403 });
   }
+  // Un assistant demandé mais introuvable, privé ou hors forfait retombait en
+  // silence sur un autre : le développeur payait des jetons pour un assistant
+  // qu'il n'avait pas demandé, sans rien dans la réponse pour le lui dire. La
+  // repli reste la bonne réponse quand aucun assistant n'est demandé — une
+  // conversation ne doit pas casser —, jamais quand un nom a été donné.
+  if (parsed.data.assistant_id != null && !demandeServie) {
+    return Response.json({ error: { message: "Cet assistant n'existe pas, ou n'est pas ouvert à cet accès. Les assistants appelables sont listés par GET /api/v1/models.", type: "model_unavailable" } }, { status: 404 });
+  }
   if (parsed.data.pincode_task_id && principal.source !== "PINCODE") {
     return Response.json({ error: { message: "Ce suivi est réservé à PinCode.", type: "invalid_request_error" } }, { status: 400 });
   }
@@ -129,7 +137,7 @@ export async function POST(request: Request) {
     // vérifie qu'on peut payer l'appel avant de le lancer, pas seulement que
     // le solde est encore positif.
     if (!tarifePourLAPI(persona)) {
-      return Response.json({ error: { message: "Cet assistant n'est pas ouvert à l'API.", type: "model_unavailable" } }, { status: 403 });
+      return Response.json({ error: { message: "Cet assistant n'est pas ouvert à l'API. Les assistants facturables et leurs tarifs sont listés par GET /api/v1/models et dans la console, page Modèles.", type: "model_unavailable" } }, { status: 403 });
     }
     const prixMaximum = prixDeLAppel(jetonsEntree, sortieMax, persona.prixEntreeMicros, persona.prixSortieMicros);
     if (!peutDebiter(await soldeDeCredits(principal.userId), prixMaximum)) {

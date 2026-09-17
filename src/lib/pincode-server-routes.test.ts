@@ -55,7 +55,15 @@ function fixture() {
     },
     // Le slug diffère de l'identifiant interne : c'est tout l'intérêt, et un
     // stub qui les confondrait ne prouverait rien.
-    "@/lib/personas": { resolvePersona: async () => ({ id: state.selectedPersona, slug: "public-assistant", name: "Public assistant", model: "private-model-id", llmProvider: "provider", coefficient: 1, prixEntreeMicros: state.prixEntreeMicros, prixSortieMicros: state.prixSortieMicros }) },
+    "@/lib/personas": {
+      resolvePersona: async () => ({ id: state.selectedPersona, slug: "public-assistant", name: "Public assistant", model: "private-model-id", llmProvider: "provider", coefficient: 1, prixEntreeMicros: state.prixEntreeMicros, prixSortieMicros: state.prixSortieMicros }),
+      // Le filtre par tarif est celui de production : un stub qui déciderait
+      // lui-même « ouvert à l'API » ne dirait rien du catalogue réel.
+      availablePersonas: async (_planId: string | null, options: { tarifesSeulement?: boolean } = {}) =>
+        [{ id: state.selectedPersona, slug: "public-assistant", name: "Public assistant", tagline: "Assistant public", description: null, prixEntreeMicros: state.prixEntreeMicros, prixSortieMicros: state.prixSortieMicros }]
+          .filter((p) => !options.tarifesSeulement || tarifePourLAPI(p))
+          .map(({ id, slug, name, tagline, description }) => ({ id, slug, name, tagline, description })),
+    },
     "@/lib/personas-rules": { designe },
     "@/lib/ratelimit": { clientIp: () => "127.0.0.1", rateLimit: () => ({ ok: true }), tooManyRequests: () => new Response(null, { status: 429 }) },
     "@/lib/team-knowledge": { retrieveTeamKnowledge: async () => ({ context: "", sources: [] }) },
@@ -89,6 +97,51 @@ test("usage requires authentication and scope, returning only personal percentag
   assert.match(result.headers.get("Cache-Control")!, /no-store/);
   state.unlimited = true;
   assert.equal((await (await GET(new Request("https://test.invalid"))).json()).remaining_percent, null);
+});
+
+test("the catalogue advertises only assistants the generation endpoint will serve", async () => {
+  const { state, dependencies } = fixture();
+  const { GET } = route("../app/api/v1/models/route.ts", dependencies);
+  const demande = () => new Request("https://test.invalid/api/v1/models", { headers: { Authorization: "Bearer pinai_test" } });
+
+  // PinCode consomme le forfait : un assistant sans tarif API lui reste ouvert.
+  state.source = "PINCODE";
+  state.prixEntreeMicros = 0;
+  state.prixSortieMicros = 0;
+  const pourPinCode = await (await GET(demande())).json();
+  assert.deepEqual(pourPinCode.data.map((m: { id: string }) => m.id), ["public-assistant"]);
+  assert.equal(pourPinCode.default_id, "public-assistant");
+
+  // Une clé API se paie aux crédits. Sans tarif, la génération répondra 403 :
+  // annoncer l'assistant ici donnait un catalogue entièrement injoignable.
+  state.source = "API";
+  const sansTarif = await (await GET(demande())).json();
+  assert.deepEqual(sansTarif.data, []);
+  assert.equal(sansTarif.default_id, null);
+
+  state.prixEntreeMicros = 750_000;
+  state.prixSortieMicros = 3_000_000;
+  const avecTarif = await (await GET(demande())).json();
+  assert.deepEqual(avecTarif.data.map((m: { id: string }) => m.id), ["public-assistant"]);
+  assert.equal(avecTarif.default_id, "public-assistant");
+});
+
+test("a named assistant that cannot be served is refused, never silently swapped", async () => {
+  const { state, dependencies } = fixture();
+  const { POST } = route("../app/api/v1/responses/route.ts", dependencies);
+  state.source = "API";
+  state.selectedPersona = "fallback";
+
+  const refus = await POST(generation({ pincode_task_id: undefined }));
+  assert.equal(refus.status, 404);
+  assert.equal((await refus.json()).error.type, "model_unavailable");
+  assert.equal(state.calls, 0);
+  assert.equal(state.debits, 0);
+
+  // Sans assistant demandé, le repli reste la bonne réponse : on ne casse pas
+  // une génération parce qu'un assistant a été retiré du catalogue.
+  assert.equal((await POST(generation({ assistant_id: null, pincode_task_id: undefined }))).status, 200);
+  assert.equal(state.calls, 1);
 });
 
 test("PinCode cannot silently fall back from an unavailable or omitted assistant", async () => {

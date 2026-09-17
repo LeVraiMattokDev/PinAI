@@ -10,6 +10,7 @@ import {
   normalizeLlmProvider,
   type LlmProvider,
 } from "@/lib/llm";
+import { tarifePourLAPI } from "@/lib/credits-rules";
 import { autorise, choisirAssistant, identiteComposee } from "@/lib/personas-rules";
 import { REGLES_INVARIABLES } from "@/lib/prompt";
 import { prisma } from "@/lib/prisma";
@@ -118,13 +119,23 @@ export async function catalogueDesAssistants(): Promise<AssistantDuCatalogue[]> 
   }));
 }
 
+/**
+ * Ce qu'un compte peut choisir.
+ *
+ * `tarifesSeulement` sert la bourse des crédits : un assistant sans tarif est
+ * refusé par `/v1/responses`, et l'annoncer quand même donnait un catalogue
+ * qui promettait des assistants tous injoignables. Le chat, lui, se paie au
+ * forfait et ignore ces prix.
+ */
 export async function availablePersonas(
-  planId: string | null
+  planId: string | null,
+  options: { tarifesSeulement?: boolean } = {}
 ): Promise<PublicPersona[]> {
   const personas = await readPersonas();
   const defaut = await defautDuForfait(planId);
   return personas
     .filter((p) => autorise(p, planId) || p.id === defaut)
+    .filter((p) => !options.tarifesSeulement || tarifePourLAPI(p))
     .map((p) => ({
       id: p.id,
       slug: p.slug,
