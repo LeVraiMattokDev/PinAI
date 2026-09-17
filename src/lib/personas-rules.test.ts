@@ -2,16 +2,18 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   choisirAssistant,
+  designe,
   identiteComposee,
   multiplicateur,
   niveauDeConsommation,
   type Candidat,
 } from "./personas-rules";
 
-const bunny: Candidat = { id: "bunny", isDefault: false, allowedPlanIds: [] };
-const rabbit: Candidat = { id: "rabbit", isDefault: true, allowedPlanIds: [] };
+const bunny: Candidat = { id: "bunny", slug: "bunny-1", isDefault: false, allowedPlanIds: [] };
+const rabbit: Candidat = { id: "rabbit", slug: "rabbit-1", isDefault: true, allowedPlanIds: [] };
 const fast: Candidat = {
   id: "fast",
+  slug: "rabbit-1-fast",
   isDefault: false,
   allowedPlanIds: ["pro"],
 };
@@ -115,4 +117,29 @@ test("sans prompt propre, l'identité générale suffit et ne se répète pas", 
   const compose = identiteComposee("Identité générale.", null, "Édité par PinStudio.");
   assert.equal(compose, "Identité générale.");
   assert.equal(identiteComposee("Identité générale.", "   ", "Édité par PinStudio."), "Identité générale.");
+});
+
+test("un assistant se désigne par son slug ou par son identifiant interne", () => {
+  assert.equal(designe(bunny, "bunny-1"), true);
+  assert.equal(designe(bunny, "bunny"), true);
+});
+
+test("le slug se compare sans tenir compte de la casse", () => {
+  // Quelqu'un qui recopie « Bunny-1 » depuis une documentation doit être
+  // compris plutôt que renvoyé vers une erreur.
+  assert.equal(designe(bunny, "Bunny-1"), true);
+  assert.equal(designe(bunny, "  bunny-1  "), true);
+});
+
+test("un nom qui ne désigne personne ne désigne personne", () => {
+  assert.equal(designe(bunny, "rabbit-1"), false);
+  assert.equal(designe(bunny, ""), false);
+  assert.equal(designe(bunny, "   "), false);
+});
+
+test("le slug d'un assistant ne se confond pas avec celui d'un autre", () => {
+  // « rabbit-1 » et « rabbit-1-fast » se ressemblent : la comparaison est
+  // exacte, jamais un préfixe.
+  assert.equal(designe(rabbit, "rabbit-1-fast"), false);
+  assert.equal(designe(fast, "rabbit-1"), false);
 });

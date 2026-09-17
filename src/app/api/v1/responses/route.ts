@@ -5,6 +5,7 @@ import { EFFORTS } from "@/lib/effort";
 import { resolveUserEntitlement } from "@/lib/entitlement";
 import { complete, estimateTokens, streamChat, type ChatMessage, type Usage, messagePourUtilisateur } from "@/lib/llm";
 import { resolvePersona } from "@/lib/personas";
+import { designe } from "@/lib/personas-rules";
 import { clientIp, rateLimit, tooManyRequests } from "@/lib/ratelimit";
 import { retrieveTeamKnowledge } from "@/lib/team-knowledge";
 import { coutEstimeDeLAppel, peutPayer } from "@/lib/budget-rules";
@@ -76,7 +77,15 @@ export async function POST(request: Request) {
   if (parsed.data.organization_id && !(await membershipFor(parsed.data.organization_id, principal.userId))) return Response.json({ error: { message: "Cet accès n'appartient pas à cette équipe.", type: "permission_error" } }, { status: 403 });
 
   const persona = await resolvePersona(parsed.data.assistant_id ?? null, entitlement.planId);
-  if (principal.source === "PINCODE" && (!parsed.data.assistant_id || persona.id !== parsed.data.assistant_id)) {
+  // Le client a-t-il bien obtenu l'assistant qu'il demandait ? La comparaison
+  // passe par `designe` pour accepter indifféremment le slug annoncé par
+  // /v1/models et le cuid que les anciennes sessions ont enregistré.
+  const demandeServie =
+    parsed.data.assistant_id != null &&
+    persona.id != null &&
+    persona.slug != null &&
+    designe({ id: persona.id, slug: persona.slug }, parsed.data.assistant_id);
+  if (principal.source === "PINCODE" && !demandeServie) {
     return Response.json({ error: { message: "Ce modèle n'est plus disponible. Choisissez un modèle autorisé avec /model.", type: "model_unavailable" } }, { status: 403 });
   }
   if (parsed.data.pincode_task_id && principal.source !== "PINCODE") {

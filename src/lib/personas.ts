@@ -60,7 +60,10 @@ async function defautDuForfait(planId: string | null) {
 
 /** Ce qu'on peut montrer au navigateur : jamais le modèle. */
 export type PublicPersona = {
+  /** Identifiant interne. Ne sort plus à l'API, qui annonce le slug. */
   id: string;
+  /** Le nom public : « rabbit-1 ». C'est ce qu'on passe dans assistant_id. */
+  slug: string;
   name: string;
   tagline: string | null;
   /** Présentation longue pour la page « Assistants ». */
@@ -101,6 +104,7 @@ export async function catalogueDesAssistants(): Promise<AssistantDuCatalogue[]> 
 
   return personas.map((p) => ({
     id: p.id,
+    slug: p.slug,
     name: p.name,
     tagline: p.tagline,
     description: p.description,
@@ -123,6 +127,7 @@ export async function availablePersonas(
     .filter((p) => autorise(p, planId) || p.id === defaut)
     .map((p) => ({
       id: p.id,
+      slug: p.slug,
       name: p.name,
       tagline: p.tagline,
       description: p.description,
@@ -153,6 +158,8 @@ export async function assistantParDefaut(
 
 export type ResolvedPersona = {
   id: string | null;
+  /** Le nom public de l'assistant, ou null s'il n'y en a aucun. */
+  slug: string | null;
   name: string;
   model: string;
   /** Fournisseur OpenRouter imposé, ou null pour laisser OpenRouter choisir. */
@@ -197,6 +204,7 @@ export async function resolvePersona(
   if (!chosen) {
     return {
       id: null,
+      slug: null,
       name: "PinAI",
       model: settings.chatModel,
       provider: null,
@@ -215,6 +223,7 @@ export async function resolvePersona(
   const providerLlm = normalizeLlmProvider(chosen.llmProvider);
   return {
     id: chosen.id,
+    slug: chosen.slug,
     name: chosen.name,
     // SaladCloud sert le modèle attaché à son Gateway : le catalogue OpenRouter
     // et sa contrainte de fournisseur restent inchangés quand OpenRouter est

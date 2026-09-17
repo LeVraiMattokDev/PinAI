@@ -20,9 +20,12 @@ export async function GET(request: Request) {
 
   return Response.json({
     object: "list",
-    default_id: defaultPersona.id,
+    default_id: defaultPersona.slug,
     data: personas.map((persona) => ({
-      id: persona.id,
+      // Le slug, pas le cuid : c'est ce qu'un développeur recopie dans son
+      // code et relit six mois plus tard. Le cuid reste accepté à l'entrée,
+      // il n'est simplement plus annoncé.
+      id: persona.slug,
       object: "model",
       name: persona.name,
       description: persona.tagline ?? persona.description,

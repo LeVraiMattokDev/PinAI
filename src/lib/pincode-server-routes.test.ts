@@ -9,6 +9,7 @@ import { PINCODE_ACTIVE_STATUSES, pinCodeAdminFilters } from "@/lib/pincode-tele
 // production, pas avec une imitation qui pourrait diverger sans qu'on le voie.
 import { coutEstimeDeLAppel, peutPayer } from "@/lib/budget-rules";
 import { payeParCredits, peutDebiter, prixDeLAppel, tarifePourLAPI } from "@/lib/credits-rules";
+import { designe } from "@/lib/personas-rules";
 
 // Exercise the actual route source, with dependencies supplied explicitly so
 // tests cannot open the configured database or call a real model provider.
@@ -52,7 +53,10 @@ function fixture() {
       soldeDeCredits: async () => state.solde,
       debiterCredits: async (_id: string, montant: number) => { state.debits += montant; return true; },
     },
-    "@/lib/personas": { resolvePersona: async () => ({ id: state.selectedPersona, name: "Public assistant", model: "private-model-id", llmProvider: "provider", coefficient: 1, prixEntreeMicros: state.prixEntreeMicros, prixSortieMicros: state.prixSortieMicros }) },
+    // Le slug diffère de l'identifiant interne : c'est tout l'intérêt, et un
+    // stub qui les confondrait ne prouverait rien.
+    "@/lib/personas": { resolvePersona: async () => ({ id: state.selectedPersona, slug: "public-assistant", name: "Public assistant", model: "private-model-id", llmProvider: "provider", coefficient: 1, prixEntreeMicros: state.prixEntreeMicros, prixSortieMicros: state.prixSortieMicros }) },
+    "@/lib/personas-rules": { designe },
     "@/lib/ratelimit": { clientIp: () => "127.0.0.1", rateLimit: () => ({ ok: true }), tooManyRequests: () => new Response(null, { status: 429 }) },
     "@/lib/team-knowledge": { retrieveTeamKnowledge: async () => ({ context: "", sources: [] }) },
     "@/lib/usage": {
@@ -256,4 +260,18 @@ test("an empty credit balance stops the API without touching the plan", async ()
   assert.equal(((await res.json()) as { error: { type: string } }).error.type, "insufficient_credits");
   assert.equal(state.calls, 0);
   assert.equal(state.quotas, 0);
+});
+
+test("PinCode accepts the public slug as well as the identifier it stored", async () => {
+  const { state, dependencies } = fixture();
+  const { POST } = route("../app/api/v1/responses/route.ts", dependencies);
+
+  // Le nom public annoncé par /v1/models.
+  assert.equal((await POST(generation({ assistant_id: "public-assistant" }))).status, 200);
+  // La casse ne doit pas faire échouer quelqu'un qui recopie une doc.
+  assert.equal((await POST(generation({ assistant_id: "Public-Assistant" }))).status, 200);
+  // Et le cuid que les sessions déjà installées ont enregistré : le refuser
+  // couperait ces postes au premier message.
+  assert.equal((await POST(generation({ assistant_id: state.selectedPersona }))).status, 200);
+  assert.equal(state.calls, 3);
 });

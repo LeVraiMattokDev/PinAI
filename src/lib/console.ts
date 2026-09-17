@@ -18,7 +18,8 @@ import { tarifePourLAPI } from "@/lib/credits-rules";
 const SOURCES_API = ["API", "INTEGRATION"] as const;
 
 export type AssistantDeLAPI = {
-  id: string;
+  /** Le nom public, celui qu'on passe dans `assistant_id`. */
+  slug: string;
   nom: string;
   description: string | null;
   /** Micro-euros par million de jetons. */
@@ -38,7 +39,7 @@ export async function assistantsDeLAPI(): Promise<AssistantDeLAPI[]> {
     where: { isPublic: true },
     orderBy: [{ position: "asc" }, { createdAt: "asc" }],
     select: {
-      id: true,
+      slug: true,
       name: true,
       description: true,
       tagline: true,
@@ -47,7 +48,7 @@ export async function assistantsDeLAPI(): Promise<AssistantDeLAPI[]> {
     },
   });
   return personas.filter(tarifePourLAPI).map((p) => ({
-    id: p.id,
+    slug: p.slug,
     nom: p.name,
     description: p.description ?? p.tagline,
     prixEntreeMicros: p.prixEntreeMicros,

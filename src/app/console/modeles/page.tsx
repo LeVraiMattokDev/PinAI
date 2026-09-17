@@ -66,7 +66,7 @@ export default async function ModelesPage() {
 
           {assistants.map((a) => (
             <article
-              key={a.id}
+              key={a.slug}
               style={{
                 display: "grid",
                 gridTemplateColumns: "2fr 1fr 1fr",
@@ -100,7 +100,7 @@ export default async function ModelesPage() {
                     color: c.muted,
                   }}
                 >
-                  {a.id}
+                  {a.slug}
                 </code>
               </div>
               <span style={{ fontFamily: f.mono, fontSize: 16 }}>{tarif(a.prixEntreeMicros)}</span>
@@ -123,9 +123,9 @@ export default async function ModelesPage() {
           textWrap: "pretty",
         }}
       >
-        L&apos;identifiant sous chaque nom est celui à passer dans{" "}
-        <code style={{ fontFamily: f.mono }}>assistant_id</code>. Un appel sans identifiant part sur
-        l&apos;assistant par défaut de votre compte.
+        Le nom en gris sous chaque assistant est celui à passer dans{" "}
+        <code style={{ fontFamily: f.mono }}>assistant_id</code>. Un appel qui n&apos;en indique
+        aucun part sur l&apos;assistant par défaut de votre compte.
       </p>
     </ConsoleShell>
   );

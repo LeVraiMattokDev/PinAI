@@ -8,9 +8,28 @@
 /** Ce qu'il faut savoir d'un assistant pour le choisir. */
 export type Candidat = {
   id: string;
+  slug: string;
   isDefault: boolean;
   allowedPlanIds: string[];
 };
+
+/**
+ * L'assistant demandé est-il celui-ci ?
+ *
+ * Le nom public d'un assistant est son slug — « rabbit-1 » — et c'est lui que
+ * l'API annonce et attend. Le cuid reste accepté parce qu'il a été distribué :
+ * les sessions PinCode déjà enregistrées en contiennent, et refuser ces
+ * identifiants couperait les postes installés au premier message.
+ *
+ * La comparaison du slug ignore la casse : il est écrit en minuscules, et
+ * quelqu'un qui recopie « Rabbit-1 » depuis une documentation doit être
+ * compris plutôt que renvoyé vers une erreur.
+ */
+export function designe(persona: { id: string; slug: string }, demande: string) {
+  const voulu = demande.trim();
+  if (!voulu) return false;
+  return persona.id === voulu || persona.slug.toLowerCase() === voulu.toLowerCase();
+}
 
 /** Un assistant sans restriction est ouvert à tous, y compris sans forfait. */
 export function autorise(
@@ -42,7 +61,7 @@ export function choisirAssistant<T extends Candidat>(
   defautDuForfait: string | null
 ): T | null {
   return (
-    personas.find((p) => p.id === demande && autorise(p, planId)) ??
+    personas.find((p) => demande !== null && designe(p, demande) && autorise(p, planId)) ??
     personas.find((p) => p.id === defautDuForfait) ??
     personas.find((p) => p.isDefault && autorise(p, planId)) ??
     personas.find((p) => autorise(p, planId)) ??
