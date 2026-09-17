@@ -128,7 +128,7 @@ test("the catalogue advertises only assistants the generation endpoint will serv
 
 test("a named assistant that cannot be served is refused, never silently swapped", async () => {
   const { state, dependencies } = fixture();
-  const { POST } = route("../app/api/v1/responses/route.ts", dependencies);
+  const { genererReponse: POST } = route("../lib/api-generation.ts", dependencies);
   state.source = "API";
   state.selectedPersona = "fallback";
 
@@ -146,7 +146,7 @@ test("a named assistant that cannot be served is refused, never silently swapped
 
 test("PinCode cannot silently fall back from an unavailable or omitted assistant", async () => {
   const { state, dependencies } = fixture();
-  const { POST } = route("../app/api/v1/responses/route.ts", dependencies);
+  const { genererReponse: POST } = route("../lib/api-generation.ts", dependencies);
   state.selectedPersona = "fallback";
   assert.equal((await POST(generation())).status, 403);
   assert.equal((await POST(generation({ assistant_id: null }))).status, 403);
@@ -156,7 +156,7 @@ test("PinCode cannot silently fall back from an unavailable or omitted assistant
 
 test("invalid input and exhausted quota do not record model calls", async () => {
   const { state, dependencies } = fixture();
-  const { POST } = route("../app/api/v1/responses/route.ts", dependencies);
+  const { genererReponse: POST } = route("../lib/api-generation.ts", dependencies);
   assert.equal((await POST(generation({ input: [{ role: "assistant", content: "No user message" }] }))).status, 400);
   state.exceeded = true;
   assert.equal((await POST(generation())).status, 402);
@@ -166,7 +166,7 @@ test("invalid input and exhausted quota do not record model calls", async () => 
 
 test("a call that would not fit in the remaining cycle is refused before it runs", async () => {
   const { state, dependencies } = fixture();
-  const { POST } = route("../app/api/v1/responses/route.ts", dependencies);
+  const { genererReponse: POST } = route("../lib/api-generation.ts", dependencies);
 
   // Le cycle n'est pas dépassé — c'est tout l'intérêt du cas. L'ancien
   // contrôle laissait donc passer, et un tour d'agent entier finissait par
@@ -199,7 +199,7 @@ test("stream consumer cancellation reaches the provider and is not a provider er
       throw new DOMException("Cancelled", "AbortError");
     } finally { providerFinished(); }
   };
-  const { POST } = route("../app/api/v1/responses/route.ts", dependencies);
+  const { genererReponse: POST } = route("../lib/api-generation.ts", dependencies);
   const result = await POST(generation({ stream: true }));
   const reader = result.body!.getReader();
   assert.match(new TextDecoder().decode((await reader.read()).value), /response.created/);
@@ -212,7 +212,7 @@ test("stream consumer cancellation reaches the provider and is not a provider er
 
 test("successful output does not expose technical routing identifiers", async () => {
   const { dependencies } = fixture();
-  const { POST } = route("../app/api/v1/responses/route.ts", dependencies);
+  const { genererReponse: POST } = route("../lib/api-generation.ts", dependencies);
   const result = await POST(generation());
   assert.equal(result.status, 200);
   const text = await result.text();
@@ -276,7 +276,7 @@ test("expired or absent tasks do not expose retained event details", async () =>
 test("an API key is billed to credits, never to the plan allowance", async () => {
   const { state, dependencies } = fixture();
   state.source = "API";
-  const { POST } = route("../app/api/v1/responses/route.ts", dependencies);
+  const { genererReponse: POST } = route("../lib/api-generation.ts", dependencies);
 
   const res = await POST(generation({ pincode_task_id: undefined }));
   assert.equal(res.status, 200);
@@ -293,7 +293,7 @@ test("an API call is refused when the assistant carries no public tariff", async
   state.source = "API";
   state.prixEntreeMicros = 0;
   state.prixSortieMicros = 0;
-  const { POST } = route("../app/api/v1/responses/route.ts", dependencies);
+  const { genererReponse: POST } = route("../lib/api-generation.ts", dependencies);
 
   const res = await POST(generation({ pincode_task_id: undefined }));
   assert.equal(res.status, 403);
@@ -306,7 +306,7 @@ test("an empty credit balance stops the API without touching the plan", async ()
   const { state, dependencies } = fixture();
   state.source = "API";
   state.solde = 0;
-  const { POST } = route("../app/api/v1/responses/route.ts", dependencies);
+  const { genererReponse: POST } = route("../lib/api-generation.ts", dependencies);
 
   const res = await POST(generation({ pincode_task_id: undefined }));
   assert.equal(res.status, 402);
@@ -317,7 +317,7 @@ test("an empty credit balance stops the API without touching the plan", async ()
 
 test("PinCode accepts the public slug as well as the identifier it stored", async () => {
   const { state, dependencies } = fixture();
-  const { POST } = route("../app/api/v1/responses/route.ts", dependencies);
+  const { genererReponse: POST } = route("../lib/api-generation.ts", dependencies);
 
   // Le nom public annoncé par /v1/models.
   assert.equal((await POST(generation({ assistant_id: "public-assistant" }))).status, 200);

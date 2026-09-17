@@ -140,6 +140,16 @@ jamais facturés à terme, facturation en EUR malgré des coûts en USD, pas de
 remboursement, pas de TVA appliquée, crédit promotionnel optionnel activable
 depuis la console.
 
+**Deux dialectes, une seule génération.** `/api/v1/responses` est le dialecte
+PinAI (`input`, `assistant_id`, flux NDJSON), celui que PinCode parle.
+`/api/v1/chat/completions` est le dialecte OpenAI, celui que parlent tous les
+clients du commerce — sans lui, un éditeur chargeait bien `/v1/models` puis
+recevait un 404 à la première génération. Les deux passent par
+`genererReponse` dans `src/lib/api-generation.ts` : l'autorisation, les deux
+bourses, le contrôle avant appel et la facturation n'existent qu'à cet endroit.
+La route compatible ne fait que traduire, et `model` lui renvoie **le slug de
+l'assistant**, jamais le modèle du fournisseur.
+
 Trois pièges déjà payés, à ne pas réintroduire :
 
 - le débit part en **un seul `UPDATE ... WHERE solde >= montant`** ; lire puis
