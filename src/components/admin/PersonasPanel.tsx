@@ -14,7 +14,7 @@ export type AdminPersona = {
   name: string;
   tagline: string | null;
   description: string | null;
-  llmProvider: "openrouter" | "salad";
+  llmProvider: "openrouter" | "salad" | "runpod";
   model: string;
   provider: string | null;
   temperature: number | null;
@@ -211,14 +211,17 @@ function PersonaForm({
           >
             <option value="openrouter">OpenRouter</option>
             <option value="salad">SaladCloud</option>
+            <option value="runpod">RunPod</option>
           </select>
         </Field>
         <Field
-          title={draft.llmProvider === "salad" ? "Modèle SaladCloud" : "Modèle OpenRouter"}
+          title={draft.llmProvider === "salad" ? "Modèle SaladCloud" : draft.llmProvider === "runpod" ? "Modèle RunPod" : "Modèle OpenRouter"}
           hint={
             draft.llmProvider === "salad"
               ? "Le modèle doit correspondre à SALAD_MODEL et au serveur vLLM derrière le Gateway."
-              : "Jamais montré à l'utilisateur. Exemple : z-ai/glm-5.3-flash"
+              : draft.llmProvider === "runpod"
+                ? "Identifiant exact servi par l'endpoint RunPod (nom du modèle ou alias vLLM). Jamais montré à l'utilisateur."
+                : "Jamais montré à l'utilisateur. Exemple : z-ai/glm-5.3-flash"
           }
         >
           <input
@@ -231,8 +234,8 @@ function PersonaForm({
         <Field
           title="Fournisseur OpenRouter"
           hint={
-            draft.llmProvider === "salad"
-              ? "Sans effet avec SaladCloud."
+            draft.llmProvider !== "openrouter"
+              ? "Réservé aux assistants OpenRouter."
               : "Vide, OpenRouter choisit et bascule si l'un tombe. Rempli, il n'ira nulle part ailleurs : le modèle doit être servi par ce fournisseur, sinon l'appel échoue."
           }
         >
@@ -242,6 +245,7 @@ function PersonaForm({
               set("provider", e.target.value.trim() === "" ? null : e.target.value)
             }
             placeholder="Groq"
+            disabled={draft.llmProvider !== "openrouter"}
             style={{ ...field, fontFamily: f.mono }}
           />
         </Field>
@@ -260,11 +264,14 @@ function PersonaForm({
           hint={
             draft.llmProvider === "salad"
               ? "Avec Qwen/vLLM : Minimal ou Faible désactive le thinking ; Moyen ou Élevé l'active. Auto conserve le réglage du serveur."
-              : "Le brouillon que le modèle écrit avant de répondre se facture et ne se lit pas. Baisser l'effort rend cet assistant plus rapide et moins cher."
+              : draft.llmProvider === "runpod"
+                ? "Le raisonnement se configure sur le serveur RunPod selon le modèle ; ce réglage n'est pas envoyé."
+                : "Le brouillon que le modèle écrit avant de répondre se facture et ne se lit pas. Baisser l'effort rend cet assistant plus rapide et moins cher."
           }
         >
           <select
             value={draft.effort ?? ""}
+            disabled={draft.llmProvider === "runpod"}
             onChange={(e) =>
               set("effort", e.target.value === "" ? null : (e.target.value as Effort))
             }
@@ -670,7 +677,7 @@ export function PersonasPanel({
               <span
                 style={{ fontFamily: f.mono, fontSize: 12, color: c.muted }}
               >
-                {persona.llmProvider === "salad" ? "SaladCloud" : "OpenRouter"}
+                {persona.llmProvider === "salad" ? "SaladCloud" : persona.llmProvider === "runpod" ? "RunPod" : "OpenRouter"}
                 {` · ${persona.model}`}
                 {persona.llmProvider === "openrouter" && persona.provider
                   ? ` via ${persona.provider}`

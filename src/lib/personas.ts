@@ -69,6 +69,8 @@ export type PublicPersona = {
   tagline: string | null;
   /** Présentation longue pour la page « Assistants ». */
   description: string | null;
+  /** Capacité publique, sans révéler le fournisseur ni le modèle. */
+  supportsWebSearch?: boolean;
 };
 
 /**
@@ -109,6 +111,7 @@ export async function catalogueDesAssistants(): Promise<AssistantDuCatalogue[]> 
     name: p.name,
     tagline: p.tagline,
     description: p.description,
+    supportsWebSearch: normalizeLlmProvider(p.llmProvider) === "openrouter",
     // Un forfait supprimé depuis laisserait un identifiant sans nom : on
     // l'écarte plutôt que d'afficher une chaîne technique.
     plans: p.allowedPlanIds
@@ -142,6 +145,7 @@ export async function availablePersonas(
       name: p.name,
       tagline: p.tagline,
       description: p.description,
+      supportsWebSearch: normalizeLlmProvider(p.llmProvider) === "openrouter",
     }));
 }
 

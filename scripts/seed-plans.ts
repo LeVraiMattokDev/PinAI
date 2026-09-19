@@ -84,14 +84,18 @@ const PLANS = [
  * modèle, et un prompt propre à chaque nom. Le second garde les règles
  * d'identité — sans elles, il révélerait le modèle sous-jacent.
  */
-const DEFAULT_PERSONA_MODEL =
-  process.env.LLM_PROVIDER?.trim().toLowerCase() === "salad"
-    ? process.env.SALAD_MODEL?.trim() || "vllm"
+const DEFAULT_PERSONA_PROVIDER = process.env.LLM_PROVIDER?.trim().toLowerCase() || "openrouter";
+if (!["openrouter", "salad", "runpod"].includes(DEFAULT_PERSONA_PROVIDER)) {
+  throw new Error('LLM_PROVIDER doit être "openrouter", "salad" ou "runpod".');
+}
+const DEFAULT_PERSONA_MODEL = DEFAULT_PERSONA_PROVIDER === "salad"
+  ? process.env.SALAD_MODEL?.trim() || "vllm"
+  : DEFAULT_PERSONA_PROVIDER === "runpod"
+    ? process.env.RUNPOD_MODEL?.trim()
     : process.env.OPENROUTER_MODEL?.trim() || "z-ai/glm-5.3-flash";
-const DEFAULT_PERSONA_PROVIDER =
-  process.env.LLM_PROVIDER?.trim().toLowerCase() === "salad"
-    ? "salad"
-    : "openrouter";
+if (!DEFAULT_PERSONA_MODEL) {
+  throw new Error("RUNPOD_MODEL doit désigner le modèle servi avant de créer les assistants RunPod.");
+}
 
 const PERSONAS = [
   {

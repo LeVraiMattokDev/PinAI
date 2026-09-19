@@ -2,7 +2,7 @@ import { requireAdmin } from "@/lib/admin";
 import { DEBUT_DE_PERIODE } from "@/lib/cycle-sql";
 import { nombreEnv } from "@/lib/env";
 import { prisma } from "@/lib/prisma";
-import { budgetDuCycle } from "@/lib/budget-rules";
+import { budgetDuCycle, pourcentageDuBudget } from "@/lib/budget-rules";
 import { debutDuCycle, imageQuotaFor } from "@/lib/usage";
 import { FUSEAU } from "@/lib/dates";
 import { resolveUserEntitlements } from "@/lib/entitlement";
@@ -50,12 +50,13 @@ export async function GET(request: Request) {
             LEFT JOIN subscriptions s ON s."userId" = u.id
             LEFT JOIN token_usage t
               ON t."userId" = u.id AND t."createdAt" >= ${DEBUT_DE_PERIODE}
+             AND t."paidWithCredits" = false
            WHERE (${q} = '' OR u.email ILIKE ${"%" + q + "%"} OR coalesce(u.name, '') ILIKE ${"%" + q + "%"})
              AND (${planId} = ''
                   OR (${planId} = 'none' AND u."planId" IS NULL)
                   OR u."planId" = ${planId})
            GROUP BY u.id
-           ORDER BY coalesce(sum(t."billedTokens"), 0) DESC, u."createdAt" DESC
+           ORDER BY coalesce(sum(t."coutMicros"), 0) DESC, u."createdAt" DESC
            LIMIT ${PAGE_SIZE} OFFSET ${(page - 1) * PAGE_SIZE}`
       : null;
 
@@ -91,7 +92,7 @@ export async function GET(request: Request) {
       users.map(async (u) => {
         const debut = debutDuCycle(u.subscription?.createdAt ?? u.createdAt);
         const somme = await prisma.tokenUsage.aggregate({
-          where: { userId: u.id, createdAt: { gte: debut } },
+          where: { userId: u.id, paidWithCredits: false, createdAt: { gte: debut } },
           _sum: { coutMicros: true },
         });
         return [u.id, somme._sum.coutMicros ?? 0] as const;
@@ -171,8 +172,7 @@ export async function GET(request: Request) {
           coutUtiliseMicros: used,
           budgetCycleMicros: limit,
           creditsMicros: creditsBy.get(id) ?? 0,
-          quotaPercent:
-            limit === 0 ? 0 : Math.min(100, Math.round((used / limit) * 100)),
+          quotaPercent: pourcentageDuBudget(used, limit),
           imageQuota: imagesBy.get(id)?.limit ?? 0,
           imagesUsed: imagesBy.get(id)?.used ?? 0,
           imagesRemaining: imagesBy.get(id)?.remaining ?? 0,

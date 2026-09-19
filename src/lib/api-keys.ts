@@ -8,12 +8,9 @@ import { prisma } from "@/lib/prisma";
 export { API_SCOPES, bearerKey, type ApiScope, validScopes } from "@/lib/api-key-rules";
 
 /**
- * `usageSource` décide de la bourse, pas d'une permission.
- *
- * Une clé d'intégration se paie aux crédits prépayés ; une clé destinée à
- * PinCode consomme le forfait, parce que PinCode est vendu avec l'abonnement
- * et qu'une clé ne doit pas changer ce marché selon la façon dont le poste
- * s'authentifie. Même mécanique que `usageSource` sur une application OAuth.
+ * `usageSource` identifie l'application pour ses statistiques et son suivi.
+ * Toutes les clés se paient aux crédits, quelle que soit leur destination.
+ * Le quota du forfait est réservé à la connexion au compte PinAI.
  */
 export async function createApiKey(userId: string, name: string, scopes: ApiScope[], usageSource: UsageSource = "API") {
   // 256 bits aléatoires. L'empreinte seule est conservée ; la clé complète ne

@@ -10,7 +10,7 @@ import {
   imageUsageWithAdjustments,
   type ImageQuota,
 } from "@/lib/image-quota";
-import { budgetDuCycle, coutDeLAppel } from "@/lib/budget-rules";
+import { budgetDuCycle, coutDeLAppel, pourcentageDuBudget } from "@/lib/budget-rules";
 import { debutDuCycle, finDuCycle } from "@/lib/dates";
 import { nombreEnv } from "@/lib/env";
 import { prisma } from "@/lib/prisma";
@@ -86,10 +86,12 @@ export async function recordUsage(
   coefficient = 1,
   source: UsageSource = "PINAI",
   /**
-   * Ce que l'appel a été facturé aux crédits, en micro-euros. Zéro pour le
-   * chat et PinCode, couverts par l'abonnement.
+   * Ce que l'appel a été facturé aux crédits, en micro-euros. Zéro pour les
+   * appels couverts par l'abonnement.
    */
   prixMicros = 0,
+  /** La bourse est indépendante du produit : PinCode accepte aussi des clés API. */
+  paidWithCredits = source === "API" || source === "INTEGRATION",
 ) {
   const factures = Math.round(usage.totalTokens * Math.max(0, coefficient));
   const cout = coutDeLAppel(usage.coutMicros, factures);
@@ -111,6 +113,7 @@ export async function recordUsage(
         coutMicros: cout.micros,
         coutMesure: cout.mesure,
         prixMicros,
+        paidWithCredits,
         estimated: usage.estimated,
         source,
       },
@@ -155,7 +158,7 @@ export async function imageQuotaFor(userId: string): Promise<ImageQuota> {
   const periodStart = debutDuCycle(anchor);
   const [generated, adjustments] = await Promise.all([
     prisma.tokenUsage.count({
-      where: { userId, kind: "IMAGE", createdAt: { gte: periodStart } },
+      where: { userId, kind: "IMAGE", paidWithCredits: false, createdAt: { gte: periodStart } },
     }),
     prisma.imageQuotaAdjustment.aggregate({
       where: { userId, createdAt: { gte: periodStart } },
@@ -199,7 +202,7 @@ export async function quotaFor(userId: string): Promise<Quota> {
 
   const used = await prisma.tokenUsage
     .aggregate({
-      where: { userId, createdAt: { gte: periodStart } },
+      where: { userId, paidWithCredits: false, createdAt: { gte: periodStart } },
       _sum: { coutMicros: true },
     })
     .then((r) => r._sum.coutMicros ?? 0);
@@ -213,7 +216,7 @@ export async function quotaFor(userId: string): Promise<Quota> {
   return {
     limit,
     used,
-    percent: unlimited ? 0 : Math.min(100, Math.round((used / limit) * 100)),
+    percent: pourcentageDuBudget(used, limit),
     exceeded: !unlimited && used >= limit,
     unlimited,
     planName: forfait?.name ?? null,

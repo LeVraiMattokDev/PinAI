@@ -46,6 +46,13 @@ export function budgetDuCycle(budgetMensuelCents: number): number {
   return Math.round((budgetMensuelCents * 10_000) / SEMAINES_PAR_MOIS);
 }
 
+/** 100 % signifie épuisé : un arrondi ne doit pas arrêter PinCode à 99,5 %. */
+export function pourcentageDuBudget(utilise: number, limite: number): number {
+  if (limite <= 0) return 0;
+  if (utilise >= limite) return 100;
+  return Math.max(0, Math.min(99, Math.round((utilise / limite) * 100)));
+}
+
 /** Le coût renvoyé par le fournisseur, en dollars, converti en micro-dollars. */
 export function microsDepuisDollars(dollars: number): number {
   if (!Number.isFinite(dollars) || dollars <= 0) return 0;
@@ -139,4 +146,32 @@ export function peutPayer(
 ): boolean {
   if (limite <= 0) return true;
   return utilise + coutEstime <= limite;
+}
+
+/**
+ * Réduit la sortie autorisée au budget restant au lieu de refuser d'emblée
+ * un appel court parce que sa sortie maximale théorique serait trop chère.
+ * Zéro signifie que même une réponse de 64 jetons ne tient plus. On utilise
+ * le même arrondi que le décompte modélisé pour respecter la borne au micro.
+ */
+export function sortiePourBudget(
+  jetonsEntree: number,
+  sortieDemandee: number,
+  coefficient: number,
+  utilise: number,
+  limite: number,
+): number {
+  let bas = 64;
+  let haut = Math.max(0, Math.floor(sortieDemandee));
+  let autorisee = 0;
+  while (bas <= haut) {
+    const sortie = Math.floor((bas + haut) / 2);
+    if (peutPayer(utilise, limite, coutEstimeDeLAppel(jetonsEntree, sortie, coefficient))) {
+      autorisee = sortie;
+      bas = sortie + 1;
+    } else {
+      haut = sortie - 1;
+    }
+  }
+  return autorisee;
 }

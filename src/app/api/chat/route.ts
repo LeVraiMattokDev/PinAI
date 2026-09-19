@@ -565,6 +565,7 @@ export async function POST(request: Request) {
           send({ type: "error", message: messagePourUtilisateur(error) });
         }
       } finally {
+        await comptabilisation;
         request.signal.removeEventListener("abort", abortUpstream);
         controller.close();
       }

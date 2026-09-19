@@ -1,5 +1,5 @@
 import { revalidateTag } from "next/cache";
-import { personaSchema } from "@/app/api/admin/personas/route";
+import { personaSchema } from "@/lib/admin/persona-schema";
 import { requireAdmin } from "@/lib/admin";
 import { champsRecus } from "@/lib/champs-recus";
 import { TAGS } from "@/lib/cache";

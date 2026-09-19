@@ -6,7 +6,7 @@ import { effortDemande, type Effort } from "@/lib/effort";
 import { nombreEnv, texteEnv } from "@/lib/env";
 
 /** Couche de transport : Piney garde prompts, mémoire et balises au-dessus. */
-export type LlmProvider = "openrouter" | "salad";
+export type LlmProvider = "openrouter" | "salad" | "runpod";
 
 export type ContentPart =
   | { type: "text"; text: string }
@@ -79,13 +79,14 @@ type ProviderConfig = {
 function providerFrom(value = texteEnv("LLM_PROVIDER")): LlmProvider {
   if (!value || value.toLowerCase() === "openrouter") return "openrouter";
   if (value.toLowerCase() === "salad") return "salad";
-  throw new Error(`LLM_PROVIDER doit être \"openrouter\" ou \"salad\", pas \"${value}\".`);
+  if (value.toLowerCase() === "runpod") return "runpod";
+  throw new Error(`LLM_PROVIDER doit être "openrouter", "salad" ou "runpod", pas "${value}".`);
 }
 
-/** Valeur persistée d'un assistant : RunPod historique devient Salad. */
+/** Valeur persistée d'un assistant ; OpenRouter garde le défaut historique. */
 export function normalizeLlmProvider(value: string | null | undefined): LlmProvider {
   const normalized = value?.trim().toLowerCase();
-  return normalized === "salad" || normalized === "runpod" ? "salad" : "openrouter";
+  return normalized === "salad" || normalized === "runpod" ? normalized : "openrouter";
 }
 
 /** Fournisseur configuré à l'exécution. OpenRouter reste le défaut historique. */
@@ -155,8 +156,41 @@ function saladConfig(): ProviderConfig {
   };
 }
 
+function runPodConfig(): ProviderConfig {
+  // Serverless vLLM expose directement le contrat OpenAI. Un Pod peut aussi
+  // fournir ce contrat via son propre serveur/proxy et sa propre clé Bearer.
+  const customBase = texteEnv("RUNPOD_BASE_URL");
+  const base = customBase ?? `https://api.runpod.ai/v2/${encodeURIComponent(requireEnv(
+    "RUNPOD_ENDPOINT_ID",
+    "Renseignez l'endpoint Serverless vLLM, ou RUNPOD_BASE_URL pour un Pod compatible OpenAI.",
+  ))}/openai/v1`;
+  const normalizedBase = base.replace(/\/+$/, "");
+  const apiBase = normalizedBase.endsWith("/v1") ? normalizedBase : `${normalizedBase}/v1`;
+  const model = requireEnv(
+    "RUNPOD_MODEL",
+    "Renseignez le nom de modèle servi par votre endpoint RunPod.",
+  );
+  return {
+    id: "runpod",
+    endpoint: `${apiBase}/chat/completions`,
+    model,
+    utilityModel: model,
+    timeoutMs: Math.max(30_000, nombreEnv("RUNPOD_TIMEOUT_MS", 120_000)),
+    defaultMaxTokens: Math.max(128, Math.floor(nombreEnv("RUNPOD_MAX_TOKENS", 1_024))),
+    headers: () => ({
+      Authorization: `Bearer ${requireEnv(
+        "RUNPOD_API_KEY",
+        "Renseignez votre clé RunPod, ou la clé Bearer du serveur pour un Pod personnalisé.",
+      )}`,
+      "Content-Type": "application/json",
+    }),
+  };
+}
+
 function config(provider = llmProvider()): ProviderConfig {
-  return provider === "salad" ? saladConfig() : openRouterConfig();
+  if (provider === "salad") return saladConfig();
+  if (provider === "runpod") return runPodConfig();
+  return openRouterConfig();
 }
 
 /** Modèle effectivement envoyé et enregistré dans le quota. */
@@ -168,7 +202,9 @@ export function effectiveModel(
   const current = config(provider);
   // Salad sert un vLLM précis derrière le Gateway. SALAD_MODEL est le nom
   // OpenAI-compatible qu'il attend, sans faux catalogue multi-modèle.
-  return current.id === "salad"
+  // La mémoire d'un assistant RunPod reste sur son endpoint : ne lui envoyer
+  // aucun identifiant de modèle utilitaire hérité du document OpenRouter.
+  return current.id === "salad" || (current.id === "runpod" && utility)
     ? utility ? current.utilityModel : current.model
     : requested?.trim() || (utility ? current.utilityModel : current.model);
 }
@@ -253,6 +289,15 @@ function requestBody(current: ProviderConfig, opts: ChatOptions, stream: boolean
         : {}),
     });
   }
+  if (current.id === "runpod") {
+    return JSON.stringify({
+      ...base,
+      max_tokens: opts.maxTokens ?? current.defaultMaxTokens,
+      ...(stream ? { stream_options: { include_usage: true } } : {}),
+      // L'endpoint peut servir n'importe quel modèle : aucun plugin OpenRouter
+      // ni paramètre de template propre à Qwen n'est imposé ici.
+    });
+  }
   const effort = effortDemande(opts.effort);
   return JSON.stringify({
     ...base,
@@ -283,6 +328,20 @@ export class ErreurModele extends Error {
 async function assertOk(res: Response) {
   if (res.ok) return;
   throw new ErreurModele(res.status, res.statusText, await res.text().catch(() => ""));
+}
+
+/** Une erreur peut arriver dans un JSON/SSE dont le statut HTTP était 200. */
+function assertNoProviderError(raw: unknown) {
+  if (!raw || typeof raw !== "object" || !("error" in raw) || !raw.error) return;
+  const error = raw.error;
+  const code = typeof error === "object" && "code" in error ? Number(error.code) : NaN;
+  const status = Number.isInteger(code) && code >= 400 && code <= 599 ? code : 502;
+  const detail = typeof error === "string"
+    ? error
+    : typeof error === "object" && "message" in error && typeof error.message === "string"
+      ? error.message
+      : "Le fournisseur a interrompu la génération.";
+  throw new ErreurModele(status, "Erreur de génération", detail);
 }
 
 function isTemporarySaladResponse(res: Response, detail: string) {
@@ -441,6 +500,7 @@ export async function complete(opts: ChatOptions): Promise<{ text: string; usage
   const res = await fetchProvider(current, opts, false);
   await assertOk(res);
   const json = await res.json();
+  assertNoProviderError(json);
   const raw: string = json?.choices?.[0]?.message?.content ?? "";
   const text = current.id === "salad" && thinkingEnabledForSalad(opts.effort)
     ? stripQwenThinking(raw)
@@ -507,8 +567,12 @@ export async function* streamChat(opts: ChatOptions): AsyncGenerator<StreamChunk
     return "";
   };
   let usageRapporte = false;
+  let receivedOutput = false;
+  let failed = false;
   const rapporterUsage = () => {
-    if (usageRapporte) return;
+    // Un rejet avant toute génération n'est pas une consommation estimable.
+    // L'usage explicitement renvoyé reste prioritaire, même en cas d'échec.
+    if (usageRapporte || (failed && !usage && !receivedOutput)) return;
     usageRapporte = true;
     // Le fournisseur a produit — et facturé — ce qui a déjà été streamé, même
     // si le client a fermé le flux en cours de route. Le `yield` final, lui,
@@ -535,6 +599,7 @@ export async function* streamChat(opts: ChatOptions): AsyncGenerator<StreamChunk
         let parsed: unknown;
         try { parsed = JSON.parse(payload); } catch { continue; }
         usage = readUsage(parsed) ?? usage;
+        assertNoProviderError(parsed);
         const delta = (
           parsed as {
             choices?: {
@@ -547,6 +612,7 @@ export async function* streamChat(opts: ChatOptions): AsyncGenerator<StreamChunk
           }
         )?.choices?.[0]?.delta;
         const reasoning = delta?.reasoning ?? delta?.reasoning_content;
+        if (reasoning || delta?.content) receivedOutput = true;
         if (reasoning) yield { type: "reasoning", value: reasoning };
         if (delta?.content) {
           const visible = visibleQwenText(delta.content);
@@ -557,6 +623,9 @@ export async function* streamChat(opts: ChatOptions): AsyncGenerator<StreamChunk
         }
       }
     }
+  } catch (error) {
+    failed = true;
+    throw error;
   } finally {
     await reader.cancel().catch(() => {});
     rapporterUsage();

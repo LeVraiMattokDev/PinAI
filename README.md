@@ -35,6 +35,11 @@ L'application écoute sur http://localhost:3000.
 | `SALAD_API_KEY`            | si SaladCloud | Clé du Container Gateway ; exclusivement côté serveur.   |
 | `SALAD_MODEL`              | si SaladCloud | Identifiant attendu par vLLM derrière le Gateway.         |
 | `SALAD_TIMEOUT_MS`         | non         | Délai d'ouverture du flux, défaut : 120 000 ms.           |
+| `RUNPOD_ENDPOINT_ID`       | si RunPod Serverless | Identifiant de l'endpoint vLLM compatible OpenAI. |
+| `RUNPOD_BASE_URL`          | si Pod RunPod | Base OpenAI du Pod ; prioritaire sur l'identifiant Serverless. |
+| `RUNPOD_API_KEY`           | si RunPod | Clé RunPod (Serverless), ou clé Bearer du serveur du Pod. |
+| `RUNPOD_MODEL`             | si RunPod | Modèle par défaut servi par l'endpoint. |
+| `RUNPOD_TIMEOUT_MS` / `RUNPOD_MAX_TOKENS` | non | Défauts : 120 000 ms et 1 024 jetons de sortie. |
 | `AUTH_GOOGLE_ID` / `_SECRET` | non       | Active le bouton « Continuer avec Google ».               |
 | `PINCODE_RELEASE_REPOSITORY` | si PinCode | Dépôt privé qui contient les Releases PinCode.            |
 | `PINCODE_RELEASE_GITHUB_TOKEN` | si PinCode privé | Jeton finement limité au dépôt, permission Contents: Read. |
@@ -103,7 +108,7 @@ antérieur n’est pas reconstruit. Générer ensuite le client Prisma avant le 
 `node scripts/check-pincode-migration.mjs` vérifie cette migration sur le
 PostgreSQL éphémère en mémoire fourni avec Prisma, sans utiliser `DATABASE_URL`.
 
-### Choisir SaladCloud ou OpenRouter par assistant
+### Choisir OpenRouter, SaladCloud ou RunPod par assistant
 
 Le provider se choisit dans **Administration → Assistants**, assistant par
 assistant. Les assistants existants migrent sur `OpenRouter`, ce qui conserve
@@ -132,12 +137,46 @@ et la génération visible, sans modifier OpenRouter.
 
 Créez ensuite ou modifiez l'assistant visé et choisissez **SaladCloud** dans son
 champ « Provider LLM ». Pour revenir à OpenRouter, remettez simplement
-**OpenRouter** sur cet assistant. Les clés des deux providers ne sont jamais
+**OpenRouter** sur cet assistant. Les clés des fournisseurs ne sont jamais
 envoyées au navigateur.
 
 `LLM_PROVIDER` reste un repli pour les tâches internes (import/consolidation de
 mémoire) et le cas exceptionnel où aucun assistant n'est disponible. Il vaut
 `openrouter` par défaut pour préserver l'installation existante.
+
+#### Connecter RunPod
+
+Déployez un worker vLLM qui expose l'[API compatible OpenAI de RunPod](https://docs.runpod.io/serverless/vllm/openai-compatibility), puis renseignez :
+
+```bash
+RUNPOD_API_KEY="…"
+RUNPOD_ENDPOINT_ID="<endpoint-id>"
+RUNPOD_MODEL="<model-id-ou-alias-servi>"
+RUNPOD_TIMEOUT_MS="120000"
+RUNPOD_MAX_TOKENS="1024"
+```
+
+PinAI appelle `https://api.runpod.ai/v2/<endpoint-id>/openai/v1/chat/completions`
+avec une clé Bearer. Pour un Pod, définissez `RUNPOD_BASE_URL` sur la base de
+son serveur compatible OpenAI (par exemple `https://<pod-proxy>/v1`) et
+`RUNPOD_API_KEY` sur la clé Bearer de ce serveur. Cette URL est prioritaire sur
+`RUNPOD_ENDPOINT_ID` ; le suffixe `/v1` est ajouté s'il manque.
+
+Dans **Administration → Assistants**, choisissez **RunPod** et le nom exact
+ou l'alias du modèle servi. `LLM_PROVIDER="runpod"` le choisit aussi comme
+repli global ; les modèles du document « Modèle et prompts » doivent alors
+être disponibles sur cet endpoint. Le défaut reste `RUNPOD_MODEL` quand
+aucun modèle n'est demandé ; les tâches de mémoire RunPod utilisent toujours
+ce modèle pour ne pas hériter d'un identifiant OpenRouter. Sur une nouvelle
+base, `npm run db:seed` crée les assistants avec ce fournisseur et ce modèle ;
+sur une base existante, il conserve les choix de l'administration.
+
+Le worker doit renvoyer des flux SSE OpenAI (`RAW_OPENAI_OUTPUT=1`). Les jetons
+renvoyés alimentent le décompte existant ; sans usage, PinAI les estime. Le
+coût GPU par requête n'étant pas fourni, le quota utilise le coût de repli.
+Le bouton Web est masqué pour ces assistants. Le raisonnement se configure
+sur le serveur selon le modèle ; aucun paramètre spécifique à Qwen n'est
+imposé. Les clés restent exclusivement côté serveur.
 
 #### Préparer SaladCloud
 
@@ -613,6 +652,27 @@ les forfaits, et c'est là que la marge se lit.
 
 Quota atteint : l'envoi est refusé en 402, la zone de saisie est désactivée et
 une bannière renvoie vers la page Tarifs.
+
+Dans PinCode, le plafond de sortie est réduit au budget encore disponible
+plutôt que de refuser systématiquement une demande pouvant produire 8 192
+jetons. Si le contexte et une courte réponse ne tiennent plus, le serveur
+refuse avant l'appel. Le pourcentage reste au plus à 99 % tant que le budget
+n'est pas épuisé, pour que le client ne s'arrête pas sur un arrondi.
+
+### Crédits API et connexion PinAI
+
+Toutes les clés API consomment les crédits prépayés, y compris les clés dont
+la destination est PinCode. Une connexion au compte PinAI depuis le navigateur
+(OAuth PinCode) utilise le quota du forfait. Les intégrations OAuth tierces
+conservent leur facturation aux crédits.
+
+La provenance (`source`) conserve le suivi de l'application ;
+`TokenUsage.paidWithCredits` détermine si l'appel est exclu du quota et affiché
+dans les dépenses API. La migration `20260919120000_separate_credit_usage`
+classe les anciens appels API et intégration, ainsi que les appels portant
+un prix facturé, côté crédits. Les anciens appels PinCode sans prix conservent
+leur classement au forfait : le type d'accès n'était pas enregistré.
+Cette migration ne prélève aucun crédit rétroactivement.
 
 ### Le contenu éditable
 

@@ -2,7 +2,7 @@ import { revalidateTag } from "next/cache";
 import { TAGS } from "@/lib/cache";
 import { requireAdmin } from "@/lib/admin";
 import { champsRecus } from "@/lib/champs-recus";
-import { postSchema } from "@/app/api/admin/posts/route";
+import { postSchema } from "@/lib/admin/post-schema";
 import { prisma } from "@/lib/prisma";
 
 type Params = { params: Promise<{ id: string }> };

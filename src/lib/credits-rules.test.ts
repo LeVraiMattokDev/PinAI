@@ -90,11 +90,16 @@ test("les clés API et les intégrations se paient aux crédits", () => {
   assert.equal(payeParCredits("INTEGRATION"), true);
 });
 
-test("le chat et PinCode restent couverts par l'abonnement", () => {
-  // PinCode est vendu avec le forfait, pas à l'usage : le basculer sur les
-  // crédits couperait du jour au lendemain tous les postes installés.
+test("la connexion au compte PinAI reste couverte par l'abonnement", () => {
   assert.equal(payeParCredits("PINAI"), false);
-  assert.equal(payeParCredits("PINCODE"), false);
+  assert.equal(payeParCredits("PINCODE", "oauth"), false);
+});
+
+test("toutes les clés API utilisent les crédits indépendamment de leur provenance", () => {
+  for (const source of ["API", "PINCODE", "PINAI", "INTEGRATION"]) {
+    assert.equal(payeParCredits(source, "api-key"), true, source);
+  }
+  assert.equal(payeParCredits("INTEGRATION", "oauth"), true);
 });
 
 test("un compteur manquant ne produit jamais un prix NaN", () => {

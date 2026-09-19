@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { auth } from "@/lib/auth";
 import { Carte, ConsoleShell } from "@/components/console/ConsoleShell";
 import { Recharge } from "@/components/console/Recharge";
-import { RECHARGES } from "@/app/api/credits/checkout/route";
+import { RECHARGES } from "@/lib/credits-rules";
 import { mouvementsDeCredits, soldeDeCredits } from "@/lib/credits";
 import { c, f, line } from "@/lib/theme";
 import { euros } from "@/lib/format";

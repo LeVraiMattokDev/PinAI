@@ -187,10 +187,10 @@ console.log(reponse.choices[0].message.content);`}</Code>
             { nom: "team.read", type: "Équipes", detail: "Réservée aux intégrations OAuth." },
           ]}
         />
-        <Encadre titre="La destination d'une clé décide de ce qui paie">
-          Une clé <strong>d&apos;intégration</strong> se paie sur vos crédits prépayés. Une clé <strong>PinCode</strong>
-          {" "}consomme le budget de votre forfait, parce que PinCode est vendu avec l&apos;abonnement. Le choix se fait à
-          la création et ne se change plus ensuite : créez une seconde clé.
+        <Encadre titre="Clé API : crédits prépayés ; compte PinAI : quota du forfait">
+          Toutes les clés API se paient sur vos crédits prépayés, y compris celles destinées à <strong>PinCode</strong>.
+          {" "}La destination PinCode permet le suivi de ses tâches et ne change pas la facturation.
+          Pour utiliser le quota de votre forfait dans PinCode, connectez votre compte PinAI dans le navigateur.
         </Encadre>
       </Section>
 
@@ -343,7 +343,8 @@ data: [DONE]`}</Code>
           colonnes={["Accès", "Ce qui paie", "Ce qui se passe à l'épuisement"]}
           lignes={[
             { nom: "Clé d'intégration", type: "Crédits prépayés", detail: "402 insufficient_credits. Rechargez page Crédits." },
-            { nom: "Clé PinCode", type: "Budget du forfait", detail: "402 quota_error jusqu'au prochain cycle." },
+            { nom: "Clé API dans PinCode", type: "Crédits prépayés", detail: "402 insufficient_credits. Rechargez page Crédits." },
+            { nom: "Compte PinAI connecté dans PinCode", type: "Budget du forfait", detail: "402 quota_error jusqu'au prochain cycle." },
             { nom: "Intégration OAuth", type: "Crédits prépayés", detail: "402 insufficient_credits." },
           ]}
         />
@@ -353,9 +354,9 @@ data: [DONE]`}</Code>
           sur le plafond demandé.
         </p>
         <Encadre titre="Avant l'appel, pas après">
-          Une demande dont le coût maximal dépasserait ce qui reste est refusée <em>avant</em> d&apos;être lancée. Vous
-          ne payez donc jamais une réponse que votre réserve ne couvrait pas — mais un appel en cours peut vous amener
-          au solde nul, et c&apos;est le suivant qui sera refusé.
+          Avec une clé API, le solde doit couvrir le coût estimé de l&apos;entrée et du plafond de réponse demandé.
+          Avec le quota du forfait, le plafond de réponse est réduit si nécessaire pour tenir dans le budget restant.
+          La demande est refusée si ce reste ne permet plus de la traiter.
         </Encadre>
       </Section>
 

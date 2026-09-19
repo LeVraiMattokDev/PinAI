@@ -23,7 +23,7 @@ export async function GET(request: Request) {
   if (!limited.ok) return tooManyRequests(limited, "Trop de demandes pour cet accès.");
 
   const entetes = { "Cache-Control": "private, no-store" };
-  if (payeParCredits(principal.source)) {
+  if (payeParCredits(principal.source, principal.kind)) {
     return Response.json({ remaining_percent: null, credits_remaining_micros: await soldeDeCredits(principal.userId), reset_at: null }, { headers: entetes });
   }
   const quota = await quotaFor(principal.userId);

@@ -10,7 +10,7 @@
  * réservée aux administrateurs.
  */
 
-import { budgetDuCycle } from "@/lib/budget-rules";
+import { budgetDuCycle, pourcentageDuBudget } from "@/lib/budget-rules";
 import { DEBUT_DE_PERIODE } from "@/lib/cycle-sql";
 import { nombreEnv } from "@/lib/env";
 import { prisma } from "@/lib/prisma";
@@ -368,6 +368,7 @@ export async function siteStats(): Promise<SiteStats> {
         LEFT JOIN token_usage t
           ON t."userId" = u.id
          AND t."createdAt" >= ${DEBUT_DE_PERIODE}
+         AND t."paidWithCredits" = false
        GROUP BY u.id, u.name, u.email
       HAVING coalesce(sum(t."totalTokens"), 0) > 0
        ORDER BY total DESC
@@ -634,8 +635,7 @@ export async function siteStats(): Promise<SiteStats> {
         organizationName: entitlement?.organizationName ?? null,
         coutMicros: utilises,
         quota,
-        percent:
-          quota === 0 ? 0 : Math.min(100, Math.round((utilises / quota) * 100)),
+        percent: pourcentageDuBudget(utilises, quota),
       };
     }),
     assistants: assistants.map((a) => ({

@@ -14,9 +14,6 @@ import { tarifePourLAPI } from "@/lib/credits-rules";
  * retiré » plutôt que de trahir un identifiant technique.
  */
 
-/** Les sources facturées aux crédits. Le chat, lui, est couvert par le forfait. */
-const SOURCES_API = ["API", "INTEGRATION"] as const;
-
 export type AssistantDeLAPI = {
   /** Le nom public, celui qu'on passe dans `assistant_id`. */
   slug: string;
@@ -80,7 +77,7 @@ export async function usageParAssistant(
   const [lignes, personas] = await Promise.all([
     prisma.tokenUsage.groupBy({
       by: ["model"],
-      where: { userId, source: { in: [...SOURCES_API] }, createdAt: { gte: depuis } },
+      where: { userId, paidWithCredits: true, createdAt: { gte: depuis } },
       _count: { _all: true },
       _sum: { promptTokens: true, completionTokens: true, prixMicros: true },
     }),
@@ -116,7 +113,7 @@ export async function depenseParJour(
            coalesce(sum("prixMicros"), 0)  AS total
       FROM token_usage
      WHERE "userId" = ${userId}
-       AND source IN ('API', 'INTEGRATION')
+       AND "paidWithCredits" = true
        AND "createdAt" >= now() - make_interval(days => ${jours})
      GROUP BY 1
      ORDER BY 1`;

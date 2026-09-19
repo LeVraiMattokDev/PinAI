@@ -7,7 +7,7 @@ import { z } from "zod";
 import { PINCODE_ACTIVE_STATUSES, pinCodeAdminFilters } from "@/lib/pincode-telemetry-admin";
 // Règles pures : la route est éprouvée avec l'arithmétique qui tourne en
 // production, pas avec une imitation qui pourrait diverger sans qu'on le voie.
-import { coutEstimeDeLAppel, peutPayer } from "@/lib/budget-rules";
+import { sortiePourBudget } from "@/lib/budget-rules";
 import { payeParCredits, peutDebiter, prixDeLAppel, tarifePourLAPI } from "@/lib/credits-rules";
 import { designe } from "@/lib/personas-rules";
 
@@ -27,27 +27,28 @@ function route(path: string, dependencies: Record<string, unknown>) {
 
 function fixture() {
   const state = {
-    authenticated: true, scopes: ["ai.generate"], source: "PINCODE", selectedPersona: "allowed", unlimited: false,
-    percent: 42, exceeded: false, calls: 0, providerErrors: 0, recordedRequests: 0, quotas: 0,
+    authenticated: true, scopes: ["ai.generate"], source: "PINCODE", kind: "oauth" as "oauth" | "api-key", selectedPersona: "allowed", unlimited: false,
+    percent: 42, exceeded: false, calls: 0, providerErrors: 0, recordedRequests: 0, quotas: 0, usages: [] as unknown[][],
     // Un cycle Lite en micro-dollars, largement entamé mais pas épuisé.
-    used: 126_000, limit: 300_000,
+    used: 126_000, limit: 300_000, coefficient: 1, providerMax: 8_192, maxTokens: 0,
     // Dix euros de crédits, et un tarif d'assistant ouvert à l'API.
     solde: 10_000_000, debits: 0, prixEntreeMicros: 750_000, prixSortieMicros: 3_000_000,
-    stream: async function* ({ signal }: { signal: AbortSignal }) { if (signal.aborted) throw new DOMException("Cancelled", "AbortError"); yield { type: "text", value: "Answer" }; },
+    stream: async function* ({ signal, onUsage }: { signal: AbortSignal; onUsage?: (usage: { promptTokens: number; completionTokens: number; totalTokens: number; estimated: boolean; coutMicros: number | null }) => void }) { if (signal.aborted) throw new DOMException("Cancelled", "AbortError"); yield { type: "text", value: "Answer" }; onUsage?.({ promptTokens: 1_000, completionTokens: 200, totalTokens: 1_200, estimated: false, coutMicros: null }); },
   };
   const dependencies = {
     zod: { z },
-    "@/lib/api-principal": { authenticateApiPrincipal: async () => state.authenticated ? { id: "credential", userId: "user", kind: "oauth", source: state.source, scopes: state.scopes } : null },
+    "@/lib/api-principal": { authenticateApiPrincipal: async () => state.authenticated ? { id: "credential", userId: "user", kind: state.kind, source: state.source, scopes: state.scopes } : null },
     "@/lib/api-response-messages": { apiGenerationMessages: ({ inputMessages }: { inputMessages: unknown[] }) => inputMessages },
     "@/lib/effort": { EFFORTS: ["auto", "low", "medium", "high"] },
     "@/lib/entitlement": { resolveUserEntitlement: async () => ({ planId: "plan" }) },
     "@/lib/llm": {
-      complete: async () => { state.calls++; return { text: "Answer", usage: { promptTokens: 1_000, completionTokens: 200, totalTokens: 1_200, estimated: false, coutMicros: null } }; },
-      streamChat: (options: { signal: AbortSignal }) => { state.calls++; return state.stream(options); },
+      defaultMaxTokensForProvider: () => state.providerMax,
+      complete: async (options: { maxTokens: number }) => { state.maxTokens = options.maxTokens; state.calls++; return { text: "Answer", usage: { promptTokens: 1_000, completionTokens: 200, totalTokens: 1_200, estimated: false, coutMicros: null } }; },
+      streamChat: (options: { signal: AbortSignal; onUsage?: (usage: { promptTokens: number; completionTokens: number; totalTokens: number; estimated: boolean; coutMicros: number | null }) => void }) => { state.calls++; return state.stream(options); },
       messagePourUtilisateur: () => "Provider error",
       estimateTokens: (text: string) => Math.max(1, Math.ceil(text.length / 4)),
     },
-    "@/lib/budget-rules": { coutEstimeDeLAppel, peutPayer },
+    "@/lib/budget-rules": { sortiePourBudget },
     "@/lib/credits-rules": { payeParCredits, peutDebiter, prixDeLAppel, tarifePourLAPI },
     "@/lib/credits": {
       soldeDeCredits: async () => state.solde,
@@ -56,7 +57,7 @@ function fixture() {
     // Le slug diffère de l'identifiant interne : c'est tout l'intérêt, et un
     // stub qui les confondrait ne prouverait rien.
     "@/lib/personas": {
-      resolvePersona: async () => ({ id: state.selectedPersona, slug: "public-assistant", name: "Public assistant", model: "private-model-id", llmProvider: "provider", coefficient: 1, prixEntreeMicros: state.prixEntreeMicros, prixSortieMicros: state.prixSortieMicros }),
+      resolvePersona: async () => ({ id: state.selectedPersona, slug: "public-assistant", name: "Public assistant", model: "private-model-id", llmProvider: "provider", coefficient: state.coefficient, prixEntreeMicros: state.prixEntreeMicros, prixSortieMicros: state.prixSortieMicros }),
       // Le filtre par tarif est celui de production : un stub qui déciderait
       // lui-même « ouvert à l'API » ne dirait rien du catalogue réel.
       availablePersonas: async (_planId: string | null, options: { tarifesSeulement?: boolean } = {}) =>
@@ -69,7 +70,7 @@ function fixture() {
     "@/lib/team-knowledge": { retrieveTeamKnowledge: async () => ({ context: "", sources: [] }) },
     "@/lib/usage": {
       quotaFor: async () => { state.quotas++; return { exceeded: state.exceeded, unlimited: state.unlimited, percent: state.percent, used: state.used, limit: state.limit, resetAt: new Date("2026-09-21T00:00:00Z") }; },
-      recordUsage: async () => {},
+      recordUsage: async (...args: unknown[]) => { state.usages.push(args); },
     },
     "@/lib/organizations": { membershipFor: async () => ({}) },
     "@/lib/journal": { journal: { avert: () => {} } },
@@ -150,24 +151,74 @@ test("a named assistant that cannot be served is refused, never silently swapped
   assert.equal(state.calls, 1);
 });
 
-test("the purse follows the credential's declared provenance", async () => {
+test("PinCode API keys charge credits and preserve telemetry even when the plan is exhausted", async () => {
   const { state, dependencies } = fixture();
   const { genererReponse: POST } = route("../lib/api-generation.ts", dependencies);
+  state.kind = "api-key";
+  state.exceeded = true;
+  const result = await POST(generation());
+  assert.equal(result.status, 200);
+  assert.equal(state.quotas, 0);
+  assert.equal(state.debits, 1_350);
+  assert.equal(state.recordedRequests, 1);
+  assert.equal(state.usages[0][5], "PINCODE");
+  assert.equal(state.usages[0][6], 1_350);
+  assert.equal(state.usages[0][7], true);
+  assert.deepEqual((await result.json()).usage, { remaining_percent: null, credits_remaining_micros: 10_000_000 });
+});
 
-  // Une clé créée pour PinCode porte cette provenance : le suivi de tâche est
-  // accepté et c'est le forfait qui paie, comme pour une connexion OAuth.
-  state.source = "PINCODE";
+test("the PinAI account connection uses quota even when there are no API credits", async () => {
+  const { state, dependencies } = fixture();
+  state.solde = 0;
+  const { genererReponse: POST } = route("../lib/api-generation.ts", dependencies);
   assert.equal((await POST(generation())).status, 200);
   assert.equal(state.debits, 0);
   assert.ok(state.quotas > 0);
   assert.equal(state.recordedRequests, 1);
+  assert.equal(state.usages[0][5], "PINCODE");
+  assert.equal(state.usages[0][7], false);
+});
 
-  // La même clé déclarée « intégration » se paie aux crédits, et le suivi de
-  // tâche ne la concerne pas.
-  state.source = "API";
-  assert.equal((await POST(generation())).status, 400);
-  assert.equal((await POST(generation({ pincode_task_id: undefined }))).status, 200);
-  assert.ok(state.debits > 0);
+test("a PinCode API key with no credits cannot spend the available plan quota", async () => {
+  const { state, dependencies } = fixture();
+  state.kind = "api-key";
+  state.solde = 0;
+  state.used = 0;
+  const { genererReponse: POST } = route("../lib/api-generation.ts", dependencies);
+  const result = await POST(generation());
+  assert.equal(result.status, 402);
+  assert.equal((await result.json()).error.type, "insufficient_credits");
+  assert.equal(state.quotas, 0);
+  assert.equal(state.calls, 0);
+  assert.equal(state.usages.length, 0);
+});
+
+test("PinCode API usage and model catalog follow credits instead of application provenance", async () => {
+  const { state, dependencies } = fixture();
+  state.kind = "api-key";
+  state.prixEntreeMicros = 0;
+  const { GET: usage } = route("../app/api/v1/usage/route.ts", dependencies);
+  const { GET: models } = route("../app/api/v1/models/route.ts", dependencies);
+  const request = new Request("https://test.invalid");
+  assert.deepEqual(await (await usage(request)).json(), { remaining_percent: null, credits_remaining_micros: 10_000_000, reset_at: null });
+  assert.equal(state.quotas, 0);
+  const catalog = await (await models(request)).json();
+  assert.deepEqual(catalog.data, []);
+  assert.equal(catalog.default_id, null);
+});
+
+test("a streaming PinCode API request records credit billing without losing application source", async () => {
+  const { state, dependencies } = fixture();
+  state.kind = "api-key";
+  const { genererReponse: POST } = route("../lib/api-generation.ts", dependencies);
+  const response = await POST(generation({ stream: true }));
+  const events = (await response.text()).trim().split("\n").map((line) => JSON.parse(line));
+  assert.equal(events.at(-1).type, "response.completed");
+  assert.equal(events.at(-1).usage.credits_remaining_micros, 10_000_000);
+  assert.equal(state.debits, 1_350);
+  assert.equal(state.usages[0][5], "PINCODE");
+  assert.equal(state.usages[0][7], true);
+  assert.equal(state.quotas, 0);
 });
 
 test("PinCode cannot silently fall back from an unavailable or omitted assistant", async () => {
@@ -194,11 +245,9 @@ test("a call that would not fit in the remaining cycle is refused before it runs
   const { state, dependencies } = fixture();
   const { genererReponse: POST } = route("../lib/api-generation.ts", dependencies);
 
-  // Le cycle n'est pas dépassé — c'est tout l'intérêt du cas. L'ancien
-  // contrôle laissait donc passer, et un tour d'agent entier finissait par
-  // porter le compte à 147 % de son budget.
+  // Le cycle n'est pas dépassé, mais même une courte réponse ne tient plus.
   state.exceeded = false;
-  state.used = 299_000;
+  state.used = 299_990;
   state.limit = 300_000;
   const refus = await POST(generation());
   assert.equal(refus.status, 402);
@@ -353,4 +402,62 @@ test("PinCode accepts the public slug as well as the identifier it stored", asyn
   // couperait ces postes au premier message.
   assert.equal((await POST(generation({ assistant_id: state.selectedPersona }))).status, 200);
   assert.equal(state.calls, 3);
+});
+
+
+test("Hare uses the remaining quota with a bounded shorter response", async () => {
+  const { state, dependencies } = fixture();
+  state.coefficient = 7;
+  state.used = 295_000;
+  const { genererReponse: POST } = route("../lib/api-generation.ts", dependencies);
+  const result = await POST(generation());
+  assert.equal(result.status, 200);
+  assert.equal(state.calls, 1);
+  assert.ok(state.maxTokens >= 64 && state.maxTokens < 8_192);
+  assert.equal(state.debits, 0);
+});
+
+test("the provider receives the same maximum used for the credit preflight", async () => {
+  const { state, dependencies } = fixture();
+  state.kind = "api-key";
+  const { genererReponse: POST } = route("../lib/api-generation.ts", dependencies);
+  assert.equal((await POST(generation())).status, 200);
+  assert.equal(state.maxTokens, 8_192);
+  state.providerMax = 1_024;
+  assert.equal((await POST(generation())).status, 200);
+  assert.equal(state.maxTokens, 1_024);
+  assert.equal((await POST(generation({ max_output_tokens: 512 }))).status, 200);
+  assert.equal(state.maxTokens, 512);
+});
+
+test("a failed PinCode stream finishes its credit accounting before closing", async () => {
+  const { state, dependencies } = fixture();
+  state.kind = "api-key";
+  let debitStarted!: () => void;
+  let releaseDebit!: () => void;
+  const started = new Promise<void>((resolve) => { debitStarted = resolve; });
+  const pendingDebit = new Promise<void>((resolve) => { releaseDebit = resolve; });
+  dependencies["@/lib/credits"].debiterCredits = async (_id, amount) => {
+    debitStarted();
+    await pendingDebit;
+    state.debits += amount;
+    return true;
+  };
+  state.stream = async function* ({ onUsage }) {
+    yield { type: "text", value: "Partial answer" };
+    onUsage?.({ promptTokens: 1_000, completionTokens: 200, totalTokens: 1_200, estimated: false, coutMicros: null });
+    throw new Error("Provider interrupted");
+  };
+  const { genererReponse: POST } = route("../lib/api-generation.ts", dependencies);
+  const response = await POST(generation({ stream: true }));
+  let closed = false;
+  const body = response.text().then((text) => { closed = true; return text; });
+  await started;
+  await new Promise<void>((resolve) => setImmediate(resolve));
+  assert.equal(closed, false);
+  releaseDebit();
+  assert.match(await body, /provider_error/);
+  assert.ok(state.debits > 0);
+  assert.equal(state.usages.length, 1);
+  assert.equal(state.usages[0][7], true);
 });

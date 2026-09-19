@@ -16,9 +16,9 @@ export async function GET(request: Request) {
   const entitlement = await resolveUserEntitlement(principal.userId);
   // Le catalogue doit décrire ce que `/v1/responses` acceptera, sinon il ment :
   // une clé API se paie aux crédits et un assistant sans tarif lui est refusé,
-  // alors qu'il reste parfaitement appelable depuis PinCode, qui consomme le
-  // forfait. Le filtre suit donc la bourse, exactement comme la génération.
-  const auxCredits = payeParCredits(principal.source);
+  // alors qu'il reste appelable avec une connexion au compte PinAI dans
+  // PinCode. Le filtre suit le type d'accès, comme la génération.
+  const auxCredits = payeParCredits(principal.source, principal.kind);
   const [personas, defaultPersona] = await Promise.all([
     availablePersonas(entitlement.planId, { tarifesSeulement: auxCredits }),
     resolvePersona(null, entitlement.planId),

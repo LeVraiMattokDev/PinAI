@@ -17,9 +17,9 @@ export async function authenticateApiPrincipal(request: Request): Promise<ApiPri
   const value = bearerKey(request);
   const oauth = await authenticateOAuthAccessToken(value);
   if (oauth) return { ...oauth, kind: "oauth" };
-  // La provenance reste portée par le credential — jamais par le corps reçu —
-  // mais elle se lit maintenant sur la clé elle-même : une clé créée pour
-  // PinCode consomme le forfait, une clé d'intégration les crédits.
+  // La provenance sert au suivi de l'application ; le type d'accès décide
+  // de la facturation. Une clé reste facturée aux crédits même si sa
+  // provenance est PinCode. Ces deux valeurs viennent du serveur.
   const key = await authenticateApiKey(value);
   return key ? { ...key, kind: "api-key" } : null;
 }

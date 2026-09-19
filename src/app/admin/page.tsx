@@ -12,6 +12,7 @@ import { modelSettings } from "@/lib/cms/model";
 import { offreEtudiante } from "@/lib/etudiant";
 import { demandesEnAttente, listerDemandes } from "@/lib/etudiant-demande";
 import { estEffort } from "@/lib/effort";
+import { normalizeLlmProvider } from "@/lib/llm";
 import { droitOuvert } from "@/lib/remise";
 import { formatDate, readBody } from "@/lib/blog";
 import { AdminView } from "@/components/views/AdminView";
@@ -386,7 +387,7 @@ export default async function AdminPage() {
       }))}
       personas={personas.map((p) => ({
         ...p,
-        llmProvider: p.llmProvider === "salad" ? "salad" : "openrouter",
+        llmProvider: normalizeLlmProvider(p.llmProvider),
         // La colonne est un texte libre en base ; la console n'en connaît que
         // quatre valeurs. Un mot inconnu vaut « rien d'imposé » plutôt que de
         // s'afficher comme un choix qui n'existe pas.

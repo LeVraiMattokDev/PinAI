@@ -9,7 +9,9 @@ import {
   microsDepuisCentimes,
   microsDepuisDollars,
   peutPayer,
+  pourcentageDuBudget,
   SEMAINES_PAR_MOIS,
+  sortiePourBudget,
 } from "./budget-rules";
 
 test("un budget mensuel en centimes rend un budget de cycle en micro-dollars", () => {
@@ -36,6 +38,16 @@ test("un budget nul reste illimité", () => {
   // Un budget négatif ne doit pas se traduire par un plafond négatif, qui
   // bloquerait le compte dès le premier message.
   assert.equal(budgetDuCycle(-5), 0);
+});
+
+test("100 % ne ferme l'accès qu'après épuisement réel du budget", () => {
+  assert.equal(pourcentageDuBudget(99_500, 100_000), 99);
+  assert.equal(pourcentageDuBudget(99_999, 100_000), 99);
+  assert.equal(pourcentageDuBudget(100_000, 100_000), 100);
+  assert.equal(pourcentageDuBudget(110_000, 100_000), 100);
+  assert.equal(pourcentageDuBudget(42_400, 100_000), 42);
+  assert.equal(pourcentageDuBudget(-10_000, 100_000), 0);
+  assert.equal(pourcentageDuBudget(100_000, 0), 0);
 });
 
 test("SEMAINES_PAR_MOIS vaut bien 4,348 et non 4", () => {
@@ -113,4 +125,24 @@ test("un appel qui dépasserait le cycle est refusé avant d'être lancé", () =
 
 test("un budget illimité laisse tout passer", () => {
   assert.equal(peutPayer(999_999_999, 0, 999_999), true);
+});
+
+test("Hare peut encore répondre brièvement quand sa sortie maximale ne tient plus", () => {
+  const entree = 1_000;
+  const coefficient = 7;
+  const utilise = 295_000;
+  const limite = 300_000;
+  assert.equal(peutPayer(utilise, limite, coutEstimeDeLAppel(entree, 8_192, coefficient)), false);
+  const sortie = sortiePourBudget(entree, 8_192, coefficient, utilise, limite);
+  assert.ok(sortie >= 64 && sortie < 8_192);
+  assert.equal(peutPayer(utilise, limite, coutEstimeDeLAppel(entree, sortie, coefficient)), true);
+  assert.equal(peutPayer(utilise, limite, coutEstimeDeLAppel(entree, sortie + 1, coefficient)), false);
+});
+
+test("la sortie respecte la demande, l'illimité et le minimum utile", () => {
+  assert.equal(sortiePourBudget(100, 512, 7, 0, 300_000), 512);
+  assert.equal(sortiePourBudget(100_000, 8_192, 7, 999_999, 0), 8_192);
+  assert.equal(sortiePourBudget(1_000, 8_192, 7, 299_000, 300_000), 0);
+  assert.equal(sortiePourBudget(0, 64, 1, 0, 19), 64);
+  assert.equal(sortiePourBudget(0, 64, 1, 0, 18), 0);
 });

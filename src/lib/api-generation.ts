@@ -3,12 +3,12 @@ import { apiGenerationMessages } from "@/lib/api-response-messages";
 import { authenticateApiPrincipal } from "@/lib/api-principal";
 import { EFFORTS } from "@/lib/effort";
 import { resolveUserEntitlement } from "@/lib/entitlement";
-import { complete, estimateTokens, streamChat, type ChatMessage, type Usage, messagePourUtilisateur } from "@/lib/llm";
+import { complete, defaultMaxTokensForProvider, estimateTokens, streamChat, type ChatMessage, type Usage, messagePourUtilisateur } from "@/lib/llm";
 import { resolvePersona } from "@/lib/personas";
 import { designe } from "@/lib/personas-rules";
 import { clientIp, rateLimit, tooManyRequests } from "@/lib/ratelimit";
 import { retrieveTeamKnowledge } from "@/lib/team-knowledge";
-import { coutEstimeDeLAppel, peutPayer } from "@/lib/budget-rules";
+import { sortiePourBudget } from "@/lib/budget-rules";
 import { debiterCredits, soldeDeCredits } from "@/lib/credits";
 import { payeParCredits, peutDebiter, prixDeLAppel, tarifePourLAPI } from "@/lib/credits-rules";
 import { quotaFor, recordUsage } from "@/lib/usage";
@@ -78,10 +78,10 @@ export async function genererReponse(request: Request) {
   if (!parsed.success) return Response.json({ error: { message: parsed.error.issues[0]?.message ?? "Requête invalide.", type: "invalid_request_error" } }, { status: 400 });
 
   const entitlement = await resolveUserEntitlement(principal.userId);
-  // Deux bourses distinctes : le chat et PinCode consomment le forfait, les
-  // clés API et les intégrations consomment des crédits prépayés. Épuiser
-  // l'une ne coupe jamais l'autre.
-  const auxCredits = payeParCredits(principal.source);
+  // Le compte PinAI connecté consomme le forfait. Toutes les clés API,
+  // même destinées à PinCode, et les intégrations utilisent les crédits.
+  // La provenance reste disponible séparément pour le suivi des tâches.
+  const auxCredits = payeParCredits(principal.source, principal.kind);
   const quota = auxCredits ? null : await quotaFor(principal.userId);
   if (quota?.exceeded) return Response.json({ error: { message: "La limite incluse dans le forfait est atteinte.", type: "quota_error" } }, { status: 402 });
   if (parsed.data.organization_id && !principal.scopes.includes("team_knowledge.read")) return Response.json({ error: { message: "Cet accès n'autorise pas les connaissances d'équipe.", type: "permission_error" } }, { status: 403 });
@@ -127,21 +127,20 @@ export async function genererReponse(request: Request) {
     model: persona.model,
     provider: persona.provider,
     temperature: parsed.data.temperature ?? persona.temperature,
-    maxTokens: parsed.data.max_output_tokens,
+    maxTokens: parsed.data.max_output_tokens ?? Math.min(8_192, defaultMaxTokensForProvider(persona.llmProvider) ?? 8_192),
     effort: parsed.data.effort ?? persona.effort,
     signal: request.signal,
   };
-  // Le contrôle plus haut ne répond qu'à « le cycle est-il déjà dépassé ». À
-  // 99 % du budget, un tour d'agent entier passait donc encore et le dépassait
-  // d'un coup : un compte Lite a fini à 147 % de son cycle de cette façon.
-  // Celui-ci demande si l'appel qu'on s'apprête à lancer tient dans le reste.
+  // Le plafond réellement envoyé au fournisseur est aussi celui du contrôle.
+  // Près de la limite, une réponse plus courte reste possible : réserver
+  // systématiquement 8 192 jetons bloquait un quota encore utilisable.
   const jetonsEntree = estimateTokens(JSON.stringify(messages));
-  const sortieMax = parsed.data.max_output_tokens ?? 8_192;
+  const sortieMax = options.maxTokens;
 
   if (quota) {
-    const coutEstime = coutEstimeDeLAppel(jetonsEntree, sortieMax, persona.coefficient);
-    if (!peutPayer(quota.used, quota.limit, coutEstime)) {
-      return Response.json({ error: { message: "Cette demande dépasserait la limite incluse dans votre forfait. Attendez le prochain cycle, ou changez de forfait.", type: "quota_error" } }, { status: 402 });
+    options.maxTokens = sortiePourBudget(jetonsEntree, sortieMax, persona.coefficient, quota.used, quota.limit);
+    if (options.maxTokens === 0) {
+      return Response.json({ error: { message: "Le quota restant ne suffit pas pour traiter ce contexte. Réduisez-le ou commencez une nouvelle conversation.", type: "quota_error" } }, { status: 402 });
     }
   } else {
     // Même raisonnement côté crédits, et la même estimation pessimiste : on
@@ -194,7 +193,7 @@ export async function genererReponse(request: Request) {
       await debiterCredits(principal.userId, prixMicros, `Appel API · ${persona.name}`)
         .catch((error) => journal.erreur("Débit de crédits impossible", error));
     }
-    await recordUsage(principal.userId, "CHAT", persona.model, usage, persona.coefficient, principal.source, prixMicros);
+    await recordUsage(principal.userId, "CHAT", persona.model, usage, persona.coefficient, principal.source, prixMicros, auxCredits);
   };
 
   if (parsed.data.stream) {
@@ -228,6 +227,7 @@ export async function genererReponse(request: Request) {
             .catch((telemetryError) => journal.avert("Erreur PinCode non enregistrée", telemetryError));
           if (!signal.aborted) send({ type: "error", error: { message: messagePourUtilisateur(error), type: "provider_error" } });
         } finally {
+          await comptabilisation;
           try { controller.close(); } catch { /* Le client a déjà fermé le flux. */ }
         }
       },

@@ -5,8 +5,8 @@ import { resolveUserEntitlement } from "@/lib/entitlement";
 import { auditOrganization } from "@/lib/organizations";
 import { prisma } from "@/lib/prisma";
 
-/** `pour_pincode` choisit la bourse, pas une permission : une clé PinCode
- * consomme le forfait, une clé d'intégration les crédits prépayés. */
+/** `pour_pincode` active le suivi des tâches PinCode. Toutes les clés
+ * consomment les crédits prépayés, quelle que soit cette destination. */
 const schema = z.object({
   name: z.string().trim().min(1).max(80),
   scopes: z.array(z.enum(API_SCOPES)).min(1).max(API_SCOPES.length),

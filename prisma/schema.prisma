@@ -625,8 +625,8 @@ model ApiKey {
   prefix     String
   keyHash    String    @unique
   scopes     String[]  @default([])
-  /// D'où viennent les appels de cette clé, comme pour une application OAuth :
-  /// c'est ce qui décide de la bourse qui paie.
+  /// D'où viennent les appels de cette clé, pour le suivi de l'application.
+  /// Toutes les clés API se paient aux crédits, quelle que soit la provenance.
   usageSource UsageSource @default(API)
   lastUsedAt DateTime?
   revokedAt  DateTime?
@@ -777,8 +777,8 @@ enum UsageKind {
   AJUSTEMENT
 }
 
-/// La provenance sert aux statistiques uniquement. Tous les appels grèvent
-/// le même quota du compte, quel que soit le produit qui les déclenche.
+/// La provenance identifie l'application pour les statistiques et le suivi.
+/// `TokenUsage.paidWithCredits` distingue les crédits du quota du forfait.
 enum UsageSource {
   PINAI
   API
@@ -815,6 +815,9 @@ model TokenUsage {
   /// aux crédits. Zéro pour le chat, qui est couvert par l'abonnement. La
   /// marge d'un appel API est donc `prixMicros` moins `coutMicros` converti.
   prixMicros       Int         @default(0)
+  /// L'appel relève des crédits, même si son prix arrondi est nul. Sa
+  /// provenance peut rester PINCODE pour conserver le suivi des tâches.
+  paidWithCredits Boolean     @default(false)
   source           UsageSource @default(PINAI)
   createdAt        DateTime    @default(now())
 
@@ -931,7 +934,7 @@ model UserMemory {
 // ─── Assistants ─────────────────────────────────────────────────────────────
 
 /// Un assistant proposé à l'utilisateur : un nom public, un modèle servi par
-/// OpenRouter ou SaladCloud, ainsi que ses propres consignes.
+/// OpenRouter, SaladCloud ou RunPod, ainsi que ses propres consignes.
 ///
 /// Le nom du modèle sous-jacent n'est jamais montré : c'est tout l'intérêt de
 /// cette table. On peut ainsi changer de modèle sans que personne ne le voie,

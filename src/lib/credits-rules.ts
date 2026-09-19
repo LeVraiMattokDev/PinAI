@@ -110,18 +110,18 @@ export function doitRecharger(
   return soldeMicros < seuilMicros;
 }
 
-/** Les provenances facturées aux crédits, par opposition à l'abonnement. */
+/** Provenances historiques des intégrations facturées aux crédits. */
 const SOURCES_CREDITS = new Set(["API", "INTEGRATION"]);
 
 /**
- * Cet appel se paie-t-il aux crédits ou au forfait ?
- *
- * Le chat est couvert par l'abonnement, et PinCode aussi : il est vendu avec
- * le forfait, pas à l'usage. Restent les clés API et les intégrations OAuth,
- * qui sont exactement ce que la console développeur facture.
+ * Toute clé API se paie aux crédits, y compris celles utilisées dans PinCode.
+ * La connexion au compte PinAI par OAuth reste couverte par l'abonnement ;
+ * les intégrations OAuth tierces conservent leur facturation aux crédits.
+ * La provenance décrit l'application et ne remplace jamais le type d'accès.
+ * Sans type d'accès, la règle sert aux usages internes et historiques.
  */
-export function payeParCredits(source: string): boolean {
-  return SOURCES_CREDITS.has(source);
+export function payeParCredits(source: string, kind?: "api-key" | "oauth"): boolean {
+  return kind === "api-key" || SOURCES_CREDITS.has(source);
 }
 
 /**
@@ -137,3 +137,6 @@ export function montantOffert(brut: string | undefined): number {
   if (!Number.isFinite(valeur) || valeur <= 0) return 0;
   return Math.round(valeur * 1_000_000);
 }
+
+/** Montants proposés, en centimes d'euro. */
+export const RECHARGES = [500, 1_000, 2_500, 5_000, 10_000] as const;

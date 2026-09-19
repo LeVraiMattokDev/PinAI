@@ -2,6 +2,7 @@ import { z } from "zod";
 import { appUrl } from "@/lib/app-url";
 import { currentUserId } from "@/lib/auth";
 import { compteDeCredits } from "@/lib/credits";
+import { RECHARGES } from "@/lib/credits-rules";
 import { customerFor, stripe, stripeEnabled } from "@/lib/stripe";
 import { journal } from "@/lib/journal";
 
@@ -17,9 +18,6 @@ import { journal } from "@/lib/journal";
  * accepter un montant libre reviendrait à laisser le client fixer son propre
  * prix.
  */
-
-/** Montants proposés, en centimes d'euro. */
-export const RECHARGES = [500, 1_000, 2_500, 5_000, 10_000] as const;
 
 const schema = z.object({
   centimes: z

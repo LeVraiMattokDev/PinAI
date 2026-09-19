@@ -70,7 +70,7 @@ export async function POST(request: Request, { params }: Params) {
     const debut = debutDuCycle(await ancreDuCycle(id));
     const [generated, corrections] = await Promise.all([
       prisma.tokenUsage.count({
-        where: { userId: id, kind: "IMAGE", createdAt: { gte: debut } },
+        where: { userId: id, kind: "IMAGE", paidWithCredits: false, createdAt: { gte: debut } },
       }),
       prisma.imageQuotaAdjustment.aggregate({
         where: { userId: id, createdAt: { gte: debut } },
@@ -99,7 +99,7 @@ export async function POST(request: Request, { params }: Params) {
     const debut = debutDuCycle(await ancreDuCycle(id));
     const consomme = await prisma.tokenUsage
       .aggregate({
-        where: { userId: id, createdAt: { gte: debut } },
+        where: { userId: id, paidWithCredits: false, createdAt: { gte: debut } },
         _sum: { coutMicros: true },
       })
       .then((r) => r._sum.coutMicros ?? 0);
@@ -127,6 +127,7 @@ export async function POST(request: Request, { params }: Params) {
         coutMicros: delta,
         coutMesure: false,
         estimated: false,
+        paidWithCredits: false,
       },
     });
   }

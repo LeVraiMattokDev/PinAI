@@ -77,7 +77,7 @@ type Props = {
   quotaAlerts: { at80: boolean; at95: boolean };
   isAdmin: boolean;
   /** Assistants proposés à ce compte. Le modèle sous-jacent n'y figure pas. */
-  personas: { id: string; name: string; tagline: string | null }[];
+  personas: { id: string; name: string; tagline: string | null; supportsWebSearch?: boolean }[];
   /** Assistant du fil ouvert. Un fil garde le sien. */
   activePersonaId: string | null;
   /**
@@ -384,6 +384,7 @@ export function ChatView(props: Props) {
   }, [recherche]);
 
   const busy = pending !== null;
+  const supportsWebSearch = props.personas.find((persona) => persona.id === personaId)?.supportsWebSearch ?? true;
   const listeConversations = resultats ?? props.conversations;
   // Le serveur est l'autorité. Pendant une génération le composeur est
   // verrouillé, puis l'événement « done » rafraîchit ce nombre depuis la base.
@@ -531,7 +532,7 @@ export function ChatView(props: Props) {
       conversationId: convId,
       personaId,
       ...(effort ? { effort } : {}),
-      ...(webSearch ? { webSearch: true } : {}),
+      ...(webSearch && supportsWebSearch ? { webSearch: true } : {}),
       ...(imageGeneration ? { imageGeneration: true } : {}),
       content: text,
       images,
@@ -2156,7 +2157,7 @@ export function ChatView(props: Props) {
                     }}
                   />
 
-                  <HButton
+                  {supportsWebSearch ? <HButton
                     className="chat-compose-web"
                     onClick={() => {
                       setWebSearch((on) => !on);
@@ -2167,7 +2168,7 @@ export function ChatView(props: Props) {
                     hover={{ background: c.blush }}
                   >
                     Web
-                  </HButton>
+                  </HButton> : null}
                   <HButton
                     className="chat-compose-image"
                     onClick={() => {
@@ -2190,7 +2191,8 @@ export function ChatView(props: Props) {
                   assistants={props.personas}
                   personaId={personaId}
                   effort={effort}
-                  webSearch={webSearch}
+                  webSearch={webSearch && supportsWebSearch}
+                  supportsWebSearch={supportsWebSearch}
                   imageGeneration={imageGeneration}
                   imagesRemaining={imagesRemaining}
                   imageQuotaExceeded={imageQuotaExceeded}
@@ -2608,6 +2610,7 @@ function OptionsComposeurMobile({
   personaId,
   effort,
   webSearch,
+  supportsWebSearch,
   imageGeneration,
   imagesRemaining,
   imageQuotaExceeded,
@@ -2622,6 +2625,7 @@ function OptionsComposeurMobile({
   personaId: string | null;
   effort: "low" | "medium" | "high" | "";
   webSearch: boolean;
+  supportsWebSearch: boolean;
   imageGeneration: boolean;
   imagesRemaining: number;
   imageQuotaExceeded: boolean;
@@ -2771,7 +2775,7 @@ function OptionsComposeurMobile({
             </div>
 
             <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 7 }}>
-              <HButton
+              {supportsWebSearch ? <HButton
                 role="menuitemcheckbox"
                 aria-checked={webSearch}
                 onClick={() => {
@@ -2782,7 +2786,7 @@ function OptionsComposeurMobile({
                 hover={{ background: c.blush }}
               >
                 Web{webSearch ? " · activé" : ""}
-              </HButton>
+              </HButton> : null}
               <HButton
                 role="menuitemcheckbox"
                 aria-checked={imageGeneration}
