@@ -21,6 +21,19 @@ test("PinCode conserve l'identité PinAI avant son protocole d'agent", () => {
   ]);
 });
 
+test("PinCode neutralise l'interdiction de fichiers propre au chat Web", () => {
+  const messages = apiGenerationMessages({
+    source: "PINCODE",
+    personaIdentity: "# Ce que tu ne fais pas\n- Tu n'agis pas à sa place : tu n'as accès à aucun outil, aucun fichier, aucun service extérieur. Tu proposes, il applique.\n- Garde les autres règles.",
+    instructions: "Réponds avec le JSON PinCode.",
+    inputMessages,
+  });
+  assert.doesNotMatch(String(messages[0]?.content), /tu n'as accès à aucun outil/i);
+  assert.match(String(messages[0]?.content), /tu agis avec les outils locaux/i);
+  assert.match(String(messages[0]?.content), /Garde les autres règles/);
+  assert.match(String(messages[1]?.content), /Réponds[\s\S]*uniquement avec l'objet JSON demandé/i);
+});
+
 test("les autres clients API conservent la personnalité et leurs instructions", () => {
   const messages = apiGenerationMessages({
     source: "API",
