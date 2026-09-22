@@ -10,6 +10,8 @@ import { PINCODE_ACTIVE_STATUSES, pinCodeAdminFilters } from "@/lib/pincode-tele
 import { sortiePourBudget } from "@/lib/budget-rules";
 import { payeParCredits, peutDebiter, prixDeLAppel, tarifePourLAPI } from "@/lib/credits-rules";
 import { designe } from "@/lib/personas-rules";
+import { tooManyRequests } from "@/lib/ratelimit";
+import type { StreamChunk, Usage } from "@/lib/llm";
 
 // Exercise the actual route source, with dependencies supplied explicitly so
 // tests cannot open the configured database or call a real model provider.
@@ -28,12 +30,13 @@ function route(path: string, dependencies: Record<string, unknown>) {
 function fixture() {
   const state = {
     authenticated: true, scopes: ["ai.generate"], source: "PINCODE", kind: "oauth" as "oauth" | "api-key", selectedPersona: "allowed", unlimited: false,
-    percent: 42, exceeded: false, calls: 0, providerErrors: 0, recordedRequests: 0, quotas: 0, usages: [] as unknown[][],
+    percent: 42, exceeded: false, limited: false, calls: 0, providerErrors: 0, recordedRequests: 0, quotas: 0, usages: [] as unknown[][],
+    output: "Answer", finish: "stop",
     // Un cycle Lite en micro-dollars, largement entamé mais pas épuisé.
     used: 126_000, limit: 300_000, coefficient: 1, providerMax: 8_192, maxTokens: 0,
     // Dix euros de crédits, et un tarif d'assistant ouvert à l'API.
     solde: 10_000_000, debits: 0, prixEntreeMicros: 750_000, prixSortieMicros: 3_000_000,
-    stream: async function* ({ signal, onUsage }: { signal: AbortSignal; onUsage?: (usage: { promptTokens: number; completionTokens: number; totalTokens: number; estimated: boolean; coutMicros: number | null }) => void }) { if (signal.aborted) throw new DOMException("Cancelled", "AbortError"); yield { type: "text", value: "Answer" }; onUsage?.({ promptTokens: 1_000, completionTokens: 200, totalTokens: 1_200, estimated: false, coutMicros: null }); },
+    stream: async function* ({ signal, onUsage }: { signal: AbortSignal; onUsage?: (usage: Usage) => void }): AsyncGenerator<StreamChunk> { if (signal.aborted) throw new DOMException("Cancelled", "AbortError"); yield { type: "text", value: "Answer" }; onUsage?.({ promptTokens: 1_000, completionTokens: 200, totalTokens: 1_200, estimated: false, coutMicros: null }); },
   };
   const dependencies = {
     zod: { z },
@@ -43,7 +46,7 @@ function fixture() {
     "@/lib/entitlement": { resolveUserEntitlement: async () => ({ planId: "plan" }) },
     "@/lib/llm": {
       defaultMaxTokensForProvider: () => state.providerMax,
-      complete: async (options: { maxTokens: number }) => { state.maxTokens = options.maxTokens; state.calls++; return { text: "Answer", usage: { promptTokens: 1_000, completionTokens: 200, totalTokens: 1_200, estimated: false, coutMicros: null } }; },
+      complete: async (options: { maxTokens: number }) => { state.maxTokens = options.maxTokens; state.calls++; return { text: state.output, finish: state.finish, usage: { promptTokens: 1_000, completionTokens: 200, totalTokens: 1_200, estimated: false, coutMicros: null } }; },
       streamChat: (options: { signal: AbortSignal; onUsage?: (usage: { promptTokens: number; completionTokens: number; totalTokens: number; estimated: boolean; coutMicros: number | null }) => void }) => { state.calls++; return state.stream(options); },
       messagePourUtilisateur: () => "Provider error",
       estimateTokens: (text: string) => Math.max(1, Math.ceil(text.length / 4)),
@@ -66,7 +69,7 @@ function fixture() {
           .map(({ id, slug, name, tagline, description }) => ({ id, slug, name, tagline, description })),
     },
     "@/lib/personas-rules": { designe },
-    "@/lib/ratelimit": { clientIp: () => "127.0.0.1", rateLimit: () => ({ ok: true }), tooManyRequests: () => new Response(null, { status: 429 }) },
+    "@/lib/ratelimit": { clientIp: () => "127.0.0.1", rateLimit: () => ({ ok: !state.limited, retryAfterSeconds: 12 }), tooManyRequests },
     "@/lib/team-knowledge": { retrieveTeamKnowledge: async () => ({ context: "", sources: [] }) },
     "@/lib/usage": {
       quotaFor: async () => { state.quotas++; return { exceeded: state.exceeded, unlimited: state.unlimited, percent: state.percent, used: state.used, limit: state.limit, resetAt: new Date("2026-09-21T00:00:00Z") }; },
@@ -460,4 +463,82 @@ test("a failed PinCode stream finishes its credit accounting before closing", as
   assert.ok(state.debits > 0);
   assert.equal(state.usages.length, 1);
   assert.equal(state.usages[0][7], true);
+});
+
+test("les routes publiques gardent des erreurs typées, y compris pour 429", async () => {
+  const { state, dependencies } = fixture();
+  const { GET: usage } = route("../app/api/v1/usage/route.ts", dependencies);
+  state.authenticated = false;
+  assert.equal((await (await usage(generation())).json()).error.type, "authentication_error");
+  state.authenticated = true;
+  state.scopes = [];
+  assert.equal((await (await usage(generation())).json()).error.type, "permission_error");
+  state.scopes = ["ai.generate"];
+  state.limited = true;
+  const { GET: models } = route("../app/api/v1/models/route.ts", dependencies);
+  const { genererReponse } = route("../lib/api-generation.ts", dependencies);
+  for (const handler of [usage, models, genererReponse]) {
+    const response = await handler(generation());
+    assert.equal(response.status, 429);
+    assert.equal(response.headers.get("Retry-After"), "12");
+    assert.equal((await response.json()).error.type, "rate_limit_error");
+  }
+  assert.equal(state.calls, 0);
+});
+
+test("160 messages annoncés par l'API sont traités, sans dépasser le budget de contexte", async () => {
+  const { state, dependencies } = fixture();
+  const { genererReponse } = route("../lib/api-generation.ts", dependencies);
+  const input = Array.from({ length: 160 }, (_, i) => ({ role: i % 2 ? "assistant" : "user", content: `Message ${i}` }));
+  assert.equal((await genererReponse(generation({ input }))).status, 200);
+  assert.equal((await genererReponse(generation({ input: [...input, { role: "user", content: "161" }] }))).status, 400);
+  assert.equal((await genererReponse(generation({ input: input.map((m) => ({ ...m, content: "x".repeat(1000) })) }))).status, 400);
+  assert.equal((await genererReponse(generation({ input: [{ role: "user", content: "  " }] }))).status, 400);
+  assert.equal(state.calls, 1);
+});
+
+test("l'API propage length et refuse les réponses vides après comptabilisation", async () => {
+  const { state, dependencies } = fixture();
+  const { genererReponse } = route("../lib/api-generation.ts", dependencies);
+  state.finish = "length";
+  const response = await genererReponse(generation());
+  assert.equal((await response.json()).finish_reason, "length");
+  assert.match(response.headers.get("Cache-Control")!, /no-store/);
+  state.output = "";
+  assert.equal((await genererReponse(generation())).status, 502);
+  assert.equal(state.usages.length, 2);
+  state.stream = async function* ({ onUsage }) {
+    const usage = { promptTokens: 4, completionTokens: 2, totalTokens: 6, estimated: false, coutMicros: null };
+    yield { type: "text", value: "Réponse partielle" };
+    onUsage?.(usage);
+    yield { type: "usage", usage, finish: "length" };
+  };
+  const events = (await (await genererReponse(generation({ stream: true }))).text()).trim().split("\n").map((line) => JSON.parse(line));
+  assert.equal(events.at(-1).response.finish_reason, "length");
+  assert.equal(state.usages.length, 3);
+});
+
+test("une sortie vide échoue en flux, sauf filtrage explicite du fournisseur", async () => {
+  const { state, dependencies } = fixture();
+  const { genererReponse } = route("../lib/api-generation.ts", dependencies);
+  state.output = "";
+  state.stream = async function* ({ onUsage }) {
+    const usage = { promptTokens: 4, completionTokens: 0, totalTokens: 4, estimated: false, coutMicros: null };
+    onUsage?.(usage);
+    yield { type: "usage", usage, finish: state.finish };
+  };
+  const vide = (await (await genererReponse(generation({ stream: true }))).text()).trim().split("\n").map((line) => JSON.parse(line));
+  assert.equal(vide.at(-1).type, "error");
+  assert.equal(vide.at(-1).error.type, "provider_error");
+  assert.equal(vide.some((event) => event.type === "response.completed"), false);
+  assert.equal(state.usages.length, 1);
+
+  state.finish = "content_filter";
+  const filtre = await genererReponse(generation());
+  assert.equal(filtre.status, 200);
+  assert.equal((await filtre.json()).finish_reason, "content_filter");
+  const fluxFiltre = (await (await genererReponse(generation({ stream: true }))).text()).trim().split("\n").map((line) => JSON.parse(line));
+  assert.equal(fluxFiltre.at(-1).type, "response.completed");
+  assert.equal(fluxFiltre.at(-1).response.finish_reason, "content_filter");
+  assert.equal(state.usages.length, 3);
 });

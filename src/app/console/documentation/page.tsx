@@ -121,7 +121,7 @@ export default function DocumentationApiPage() {
     <ConsoleShell
       active="documentation"
       titre="Documentation de l'API"
-      sous="Une seule adresse de base, deux dialectes. Les clients compatibles OpenAI fonctionnent sans adaptation ; le dialecte natif existe pour ce qu'ils ne savent pas exprimer."
+      sous="Une seule adresse de base, deux dialectes : Chat Completions pour les échanges textuels des clients compatibles OpenAI, et le dialecte natif pour les options propres à PinAI."
     >
       <nav aria-label="Sommaire" style={{ display: "flex", flexWrap: "wrap", gap: 8, marginBottom: 8 }}>
         {SOMMAIRE.map(([ancre, libelle]) => (
@@ -143,7 +143,7 @@ export default function DocumentationApiPage() {
         <Code>{`https://ai.pinstudio.ch/api/v1`}</Code>
         <p style={{ margin: 0, textWrap: "pretty" }}>
           Dans un client compatible OpenAI — éditeur, extension, bibliothèque —, renseignez cette adresse comme
-          <em> base URL</em> et votre clé comme <em>API key</em>. Rien d&apos;autre n&apos;est à changer.
+          <em> base URL</em> et votre clé comme <em>API key</em>. Sélectionnez le mode Chat Completions textuel.
         </p>
         <Code>{`curl https://ai.pinstudio.ch/api/v1/chat/completions \\
   -H "Authorization: Bearer pinai_votre_cle" \\
@@ -204,13 +204,20 @@ console.log(reponse.choices[0].message.content);`}</Code>
           colonnes={["Champ", "Type", "Détail"]}
           lignes={[
             { nom: "model", type: "chaîne, requis", detail: "Le nom d'un assistant, par exemple bunny-1. Le catalogue est donné par GET /models." },
-            { nom: "messages", type: "tableau, requis", detail: "Rôles user, assistant, system et developer. Un content en tableau de morceaux typés est accepté ; seuls les morceaux de texte sont lus. 160 messages au plus." },
+            { nom: "messages", type: "tableau, requis", detail: "Rôles user, assistant, system et developer. content accepte une chaîne ou des morceaux { type: 'text', text }. 160 messages au plus ; 40 000 caractères par message, 120 000 pour la conversation et 20 000 pour les consignes réunies." },
             { nom: "temperature", type: "nombre", detail: "Entre 0 et 2. Sans valeur, celle de l'assistant." },
             { nom: "max_tokens", type: "entier", detail: "Alias accepté de max_completion_tokens. Ramené dans l'intervalle 64–8192 plutôt que refusé." },
             { nom: "max_completion_tokens", type: "entier", detail: "Plafond de la réponse. Même intervalle." },
             { nom: "stream", type: "booléen", detail: "false par défaut. À true, la réponse arrive en événements SSE." },
           ]}
         />
+        <Encadre titre="Fonctions prises en charge">
+          Cette route produit une réponse textuelle par appel. Les images, les appels d&apos;outils
+          (<code style={mono}>tools</code>, <code style={mono}>functions</code>, rôle <code style={mono}>tool</code>),
+          les formats JSON contraints et les demandes de plusieurs réponses sont refusés avec une erreur
+          {" "}<code style={mono}>400 invalid_request_error</code> qui indique le champ concerné.
+          Le protocole JSON d&apos;outils de PinCode passe par le dialecte natif.
+        </Encadre>
         <p style={{ margin: 0, textWrap: "pretty" }}>
           Les messages <code style={mono}>system</code> deviennent des consignes : elles se greffent sur l&apos;identité
           de l&apos;assistant au lieu de la remplacer. Un assistant sait toujours comment il s&apos;appelle et qui
@@ -237,6 +244,9 @@ console.log(reponse.choices[0].message.content);`}</Code>
         <p style={{ margin: 0, textWrap: "pretty" }}>
           En flux, les événements suivent la forme habituelle : un premier morceau portant le rôle, des morceaux de
           texte, un dernier portant <code style={mono}>finish_reason</code>, puis <code style={mono}>[DONE]</code>.
+          La raison de fin vaut <code style={mono}>length</code> si le plafond de sortie est atteint,
+          ou <code style={mono}>content_filter</code> si le fournisseur filtre la réponse.
+          En cas de panne ou de flux incomplet, un événement <code style={mono}>error</code> remplace la fin réussie.
         </p>
         <Code>{`data: {"object":"chat.completion.chunk","choices":[{"index":0,"delta":{"role":"assistant"},"finish_reason":null}], …}
 data: {"object":"chat.completion.chunk","choices":[{"index":0,"delta":{"content":"Bon"},"finish_reason":null}], …}
@@ -254,7 +264,7 @@ data: [DONE]`}</Code>
         <Table
           colonnes={["Champ", "Type", "Détail"]}
           lignes={[
-            { nom: "input", type: "chaîne ou tableau, requis", detail: "Une question, ou une conversation de messages { role, content } avec role valant user ou assistant. 40 000 caractères par message, 120 000 en tout, 80 messages." },
+            { nom: "input", type: "chaîne ou tableau, requis", detail: "Une question, ou une conversation de messages { role, content } avec role valant user ou assistant. 40 000 caractères par message, 120 000 en tout, 160 messages." },
             { nom: "assistant_id", type: "chaîne", detail: "Le nom d'un assistant. Omis, celui de votre forfait répond. Nommé mais introuvable, la demande est refusée plutôt que servie par un autre." },
             { nom: "instructions", type: "chaîne", detail: "Vos consignes, 20 000 caractères au plus. Elles s'ajoutent à l'identité de l'assistant." },
             { nom: "organization_id", type: "chaîne", detail: "Joint les documents de cette équipe à la demande. Exige team_knowledge.read et votre appartenance à l'équipe." },
@@ -276,6 +286,7 @@ data: [DONE]`}</Code>
     }
   ],
   "output_text": "Bonjour.",
+  "finish_reason": "stop",
   "sources": [],
   "usage": { "remaining_percent": null, "credits_remaining_micros": 9998650 }
 }`}</Code>
@@ -288,6 +299,8 @@ data: [DONE]`}</Code>
           {" "}<code style={mono}>response.output_text.delta</code>, puis <code style={mono}>response.completed</code>.
           Une panne du fournisseur arrive comme une ligne <code style={mono}>error</code> au milieu du flux, avec un
           statut HTTP déjà envoyé — vérifiez le type de chaque ligne plutôt que le seul code de réponse.
+          La raison de fin se trouve dans <code style={mono}>response.finish_reason</code> en flux,
+          et dans <code style={mono}>finish_reason</code> hors flux.
         </p>
       </Section>
 
@@ -370,7 +383,7 @@ data: [DONE]`}</Code>
             { nom: "402", type: "quota_error · insufficient_credits", detail: "La réserve ne couvre pas la demande. Attendez le cycle suivant, ou rechargez." },
             { nom: "403", type: "permission_error · model_unavailable", detail: "L'autorisation manque à la clé, ou l'assistant n'est pas ouvert à ce type d'accès." },
             { nom: "404", type: "model_unavailable", detail: "L'assistant demandé n'existe pas, ou n'est pas dans votre catalogue." },
-            { nom: "429", type: "—", detail: "Trop de requêtes. L'en-tête Retry-After dit combien de temps attendre." },
+            { nom: "429", type: "rate_limit_error", detail: "Trop de requêtes. L'en-tête Retry-After dit combien de temps attendre." },
             { nom: "502", type: "provider_error", detail: "Panne passagère côté génération. Réessayez." },
           ]}
         />
@@ -386,7 +399,8 @@ data: [DONE]`}</Code>
           ]}
         />
         <p style={{ margin: 0, textWrap: "pretty" }}>
-          Une génération dispose de quinze minutes avant d&apos;être abandonnée. Un flux interrompu par le client reste
+          Le délai de génération dépend du fournisseur et du client. PinCode impose un plafond de quinze minutes.
+          Un flux interrompu par le client reste
           facturé pour ce qui a déjà été produit.
         </p>
       </Section>

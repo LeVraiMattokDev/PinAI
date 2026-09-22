@@ -78,12 +78,12 @@ export function clientIp(request: Request) {
 }
 
 /** Réponse 429 prête à retourner. */
-export function tooManyRequests(verdict: RateVerdict, message: string) {
+export function tooManyRequests(verdict: RateVerdict, message: string, format: "web" | "api" = "web") {
   return Response.json(
-    { error: message, retryAfter: verdict.retryAfterSeconds },
+    { error: format === "api" ? { message, type: "rate_limit_error" } : message, retryAfter: verdict.retryAfterSeconds },
     {
       status: 429,
-      headers: { "Retry-After": String(verdict.retryAfterSeconds) },
+      headers: { "Retry-After": String(verdict.retryAfterSeconds), "Cache-Control": "private, no-store" },
     }
   );
 }

@@ -17,10 +17,10 @@ import { quotaFor } from "@/lib/usage";
  */
 export async function GET(request: Request) {
   const principal = await authenticateApiPrincipal(request);
-  if (!principal) return Response.json({ error: { message: "Accès invalide ou révoqué." } }, { status: 401 });
-  if (!principal.scopes.includes("ai.generate")) return Response.json({ error: { message: "Cet accès n'autorise pas la consultation de l'utilisation." } }, { status: 403 });
+  if (!principal) return Response.json({ error: { message: "Accès invalide ou révoqué.", type: "authentication_error" } }, { status: 401 });
+  if (!principal.scopes.includes("ai.generate")) return Response.json({ error: { message: "Cet accès n'autorise pas la consultation de l'utilisation.", type: "permission_error" } }, { status: 403 });
   const limited = rateLimit(`usage:${principal.kind}:${principal.id}`, 30, 60_000);
-  if (!limited.ok) return tooManyRequests(limited, "Trop de demandes pour cet accès.");
+  if (!limited.ok) return tooManyRequests(limited, "Trop de demandes pour cet accès.", "api");
 
   const entetes = { "Cache-Control": "private, no-store" };
   if (payeParCredits(principal.source, principal.kind)) {

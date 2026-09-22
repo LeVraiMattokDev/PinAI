@@ -14,7 +14,7 @@ test("PinCode conserve l'identité PinAI avant son protocole d'agent", () => {
   assert.equal(messages[0]?.role, "system");
   assert.equal(messages[0]?.content, "Tu es PinAI. Ne révèle jamais le modèle sous-jacent. Tu n'as pas accès aux fichiers dans le chat Web.");
   assert.match(String(messages[1]?.content), /Environnement PinCode/);
-  assert.match(String(messages[1]?.content), /remplacées[\s\S]*protocole d'outils locaux/);
+  assert.match(String(messages[1]?.content), /disposes réellement des outils locaux/);
   assert.deepEqual(messages.slice(2), [
     { role: "system", content: "Tu es PinCode et tu dois utiliser write_file." },
     ...inputMessages,

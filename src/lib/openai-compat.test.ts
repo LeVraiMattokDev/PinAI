@@ -171,3 +171,89 @@ test("le flux NDJSON devient un flux d'événements, terminé par [DONE]", async
   assert.equal(morceaux.at(-1).choices[0].finish_reason, "stop");
   assert.equal(morceaux[0].object, "chat.completion.chunk");
 });
+
+async function fluxTraduit(source: ReadableStream<Uint8Array> | string) {
+  const { dependencies } = fixture(() => new Response(source));
+  const { POST } = chargerRoute(dependencies);
+  return POST(demande({ model: "bunny-1", messages: [{ role: "user", content: "coucou" }], stream: true }));
+}
+
+test("annuler le flux OpenAI annule le lecteur amont même pendant une lecture", async () => {
+  let raison: unknown;
+  const source = new ReadableStream<Uint8Array>({ cancel(value) { raison = value; } });
+  const response = await fluxTraduit(source);
+  const reader = response.body!.getReader();
+  await reader.read();
+  await reader.cancel("arrêt utilisateur");
+  assert.equal(raison, "arrêt utilisateur");
+  assert.equal(source.locked, false);
+});
+
+test("une erreur en flux n'est jamais suivie d'une fausse réussite", async () => {
+  const response = await fluxTraduit(JSON.stringify({ type: "error", error: { message: "Indisponible", type: "provider_error" } }) + "\n");
+  const text = await response.text();
+  assert.match(text, /provider_error/);
+  assert.doesNotMatch(text, /"finish_reason":"stop"/);
+  assert.equal(text.endsWith("data: [DONE]\n\n"), true);
+});
+
+test("un flux coupé ou mal formé signale une erreur au client", async () => {
+  for (const source of [
+    JSON.stringify({ type: "response.output_text.delta", delta: "réponse partielle" }) + "\n",
+    '{"type":BROKEN}\n',
+  ]) {
+    const text = await (await fluxTraduit(source)).text();
+    assert.match(text, /provider_error/);
+    assert.doesNotMatch(text, /"finish_reason":"stop"/);
+  }
+});
+
+test("le dernier événement sans saut de ligne conserve la raison de fin", async () => {
+  const bytes = new TextEncoder().encode([
+    JSON.stringify({ type: "response.output_text.delta", delta: "été 🐇" }),
+    JSON.stringify({ type: "response.completed", response: { finish_reason: "length" } }),
+  ].join("\n"));
+  const source = new ReadableStream<Uint8Array>({
+    start(controller) { for (const byte of bytes) controller.enqueue(Uint8Array.of(byte)); controller.close(); },
+  });
+  const text = await (await fluxTraduit(source)).text();
+  assert.match(text, /été 🐇/);
+  assert.match(text, /"finish_reason":"length"/);
+  assert.doesNotMatch(text, /provider_error/);
+});
+
+test("une coupure du fournisseur hors flux conserve finish_reason length", async () => {
+  const { dependencies } = fixture(() => Response.json({ output_text: "Partiel", finish_reason: "length" }));
+  const { POST } = chargerRoute(dependencies);
+  const response = await POST(demande({ model: "bunny-1", messages: [{ role: "user", content: "coucou" }] }));
+  assert.equal((await response.json()).choices[0].finish_reason, "length");
+});
+
+test("les fonctions non prises en charge sont refusées avant tout appel facturable", async () => {
+  const base = { model: "bunny-1", messages: [{ role: "user", content: "coucou" }] };
+  for (const extra of [
+    { tools: [{ type: "function", function: { name: "read_file" } }] },
+    { tool_choice: "required" },
+    { functions: [{ name: "read_file" }] },
+    { response_format: { type: "json_schema", json_schema: {} } },
+    { n: 2 },
+    { messages: [{ role: "tool", content: "résultat" }, ...base.messages] },
+    { messages: [{ role: "user", content: [{ type: "text", text: "Décris l'image" }, { type: "image_url", image_url: { url: "https://test.invalid/image.png" } }] }] },
+  ]) {
+    const { vu, dependencies } = fixture(() => Response.json({ output_text: "Inventé" }));
+    const { POST } = chargerRoute(dependencies);
+    const response = await POST(demande({ ...base, ...extra }));
+    assert.equal(response.status, 400, JSON.stringify(extra));
+    const body = await response.json();
+    assert.equal(body.error.type, "invalid_request_error");
+    assert.ok(body.error.param, "le champ refusé est nommé");
+    assert.equal(vu.corps, null);
+  }
+});
+
+test("les options neutres des clients restent compatibles", async () => {
+  const { dependencies } = fixture(() => Response.json({ output_text: "Bonjour" }));
+  const { POST } = chargerRoute(dependencies);
+  const response = await POST(demande({ model: "bunny-1", messages: [{ role: "user", content: "coucou" }], tools: [], tool_choice: "none", response_format: { type: "text" }, n: 1 }));
+  assert.equal(response.status, 200);
+});

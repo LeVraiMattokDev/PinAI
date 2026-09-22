@@ -11,7 +11,7 @@ export async function GET(request: Request) {
   if (!principal.scopes.includes("ai.generate")) return Response.json({ error: { message: "Cet accès n'autorise pas la génération.", type: "permission_error" } }, { status: 403 });
 
   const limited = rateLimit(`models:${principal.kind}:${principal.id}`, 30, 60_000);
-  if (!limited.ok) return tooManyRequests(limited, "Trop de demandes pour cet accès.");
+  if (!limited.ok) return tooManyRequests(limited, "Trop de demandes pour cet accès.", "api");
 
   const entitlement = await resolveUserEntitlement(principal.userId);
   // Le catalogue doit décrire ce que `/v1/responses` acceptera, sinon il ment :

@@ -22,7 +22,7 @@ const inputMessage = z.object({
 });
 
 const schema = z.object({
-  input: z.union([z.string().trim().min(1).max(40_000), z.array(inputMessage).min(1).max(80)]),
+  input: z.union([z.string().trim().min(1).max(40_000), z.array(inputMessage).min(1).max(160)]),
   instructions: z.string().trim().min(1).max(20_000).optional(),
   assistant_id: z.string().min(1).nullable().optional(),
   organization_id: z.string().min(1).nullable().optional(),
@@ -68,11 +68,11 @@ export async function genererReponse(request: Request) {
   if (!principal.scopes.includes("ai.generate")) return Response.json({ error: { message: "Cet accès n'autorise pas la génération.", type: "permission_error" } }, { status: 403 });
 
   const perCredential = rateLimit(`response:${principal.kind}:${principal.id}`, 30, 60_000);
-  if (!perCredential.ok) return tooManyRequests(perCredential, "Trop de requêtes pour cet accès.");
+  if (!perCredential.ok) return tooManyRequests(perCredential, "Trop de requêtes pour cet accès.", "api");
   const perUser = rateLimit(`response-user:${principal.userId}`, 60, 60_000);
-  if (!perUser.ok) return tooManyRequests(perUser, "Trop de requêtes pour ce compte.");
+  if (!perUser.ok) return tooManyRequests(perUser, "Trop de requêtes pour ce compte.", "api");
   const perIp = rateLimit(`response-ip:${clientIp(request)}`, 120, 60_000);
-  if (!perIp.ok) return tooManyRequests(perIp, "Trop de requêtes depuis cette connexion.");
+  if (!perIp.ok) return tooManyRequests(perIp, "Trop de requêtes depuis cette connexion.", "api");
 
   const parsed = schema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return Response.json({ error: { message: parsed.error.issues[0]?.message ?? "Requête invalide.", type: "invalid_request_error" } }, { status: 400 });
@@ -112,7 +112,7 @@ export async function genererReponse(request: Request) {
   }
   const inputMessages = normalizedInput(parsed.data.input);
   const query = lastUserText(inputMessages);
-  if (!query) return Response.json({ error: { message: "Un message utilisateur est requis.", type: "invalid_request_error" } }, { status: 400 });
+  if (!query.trim()) return Response.json({ error: { message: "Un message utilisateur est requis.", type: "invalid_request_error" } }, { status: 400 });
   const knowledge = parsed.data.organization_id ? await retrieveTeamKnowledge(principal.userId, query, parsed.data.organization_id) : { context: "", sources: [] };
   const messages = apiGenerationMessages({
     source: principal.source,
@@ -160,15 +160,6 @@ export async function genererReponse(request: Request) {
     : Promise.resolve();
 
   /**
-   * Compte l'appel, et le débite quand il se paie aux crédits.
-   *
-   * Le prix se calcule sur les jetons réellement consommés, pas sur
-   * l'estimation qui a servi au contrôle : on réserve au maximum, on facture
-   * au réel. Un débit refusé n'annule rien — la réponse est déjà produite et
-   * payée au fournisseur — mais laisse le solde à zéro, ce qui refusera
-   * l'appel suivant.
-   */
-  /**
    * Ce qui reste, dans l'unité de la bourse utilisée.
    *
    * Un pourcentage pour le forfait — c'est ce que PinCode lit pour s'arrêter
@@ -185,6 +176,13 @@ export async function genererReponse(request: Request) {
     return { remaining_percent: apres.unlimited ? null : Math.max(0, 100 - apres.percent) };
   };
 
+  /**
+   * Compte l'appel au réel et débite les crédits correspondants.
+   * Le contrôle préalable est une estimation, pas une réservation : un
+   * débit refusé laisse le solde inchangé, et la génération a déjà eu lieu.
+   * La réservation atomique entre appels simultanés reste à mettre en place
+   * avec une reprise des réservations abandonnées après interruption.
+   */
   const facturer = async (usage: Usage) => {
     const prixMicros = auxCredits
       ? prixDeLAppel(usage.promptTokens, usage.completionTokens, persona.prixEntreeMicros, persona.prixSortieMicros)
@@ -204,6 +202,7 @@ export async function genererReponse(request: Request) {
       async start(controller) {
         const send = (event: Record<string, unknown>) => controller.enqueue(encoder.encode(`${JSON.stringify(event)}\n`));
         let output = "";
+        let finishReason = "stop";
         // Un client qui coupe le flux a tout de même fait produire — et
         // facturer — des jetons : `onUsage` les compte quoi qu'il arrive.
         let comptabilisation: Promise<void> = Promise.resolve();
@@ -216,12 +215,14 @@ export async function genererReponse(request: Request) {
             comptabilisation = facturer(usage);
           };
           for await (const chunk of streamChat({ ...options, signal, onUsage })) {
-            if (chunk.type === "reasoning" || chunk.type === "usage") continue;
+            if (chunk.type === "usage") { finishReason = chunk.finish ?? "stop"; continue; }
+            if (chunk.type === "reasoning") continue;
             output += chunk.value;
             send({ type: "response.output_text.delta", delta: chunk.value });
           }
           await comptabilisation;
-          send({ type: "response.completed", response: { output_text: output, sources: knowledge.sources.map((source) => ({ name: source.name, page: source.page })) }, usage: await restant() });
+          if (!output.trim() && finishReason !== "content_filter") throw new Error("Réponse vide du fournisseur.");
+          send({ type: "response.completed", response: { output_text: output, finish_reason: finishReason, sources: knowledge.sources.map((source) => ({ name: source.name, page: source.page })) }, usage: await restant() });
         } catch (error) {
           if (!signal.aborted) await recordPinCodeProviderError(principal.userId, parsed.data.pincode_task_id, error)
             .catch((telemetryError) => journal.avert("Erreur PinCode non enregistrée", telemetryError));
@@ -242,14 +243,16 @@ export async function genererReponse(request: Request) {
     request.signal.throwIfAborted();
     const generated = await complete(options);
     await facturer(generated.usage);
+    if (!generated.text.trim() && generated.finish !== "content_filter") throw new Error("Réponse vide du fournisseur.");
     return Response.json({
       id: `resp_${crypto.randomUUID().replaceAll("-", "")}`,
       object: "response",
       output: [{ type: "message", role: "assistant", content: [{ type: "output_text", text: generated.text }] }],
       output_text: generated.text,
+      finish_reason: generated.finish ?? "stop",
       sources: knowledge.sources.map((source) => ({ name: source.name, page: source.page })),
       usage: await restant(),
-    });
+    }, { headers: { "Cache-Control": "private, no-store" } });
   } catch (error) {
     if (!request.signal.aborted) await recordPinCodeProviderError(principal.userId, parsed.data.pincode_task_id, error)
       .catch((telemetryError) => journal.avert("Erreur PinCode non enregistrée", telemetryError));

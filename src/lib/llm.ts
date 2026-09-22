@@ -62,7 +62,7 @@ export type GeneratedImage = {
 export type StreamChunk =
   | { type: "text"; value: string }
   | { type: "reasoning"; value: string }
-  | { type: "usage"; usage: Usage };
+  | { type: "usage"; usage: Usage; finish?: string };
 
 type ProviderConfig = {
   id: LlmProvider;
@@ -519,6 +519,8 @@ export async function* streamChat(opts: ChatOptions): AsyncGenerator<StreamChunk
   let buffer = "";
   let usage: Usage | null = null;
   let produced = "";
+  let finish: string | undefined;
+  let ended = false;
   // Si REASONING_PARSER=qwen3 n'est pas activé côté worker, Qwen retourne les
   // tokens <think> dans `content`. On retient alors le flux jusqu'à </think>.
   // Sans balise du tout, il s'agit d'un modèle sans thinking et le buffer est
@@ -585,24 +587,28 @@ export async function* streamChat(opts: ChatOptions): AsyncGenerator<StreamChunk
   };
 
   try {
-    while (true) {
+    while (!ended) {
       const { done, value } = await reader.read();
-      if (done) break;
-      buffer += decoder.decode(value, { stream: true });
+      buffer += decoder.decode(value, { stream: !done });
+      // Un serveur peut fermer juste après le dernier JSON, sans newline.
+      // Il faut encore le lire, notamment pour l'usage et finish_reason.
+      if (done && buffer) buffer += "\n";
       let cut: number;
       while ((cut = buffer.indexOf("\n")) !== -1) {
         const rawLine = buffer.slice(0, cut).trim();
         buffer = buffer.slice(cut + 1);
         if (!rawLine || rawLine.startsWith(":") || !rawLine.startsWith("data:")) continue;
         const payload = rawLine.slice(5).trim();
-        if (payload === "[DONE]") continue;
+        if (payload === "[DONE]") { ended = true; break; }
         let parsed: unknown;
-        try { parsed = JSON.parse(payload); } catch { continue; }
+        try { parsed = JSON.parse(payload); }
+        catch { throw new ErreurModele(502, "Flux invalide", "Le fournisseur a renvoyé un événement JSON invalide."); }
         usage = readUsage(parsed) ?? usage;
         assertNoProviderError(parsed);
-        const delta = (
+        const choice = (
           parsed as {
             choices?: {
+              finish_reason?: string | null;
               delta?: {
                 content?: string;
                 reasoning?: string;
@@ -610,7 +616,9 @@ export async function* streamChat(opts: ChatOptions): AsyncGenerator<StreamChunk
               };
             }[];
           }
-        )?.choices?.[0]?.delta;
+        )?.choices?.[0];
+        if (typeof choice?.finish_reason === "string") finish = choice.finish_reason;
+        const delta = choice?.delta;
         const reasoning = delta?.reasoning ?? delta?.reasoning_content;
         if (reasoning || delta?.content) receivedOutput = true;
         if (reasoning) yield { type: "reasoning", value: reasoning };
@@ -622,12 +630,15 @@ export async function* streamChat(opts: ChatOptions): AsyncGenerator<StreamChunk
           }
         }
       }
+      if (done) break;
     }
+    if (!ended && !finish) throw new ErreurModele(502, "Flux incomplet", "Le flux a été interrompu avant la fin de la réponse.");
   } catch (error) {
     failed = true;
     throw error;
   } finally {
     await reader.cancel().catch(() => {});
+    reader.releaseLock();
     rapporterUsage();
   }
   if (insideQwenThinking) {
@@ -641,7 +652,7 @@ export async function* streamChat(opts: ChatOptions): AsyncGenerator<StreamChunk
     produced += qwenBuffer;
     yield { type: "text", value: qwenBuffer };
   }
-  yield { type: "usage", usage: usage ?? estimatedUsage(opts.messages, produced) };
+  yield { type: "usage", usage: usage ?? estimatedUsage(opts.messages, produced), ...(finish ? { finish } : {}) };
 }
 
 export function parseJsonObject<T>(raw: string): T | null {

@@ -107,14 +107,14 @@ type Entete = { id: string; modele: string; cree: number };
  * l'indirection assistant → modèle existe précisément pour éviter. La
  * consommation se lit dans la console, où elle est rattachée à un compte.
  */
-export function completionOpenAI(entete: Entete, texte: string) {
+export function completionOpenAI(entete: Entete, texte: string, finishReason = "stop") {
   return {
     id: entete.id,
     object: "chat.completion",
     created: entete.cree,
     model: entete.modele,
     choices: [
-      { index: 0, message: { role: "assistant", content: texte }, finish_reason: "stop" },
+      { index: 0, message: { role: "assistant", content: texte }, finish_reason: finishReason },
     ],
   };
 }
@@ -131,12 +131,13 @@ export function morceauOpenAI(
   entete: Entete,
   delta: { role?: "assistant"; content?: string },
   finale = false,
+  finishReason = "stop",
 ) {
   return {
     id: entete.id,
     object: "chat.completion.chunk",
     created: entete.cree,
     model: entete.modele,
-    choices: [{ index: 0, delta, finish_reason: finale ? "stop" : null }],
+    choices: [{ index: 0, delta, finish_reason: finale ? finishReason : null }],
   };
 }
