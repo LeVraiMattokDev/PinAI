@@ -114,6 +114,7 @@ const SOMMAIRE = [
   ["facturation", "Facturation"],
   ["erreurs", "Erreurs"],
   ["limites", "Limites"],
+  ["pratiques", "Bonnes pratiques"],
 ] as const;
 
 export default function DocumentationApiPage() {
@@ -141,6 +142,16 @@ export default function DocumentationApiPage() {
         sous="Tout part de la même adresse. Une clé se crée dans Clés API ; elle ne s'affiche qu'une fois."
       >
         <Code>{`https://ai.pinstudio.ch/api/v1`}</Code>
+        <Table
+          colonnes={["Route", "Méthode", "Rôle"]}
+          lignes={[
+            { nom: "/chat/completions", type: "POST", detail: "Générer une réponse dans le format OpenAI. C'est la route à utiliser avec un client ou un SDK du commerce." },
+            { nom: "/responses", type: "POST", detail: "Générer une réponse dans le format natif : effort de réflexion, connaissances d'équipe, solde restant." },
+            { nom: "/models", type: "GET", detail: "La liste des assistants que votre clé peut appeler." },
+            { nom: "/models/{id}", type: "GET", detail: "Un seul assistant. 404 s'il n'est pas ouvert à votre clé." },
+            { nom: "/usage", type: "GET", detail: "Votre solde de crédits, ou ce qui reste du forfait." },
+          ]}
+        />
         <p style={{ margin: 0, textWrap: "pretty" }}>
           Dans un client compatible OpenAI — éditeur, extension, bibliothèque —, renseignez cette adresse comme
           <em> base URL</em> et votre clé comme <em>API key</em>. Sélectionnez le mode Chat Completions textuel.
@@ -165,6 +176,26 @@ const reponse = await client.chat.completions.create({
 });
 
 console.log(reponse.choices[0].message.content);`}</Code>
+        <Code>{`# Python, avec le paquet officiel openai
+import os
+from openai import OpenAI
+
+client = OpenAI(
+    base_url="https://ai.pinstudio.ch/api/v1",
+    api_key=os.environ["PINAI_API_KEY"],
+)
+
+reponse = client.chat.completions.create(
+    model="bunny-1",
+    messages=[{"role": "user", "content": "Bonjour."}],
+)
+
+print(reponse.choices[0].message.content)`}</Code>
+        <Encadre titre="L'API ne garde pas la conversation">
+          Chaque appel est indépendant. Pour poursuivre un échange, renvoyez tout l&apos;historique utile dans
+          {" "}<code style={mono}>messages</code> (ou <code style={mono}>input</code>), questions et réponses comprises.
+          Rien n&apos;est enregistré dans vos conversations PinAI.
+        </Encadre>
       </Section>
 
       <Section
@@ -205,12 +236,20 @@ console.log(reponse.choices[0].message.content);`}</Code>
           lignes={[
             { nom: "model", type: "chaîne, requis", detail: "Le nom d'un assistant, par exemple bunny-1. Le catalogue est donné par GET /models." },
             { nom: "messages", type: "tableau, requis", detail: "Rôles user, assistant, system et developer. content accepte une chaîne ou des morceaux { type: 'text', text }. 160 messages au plus ; 40 000 caractères par message, 120 000 pour la conversation et 20 000 pour les consignes réunies." },
-            { nom: "temperature", type: "nombre", detail: "Entre 0 et 2. Sans valeur, celle de l'assistant." },
+            { nom: "temperature", type: "nombre ou null", detail: "Entre 0 et 2. Absente ou null, celle de l'assistant." },
             { nom: "max_tokens", type: "entier", detail: "Alias accepté de max_completion_tokens. Ramené dans l'intervalle 64–8192 plutôt que refusé." },
-            { nom: "max_completion_tokens", type: "entier", detail: "Plafond de la réponse. Même intervalle." },
+            { nom: "max_completion_tokens", type: "entier", detail: "Plafond de la réponse. Même intervalle. Plus il est bas, plus la réservation de crédits est petite." },
+            { nom: "reasoning_effort", type: "chaîne", detail: "auto, minimal, low, medium ou high. Transmis comme le champ effort du dialecte natif." },
             { nom: "stream", type: "booléen", detail: "false par défaut. À true, la réponse arrive en événements SSE." },
           ]}
         />
+        <p style={{ margin: 0, textWrap: "pretty" }}>
+          Les options courantes des clients sans équivalent ici sont acceptées et <strong>ignorées</strong> :
+          {" "}<code style={mono}>top_p</code>, <code style={mono}>stop</code>, <code style={mono}>presence_penalty</code>,
+          {" "}<code style={mono}>frequency_penalty</code>, <code style={mono}>seed</code>, <code style={mono}>user</code>,
+          {" "}<code style={mono}>stream_options</code>. En particulier, <code style={mono}>stop</code> n&apos;interrompt pas la
+          réponse : coupez le texte de votre côté si vous en avez besoin.
+        </p>
         <Encadre titre="Fonctions prises en charge">
           Cette route produit une réponse textuelle par appel. Les images, les appels d&apos;outils
           (<code style={mono}>tools</code>, <code style={mono}>functions</code>, rôle <code style={mono}>tool</code>),
@@ -253,6 +292,20 @@ data: {"object":"chat.completion.chunk","choices":[{"index":0,"delta":{"content"
 data: {"object":"chat.completion.chunk","choices":[{"index":0,"delta":{"content":"jour."},"finish_reason":null}], …}
 data: {"object":"chat.completion.chunk","choices":[{"index":0,"delta":{},"finish_reason":"stop"}], …}
 data: [DONE]`}</Code>
+        <Code>{`const flux = await client.chat.completions.create({
+  model: "bunny-1",
+  messages: [{ role: "user", content: "Racontez une histoire courte." }],
+  stream: true,
+});
+
+for await (const morceau of flux) {
+  process.stdout.write(morceau.choices[0]?.delta?.content ?? "");
+}`}</Code>
+        <p style={{ margin: 0, textWrap: "pretty" }}>
+          Une erreur en cours de flux arrive sous la forme <code style={mono}>{`data: {"error": { "message", "type" }}`}</code>,
+          suivie de <code style={mono}>[DONE]</code>. Les SDK OpenAI la transforment en exception : entourez la boucle
+          d&apos;un <code style={mono}>try</code> pour garder le texte déjà reçu.
+        </p>
       </Section>
 
       <Section
@@ -302,6 +355,34 @@ data: [DONE]`}</Code>
           La raison de fin se trouve dans <code style={mono}>response.finish_reason</code> en flux,
           et dans <code style={mono}>finish_reason</code> hors flux.
         </p>
+        <Code>{`{"type":"response.created","session_id":null}
+{"type":"response.output_text.delta","delta":"Bon"}
+{"type":"response.output_text.delta","delta":"jour."}
+{"type":"response.completed","response":{"output_text":"Bonjour.","finish_reason":"stop","sources":[]},"usage":{"remaining_percent":null,"credits_remaining_micros":9998650}}`}</Code>
+        <Code>{`const reponse = await fetch("https://ai.pinstudio.ch/api/v1/responses", {
+  method: "POST",
+  headers: {
+    Authorization: "Bearer " + process.env.PINAI_API_KEY,
+    "Content-Type": "application/json",
+  },
+  body: JSON.stringify({ assistant_id: "bunny-1", input: "Bonjour.", stream: true }),
+});
+// Les refus (clé, crédits, format) arrivent avant le flux, avec leur statut.
+if (!reponse.ok) throw new Error((await reponse.json()).error.message);
+
+const decodeur = new TextDecoder();
+let reste = "";
+for await (const paquet of reponse.body) {
+  reste += decodeur.decode(paquet, { stream: true });
+  const lignes = reste.split("\\n");
+  reste = lignes.pop(); // une ligne peut arriver en deux paquets
+  for (const ligne of lignes) {
+    if (!ligne.trim()) continue;
+    const evenement = JSON.parse(ligne);
+    if (evenement.type === "response.output_text.delta") process.stdout.write(evenement.delta);
+    if (evenement.type === "error") throw new Error(evenement.error.message);
+  }
+}`}</Code>
       </Section>
 
       <Section
@@ -317,6 +398,7 @@ data: [DONE]`}</Code>
     {
       "id": "bunny-1",
       "object": "model",
+      "owned_by": "pinstudio",
       "name": "Bunny 1",
       "description": "Léger et économe.",
       "available": true
@@ -328,6 +410,12 @@ data: [DONE]`}</Code>
           {" "}<code style={mono}>assistant_id</code>. Une liste vide signifie qu&apos;aucun assistant n&apos;est ouvert
           à votre type d&apos;accès — pour une clé d&apos;intégration, c&apos;est le cas tant qu&apos;aucun tarif
           n&apos;est publié. Les tarifs figurent page Modèles.
+        </p>
+        <Route methode="GET" chemin="/api/v1/models/{id}" />
+        <p style={{ margin: 0, textWrap: "pretty" }}>
+          Rend un seul objet de la liste ci-dessus, ou <code style={mono}>404 model_unavailable</code> si
+          l&apos;assistant n&apos;est pas ouvert à votre clé. Pratique pour vérifier un nom au démarrage de votre
+          application, avant le premier appel payant.
         </p>
       </Section>
 
@@ -366,34 +454,68 @@ data: [DONE]`}</Code>
           sortie. Ils figurent page Modèles. Le prix d&apos;un appel se calcule sur les jetons réellement consommés, pas
           sur le plafond demandé.
         </p>
-        <Encadre titre="Avant l'appel, pas après">
-          Avec une clé API, le solde doit couvrir le coût estimé de l&apos;entrée et du plafond de réponse demandé.
-          Avec le quota du forfait, le plafond de réponse est réduit si nécessaire pour tenir dans le budget restant.
-          La demande est refusée si ce reste ne permet plus de la traiter.
+        <Encadre titre="Réservé avant l'appel, ajusté après">
+          Avec une clé API, le coût maximal de la demande (entrée estimée et plafond de réponse) est réservé sur votre
+          solde au moment de l&apos;appel. À la fin, seul le coût réel est prélevé et le reste vous est rendu ; une
+          panne avant toute réponse rend la réservation entière. Pendant un appel, le solde affiché ne compte donc pas
+          les réservations en cours. Avec le quota du forfait, le plafond de réponse est réduit si nécessaire pour
+          tenir dans le budget restant, et la demande est refusée si ce reste ne permet plus de la traiter.
         </Encadre>
+        <p style={{ margin: 0, textWrap: "pretty" }}>
+          Pour lancer plusieurs appels en parallèle, votre solde doit couvrir la somme de leurs réservations.
+          Un <code style={mono}>max_tokens</code> plus bas réduit chaque réservation. Exemple avec un tarif de 0,75 € à
+          l&apos;entrée et 3,00 € à la sortie : 1 000 jetons lus et 1 024 jetons de plafond réservent 0,003822 €
+          (3 822 micro-euros) ; si la réponse fait 200 jetons, 0,00135 € (1 350 micro-euros) sont prélevés et le
+          reste revient au solde.
+        </p>
       </Section>
 
       <Section id="erreurs" titre="Erreurs" sous="Toujours la même forme : un objet error avec un message lisible et un type stable.">
         <Code>{`{ "error": { "message": "Crédits insuffisants pour cette demande.", "type": "insufficient_credits" } }`}</Code>
+        <p style={{ margin: 0, textWrap: "pretty" }}>
+          Une erreur de format porte en plus <code style={mono}>param</code>, le chemin du champ en cause, repris au
+          début du message :
+        </p>
+        <Code>{`{
+  "error": {
+    "message": "max_output_tokens : Trop petit : nombre doit être >=64",
+    "type": "invalid_request_error",
+    "param": "max_output_tokens"
+  }
+}`}</Code>
         <Table
           colonnes={["Statut", "Type", "Ce qu'il faut faire"]}
           lignes={[
-            { nom: "400", type: "invalid_request_error", detail: "La requête ne respecte pas le format. Le message nomme le champ en cause." },
-            { nom: "401", type: "authentication_error", detail: "Clé absente, invalide ou révoquée." },
-            { nom: "402", type: "quota_error · insufficient_credits", detail: "La réserve ne couvre pas la demande. Attendez le cycle suivant, ou rechargez." },
-            { nom: "403", type: "permission_error · model_unavailable", detail: "L'autorisation manque à la clé, ou l'assistant n'est pas ouvert à ce type d'accès." },
-            { nom: "404", type: "model_unavailable", detail: "L'assistant demandé n'existe pas, ou n'est pas dans votre catalogue." },
-            { nom: "429", type: "rate_limit_error", detail: "Trop de requêtes. L'en-tête Retry-After dit combien de temps attendre." },
-            { nom: "502", type: "provider_error", detail: "Panne passagère côté génération. Réessayez." },
+            { nom: "400", type: "invalid_request_error", detail: "Corps absent, JSON invalide, ou champ hors format. Corrigez la requête ; la réessayer telle quelle échouera encore." },
+            { nom: "401", type: "authentication_error", detail: "Clé absente, invalide ou révoquée. Vérifiez l'en-tête Authorization. Ne réessayez pas." },
+            { nom: "402", type: "quota_error · insufficient_credits", detail: "La réserve ne couvre pas la demande. Rechargez, baissez max_tokens, ou attendez le cycle suivant." },
+            { nom: "403", type: "permission_error · model_unavailable", detail: "L'autorisation manque à la clé, ou l'assistant n'est pas ouvert à ce type d'accès. Ne réessayez pas." },
+            { nom: "404", type: "model_unavailable", detail: "L'assistant demandé n'existe pas, ou n'est pas dans votre catalogue. Consultez GET /models." },
+            { nom: "429", type: "rate_limit_error", detail: "Trop de requêtes. Attendez le nombre de secondes donné par l'en-tête Retry-After, puis réessayez." },
+            { nom: "502", type: "provider_error", detail: "Panne passagère côté génération. Réessayez après quelques secondes, en espaçant les essais." },
           ]}
         />
+        <Code>{`// Réessaie seulement ce qui peut réussir au second essai : 429 et 502.
+async function avecReprise(appel, essais = 3) {
+  for (let essai = 1; ; essai++) {
+    const reponse = await appel();
+    const passager = reponse.status === 429 || reponse.status === 502;
+    if (!passager || essai === essais) return reponse;
+    const attente = Number(reponse.headers.get("Retry-After")) || 2 ** essai;
+    await new Promise((fin) => setTimeout(fin, attente * 1000));
+  }
+}`}</Code>
+        <p style={{ margin: 0, textWrap: "pretty" }}>
+          Les SDK OpenAI font déjà ces reprises d&apos;eux-mêmes (réglage <code style={mono}>maxRetries</code> en
+          JavaScript, <code style={mono}>max_retries</code> en Python).
+        </p>
       </Section>
 
       <Section id="limites" titre="Limites" sous="Comptées par fenêtre glissante d'une minute, et cumulatives : la plus basse s'applique.">
         <Table
           colonnes={["Portée", "Génération", "Catalogue et utilisation"]}
           lignes={[
-            { nom: "Par clé", type: "30 / minute", detail: "30 / minute" },
+            { nom: "Par clé", type: "30 / minute", detail: "30 / minute pour /models et /models/{id} ensemble, 30 / minute pour /usage" },
             { nom: "Par compte", type: "60 / minute", detail: "—" },
             { nom: "Par adresse IP", type: "120 / minute", detail: "—" },
           ]}
@@ -403,6 +525,21 @@ data: [DONE]`}</Code>
           Un flux interrompu par le client reste
           facturé pour ce qui a déjà été produit.
         </p>
+      </Section>
+
+      <Section id="pratiques" titre="Bonnes pratiques" sous="Ce qui évite la plupart des surprises en production.">
+        <Table
+          colonnes={["Sujet", "Conseil", "Pourquoi"]}
+          lignes={[
+            { nom: "Clé", type: "Côté serveur", detail: "Rangez-la dans une variable d'environnement, jamais dans le code d'un navigateur ou d'une application mobile. Une clé exposée se révoque page Clés API." },
+            { nom: "Une clé par usage", type: "Nommée", detail: "Une clé par application ou par environnement : vous en révoquez une sans couper les autres. Toutes puisent dans le même solde." },
+            { nom: "Assistant", type: "Nommé", detail: "Passez toujours model ou assistant_id. Omis dans le dialecte natif, c'est l'assistant par défaut du forfait qui répond, et il peut changer." },
+            { nom: "Plafond", type: "Au plus juste", detail: "Un max_tokens adapté à la réponse attendue réduit la réservation et permet plus d'appels en parallèle." },
+            { nom: "Historique", type: "Borné", detail: "Chaque appel renvoie tout le contexte et se paie à l'entrée. Résumez ou coupez les longues conversations." },
+            { nom: "Fin de réponse", type: "Vérifiée", detail: "finish_reason à length signale une réponse coupée par le plafond : augmentez-le ou demandez la suite." },
+            { nom: "Solde", type: "Surveillé", detail: "Lisez GET /usage ou le champ usage des réponses natives pour recharger avant d'atteindre 402." },
+          ]}
+        />
       </Section>
     </ConsoleShell>
   );
