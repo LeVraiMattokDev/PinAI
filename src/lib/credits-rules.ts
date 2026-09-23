@@ -62,15 +62,21 @@ export function tarifePourLAPI(persona: {
 }
 
 /**
- * Reste-t-il de quoi payer cet appel ?
+ * Ce qu'il faut rendre ou prendre en plus une fois le coût réel connu.
  *
- * Un solde nul n'est pas « illimité » ici, contrairement aux budgets de
- * forfait : sans crédits, l'API ne répond pas. C'est toute la différence entre
- * un abonnement et du prépayé.
+ * La réservation couvre l'entrée estimée et le plafond de sortie : le réel
+ * est presque toujours plus bas, et l'écart revient au compte. Il peut aussi
+ * dépasser, parce que l'entrée n'est qu'estimée avant l'appel ; le surplus
+ * est alors pris sur ce qui reste, sans jamais passer sous zéro.
  */
-export function peutDebiter(soldeMicros: number, montantMicros: number): boolean {
-  if (montantMicros <= 0) return true;
-  return soldeMicros >= montantMicros;
+export function regularisation(
+  reserveMicros: number,
+  reelMicros: number,
+): { rendu: number; supplement: number } {
+  const sain = (valeur: number) => (Number.isFinite(valeur) ? Math.max(0, Math.round(valeur)) : 0);
+  const reserve = sain(reserveMicros);
+  const reel = sain(reelMicros);
+  return { rendu: Math.max(0, reserve - reel), supplement: Math.max(0, reel - reserve) };
 }
 
 /**

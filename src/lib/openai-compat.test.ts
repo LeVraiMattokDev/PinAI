@@ -11,6 +11,8 @@ import {
   texteDuMessage,
   traduireMessages,
 } from "@/lib/openai-compat-rules";
+import { erreursEnFrancais, refusDeValidation, requeteInvalide, type Preparation } from "@/lib/api-erreurs-rules";
+import { EFFORTS } from "@/lib/effort";
 
 test("un contenu se lit aussi bien en chaîne qu'en morceaux typés", () => {
   assert.equal(texteDuMessage("  coucou  "), "coucou");
@@ -85,11 +87,17 @@ function fixture(reponse: (corps: Record<string, unknown>) => Response) {
   const dependencies = {
     zod: { z },
     "@/lib/openai-compat-rules": { completionOpenAI, morceauOpenAI, plafondDeSortie, traduireMessages, identifiantDeCompletion: () => "chatcmpl-test" },
+    "@/lib/api-erreurs-rules": { erreursEnFrancais, refusDeValidation, requeteInvalide },
+    "@/lib/effort": { EFFORTS },
+    // La génération reçoit la requête d'origine et la traduction : c'est elle
+    // qui authentifie, une seule fois, avant que le corps soit lu.
     "@/lib/api-generation": {
-      genererReponse: async (request: Request) => {
+      genererReponse: async (request: Request, preparer: (brut: unknown) => Preparation) => {
         vu.autorisation = request.headers.get("authorization");
-        vu.corps = await request.json();
-        return reponse(vu.corps!);
+        const preparation = preparer(await request.json());
+        if ("refus" in preparation) return preparation.refus;
+        vu.corps = JSON.parse(JSON.stringify(preparation.corps)) as Record<string, unknown>;
+        return reponse(vu.corps);
       },
     },
   };
@@ -256,4 +264,16 @@ test("les options neutres des clients restent compatibles", async () => {
   const { POST } = chargerRoute(dependencies);
   const response = await POST(demande({ model: "bunny-1", messages: [{ role: "user", content: "coucou" }], tools: [], tool_choice: "none", response_format: { type: "text" }, n: 1 }));
   assert.equal(response.status, 200);
+});
+
+test("reasoning_effort devient l'effort PinAI, et une température nulle vaut « par défaut »", async () => {
+  const { vu, dependencies } = fixture(() => Response.json({ output_text: "Bonjour" }));
+  const { POST } = chargerRoute(dependencies);
+  const response = await POST(demande({ model: "bunny-1", messages: [{ role: "user", content: "coucou" }], reasoning_effort: "low", temperature: null, stream: null }));
+  assert.equal(response.status, 200);
+  assert.deepEqual(vu.corps, { input: [{ role: "user", content: "coucou" }], assistant_id: "bunny-1", effort: "low", stream: false });
+
+  const refus = await POST(demande({ model: "bunny-1", messages: [{ role: "user", content: "coucou" }], reasoning_effort: "extreme" }));
+  assert.equal(refus.status, 400);
+  assert.equal((await refus.json()).error.param, "reasoning_effort");
 });

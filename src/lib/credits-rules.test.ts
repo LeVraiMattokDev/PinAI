@@ -6,8 +6,8 @@ import {
   marge,
   montantOffert,
   payeParCredits,
-  peutDebiter,
   prixDeLAppel,
+  regularisation,
   tarifePourLAPI,
 } from "./credits-rules";
 
@@ -47,17 +47,24 @@ test("un tarif à moitié réglé ne suffit pas", () => {
   assert.equal(tarifePourLAPI({ prixEntreeMicros: 0, prixSortieMicros: SORTIE }), false);
 });
 
-test("on ne débite que ce qu'on peut payer", () => {
-  assert.equal(peutDebiter(10_000, 9_999), true);
-  assert.equal(peutDebiter(10_000, 10_000), true);
-  assert.equal(peutDebiter(10_000, 10_001), false);
+test("une réservation plus haute que le coût réel rend l'écart", () => {
+  // 1 024 jetons de sortie réservés, 200 produits : le compte retrouve la
+  // différence au règlement.
+  const reserve = prixDeLAppel(1_000, 1_024, ENTREE, SORTIE);
+  const reel = prixDeLAppel(1_000, 200, ENTREE, SORTIE);
+  assert.deepEqual(regularisation(reserve, reel), { rendu: reserve - reel, supplement: 0 });
+  assert.deepEqual(regularisation(3_822, 1_350), { rendu: 2_472, supplement: 0 });
 });
 
-test("un solde vide bloque l'API, contrairement à un budget nul", () => {
-  // Zéro ne veut pas dire « illimité » ici : c'est toute la différence entre
-  // un abonnement et du prépayé.
-  assert.equal(peutDebiter(0, 1), false);
-  assert.equal(peutDebiter(0, 0), true);
+test("une entrée sous-estimée demande un supplément, jamais un rendu négatif", () => {
+  assert.deepEqual(regularisation(1_000, 1_250), { rendu: 0, supplement: 250 });
+  assert.deepEqual(regularisation(1_000, 1_000), { rendu: 0, supplement: 0 });
+});
+
+test("un appel sans usage rend toute la réservation", () => {
+  assert.deepEqual(regularisation(4_000, 0), { rendu: 4_000, supplement: 0 });
+  assert.deepEqual(regularisation(4_000, Number.NaN), { rendu: 4_000, supplement: 0 });
+  assert.deepEqual(regularisation(Number.NaN, 500), { rendu: 0, supplement: 500 });
 });
 
 test("la marge convertit le coût en euros avant de soustraire", () => {

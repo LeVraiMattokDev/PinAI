@@ -2,7 +2,7 @@ import "server-only";
 
 import type { CreditEntryKind } from "@/generated/prisma/enums";
 import { prisma } from "@/lib/prisma";
-import { journal } from "@/lib/journal";
+import { regularisation } from "@/lib/credits-rules";
 
 /**
  * Le solde prépayé d'un compte, et ses mouvements.
@@ -34,47 +34,81 @@ export async function soldeDeCredits(userId: string): Promise<number> {
   return compte?.soldeMicros ?? 0;
 }
 
+export type Reservation = { accountId: string; entryId: string; montantMicros: number };
+
 /**
- * Retire du solde, ou ne fait rien.
+ * Bloque le prix maximal d'un appel avant de le lancer, ou ne fait rien.
  *
- * Tout est dans le `where` : la condition sur le solde et la soustraction
- * partent dans le même `UPDATE`, donc Postgres verrouille la ligne et deux
- * requêtes simultanées ne peuvent pas lire le même solde avant d'écrire. Lire
- * puis écrire dans deux instructions laisserait exactement cette fenêtre, et
- * un compte à découvert au bout.
+ * Lire le solde puis débiter à la fin laissait deux appels simultanés passer
+ * le contrôle sur le même solde, et le débit final, refusé faute de fonds,
+ * rendait l'appel gratuit. Le montant part donc dès le départ, dans un seul
+ * `UPDATE ... WHERE solde >= montant` : Postgres verrouille la ligne, et le
+ * second appel voit le solde déjà entamé.
  *
- * Rend `false` quand le solde ne suffit pas : l'appelant refuse alors l'appel
- * plutôt que de le servir à crédit.
+ * Le mouvement est écrit dans la même transaction, marqué « en cours » : un
+ * redémarrage entre réservation et règlement laisse une trace lisible dans
+ * l'historique du compte, plutôt qu'un solde amputé sans explication.
  */
-export async function debiterCredits(
+export async function reserverCredits(
   userId: string,
   montantMicros: number,
   libelle: string,
-  reference?: string,
-): Promise<boolean> {
-  if (montantMicros <= 0) return true;
+): Promise<Reservation | null> {
+  const montant = Math.max(0, Math.round(montantMicros));
   const compte = await compteDeCredits(userId);
-
-  const maj = await prisma.creditAccount.updateMany({
-    where: { userId, soldeMicros: { gte: montantMicros } },
-    data: { soldeMicros: { decrement: montantMicros } },
+  return prisma.$transaction(async (tx) => {
+    const maj = await tx.creditAccount.updateMany({
+      where: { id: compte.id, soldeMicros: { gte: montant } },
+      data: { soldeMicros: { decrement: montant } },
+    });
+    if (!maj.count) return null;
+    const entree = await tx.creditEntry.create({
+      data: { accountId: compte.id, kind: "USAGE", montantMicros: -montant, libelle: `${libelle} (en cours)` },
+      select: { id: true },
+    });
+    return { accountId: compte.id, entryId: entree.id, montantMicros: montant };
   });
-  if (!maj.count) return false;
+}
 
-  // Le journal est écrit après coup : son échec ne doit pas rendre au compte
-  // des crédits déjà dépensés. On le signale, on ne le compense pas.
-  await prisma.creditEntry
-    .create({
-      data: {
-        accountId: compte.id,
-        kind: "USAGE",
-        montantMicros: -montantMicros,
-        libelle,
-        reference,
-      },
-    })
-    .catch((error) => journal.erreur("Mouvement de crédit non journalisé", error));
-  return true;
+/**
+ * Ramène une réservation au coût réel, et rend ce qui a été facturé.
+ *
+ * Un surplus, possible parce que l'entrée n'était qu'estimée, se prend sur le
+ * solde restant par comparaison et échange : le compte ne passe jamais sous
+ * zéro, quitte à ne pas tout récupérer sur cet appel.
+ */
+export async function reglerReservation(
+  reservation: Reservation,
+  reelMicros: number,
+  libelle: string,
+): Promise<number> {
+  const { rendu, supplement } = regularisation(reservation.montantMicros, reelMicros);
+  let pris = 0;
+  for (let essai = 0; supplement > 0 && essai < 3; essai += 1) {
+    const { soldeMicros } = await prisma.creditAccount.findUniqueOrThrow({
+      where: { id: reservation.accountId },
+      select: { soldeMicros: true },
+    });
+    const montant = Math.min(soldeMicros, supplement);
+    if (montant <= 0) break;
+    const maj = await prisma.creditAccount.updateMany({
+      where: { id: reservation.accountId, soldeMicros },
+      data: { soldeMicros: { decrement: montant } },
+    });
+    if (maj.count) { pris = montant; break; }
+  }
+
+  const facture = reservation.montantMicros - rendu + pris;
+  await prisma.$transaction([
+    prisma.creditEntry.update({
+      where: { id: reservation.entryId },
+      data: { montantMicros: -facture, libelle },
+    }),
+    ...(rendu > 0
+      ? [prisma.creditAccount.update({ where: { id: reservation.accountId }, data: { soldeMicros: { increment: rendu } } })]
+      : []),
+  ]);
+  return facture;
 }
 
 /**

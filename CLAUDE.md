@@ -159,8 +159,10 @@ l'assistant**, jamais le modèle du fournisseur.
 
 Trois pièges déjà payés, à ne pas réintroduire :
 
-- le débit part en **un seul `UPDATE ... WHERE solde >= montant`** ; lire puis
-  écrire laisse deux requêtes simultanées lire le même solde ;
+- le prix maximal est **réservé avant l'appel** par un seul
+  `UPDATE ... WHERE solde >= montant` (`reserverCredits`), puis ramené au
+  réel (`reglerReservation`) ; lire le solde puis débiter à la fin laissait
+  deux appels simultanés passer sur les mêmes fonds ;
 - le crédit Stripe est **idempotent par contrainte d'unicité** sur la session,
   parce que Stripe rejoue ses webhooks trois jours durant, et c'est le webhook
   qui crédite — pas le retour du navigateur ;
@@ -169,8 +171,8 @@ Trois pièges déjà payés, à ne pas réintroduire :
 
 Reste à faire : recharge automatique (les colonnes `seuilMicros` et
 `rechargeMicros` existent, rien ne les lit), crédit promotionnel, et la
-réservation en début de flux — un appel streamé ne connaît son coût qu'à la
-fin, donc le dépassement reste borné à un appel.
+reprise des réservations orphelines — un redémarrage pendant un appel laisse
+un mouvement « (en cours) » prélevé au maximum, à corriger à la main.
 
 ## En attente de Mathys — au 16 septembre 2026
 

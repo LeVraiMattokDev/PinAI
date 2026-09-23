@@ -1,5 +1,7 @@
 import { z } from "zod";
 import { genererReponse } from "@/lib/api-generation";
+import { erreursEnFrancais, refusDeValidation, requeteInvalide } from "@/lib/api-erreurs-rules";
+import { EFFORTS } from "@/lib/effort";
 import {
   completionOpenAI,
   identifiantDeCompletion,
@@ -22,12 +24,14 @@ const message = z.object({
 const schema = z.object({
   model: z.string().trim().min(1),
   messages: z.array(message).min(1).max(160),
-  temperature: z.number().min(0).max(2).optional(),
+  // `null` est la valeur que plusieurs clients envoient pour « par défaut ».
+  temperature: z.number().min(0).max(2).nullish(),
   // Les deux noms coexistent : `max_tokens` est déprécié chez OpenAI mais
   // reste ce que la majorité des clients installés envoient.
   max_tokens: z.number().nullable().optional(),
   max_completion_tokens: z.number().nullable().optional(),
-  stream: z.boolean().optional().default(false),
+  stream: z.boolean().nullish(),
+  reasoning_effort: z.enum(EFFORTS).nullish(),
   tools: z.array(z.unknown()).max(0, "Les appels d'outils ne sont pas pris en charge.").nullish(),
   functions: z.array(z.unknown()).max(0, "Les appels de fonctions ne sont pas pris en charge.").nullish(),
   tool_choice: z.literal("none").nullish(),
@@ -35,12 +39,6 @@ const schema = z.object({
   response_format: z.object({ type: z.literal("text") }).nullish(),
   n: z.literal(1).nullish(),
 });
-
-function erreur(message: string, type: string, status: number, param?: string) {
-  return Response.json({ error: { message, type, ...(param ? { param } : {}) } }, {
-    status, headers: { "Cache-Control": "private, no-store" },
-  });
-}
 
 /**
  * Le dialecte OpenAI.
@@ -54,56 +52,42 @@ function erreur(message: string, type: string, status: number, param?: string) {
  * facturation restent au même endroit que pour `/v1/responses`.
  */
 export async function POST(request: Request) {
-  const parsed = schema.safeParse(await request.json().catch(() => null));
-  if (!parsed.success) {
-    const issue = parsed.error.issues[0];
-    const param = issue?.path.join(".");
-    return erreur(`${param ? `${param} : ` : ""}${issue?.message ?? "Requête invalide."}`, "invalid_request_error", 400, param);
-  }
-
-  const { instructions, input } = traduireMessages(parsed.data.messages);
-  if (input.length === 0) return erreur("Un message utilisateur est requis.", "invalid_request_error", 400);
-
-  const corps = {
-    input,
-    ...(instructions ? { instructions } : {}),
-    assistant_id: parsed.data.model,
-    ...(parsed.data.temperature != null ? { temperature: parsed.data.temperature } : {}),
-    ...(() => {
-      const plafond = plafondDeSortie(parsed.data.max_completion_tokens ?? parsed.data.max_tokens);
-      return plafond != null ? { max_output_tokens: plafond } : {};
-    })(),
-    stream: parsed.data.stream,
-  };
-
-  // Les en-têtes repartent tels quels : c'est là que vivent le jeton et
-  // l'adresse d'origine, dont dépendent l'authentification et les limites de
-  // débit. Seule la longueur est retirée — elle décrivait l'autre corps.
-  const entetes = new Headers(request.headers);
-  entetes.delete("content-length");
-  entetes.set("content-type", "application/json");
-
-  const reponse = await genererReponse(
-    new Request(new URL("/api/v1/responses", request.url), {
-      method: "POST",
-      headers: entetes,
-      body: JSON.stringify(corps),
-      signal: request.signal,
-    }),
-  );
+  // La traduction a lieu une fois la clé vérifiée : un appelant sans accès
+  // reçoit un 401, quel que soit l'état de son corps.
+  const traduite: { demande?: z.infer<typeof schema> } = {};
+  const reponse = await genererReponse(request, (brut) => {
+    const parsed = schema.safeParse(brut, erreursEnFrancais);
+    if (!parsed.success) return { refus: refusDeValidation(parsed.error) };
+    const { instructions, input } = traduireMessages(parsed.data.messages);
+    if (input.length === 0) return { refus: requeteInvalide("Un message utilisateur est requis.", "messages") };
+    traduite.demande = parsed.data;
+    const plafond = plafondDeSortie(parsed.data.max_completion_tokens ?? parsed.data.max_tokens);
+    return {
+      corps: {
+        input,
+        ...(instructions ? { instructions } : {}),
+        assistant_id: parsed.data.model,
+        ...(parsed.data.temperature != null ? { temperature: parsed.data.temperature } : {}),
+        ...(plafond != null ? { max_output_tokens: plafond } : {}),
+        ...(parsed.data.reasoning_effort ? { effort: parsed.data.reasoning_effort } : {}),
+        stream: parsed.data.stream ?? false,
+      },
+    };
+  });
+  const demande = traduite.demande;
 
   // Les erreurs ont déjà la forme `{ error: { message, type } }`, celle que ces
   // clients lisent : les retraduire n'ajouterait qu'une occasion de perdre le
   // message utile, et le code de statut avec.
-  if (!reponse.ok || !reponse.body) return reponse;
+  if (!reponse.ok || !reponse.body || !demande) return reponse;
 
   const entete = {
     id: identifiantDeCompletion(crypto.randomUUID()),
-    modele: parsed.data.model,
+    modele: demande.model,
     cree: Math.floor(Date.now() / 1000),
   };
 
-  if (!parsed.data.stream) {
+  if (!demande.stream) {
     const data = (await reponse.json()) as { output_text?: string; finish_reason?: string };
     return Response.json(completionOpenAI(entete, data.output_text ?? "", data.finish_reason), {
       headers: { "Cache-Control": "private, no-store" },

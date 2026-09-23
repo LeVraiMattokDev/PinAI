@@ -8,8 +8,9 @@ import { PINCODE_ACTIVE_STATUSES, pinCodeAdminFilters } from "@/lib/pincode-tele
 // Règles pures : la route est éprouvée avec l'arithmétique qui tourne en
 // production, pas avec une imitation qui pourrait diverger sans qu'on le voie.
 import { sortiePourBudget } from "@/lib/budget-rules";
-import { payeParCredits, peutDebiter, prixDeLAppel, tarifePourLAPI } from "@/lib/credits-rules";
+import { payeParCredits, prixDeLAppel, regularisation, tarifePourLAPI } from "@/lib/credits-rules";
 import { designe } from "@/lib/personas-rules";
+import { erreursEnFrancais, refusDeValidation, requeteInvalide } from "@/lib/api-erreurs-rules";
 import { tooManyRequests } from "@/lib/ratelimit";
 import type { StreamChunk, Usage } from "@/lib/llm";
 
@@ -35,11 +36,12 @@ function fixture() {
     // Un cycle Lite en micro-dollars, largement entamé mais pas épuisé.
     used: 126_000, limit: 300_000, coefficient: 1, providerMax: 8_192, maxTokens: 0,
     // Dix euros de crédits, et un tarif d'assistant ouvert à l'API.
-    solde: 10_000_000, debits: 0, prixEntreeMicros: 750_000, prixSortieMicros: 3_000_000,
+    solde: 10_000_000, debits: 0, reservations: [] as number[], prixEntreeMicros: 750_000, prixSortieMicros: 3_000_000,
     stream: async function* ({ signal, onUsage }: { signal: AbortSignal; onUsage?: (usage: Usage) => void }): AsyncGenerator<StreamChunk> { if (signal.aborted) throw new DOMException("Cancelled", "AbortError"); yield { type: "text", value: "Answer" }; onUsage?.({ promptTokens: 1_000, completionTokens: 200, totalTokens: 1_200, estimated: false, coutMicros: null }); },
   };
   const dependencies = {
     zod: { z },
+    "@/lib/api-erreurs-rules": { erreursEnFrancais, refusDeValidation, requeteInvalide },
     "@/lib/api-principal": { authenticateApiPrincipal: async () => state.authenticated ? { id: "credential", userId: "user", kind: state.kind, source: state.source, scopes: state.scopes } : null },
     "@/lib/api-response-messages": { apiGenerationMessages: ({ inputMessages }: { inputMessages: unknown[] }) => inputMessages },
     "@/lib/effort": { EFFORTS: ["auto", "low", "medium", "high"] },
@@ -52,10 +54,25 @@ function fixture() {
       estimateTokens: (text: string) => Math.max(1, Math.ceil(text.length / 4)),
     },
     "@/lib/budget-rules": { sortiePourBudget },
-    "@/lib/credits-rules": { payeParCredits, peutDebiter, prixDeLAppel, tarifePourLAPI },
+    "@/lib/credits-rules": { payeParCredits, prixDeLAppel, tarifePourLAPI },
     "@/lib/credits": {
       soldeDeCredits: async () => state.solde,
-      debiterCredits: async (_id: string, montant: number) => { state.debits += montant; return true; },
+      // Même arithmétique que la base : le maximum part d'abord, l'écart
+      // revient au règlement, et le solde ne descend jamais sous zéro.
+      reserverCredits: async (_id: string, montant: number) => {
+        if (state.solde < montant) return null;
+        state.solde -= montant;
+        state.reservations.push(montant);
+        return { accountId: "account", entryId: "entry", montantMicros: montant };
+      },
+      reglerReservation: async (reservation: { montantMicros: number }, reel: number) => {
+        const { rendu, supplement } = regularisation(reservation.montantMicros, reel);
+        const pris = Math.min(state.solde + rendu, supplement);
+        state.solde += rendu - pris;
+        const facture = reservation.montantMicros - rendu + pris;
+        state.debits += facture;
+        return facture;
+      },
     },
     // Le slug diffère de l'identifiant interne : c'est tout l'intérêt, et un
     // stub qui les confondrait ne prouverait rien.
@@ -76,9 +93,11 @@ function fixture() {
       recordUsage: async (...args: unknown[]) => { state.usages.push(args); },
     },
     "@/lib/organizations": { membershipFor: async () => ({}) },
-    "@/lib/journal": { journal: { avert: () => {} } },
+    "@/lib/journal": { journal: { avert: () => {}, erreur: () => {} } },
     "@/lib/pincode-telemetry": { recordPinCodeRequest: async () => { state.recordedRequests++; }, recordPinCodeProviderError: async () => { state.providerErrors++; } },
   };
+  // Le catalogue partagé tourne pour de vrai, sur les mêmes doublures.
+  (dependencies as Record<string, unknown>)["@/lib/api-catalogue"] = route("../lib/api-catalogue.ts", dependencies);
   return { state, dependencies };
 }
 
@@ -167,7 +186,7 @@ test("PinCode API keys charge credits and preserve telemetry even when the plan 
   assert.equal(state.usages[0][5], "PINCODE");
   assert.equal(state.usages[0][6], 1_350);
   assert.equal(state.usages[0][7], true);
-  assert.deepEqual((await result.json()).usage, { remaining_percent: null, credits_remaining_micros: 10_000_000 });
+  assert.deepEqual((await result.json()).usage, { remaining_percent: null, credits_remaining_micros: 9_998_650 });
 });
 
 test("the PinAI account connection uses quota even when there are no API credits", async () => {
@@ -217,7 +236,7 @@ test("a streaming PinCode API request records credit billing without losing appl
   const response = await POST(generation({ stream: true }));
   const events = (await response.text()).trim().split("\n").map((line) => JSON.parse(line));
   assert.equal(events.at(-1).type, "response.completed");
-  assert.equal(events.at(-1).usage.credits_remaining_micros, 10_000_000);
+  assert.equal(events.at(-1).usage.credits_remaining_micros, 9_998_650);
   assert.equal(state.debits, 1_350);
   assert.equal(state.usages[0][5], "PINCODE");
   assert.equal(state.usages[0][7], true);
@@ -440,11 +459,11 @@ test("a failed PinCode stream finishes its credit accounting before closing", as
   let releaseDebit!: () => void;
   const started = new Promise<void>((resolve) => { debitStarted = resolve; });
   const pendingDebit = new Promise<void>((resolve) => { releaseDebit = resolve; });
-  dependencies["@/lib/credits"].debiterCredits = async (_id, amount) => {
+  const regler = dependencies["@/lib/credits"].reglerReservation;
+  dependencies["@/lib/credits"].reglerReservation = async (reservation, reel) => {
     debitStarted();
     await pendingDebit;
-    state.debits += amount;
-    return true;
+    return regler(reservation, reel);
   };
   state.stream = async function* ({ onUsage }) {
     yield { type: "text", value: "Partial answer" };
@@ -541,4 +560,105 @@ test("une sortie vide échoue en flux, sauf filtrage explicite du fournisseur", 
   assert.equal(fluxFiltre.at(-1).type, "response.completed");
   assert.equal(fluxFiltre.at(-1).response.finish_reason, "content_filter");
   assert.equal(state.usages.length, 3);
+});
+
+test("deux appels simultanés ne passent pas sur le même solde", async () => {
+  const { state, dependencies } = fixture();
+  state.kind = "api-key";
+  state.source = "API";
+  const { genererReponse } = route("../lib/api-generation.ts", dependencies);
+  // Le premier appel dit ce qu'une réservation bloque pour cette demande.
+  assert.equal((await genererReponse(generation({ pincode_task_id: undefined }))).status, 200);
+  const reserve = state.reservations[0];
+  assert.ok(reserve > 1_350, "le plafond de sortie est réservé, pas seulement l'usage");
+
+  // Un solde qui couvre un appel, et pas deux : l'ancien contrôle par simple
+  // lecture laissait passer les deux.
+  state.solde = reserve + 1;
+  state.debits = 0;
+  let liberer!: () => void;
+  const enAttente = new Promise<void>((resolve) => { liberer = resolve; });
+  const complete = dependencies["@/lib/llm"].complete;
+  dependencies["@/lib/llm"].complete = async (options: { maxTokens: number }) => { await enAttente; return complete(options); };
+  const premier = genererReponse(generation({ pincode_task_id: undefined }));
+  const second = await genererReponse(generation({ pincode_task_id: undefined }));
+  assert.equal(second.status, 402);
+  assert.equal((await second.json()).error.type, "insufficient_credits");
+  liberer();
+  assert.equal((await premier).status, 200);
+  // L'écart entre réservation et usage réel revient au compte.
+  assert.equal(state.debits, 1_350);
+  assert.equal(state.solde, reserve + 1 - 1_350);
+});
+
+test("une panne avant toute génération rend la réservation entière", async () => {
+  const { state, dependencies } = fixture();
+  state.kind = "api-key";
+  state.source = "API";
+  dependencies["@/lib/llm"].complete = async () => { throw new Error("Fournisseur indisponible"); };
+  const { genererReponse } = route("../lib/api-generation.ts", dependencies);
+  assert.equal((await genererReponse(generation({ pincode_task_id: undefined }))).status, 502);
+  assert.equal(state.reservations.length, 1);
+  assert.equal(state.solde, 10_000_000);
+  assert.equal(state.debits, 0);
+  assert.equal(state.usages.length, 0);
+
+  state.stream = async function* () { throw new Error("Fournisseur indisponible"); };
+  const flux = await (await genererReponse(generation({ pincode_task_id: undefined, stream: true }))).text();
+  assert.match(flux, /provider_error/);
+  assert.equal(state.solde, 10_000_000);
+  assert.equal(state.debits, 0);
+});
+
+test("le corps n'est lu qu'après l'authentification, et ses défauts sont nommés en français", async () => {
+  const { state, dependencies } = fixture();
+  const { genererReponse } = route("../lib/api-generation.ts", dependencies);
+  const corpsCasse = () => new Request("https://test.invalid/api/v1/responses", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{pas du json" });
+
+  state.authenticated = false;
+  assert.equal((await genererReponse(corpsCasse())).status, 401);
+
+  state.authenticated = true;
+  const casse = await genererReponse(corpsCasse());
+  assert.equal(casse.status, 400);
+  assert.match((await casse.json()).error.message, /JSON valide/);
+
+  const tropLong = await (await genererReponse(generation({ max_output_tokens: 10 }))).json();
+  assert.equal(tropLong.error.type, "invalid_request_error");
+  assert.equal(tropLong.error.param, "max_output_tokens");
+  assert.match(tropLong.error.message, /^max_output_tokens : Trop petit/);
+  assert.equal(state.calls, 0);
+});
+
+test("un assistant se consulte seul, par son slug ou son ancien identifiant", async () => {
+  const { state, dependencies } = fixture();
+  const { GET } = route("../app/api/v1/models/[id]/route.ts", dependencies) as unknown as Record<string, (request: Request, context: { params: Promise<{ id: string }> }) => Promise<Response>>;
+  const lire = (id: string) => GET(new Request(`https://test.invalid/api/v1/models/${id}`), { params: Promise.resolve({ id }) });
+
+  const trouve = await lire("public-assistant");
+  assert.equal(trouve.status, 200);
+  assert.deepEqual(await trouve.json(), { id: "public-assistant", object: "model", owned_by: "pinstudio", name: "Public assistant", description: "Assistant public", available: true });
+  assert.equal((await (await lire("allowed")).json()).id, "public-assistant");
+
+  const absent = await lire("inconnu");
+  assert.equal(absent.status, 404);
+  assert.equal((await absent.json()).error.type, "model_unavailable");
+
+  // Même filtre que la liste : une clé sans tarif publié ne voit rien.
+  state.source = "API";
+  state.prixSortieMicros = 0;
+  assert.equal((await lire("public-assistant")).status, 404);
+
+  state.authenticated = false;
+  assert.equal((await lire("public-assistant")).status, 401);
+});
+
+test("un échec de comptabilisation ferme proprement le flux au lieu de le couper", async () => {
+  const { state, dependencies } = fixture();
+  dependencies["@/lib/usage"].recordUsage = async () => { throw new Error("Base indisponible"); };
+  const { genererReponse } = route("../lib/api-generation.ts", dependencies);
+  const texte = await (await genererReponse(generation({ stream: true }))).text();
+  const evenements = texte.trim().split("\n").map((ligne) => JSON.parse(ligne));
+  assert.equal(evenements.at(-1).type, "error");
+  assert.equal(state.calls, 1);
 });

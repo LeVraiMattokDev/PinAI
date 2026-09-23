@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { erreursEnFrancais, refusDeValidation, requeteInvalide, type Preparation } from "@/lib/api-erreurs-rules";
 import { apiGenerationMessages } from "@/lib/api-response-messages";
 import { authenticateApiPrincipal } from "@/lib/api-principal";
 import { EFFORTS } from "@/lib/effort";
@@ -9,8 +10,8 @@ import { designe } from "@/lib/personas-rules";
 import { clientIp, rateLimit, tooManyRequests } from "@/lib/ratelimit";
 import { retrieveTeamKnowledge } from "@/lib/team-knowledge";
 import { sortiePourBudget } from "@/lib/budget-rules";
-import { debiterCredits, soldeDeCredits } from "@/lib/credits";
-import { payeParCredits, peutDebiter, prixDeLAppel, tarifePourLAPI } from "@/lib/credits-rules";
+import { reglerReservation, reserverCredits, soldeDeCredits, type Reservation } from "@/lib/credits";
+import { payeParCredits, prixDeLAppel, tarifePourLAPI } from "@/lib/credits-rules";
 import { quotaFor, recordUsage } from "@/lib/usage";
 import { membershipFor } from "@/lib/organizations";
 import { journal } from "@/lib/journal";
@@ -61,8 +62,16 @@ function lastUserText(messages: ChatMessage[]) {
  *
  * La provenance est déterminée par le credential côté serveur, jamais par le
  * corps reçu.
+ *
+ * Le corps n'est lu qu'après l'authentification et les limites de débit :
+ * un appelant sans clé reçoit un 401, pas le détail de ce qui cloche dans son
+ * JSON. `preparer` permet à l'autre dialecte de traduire à ce moment-là, sans
+ * authentifier une seconde fois.
  */
-export async function genererReponse(request: Request) {
+export async function genererReponse(
+  request: Request,
+  preparer: (brut: unknown) => Preparation = (brut) => ({ corps: brut }),
+) {
   const principal = await authenticateApiPrincipal(request);
   if (!principal) return Response.json({ error: { message: "Accès invalide ou révoqué.", type: "authentication_error" } }, { status: 401 });
   if (!principal.scopes.includes("ai.generate")) return Response.json({ error: { message: "Cet accès n'autorise pas la génération.", type: "permission_error" } }, { status: 403 });
@@ -74,8 +83,12 @@ export async function genererReponse(request: Request) {
   const perIp = rateLimit(`response-ip:${clientIp(request)}`, 120, 60_000);
   if (!perIp.ok) return tooManyRequests(perIp, "Trop de requêtes depuis cette connexion.", "api");
 
-  const parsed = schema.safeParse(await request.json().catch(() => null));
-  if (!parsed.success) return Response.json({ error: { message: parsed.error.issues[0]?.message ?? "Requête invalide.", type: "invalid_request_error" } }, { status: 400 });
+  const brut = await request.json().catch(() => undefined);
+  if (brut === undefined) return requeteInvalide("Le corps de la requête doit être un objet JSON valide.");
+  const preparation = preparer(brut);
+  if ("refus" in preparation) return preparation.refus;
+  const parsed = schema.safeParse(preparation.corps, erreursEnFrancais);
+  if (!parsed.success) return refusDeValidation(parsed.error);
 
   const entitlement = await resolveUserEntitlement(principal.userId);
   // Le compte PinAI connecté consomme le forfait. Toutes les clés API,
@@ -112,7 +125,7 @@ export async function genererReponse(request: Request) {
   }
   const inputMessages = normalizedInput(parsed.data.input);
   const query = lastUserText(inputMessages);
-  if (!query.trim()) return Response.json({ error: { message: "Un message utilisateur est requis.", type: "invalid_request_error" } }, { status: 400 });
+  if (!query.trim()) return requeteInvalide("Un message utilisateur est requis.", "input");
   const knowledge = parsed.data.organization_id ? await retrieveTeamKnowledge(principal.userId, query, parsed.data.organization_id) : { context: "", sources: [] };
   const messages = apiGenerationMessages({
     source: principal.source,
@@ -136,21 +149,25 @@ export async function genererReponse(request: Request) {
   // systématiquement 8 192 jetons bloquait un quota encore utilisable.
   const jetonsEntree = estimateTokens(JSON.stringify(messages));
   const sortieMax = options.maxTokens;
+  const libelle = `Appel API · ${persona.name}`;
 
+  let reservation: Reservation | null = null;
   if (quota) {
     options.maxTokens = sortiePourBudget(jetonsEntree, sortieMax, persona.coefficient, quota.used, quota.limit);
     if (options.maxTokens === 0) {
       return Response.json({ error: { message: "Le quota restant ne suffit pas pour traiter ce contexte. Réduisez-le ou commencez une nouvelle conversation.", type: "quota_error" } }, { status: 402 });
     }
   } else {
-    // Même raisonnement côté crédits, et la même estimation pessimiste : on
-    // vérifie qu'on peut payer l'appel avant de le lancer, pas seulement que
-    // le solde est encore positif.
+    // Même raisonnement côté crédits, et la même estimation pessimiste : le
+    // prix maximal de l'appel est bloqué avant de le lancer, puis ramené au
+    // réel. Un simple contrôle du solde laissait passer deux appels
+    // simultanés sur les mêmes fonds.
     if (!tarifePourLAPI(persona)) {
       return Response.json({ error: { message: "Cet assistant n'est pas ouvert à l'API. Les assistants facturables et leurs tarifs sont listés par GET /api/v1/models et dans la console, page Modèles.", type: "model_unavailable" } }, { status: 403 });
     }
     const prixMaximum = prixDeLAppel(jetonsEntree, sortieMax, persona.prixEntreeMicros, persona.prixSortieMicros);
-    if (!peutDebiter(await soldeDeCredits(principal.userId), prixMaximum)) {
+    reservation = await reserverCredits(principal.userId, prixMaximum, libelle);
+    if (!reservation) {
       return Response.json({ error: { message: "Crédits insuffisants pour cette demande. Rechargez votre solde depuis la console.", type: "insufficient_credits" } }, { status: 402 });
     }
   }
@@ -177,21 +194,27 @@ export async function genererReponse(request: Request) {
   };
 
   /**
-   * Compte l'appel au réel et débite les crédits correspondants.
-   * Le contrôle préalable est une estimation, pas une réservation : un
-   * débit refusé laisse le solde inchangé, et la génération a déjà eu lieu.
-   * La réservation atomique entre appels simultanés reste à mettre en place
-   * avec une reprise des réservations abandonnées après interruption.
+   * Compte l'appel au réel et règle la réservation, une seule fois.
+   *
+   * Sans usage — panne avant toute génération, client parti trop tôt —, la
+   * réservation revient entière au compte. La ligne d'usage porte ce qui a
+   * été réellement prélevé, pas un prix théorique que le solde n'a pas payé.
    */
-  const facturer = async (usage: Usage) => {
-    const prixMicros = auxCredits
-      ? prixDeLAppel(usage.promptTokens, usage.completionTokens, persona.prixEntreeMicros, persona.prixSortieMicros)
-      : 0;
-    if (prixMicros > 0) {
-      await debiterCredits(principal.userId, prixMicros, `Appel API · ${persona.name}`)
-        .catch((error) => journal.erreur("Débit de crédits impossible", error));
+  const reserve = reservation;
+  let facture = false;
+  const facturer = async (usage: Usage | null) => {
+    if (facture) return;
+    facture = true;
+    let prixMicros = 0;
+    if (reserve) {
+      const reel = usage ? prixDeLAppel(usage.promptTokens, usage.completionTokens, persona.prixEntreeMicros, persona.prixSortieMicros) : 0;
+      prixMicros = await reglerReservation(reserve, reel, libelle).catch((error) => {
+        // La réservation reste prélevée : c'est donc elle qui a été payée.
+        journal.erreur("Règlement de crédits impossible", error);
+        return reserve.montantMicros;
+      });
     }
-    await recordUsage(principal.userId, "CHAT", persona.model, usage, persona.coefficient, principal.source, prixMicros, auxCredits);
+    if (usage) await recordUsage(principal.userId, "CHAT", persona.model, usage, persona.coefficient, principal.source, prixMicros, auxCredits);
   };
 
   if (parsed.data.stream) {
@@ -228,7 +251,10 @@ export async function genererReponse(request: Request) {
             .catch((telemetryError) => journal.avert("Erreur PinCode non enregistrée", telemetryError));
           if (!signal.aborted) send({ type: "error", error: { message: messagePourUtilisateur(error), type: "provider_error" } });
         } finally {
-          await comptabilisation;
+          // Déjà signalée au client par le `catch` : la relancer ici couperait
+          // le flux sans le fermer, et le client ne verrait qu'une erreur réseau.
+          await comptabilisation.catch((error) => journal.erreur("Comptabilisation d'un appel impossible", error));
+          await facturer(null);
           try { controller.close(); } catch { /* Le client a déjà fermé le flux. */ }
         }
       },
@@ -257,5 +283,7 @@ export async function genererReponse(request: Request) {
     if (!request.signal.aborted) await recordPinCodeProviderError(principal.userId, parsed.data.pincode_task_id, error)
       .catch((telemetryError) => journal.avert("Erreur PinCode non enregistrée", telemetryError));
     return Response.json({ error: { message: messagePourUtilisateur(error), type: "provider_error" } }, { status: 502 });
+  } finally {
+    await facturer(null);
   }
 }
