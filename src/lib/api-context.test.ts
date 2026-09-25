@@ -32,6 +32,22 @@ test("le budget refuse la somme, pas seulement chaque partie", () => {
   assert.equal(contexteTropLong({ input: "x".repeat(LIMITE_CONTEXTE + 1) }), true);
 });
 
+test("les outils et leurs appels entrent dans le même budget", () => {
+  // Le modèle lit la déclaration : elle occupe son contexte comme le reste, et
+  // chez un client agentique elle en fait souvent l'essentiel.
+  const outils = [{ type: "function", function: { name: "lire", parameters: { type: "object" } } }];
+  assert.equal(
+    longueurDuContexte({ input: "coucou", tools: outils }),
+    6 + JSON.stringify(outils).length,
+  );
+  // Un tour d'assistant sans texte pèse ses appels, pas zéro.
+  assert.equal(
+    longueurDuContexte({ input: [{ tool_calls: [{ function: { name: "lire", arguments: '{"a":1}' } }] }] }),
+    "lire".length + '{"a":1}'.length,
+  );
+  assert.equal(longueurDuContexte({ input: [{ content: null }] }), 0);
+});
+
 test("le refus se lit en français, et dit quoi faire", () => {
   assert.match(MESSAGE_CONTEXTE_TROP_LONG, /Réduisez/);
   assert.match(MESSAGE_CONTEXTE_TROP_LONG, /400 000 caractères/);

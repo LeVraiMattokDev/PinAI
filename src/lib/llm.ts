@@ -4,6 +4,14 @@ import { appUrl } from "@/lib/app-url";
 import { microsDepuisDollars } from "@/lib/budget-rules";
 import { effortDemande, type Effort } from "@/lib/effort";
 import { nombreEnv, texteEnv } from "@/lib/env";
+import {
+  appelsAssembles,
+  appelsDuMessage,
+  fusionnerFragments,
+  type AppelOutil,
+  type AppelPartiel,
+  type FragmentAppelOutil,
+} from "@/lib/tool-calls-rules";
 
 /** Couche de transport : Piney garde prompts, mémoire et balises au-dessus. */
 export type LlmProvider = "openrouter" | "salad" | "runpod";
@@ -13,8 +21,19 @@ export type ContentPart =
   | { type: "image_url"; image_url: { url: string } };
 
 export type ChatMessage = {
-  role: "system" | "user" | "assistant";
-  content: string | ContentPart[];
+  role: "system" | "user" | "assistant" | "tool";
+  /** `null` pour un tour d'assistant qui n'a fait qu'appeler des outils. */
+  content: string | ContentPart[] | null;
+  /** Les appels décidés par le modèle, renvoyés tels quels au tour suivant. */
+  tool_calls?: AppelOutil[];
+  /** L'appel auquel un message `tool` apporte son résultat. */
+  tool_call_id?: string;
+};
+
+/** Ce qu'un client déclare comme outil ; la forme est celle d'OpenAI. */
+export type OutilDeclare = {
+  type: "function";
+  function: { name: string; description?: string; parameters?: unknown };
 };
 
 export type ChatOptions = {
@@ -28,6 +47,12 @@ export type ChatOptions = {
   webSearch?: boolean;
   /** Fournisseur imposé chez OpenRouter (Groq, Together…). */
   provider?: string | null;
+  /** Outils déclarés par le client, qui les exécute lui-même. */
+  tools?: OutilDeclare[];
+  /** `auto`, `none`, `required`, ou un outil nommé. Transmis tel quel. */
+  toolChoice?: unknown;
+  /** `false` quand le client ne sait traiter qu'un appel à la fois. */
+  parallelToolCalls?: boolean;
   effort?: Effort | string | null;
   signal?: AbortSignal;
   /**
@@ -62,6 +87,8 @@ export type GeneratedImage = {
 export type StreamChunk =
   | { type: "text"; value: string }
   | { type: "reasoning"; value: string }
+  /** Les appels recollés, émis une fois le flux terminé. */
+  | { type: "tool_calls"; value: AppelOutil[] }
   | { type: "usage"; usage: Usage; finish?: string };
 
 type ProviderConfig = {
@@ -269,6 +296,15 @@ function requestBody(current: ProviderConfig, opts: ChatOptions, stream: boolean
     temperature: opts.temperature ?? 0.7,
     max_tokens: opts.maxTokens,
     stream,
+    // Les trois fournisseurs parlent le contrat OpenAI : les outils repartent
+    // tels que le client les a déclarés, sans traduction qui les déformerait.
+    ...(opts.tools?.length
+      ? {
+          tools: opts.tools,
+          ...(opts.toolChoice != null ? { tool_choice: opts.toolChoice } : {}),
+          ...(opts.parallelToolCalls === false ? { parallel_tool_calls: false } : {}),
+        }
+      : {}),
   };
   if (current.id === "salad") {
     const effort = effortDemande(opts.effort);
@@ -448,7 +484,13 @@ export function estimateTokens(text: string) {
 }
 
 function textOf(messages: ChatMessage[]) {
-  return messages.map((m) => typeof m.content === "string" ? m.content : m.content.map((p) => p.type === "text" ? p.text : "[image]").join(" ")).join("\n");
+  return messages.map((m) => {
+    if (typeof m.content === "string") return m.content;
+    // Un tour qui n'a fait qu'appeler des outils n'a pas de texte, mais ses
+    // arguments ont bien été générés : les ignorer sous-estimerait l'appel.
+    if (!m.content) return (m.tool_calls ?? []).map((appel) => appel.function.arguments).join(" ");
+    return m.content.map((p) => p.type === "text" ? p.text : "[image]").join(" ");
+  }).join("\n");
 }
 
 function readUsage(raw: unknown): Usage | null {
@@ -489,13 +531,21 @@ export function messagePourUtilisateur(erreur: unknown): string {
   if (erreur.statut === 429 || bas.includes("rate limit")) return "Trop de demandes en ce moment. Attendez quelques secondes et renvoyez votre message.";
   if (erreur.statut === 402 || bas.includes("credit") || bas.includes("quota")) return "PinAI est momentanément indisponible. L'équipe est prévenue, réessayez plus tard.";
   if (bas.includes("context") && bas.includes("length")) return "Cette conversation est devenue trop longue. Ouvrez-en une nouvelle pour continuer.";
+  // Tous les modèles ne savent pas appeler des outils, et le fournisseur le dit
+  // en 400 ou en 404 : sans ce cas, le client lisait « retirez la pièce jointe ».
+  if (bas.includes("tool") && (bas.includes("support") || bas.includes("no endpoints"))) return "Cet assistant ne prend pas en charge les appels d'outils. Choisissez-en un autre.";
   if (erreur.statut === 400 || erreur.statut === 422) return "PinAI n'a pas pu traiter cette demande. Reformulez, ou retirez la pièce jointe.";
   if (erreur.statut === 401 || erreur.statut === 403) return "PinAI est momentanément indisponible. L'équipe est prévenue.";
   if (erreur.statut >= 500 || erreur.statut === 408) return "Le service ne répond pas en ce moment. Réessayez dans une minute.";
   return "PinAI n'a pas pu répondre. Réessayez dans un instant.";
 }
 
-export async function complete(opts: ChatOptions): Promise<{ text: string; usage: Usage; finish: string | null }> {
+/** Un identifiant d'appel pour les fournisseurs qui n'en donnent pas. */
+function identifiantDAppel(position: number) {
+  return `call_${crypto.randomUUID().replaceAll("-", "").slice(0, 16)}${position}`;
+}
+
+export async function complete(opts: ChatOptions): Promise<{ text: string; usage: Usage; finish: string | null; toolCalls: AppelOutil[] }> {
   const current = config(opts.llmProvider);
   const res = await fetchProvider(current, opts, false);
   await assertOk(res);
@@ -506,7 +556,8 @@ export async function complete(opts: ChatOptions): Promise<{ text: string; usage
     ? stripQwenThinking(raw)
     : raw;
   const finish: string | null = json?.choices?.[0]?.finish_reason ?? null;
-  return { text, usage: readUsage(json) ?? estimatedUsage(opts.messages, text), finish };
+  const toolCalls = appelsDuMessage(json?.choices?.[0]?.message?.tool_calls, identifiantDAppel);
+  return { text, usage: readUsage(json) ?? estimatedUsage(opts.messages, text), finish, toolCalls };
 }
 
 export async function* streamChat(opts: ChatOptions): AsyncGenerator<StreamChunk> {
@@ -521,6 +572,7 @@ export async function* streamChat(opts: ChatOptions): AsyncGenerator<StreamChunk
   let produced = "";
   let finish: string | undefined;
   let ended = false;
+  let appels: AppelPartiel[] = [];
   // Si REASONING_PARSER=qwen3 n'est pas activé côté worker, Qwen retourne les
   // tokens <think> dans `content`. On retient alors le flux jusqu'à </think>.
   // Sans balise du tout, il s'agit d'un modèle sans thinking et le buffer est
@@ -613,6 +665,7 @@ export async function* streamChat(opts: ChatOptions): AsyncGenerator<StreamChunk
                 content?: string;
                 reasoning?: string;
                 reasoning_content?: string;
+                tool_calls?: FragmentAppelOutil[];
               };
             }[];
           }
@@ -620,7 +673,8 @@ export async function* streamChat(opts: ChatOptions): AsyncGenerator<StreamChunk
         if (typeof choice?.finish_reason === "string") finish = choice.finish_reason;
         const delta = choice?.delta;
         const reasoning = delta?.reasoning ?? delta?.reasoning_content;
-        if (reasoning || delta?.content) receivedOutput = true;
+        if (delta?.tool_calls?.length) appels = fusionnerFragments(appels, delta.tool_calls);
+        if (reasoning || delta?.content || delta?.tool_calls?.length) receivedOutput = true;
         if (reasoning) yield { type: "reasoning", value: reasoning };
         if (delta?.content) {
           const visible = visibleQwenText(delta.content);
@@ -652,6 +706,10 @@ export async function* streamChat(opts: ChatOptions): AsyncGenerator<StreamChunk
     produced += qwenBuffer;
     yield { type: "text", value: qwenBuffer };
   }
+  // Les appels ne partent qu'ici : un argument JSON n'a de sens qu'entier, et
+  // le client doit l'exécuter, pas l'afficher au fil de sa génération.
+  const assembles = appelsAssembles(appels, identifiantDAppel);
+  if (assembles.length > 0) yield { type: "tool_calls", value: assembles };
   yield { type: "usage", usage: usage ?? estimatedUsage(opts.messages, produced), ...(finish ? { finish } : {}) };
 }
 

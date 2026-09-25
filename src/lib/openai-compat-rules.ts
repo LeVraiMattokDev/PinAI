@@ -10,6 +10,8 @@
  * `*-rules` : c'est la couche où une erreur de traduction se voit en test.
  */
 
+import { appelsDuMessage, type AppelOutil } from "@/lib/tool-calls-rules";
+
 /** Ce qu'un client peut mettre dans `content` : une chaîne, ou des morceaux. */
 export type ContenuOpenAI =
   | string
@@ -17,7 +19,14 @@ export type ContenuOpenAI =
   | null
   | undefined;
 
-export type MessageOpenAI = { role: string; content?: ContenuOpenAI };
+export type MessageOpenAI = {
+  role: string;
+  content?: ContenuOpenAI;
+  /** Les appels que le modèle avait décidés, que le client rejoue au tour suivant. */
+  tool_calls?: unknown;
+  /** L'appel auquel un message `tool` apporte son résultat. */
+  tool_call_id?: string | null;
+};
 
 /**
  * Le texte d'un message.
@@ -38,10 +47,24 @@ export function texteDuMessage(content: ContenuOpenAI): string {
     .trim();
 }
 
+/**
+ * Un tour de conversation traduit.
+ *
+ * `tool` porte le résultat d'un outil exécuté par le client, et un tour
+ * d'assistant sans texte mais avec des appels est le cas normal du deuxième
+ * tour d'une boucle agentique.
+ */
+export type TourTraduit = {
+  role: "user" | "assistant" | "tool";
+  content: string | null;
+  tool_calls?: AppelOutil[];
+  tool_call_id?: string;
+};
+
 export type ConversationTraduite = {
   /** Les consignes, réunies ; `null` s'il n'y en a aucune. */
   instructions: string | null;
-  input: Array<{ role: "user" | "assistant"; content: string }>;
+  input: TourTraduit[];
 };
 
 /**
@@ -62,13 +85,24 @@ export function traduireMessages(messages: MessageOpenAI[]): ConversationTraduit
 
   for (const message of messages) {
     const texte = texteDuMessage(message.content);
-    if (!texte) continue;
     if (message.role === "system" || message.role === "developer") {
-      consignes.push(texte);
+      if (texte) consignes.push(texte);
+      continue;
+    }
+    if (message.role === "tool" || message.role === "function") {
+      // Un résultat d'outil vide est un résultat : une commande qui n'écrit
+      // rien réussit, et le taire laisserait le modèle relancer l'appel.
+      input.push({ role: "tool", content: texte, ...(message.tool_call_id ? { tool_call_id: message.tool_call_id } : {}) });
       continue;
     }
     if (message.role === "user" || message.role === "assistant") {
-      input.push({ role: message.role, content: texte });
+      const appels = appelsDuMessage(message.tool_calls, (position) => `call_${position}`);
+      if (!texte && appels.length === 0) continue;
+      input.push({
+        role: message.role,
+        content: texte || (appels.length > 0 ? null : texte),
+        ...(appels.length > 0 ? { tool_calls: appels } : {}),
+      });
     }
   }
 
@@ -107,16 +141,37 @@ type Entete = { id: string; modele: string; cree: number };
  * l'indirection assistant → modèle existe précisément pour éviter. La
  * consommation se lit dans la console, où elle est rattachée à un compte.
  */
-export function completionOpenAI(entete: Entete, texte: string, finishReason = "stop") {
+export function completionOpenAI(entete: Entete, texte: string, finishReason = "stop", appels: readonly AppelOutil[] = []) {
   return {
     id: entete.id,
     object: "chat.completion",
     created: entete.cree,
     model: entete.modele,
     choices: [
-      { index: 0, message: { role: "assistant", content: texte }, finish_reason: finishReason },
+      {
+        index: 0,
+        message: {
+          role: "assistant",
+          // `null` et non `""` : plusieurs clients traitent une chaîne vide
+          // comme une réponse finale et n'exécutent alors aucun outil.
+          content: texte || (appels.length > 0 ? null : texte),
+          ...(appels.length > 0 ? { tool_calls: appels.map((appel) => ({ ...appel })) } : {}),
+        },
+        finish_reason: finishReason,
+      },
     ],
   };
+}
+
+/**
+ * Les appels, dans la forme d'un delta de flux.
+ *
+ * `index` est ce qui relie les fragments d'un même appel chez OpenAI : les
+ * clients accumulent par index, et un appel envoyé entier en un seul morceau
+ * reste donc parfaitement lisible pour eux.
+ */
+export function deltaAppels(appels: readonly AppelOutil[]) {
+  return appels.map((appel, index) => ({ index, ...appel }));
 }
 
 /**
@@ -129,7 +184,7 @@ export function completionOpenAI(entete: Entete, texte: string, finishReason = "
  */
 export function morceauOpenAI(
   entete: Entete,
-  delta: { role?: "assistant"; content?: string },
+  delta: { role?: "assistant"; content?: string; tool_calls?: ReturnType<typeof deltaAppels> },
   finale = false,
   finishReason = "stop",
 ) {

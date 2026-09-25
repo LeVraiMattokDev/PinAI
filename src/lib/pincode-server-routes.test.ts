@@ -8,6 +8,7 @@ import { PINCODE_ACTIVE_STATUSES, pinCodeAdminFilters } from "@/lib/pincode-tele
 // Règles pures : la route est éprouvée avec l'arithmétique qui tourne en
 // production, pas avec une imitation qui pourrait diverger sans qu'on le voie.
 import { contexteTropLong, LIMITE_CONTEXTE, LIMITE_MESSAGES, MESSAGE_CONTEXTE_TROP_LONG, MESSAGE_TROP_DE_MESSAGES } from "@/lib/api-context-rules";
+import { raisonDArret } from "@/lib/tool-calls-rules";
 import { sortiePourBudget } from "@/lib/budget-rules";
 import { payeParCredits, peutDebiter, prixDeLAppel, tarifePourLAPI } from "@/lib/credits-rules";
 import { designe } from "@/lib/personas-rules";
@@ -32,7 +33,7 @@ function fixture() {
   const state = {
     authenticated: true, scopes: ["ai.generate"], source: "PINCODE", kind: "oauth" as "oauth" | "api-key", selectedPersona: "allowed", unlimited: false,
     percent: 42, exceeded: false, limited: false, calls: 0, providerErrors: 0, recordedRequests: 0, quotas: 0, usages: [] as unknown[][],
-    output: "Answer", finish: "stop",
+    output: "Answer", finish: "stop", toolCalls: [] as unknown[], vuOptions: null as Record<string, unknown> | null,
     // Un cycle Lite en micro-dollars, largement entamé mais pas épuisé.
     used: 126_000, limit: 300_000, coefficient: 1, providerMax: 8_192, maxTokens: 0,
     // Dix euros de crédits, et un tarif d'assistant ouvert à l'API.
@@ -48,7 +49,7 @@ function fixture() {
     "@/lib/entitlement": { resolveUserEntitlement: async () => ({ planId: "plan" }) },
     "@/lib/llm": {
       defaultMaxTokensForProvider: () => state.providerMax,
-      complete: async (options: { maxTokens: number }) => { state.maxTokens = options.maxTokens; state.calls++; return { text: state.output, finish: state.finish, usage: { promptTokens: 1_000, completionTokens: 200, totalTokens: 1_200, estimated: false, coutMicros: null } }; },
+      complete: async (options: { maxTokens: number }) => { state.maxTokens = options.maxTokens; state.vuOptions = options as Record<string, unknown>; state.calls++; return { text: state.output, finish: state.finish, toolCalls: state.toolCalls, usage: { promptTokens: 1_000, completionTokens: 200, totalTokens: 1_200, estimated: false, coutMicros: null } }; },
       streamChat: (options: { signal: AbortSignal; onUsage?: (usage: { promptTokens: number; completionTokens: number; totalTokens: number; estimated: boolean; coutMicros: number | null }) => void }) => { state.calls++; return state.stream(options); },
       messagePourUtilisateur: () => "Provider error",
       estimateTokens: (text: string) => Math.max(1, Math.ceil(text.length / 4)),
@@ -71,6 +72,7 @@ function fixture() {
           .map(({ id, slug, name, tagline, description }) => ({ id, slug, name, tagline, description })),
     },
     "@/lib/personas-rules": { designe },
+    "@/lib/tool-calls-rules": { raisonDArret },
     "@/lib/ratelimit": { clientIp: () => "127.0.0.1", rateLimit: () => ({ ok: !state.limited, retryAfterSeconds: 12 }), tooManyRequests },
     "@/lib/team-knowledge": { retrieveTeamKnowledge: async () => ({ context: "", sources: [] }) },
     "@/lib/usage": {
@@ -159,6 +161,76 @@ test("une consigne système de client agentique est servie, un contexte démesur
   assert.equal(erreur.message, MESSAGE_CONTEXTE_TROP_LONG);
   assert.equal(erreur.type, "invalid_request_error");
   assert.equal(state.calls, 1);
+});
+
+test("un appel d'outil traverse la génération, sans être pris pour une réponse vide", async () => {
+  const { state, dependencies } = fixture();
+  const { genererReponse } = route("../lib/api-generation.ts", dependencies);
+  const appels = [{ id: "call_1", type: "function", function: { name: "lire", arguments: '{"chemin":"a.ts"}' } }];
+  const outils = [{ type: "function", function: { name: "lire", parameters: { type: "object" } } }];
+  // Le fournisseur annonce « stop » tout en appelant un outil : c'est courant,
+  // et le client s'arrêterait alors sur une réponse vide.
+  state.output = "";
+  state.finish = "stop";
+  state.toolCalls = appels;
+
+  const reponse = await genererReponse(generation({ tools: outils, tool_choice: "auto" }));
+  assert.equal(reponse.status, 200);
+  const corps = await reponse.json();
+  assert.deepEqual(corps.tool_calls, appels);
+  assert.equal(corps.finish_reason, "tool_calls");
+  // La déclaration atteint le fournisseur telle quelle.
+  assert.deepEqual(state.vuOptions!.tools, outils);
+  assert.equal(state.vuOptions!.toolChoice, "auto");
+  // L'appel est facturé comme n'importe quelle génération.
+  assert.equal(state.usages.length, 1);
+});
+
+test("le tour suivant d'une boucle d'outils est accepté, son résultat exigeant son appel", async () => {
+  const { state, dependencies } = fixture();
+  const { genererReponse } = route("../lib/api-generation.ts", dependencies);
+  const appels = [{ id: "call_1", type: "function", function: { name: "lire", arguments: "{}" } }];
+  const boucle = [
+    { role: "user", content: "Lis a.ts" },
+    { role: "assistant", tool_calls: appels },
+    { role: "tool", content: "export const a = 1;", tool_call_id: "call_1" },
+  ];
+  assert.equal((await genererReponse(generation({ input: boucle }))).status, 200);
+
+  // Un résultat orphelin ne peut pas être rattaché à un appel : le modèle
+  // recevrait un tour sans destinataire, et le fournisseur refuserait.
+  const orphelin = await genererReponse(generation({ input: [boucle[0], { role: "tool", content: "résultat" }] }));
+  assert.equal(orphelin.status, 400);
+  assert.match((await orphelin.json()).error.message, /tool_call_id/);
+
+  // Un tour sans contenu ni appel n'est pas un tour.
+  assert.equal((await genererReponse(generation({ input: [{ role: "user", content: "" }] }))).status, 400);
+
+  // Un résultat d'outil vide, lui, est un résultat : une commande qui n'écrit
+  // rien a réussi, et refuser son tour ferait relancer l'appel indéfiniment.
+  const vide = [boucle[0], boucle[1], { role: "tool", content: "", tool_call_id: "call_1" }];
+  assert.equal((await genererReponse(generation({ input: vide }))).status, 200);
+  assert.equal(state.calls, 2);
+});
+
+test("un appel d'outil streamé part en un seul événement", async () => {
+  const { state, dependencies } = fixture();
+  const appels = [{ id: "call_1", type: "function" as const, function: { name: "lire", arguments: '{"chemin":"a.ts"}' } }];
+  state.stream = async function* ({ onUsage }) {
+    yield { type: "tool_calls", value: appels };
+    onUsage?.({ promptTokens: 1_000, completionTokens: 200, totalTokens: 1_200, estimated: false, coutMicros: null });
+  };
+  const { genererReponse } = route("../lib/api-generation.ts", dependencies);
+  const reponse = await genererReponse(generation({ stream: true, tools: [{ type: "function", function: { name: "lire" } }] }));
+  const evenements = (await reponse.text()).split("\n").filter(Boolean).map((ligne) => JSON.parse(ligne));
+
+  assert.deepEqual(evenements.find((e) => e.type === "response.tool_calls")?.tool_calls, appels);
+  const fin = evenements.find((e) => e.type === "response.completed");
+  assert.equal(fin.response.finish_reason, "tool_calls");
+  assert.deepEqual(fin.response.tool_calls, appels);
+  // Aucun texte n'a été produit, et ce n'est pas une erreur.
+  assert.equal(evenements.some((e) => e.type === "error"), false);
+  assert.equal(state.usages.length, 1);
 });
 
 test("a named assistant that cannot be served is refused, never silently swapped", async () => {

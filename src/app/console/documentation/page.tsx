@@ -204,7 +204,10 @@ console.log(reponse.choices[0].message.content);`}</Code>
           colonnes={["Champ", "Type", "Détail"]}
           lignes={[
             { nom: "model", type: "chaîne, requis", detail: "Le nom d'un assistant, par exemple bunny-1. Le catalogue est donné par GET /models." },
-            { nom: "messages", type: "tableau, requis", detail: "Rôles user, assistant, system et developer. content accepte une chaîne ou des morceaux { type: 'text', text }. 400 messages au plus ; 400 000 caractères pour l'ensemble, consignes comprises." },
+            { nom: "messages", type: "tableau, requis", detail: "Rôles user, assistant, system, developer et tool. content accepte une chaîne ou des morceaux { type: 'text', text }. Un message tool porte tool_call_id ; un message assistant peut porter tool_calls sans contenu. 400 messages au plus ; 400 000 caractères pour l'ensemble, consignes et outils compris." },
+            { nom: "tools", type: "tableau", detail: "Vos fonctions, au format OpenAI : { type: 'function', function: { name, description, parameters } }. 128 au plus. PinAI n'exécute rien : il rend les appels décidés, vous les exécutez." },
+            { nom: "tool_choice", type: "chaîne ou objet", detail: "auto, none, required, ou { type: 'function', function: { name } }. Transmis au modèle tel quel." },
+            { nom: "parallel_tool_calls", type: "booléen", detail: "À false, le modèle n'appelle qu'un outil à la fois." },
             { nom: "temperature", type: "nombre", detail: "Entre 0 et 2. Sans valeur, celle de l'assistant." },
             { nom: "max_tokens", type: "entier", detail: "Alias accepté de max_completion_tokens. Ramené dans l'intervalle 64–8192 plutôt que refusé." },
             { nom: "max_completion_tokens", type: "entier", detail: "Plafond de la réponse. Même intervalle." },
@@ -212,11 +215,19 @@ console.log(reponse.choices[0].message.content);`}</Code>
           ]}
         />
         <Encadre titre="Fonctions prises en charge">
-          Cette route produit une réponse textuelle par appel. Les images, les appels d&apos;outils
-          (<code style={mono}>tools</code>, <code style={mono}>functions</code>, rôle <code style={mono}>tool</code>),
-          les formats JSON contraints et les demandes de plusieurs réponses sont refusés avec une erreur
-          {" "}<code style={mono}>400 invalid_request_error</code> qui indique le champ concerné.
-          Le protocole JSON d&apos;outils de PinCode passe par le dialecte natif.
+          Cette route produit du texte et des appels d&apos;outils. Les images, l&apos;ancien
+          {" "}<code style={mono}>functions</code>, les formats JSON contraints et les demandes de plusieurs réponses
+          sont refusés avec une erreur <code style={mono}>400 invalid_request_error</code> qui indique le champ
+          concerné.
+        </Encadre>
+        <Encadre titre="Les outils sont les vôtres">
+          PinAI n&apos;exécute aucun outil et n&apos;en garde aucun état : il transmet vos déclarations au modèle,
+          puis vous rend les appels qu&apos;il a décidés. À vous de les exécuter et de renvoyer chaque résultat dans
+          un message <code style={mono}>tool</code> portant le <code style={mono}>tool_call_id</code> de l&apos;appel.
+          Quand le modèle appelle un outil, <code style={mono}>finish_reason</code> vaut
+          {" "}<code style={mono}>tool_calls</code> et <code style={mono}>content</code> vaut
+          {" "}<code style={mono}>null</code> — y compris lorsque le fournisseur, lui, avait annoncé
+          {" "}<code style={mono}>stop</code>.
         </Encadre>
         <p style={{ margin: 0, textWrap: "pretty" }}>
           Les messages <code style={mono}>system</code> deviennent des consignes : elles se greffent sur l&apos;identité
@@ -236,6 +247,25 @@ console.log(reponse.choices[0].message.content);`}</Code>
     }
   ]
 }`}</Code>
+        <Code>{`{
+  "choices": [
+    {
+      "index": 0,
+      "message": {
+        "role": "assistant",
+        "content": null,
+        "tool_calls": [
+          {
+            "id": "call_…",
+            "type": "function",
+            "function": { "name": "lire_fichier", "arguments": "{\\"chemin\\":\\"src/index.ts\\"}" }
+          }
+        ]
+      },
+      "finish_reason": "tool_calls"
+    }
+  ]
+}`}</Code>
         <Encadre titre="Pas de champ usage">
           La réponse ne porte aucun décompte de jetons, et <code style={mono}>model</code> renvoie le nom de
           l&apos;assistant, jamais le modèle qui a répondu. Votre consommation se lit dans la console, page
@@ -247,6 +277,8 @@ console.log(reponse.choices[0].message.content);`}</Code>
           La raison de fin vaut <code style={mono}>length</code> si le plafond de sortie est atteint,
           ou <code style={mono}>content_filter</code> si le fournisseur filtre la réponse.
           En cas de panne ou de flux incomplet, un événement <code style={mono}>error</code> remplace la fin réussie.
+          Un appel d&apos;outil arrive dans un seul morceau, complet, indexé comme chez OpenAI : un argument JSON
+          n&apos;est exécutable qu&apos;entier, et il n&apos;y a donc rien à accumuler.
         </p>
         <Code>{`data: {"object":"chat.completion.chunk","choices":[{"index":0,"delta":{"role":"assistant"},"finish_reason":null}], …}
 data: {"object":"chat.completion.chunk","choices":[{"index":0,"delta":{"content":"Bon"},"finish_reason":null}], …}
@@ -264,13 +296,16 @@ data: [DONE]`}</Code>
         <Table
           colonnes={["Champ", "Type", "Détail"]}
           lignes={[
-            { nom: "input", type: "chaîne ou tableau, requis", detail: "Une question, ou une conversation de messages { role, content } avec role valant user ou assistant. 400 000 caractères pour l'ensemble, consignes comprises, et 400 messages au plus." },
+            { nom: "input", type: "chaîne ou tableau, requis", detail: "Une question, ou une conversation de messages { role, content } avec role valant user, assistant ou tool. Un message tool porte tool_call_id ; un message assistant peut porter tool_calls sans contenu. 400 000 caractères pour l'ensemble, consignes et outils compris, et 400 messages au plus." },
             { nom: "assistant_id", type: "chaîne", detail: "Le nom d'un assistant. Omis, celui de votre forfait répond. Nommé mais introuvable, la demande est refusée plutôt que servie par un autre." },
             { nom: "instructions", type: "chaîne", detail: "Vos consignes. Elles s'ajoutent à l'identité de l'assistant, et comptent dans les 400 000 caractères du contexte." },
             { nom: "organization_id", type: "chaîne", detail: "Joint les documents de cette équipe à la demande. Exige team_knowledge.read et votre appartenance à l'équipe." },
             { nom: "temperature", type: "nombre", detail: "Entre 0 et 2." },
             { nom: "max_output_tokens", type: "entier", detail: "Entre 64 et 8192." },
             { nom: "effort", type: "chaîne", detail: "auto, minimal, low, medium ou high. Sans valeur, celui de l'assistant." },
+            { nom: "tools", type: "tableau", detail: "Vos fonctions, au même format que le dialecte OpenAI. 128 au plus." },
+            { nom: "tool_choice", type: "chaîne ou objet", detail: "auto, none, required, ou { type: 'function', function: { name } }." },
+            { nom: "parallel_tool_calls", type: "booléen", detail: "À false, le modèle n'appelle qu'un outil à la fois." },
             { nom: "stream", type: "booléen", detail: "À true, la réponse arrive en NDJSON : une ligne de JSON par événement." },
             { nom: "session_id", type: "chaîne", detail: "Votre propre identifiant de session, repris tel quel dans le premier événement du flux." },
           ]}
@@ -301,6 +336,14 @@ data: [DONE]`}</Code>
           statut HTTP déjà envoyé — vérifiez le type de chaque ligne plutôt que le seul code de réponse.
           La raison de fin se trouve dans <code style={mono}>response.finish_reason</code> en flux,
           et dans <code style={mono}>finish_reason</code> hors flux.
+        </p>
+        <p style={{ margin: 0, textWrap: "pretty" }}>
+          Avec <code style={mono}>tools</code>, les appels décidés arrivent hors flux dans
+          {" "}<code style={mono}>tool_calls</code>, à côté de <code style={mono}>output_text</code>, et en flux dans une
+          ligne <code style={mono}>response.tool_calls</code> puis dans
+          {" "}<code style={mono}>response.completed</code>. La raison de fin vaut alors
+          {" "}<code style={mono}>tool_calls</code>, et <code style={mono}>output_text</code> peut être vide : le tour
+          de parole est le vôtre.
         </p>
       </Section>
 

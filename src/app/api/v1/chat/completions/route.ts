@@ -3,20 +3,32 @@ import { LIMITE_MESSAGES, MESSAGE_TROP_DE_MESSAGES } from "@/lib/api-context-rul
 import { genererReponse } from "@/lib/api-generation";
 import {
   completionOpenAI,
+  deltaAppels,
   identifiantDeCompletion,
   morceauOpenAI,
   plafondDeSortie,
   traduireMessages,
 } from "@/lib/openai-compat-rules";
+import type { AppelOutil } from "@/lib/tool-calls-rules";
 
-/** Cette route transporte du texte. Ignorer une image ou un outil ferait
- * facturer une réponse à laquelle il manque une partie de la demande. */
+/** Cette route transporte du texte. Ignorer une image ferait facturer une
+ * réponse à laquelle il manque une partie de la demande. */
 const morceau = z.object({ type: z.literal("text").optional(), text: z.string() }).nullable();
 
+/** Un appel rejoué par le client : la validation fine est côté génération. */
+const appelOutil = z.object({
+  id: z.string().min(1),
+  type: z.literal("function").optional(),
+  function: z.object({ name: z.string().min(1), arguments: z.string().optional() }),
+});
+
 const message = z.object({
-  role: z.enum(["system", "developer", "user", "assistant"]),
+  role: z.enum(["system", "developer", "user", "assistant", "tool"]),
   content: z.union([z.string(), z.array(morceau), z.null()]).optional(),
-  tool_calls: z.array(z.unknown()).max(0, "Les appels d'outils ne sont pas pris en charge.").nullish(),
+  tool_calls: z.array(appelOutil).nullish(),
+  tool_call_id: z.string().min(1).nullish(),
+  // `function_call` est l'ancêtre déprécié de `tool_calls`, et aucun client
+  // actuel n'en dépend : le refuser reste plus honnête que de l'ignorer.
   function_call: z.never().nullish(),
 });
 
@@ -29,9 +41,16 @@ const schema = z.object({
   max_tokens: z.number().nullable().optional(),
   max_completion_tokens: z.number().nullable().optional(),
   stream: z.boolean().optional().default(false),
-  tools: z.array(z.unknown()).max(0, "Les appels d'outils ne sont pas pris en charge.").nullish(),
+  tools: z.array(z.object({
+    type: z.literal("function").optional(),
+    function: z.object({ name: z.string().min(1), description: z.string().optional(), parameters: z.unknown().optional() }),
+  })).nullish(),
   functions: z.array(z.unknown()).max(0, "Les appels de fonctions ne sont pas pris en charge.").nullish(),
-  tool_choice: z.literal("none").nullish(),
+  tool_choice: z.union([
+    z.enum(["auto", "none", "required"]),
+    z.object({ type: z.literal("function"), function: z.object({ name: z.string().min(1) }) }),
+  ]).nullish(),
+  parallel_tool_calls: z.boolean().nullish(),
   function_call: z.literal("none").nullish(),
   response_format: z.object({ type: z.literal("text") }).nullish(),
   n: z.literal(1).nullish(),
@@ -69,6 +88,9 @@ export async function POST(request: Request) {
     input,
     ...(instructions ? { instructions } : {}),
     assistant_id: parsed.data.model,
+    ...(parsed.data.tools?.length ? { tools: parsed.data.tools } : {}),
+    ...(parsed.data.tools?.length && parsed.data.tool_choice != null ? { tool_choice: parsed.data.tool_choice } : {}),
+    ...(parsed.data.parallel_tool_calls != null ? { parallel_tool_calls: parsed.data.parallel_tool_calls } : {}),
     ...(parsed.data.temperature != null ? { temperature: parsed.data.temperature } : {}),
     ...(() => {
       const plafond = plafondDeSortie(parsed.data.max_completion_tokens ?? parsed.data.max_tokens);
@@ -105,8 +127,8 @@ export async function POST(request: Request) {
   };
 
   if (!parsed.data.stream) {
-    const data = (await reponse.json()) as { output_text?: string; finish_reason?: string };
-    return Response.json(completionOpenAI(entete, data.output_text ?? "", data.finish_reason), {
+    const data = (await reponse.json()) as { output_text?: string; finish_reason?: string; tool_calls?: AppelOutil[] };
+    return Response.json(completionOpenAI(entete, data.output_text ?? "", data.finish_reason, data.tool_calls ?? []), {
       headers: { "Cache-Control": "private, no-store" },
     });
   }
@@ -125,9 +147,13 @@ export async function POST(request: Request) {
       const consommer = (ligne: string) => {
         if (!ligne.trim() || termine || annule) return;
         const evenement = JSON.parse(ligne) as {
-          type?: string; delta?: string; error?: unknown; response?: { finish_reason?: string };
+          type?: string; delta?: string; error?: unknown; tool_calls?: AppelOutil[];
+          response?: { finish_reason?: string };
         };
         if (evenement.type === "response.output_text.delta") envoyer(morceauOpenAI(entete, { content: evenement.delta ?? "" }));
+        // Les appels partent en un seul morceau, complets : le client accumule
+        // par `index`, et un argument JSON n'est exécutable qu'entier.
+        else if (evenement.type === "response.tool_calls") envoyer(morceauOpenAI(entete, { tool_calls: deltaAppels(evenement.tool_calls ?? []) }));
         else if (evenement.type === "response.completed") {
           termine = true;
           envoyer(morceauOpenAI(entete, {}, true, evenement.response?.finish_reason));

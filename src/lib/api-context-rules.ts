@@ -31,15 +31,24 @@ export const MESSAGE_TROP_DE_MESSAGES =
 
 export type ContexteRecu = {
   instructions?: string | null;
-  input: string | ReadonlyArray<{ content: string }>;
+  input: string | ReadonlyArray<{
+    content?: string | null;
+    tool_calls?: ReadonlyArray<{ function: { name: string; arguments?: string } }>;
+  }>;
+  /** Les outils déclarés : le modèle les lit, ils occupent son contexte. */
+  tools?: unknown;
 };
 
-/** Ce que pèse la requête, consignes comprises. */
-export function longueurDuContexte({ instructions, input }: ContexteRecu): number {
+/** Ce que pèse la requête : consignes, appels d'outils et déclarations compris. */
+export function longueurDuContexte({ instructions, input, tools }: ContexteRecu): number {
   const conversation = typeof input === "string"
     ? input.length
-    : input.reduce((somme, message) => somme + message.content.length, 0);
-  return conversation + (instructions?.length ?? 0);
+    : input.reduce((somme, message) => somme
+      + (message.content?.length ?? 0)
+      + (message.tool_calls ?? []).reduce((appels, appel) =>
+        appels + appel.function.name.length + (appel.function.arguments?.length ?? 0), 0), 0);
+  const declarations = tools == null ? 0 : JSON.stringify(tools).length;
+  return conversation + (instructions?.length ?? 0) + declarations;
 }
 
 export function contexteTropLong(contexte: ContexteRecu): boolean {

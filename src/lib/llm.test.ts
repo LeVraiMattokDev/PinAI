@@ -7,6 +7,7 @@ import {
   generateImage,
   saladRetryDelays,
   ErreurModele,
+  messagePourUtilisateur,
   streamChat,
   type ChatMessage,
   type Usage,
@@ -253,6 +254,83 @@ test("SaladCloud stream SSE rend le texte et le décompte final", async () => {
               usage: { promptTokens: 9, completionTokens: 2, totalTokens: 11, estimated: false, coutMicros: null },
             },
           ]);
+        },
+      );
+    },
+  );
+});
+
+test("un appel d'outil streamé se recolle et n'atteint le client qu'entier", async () => {
+  await withEnv(
+    {
+      LLM_PROVIDER: "openrouter",
+      OPENROUTER_API_KEY: "openrouter-secret",
+      OPENROUTER_BASE_URL: "https://router.test/v1",
+      OPENROUTER_MODEL: "openrouter/model",
+    },
+    async () => {
+      const outils = [{ type: "function" as const, function: { name: "lire", parameters: { type: "object" } } }];
+      await withFetch(
+        (async (_url, init) => {
+          const body = JSON.parse(String(init?.body));
+          // La déclaration repart telle quelle : les trois fournisseurs parlent
+          // le contrat OpenAI.
+          assert.deepEqual(body.tools, outils);
+          assert.equal(body.tool_choice, "auto");
+          assert.equal(body.parallel_tool_calls, false);
+          const sse = [
+            'data: {"choices":[{"delta":{"tool_calls":[{"index":0,"id":"call_1","type":"function","function":{"name":"lire","arguments":""}}]}}]}\n',
+            'data: {"choices":[{"delta":{"tool_calls":[{"index":0,"function":{"arguments":"{\\"chemin\\":"}}]}}]}\n',
+            'data: {"choices":[{"delta":{"tool_calls":[{"index":0,"function":{"arguments":"\\"a.ts\\"}"}}]}}],"finish_reason":"tool_calls"}\n',
+            'data: {"choices":[],"usage":{"prompt_tokens":9,"completion_tokens":2,"total_tokens":11}}\n',
+            "data: [DONE]\n",
+          ].join("");
+          return new Response(sse);
+        }) as typeof fetch,
+        async () => {
+          const chunks = [];
+          for await (const chunk of streamChat({ messages, tools: outils, toolChoice: "auto", parallelToolCalls: false })) chunks.push(chunk);
+          // Un seul morceau, une fois le flux terminé : un argument JSON coupé
+          // en deux n'est pas exécutable.
+          assert.deepEqual(chunks[0], {
+            type: "tool_calls",
+            value: [{ id: "call_1", type: "function", function: { name: "lire", arguments: '{"chemin":"a.ts"}' } }],
+          });
+          assert.equal(chunks.length, 2);
+          assert.equal(chunks[1].type, "usage");
+        },
+      );
+    },
+  );
+});
+
+test("un modèle sans outils le dit clairement au client", () => {
+  const refus = new ErreurModele(404, "Not Found", "No endpoints found that support tool use");
+  // Sans ce cas, le message parlait de retirer une pièce jointe.
+  assert.match(messagePourUtilisateur(refus), /appels d'outils/);
+});
+
+test("un appel d'outil hors flux ressort du message", async () => {
+  await withEnv(
+    {
+      LLM_PROVIDER: "openrouter",
+      OPENROUTER_API_KEY: "openrouter-secret",
+      OPENROUTER_BASE_URL: "https://router.test/v1",
+      OPENROUTER_MODEL: "openrouter/model",
+    },
+    async () => {
+      await withFetch(
+        (async () => new Response(JSON.stringify({
+          choices: [{
+            message: { content: null, tool_calls: [{ id: "call_1", type: "function", function: { name: "lire", arguments: "{}" } }] },
+            finish_reason: "tool_calls",
+          }],
+        }))) as typeof fetch,
+        async () => {
+          const result = await complete({ messages, tools: [{ type: "function", function: { name: "lire" } }] });
+          assert.deepEqual(result.toolCalls, [{ id: "call_1", type: "function", function: { name: "lire", arguments: "{}" } }]);
+          assert.equal(result.text, "");
+          assert.equal(result.finish, "tool_calls");
         },
       );
     },

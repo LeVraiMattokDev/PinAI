@@ -441,6 +441,9 @@ export async function POST(request: Request) {
           // il dit parfois le contraire de la réponse, et n'a pas à être lu
           // comme une parole de PinAI.
           if (chunk.type === "reasoning") continue;
+          // Le chat Web ne déclare aucun outil : un appel n'arrive jamais ici,
+          // et le concaténer au texte afficherait un objet à l'écran.
+          if (chunk.type === "tool_calls") continue;
 
           brut += chunk.value;
           // Une balise arrive en plusieurs morceaux : on ne diffuse que la

@@ -22,13 +22,54 @@ import { quotaFor, recordUsage } from "@/lib/usage";
 import { membershipFor } from "@/lib/organizations";
 import { journal } from "@/lib/journal";
 import { recordPinCodeProviderError, recordPinCodeRequest } from "@/lib/pincode-telemetry";
+import { raisonDArret, type AppelOutil } from "@/lib/tool-calls-rules";
 
 /** Une borne par champ, posée au niveau du total : c'est la somme qui décide. */
 const texteDuContexte = z.string().max(LIMITE_CONTEXTE, MESSAGE_CONTEXTE_TROP_LONG);
 
+/** Un appel d'outil tel que le modèle l'a rendu, et que le client renvoie. */
+const appelOutil = z.object({
+  id: z.string().min(1).max(256),
+  type: z.literal("function").optional().default("function"),
+  function: z.object({
+    name: z.string().min(1).max(128),
+    arguments: texteDuContexte.optional().default("{}"),
+  }),
+});
+
+/**
+ * Un tour de conversation.
+ *
+ * `tool` porte le résultat d'un outil que le client a exécuté, et un tour
+ * d'assistant peut n'avoir aucun texte : il n'a fait qu'appeler des outils.
+ * Refuser ces deux formes, c'est refuser le deuxième tour de tout client
+ * agentique, donc la boucle entière.
+ */
 const inputMessage = z.object({
-  role: z.enum(["user", "assistant"]),
-  content: texteDuContexte.min(1),
+  role: z.enum(["user", "assistant", "tool"]),
+  content: texteDuContexte.nullable().optional(),
+  tool_calls: z.array(appelOutil).max(64).optional(),
+  tool_call_id: z.string().min(1).max(256).optional(),
+}).superRefine((message, ctx) => {
+  if (message.role === "tool" && !message.tool_call_id) {
+    ctx.addIssue({ code: "custom", message: "Un résultat d'outil doit porter le tool_call_id de l'appel auquel il répond." });
+  }
+  // Un résultat d'outil vide est un résultat : une commande qui n'écrit rien a
+  // réussi, et refuser son tour ferait relancer l'appel par le modèle.
+  if (message.role !== "tool" && !message.content?.length && !message.tool_calls?.length) {
+    ctx.addIssue({ code: "custom", message: "Un message doit porter un contenu ou des appels d'outils." });
+  }
+});
+
+/** Ce qu'un client déclare comme outil : la forme est celle d'OpenAI. */
+const outilDeclare = z.object({
+  type: z.literal("function").optional().default("function"),
+  function: z.object({
+    name: z.string().min(1).max(128),
+    description: z.string().max(4_096).optional(),
+    // Le schéma des paramètres appartient au client : il repart tel quel.
+    parameters: z.unknown().optional(),
+  }),
 });
 
 const schema = z.object({
@@ -42,6 +83,12 @@ const schema = z.object({
   temperature: z.number().min(0).max(2).optional(),
   max_output_tokens: z.number().int().min(64).max(8_192).optional(),
   effort: z.enum(EFFORTS).optional(),
+  tools: z.array(outilDeclare).max(128).optional(),
+  tool_choice: z.union([
+    z.enum(["auto", "none", "required"]),
+    z.object({ type: z.literal("function"), function: z.object({ name: z.string().min(1).max(128) }) }),
+  ]).optional(),
+  parallel_tool_calls: z.boolean().optional(),
   stream: z.boolean().optional().default(false),
   session_id: z.string().min(1).max(256).optional(),
   pincode_task_id: z.string().uuid().optional(),
@@ -53,7 +100,16 @@ const schema = z.object({
 });
 
 function normalizedInput(input: z.infer<typeof schema>["input"]): ChatMessage[] {
-  return typeof input === "string" ? [{ role: "user", content: input }] : input.map((message) => ({ role: message.role, content: message.content }));
+  if (typeof input === "string") return [{ role: "user", content: input }];
+  return input.map((message) => ({
+    role: message.role,
+    // `null` plutôt que `""` : c'est ce qu'attend le contrat OpenAI pour un
+    // tour qui n'a fait qu'appeler des outils. Un résultat d'outil, lui, porte
+    // toujours une chaîne, fût-elle vide.
+    content: message.content ?? (message.role === "tool" ? "" : null),
+    ...(message.tool_calls?.length ? { tool_calls: message.tool_calls } : {}),
+    ...(message.tool_call_id ? { tool_call_id: message.tool_call_id } : {}),
+  }));
 }
 
 function lastUserText(messages: ChatMessage[]) {
@@ -144,12 +200,23 @@ export async function genererReponse(request: Request) {
     temperature: parsed.data.temperature ?? persona.temperature,
     maxTokens: parsed.data.max_output_tokens ?? Math.min(8_192, defaultMaxTokensForProvider(persona.llmProvider) ?? 8_192),
     effort: parsed.data.effort ?? persona.effort,
+    // Les outils appartiennent au client : PinAI n'en exécute aucun, il porte
+    // la déclaration jusqu'au modèle et rend les appels décidés.
+    ...(parsed.data.tools?.length
+      ? {
+          tools: parsed.data.tools,
+          ...(parsed.data.tool_choice != null ? { toolChoice: parsed.data.tool_choice } : {}),
+          ...(parsed.data.parallel_tool_calls != null ? { parallelToolCalls: parsed.data.parallel_tool_calls } : {}),
+        }
+      : {}),
     signal: request.signal,
   };
   // Le plafond réellement envoyé au fournisseur est aussi celui du contrôle.
   // Près de la limite, une réponse plus courte reste possible : réserver
   // systématiquement 8 192 jetons bloquait un quota encore utilisable.
-  const jetonsEntree = estimateTokens(JSON.stringify(messages));
+  // Les déclarations d'outils entrent dans le contexte facturé : les oublier
+  // sous-estimait l'appel d'un client agentique, dont elles font l'essentiel.
+  const jetonsEntree = estimateTokens(JSON.stringify(messages) + JSON.stringify(parsed.data.tools ?? []));
   const sortieMax = options.maxTokens;
 
   if (quota) {
@@ -218,6 +285,7 @@ export async function genererReponse(request: Request) {
         const send = (event: Record<string, unknown>) => controller.enqueue(encoder.encode(`${JSON.stringify(event)}\n`));
         let output = "";
         let finishReason = "stop";
+        let appels: AppelOutil[] = [];
         // Un client qui coupe le flux a tout de même fait produire — et
         // facturer — des jetons : `onUsage` les compte quoi qu'il arrive.
         let comptabilisation: Promise<void> = Promise.resolve();
@@ -232,12 +300,18 @@ export async function genererReponse(request: Request) {
           for await (const chunk of streamChat({ ...options, signal, onUsage })) {
             if (chunk.type === "usage") { finishReason = chunk.finish ?? "stop"; continue; }
             if (chunk.type === "reasoning") continue;
+            // Un appel d'outil ne part qu'entier : un argument JSON coupé en
+            // deux n'est pas exécutable, et le client ne l'affiche pas.
+            if (chunk.type === "tool_calls") { appels = chunk.value; send({ type: "response.tool_calls", tool_calls: chunk.value }); continue; }
             output += chunk.value;
             send({ type: "response.output_text.delta", delta: chunk.value });
           }
           await comptabilisation;
-          if (!output.trim() && finishReason !== "content_filter") throw new Error("Réponse vide du fournisseur.");
-          send({ type: "response.completed", response: { output_text: output, finish_reason: finishReason, sources: knowledge.sources.map((source) => ({ name: source.name, page: source.page })) }, usage: await restant() });
+          finishReason = raisonDArret(finishReason, appels);
+          // Un tour qui n'appelle que des outils n'a pas de texte : ce n'est pas
+          // une réponse vide, c'est le tour de parole du client.
+          if (!output.trim() && appels.length === 0 && finishReason !== "content_filter") throw new Error("Réponse vide du fournisseur.");
+          send({ type: "response.completed", response: { output_text: output, finish_reason: finishReason, ...(appels.length ? { tool_calls: appels } : {}), sources: knowledge.sources.map((source) => ({ name: source.name, page: source.page })) }, usage: await restant() });
         } catch (error) {
           if (!signal.aborted) await recordPinCodeProviderError(principal.userId, parsed.data.pincode_task_id, error)
             .catch((telemetryError) => journal.avert("Erreur PinCode non enregistrée", telemetryError));
@@ -258,13 +332,14 @@ export async function genererReponse(request: Request) {
     request.signal.throwIfAborted();
     const generated = await complete(options);
     await facturer(generated.usage);
-    if (!generated.text.trim() && generated.finish !== "content_filter") throw new Error("Réponse vide du fournisseur.");
+    if (!generated.text.trim() && generated.toolCalls.length === 0 && generated.finish !== "content_filter") throw new Error("Réponse vide du fournisseur.");
     return Response.json({
       id: `resp_${crypto.randomUUID().replaceAll("-", "")}`,
       object: "response",
-      output: [{ type: "message", role: "assistant", content: [{ type: "output_text", text: generated.text }] }],
+      output: [{ type: "message", role: "assistant", content: [{ type: "output_text", text: generated.text }], ...(generated.toolCalls.length ? { tool_calls: generated.toolCalls } : {}) }],
       output_text: generated.text,
-      finish_reason: generated.finish ?? "stop",
+      ...(generated.toolCalls.length ? { tool_calls: generated.toolCalls } : {}),
+      finish_reason: raisonDArret(generated.finish, generated.toolCalls),
       sources: knowledge.sources.map((source) => ({ name: source.name, page: source.page })),
       usage: await restant(),
     }, { headers: { "Cache-Control": "private, no-store" } });
