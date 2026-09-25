@@ -4,6 +4,7 @@ import { test } from "node:test";
 import { Script } from "node:vm";
 import ts from "typescript";
 import { z } from "zod";
+import { LIMITE_MESSAGES, MESSAGE_TROP_DE_MESSAGES } from "@/lib/api-context-rules";
 import {
   completionOpenAI,
   morceauOpenAI,
@@ -84,6 +85,7 @@ function fixture(reponse: (corps: Record<string, unknown>) => Response) {
   const vu: { corps: Record<string, unknown> | null; autorisation: string | null } = { corps: null, autorisation: null };
   const dependencies = {
     zod: { z },
+    "@/lib/api-context-rules": { LIMITE_MESSAGES, MESSAGE_TROP_DE_MESSAGES },
     "@/lib/openai-compat-rules": { completionOpenAI, morceauOpenAI, plafondDeSortie, traduireMessages, identifiantDeCompletion: () => "chatcmpl-test" },
     "@/lib/api-generation": {
       genererReponse: async (request: Request) => {

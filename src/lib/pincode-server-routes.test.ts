@@ -7,6 +7,7 @@ import { z } from "zod";
 import { PINCODE_ACTIVE_STATUSES, pinCodeAdminFilters } from "@/lib/pincode-telemetry-admin";
 // Règles pures : la route est éprouvée avec l'arithmétique qui tourne en
 // production, pas avec une imitation qui pourrait diverger sans qu'on le voie.
+import { contexteTropLong, LIMITE_CONTEXTE, LIMITE_MESSAGES, MESSAGE_CONTEXTE_TROP_LONG, MESSAGE_TROP_DE_MESSAGES } from "@/lib/api-context-rules";
 import { sortiePourBudget } from "@/lib/budget-rules";
 import { payeParCredits, peutDebiter, prixDeLAppel, tarifePourLAPI } from "@/lib/credits-rules";
 import { designe } from "@/lib/personas-rules";
@@ -41,6 +42,7 @@ function fixture() {
   const dependencies = {
     zod: { z },
     "@/lib/api-principal": { authenticateApiPrincipal: async () => state.authenticated ? { id: "credential", userId: "user", kind: state.kind, source: state.source, scopes: state.scopes } : null },
+    "@/lib/api-context-rules": { contexteTropLong, LIMITE_CONTEXTE, LIMITE_MESSAGES, MESSAGE_CONTEXTE_TROP_LONG, MESSAGE_TROP_DE_MESSAGES },
     "@/lib/api-response-messages": { apiGenerationMessages: ({ inputMessages }: { inputMessages: unknown[] }) => inputMessages },
     "@/lib/effort": { EFFORTS: ["auto", "low", "medium", "high"] },
     "@/lib/entitlement": { resolveUserEntitlement: async () => ({ planId: "plan" }) },
@@ -134,6 +136,29 @@ test("the catalogue advertises only assistants the generation endpoint will serv
   const avecTarif = await (await GET(demande())).json();
   assert.deepEqual(avecTarif.data.map((m: { id: string }) => m.id), ["public-assistant"]);
   assert.equal(avecTarif.default_id, "public-assistant");
+});
+
+test("une consigne système de client agentique est servie, un contexte démesuré refusé en français", async () => {
+  const { state, dependencies } = fixture();
+  const { genererReponse: POST } = route("../lib/api-generation.ts", dependencies);
+
+  // Le cas signalé : un éditeur ouvre par 60 000 caractères de consignes, et
+  // recevait un 400 portant le message anglais par défaut de Zod.
+  const servie = await POST(generation({ instructions: "x".repeat(60_000) }));
+  assert.equal(servie.status, 200);
+  assert.equal(state.calls, 1);
+
+  // Le budget porte sur la somme : des consignes admises seules peuvent
+  // dépasser accompagnées d'une conversation.
+  const refus = await POST(generation({
+    instructions: "x".repeat(LIMITE_CONTEXTE - 100),
+    input: "y".repeat(200),
+  }));
+  assert.equal(refus.status, 400);
+  const erreur = (await refus.json()).error;
+  assert.equal(erreur.message, MESSAGE_CONTEXTE_TROP_LONG);
+  assert.equal(erreur.type, "invalid_request_error");
+  assert.equal(state.calls, 1);
 });
 
 test("a named assistant that cannot be served is refused, never silently swapped", async () => {
@@ -486,13 +511,13 @@ test("les routes publiques gardent des erreurs typées, y compris pour 429", asy
   assert.equal(state.calls, 0);
 });
 
-test("160 messages annoncés par l'API sont traités, sans dépasser le budget de contexte", async () => {
+test("les messages annoncés par l'API sont traités, sans dépasser le budget de contexte", async () => {
   const { state, dependencies } = fixture();
   const { genererReponse } = route("../lib/api-generation.ts", dependencies);
-  const input = Array.from({ length: 160 }, (_, i) => ({ role: i % 2 ? "assistant" : "user", content: `Message ${i}` }));
+  const input = Array.from({ length: LIMITE_MESSAGES }, (_, i) => ({ role: i % 2 ? "assistant" : "user", content: `Message ${i}` }));
   assert.equal((await genererReponse(generation({ input }))).status, 200);
-  assert.equal((await genererReponse(generation({ input: [...input, { role: "user", content: "161" }] }))).status, 400);
-  assert.equal((await genererReponse(generation({ input: input.map((m) => ({ ...m, content: "x".repeat(1000) })) }))).status, 400);
+  assert.equal((await genererReponse(generation({ input: [...input, { role: "user", content: "de trop" }] }))).status, 400);
+  assert.equal((await genererReponse(generation({ input: input.map((m) => ({ ...m, content: "x".repeat(1 + LIMITE_CONTEXTE / LIMITE_MESSAGES) })) }))).status, 400);
   assert.equal((await genererReponse(generation({ input: [{ role: "user", content: "  " }] }))).status, 400);
   assert.equal(state.calls, 1);
 });

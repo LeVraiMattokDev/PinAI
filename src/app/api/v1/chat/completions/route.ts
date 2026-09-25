@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { LIMITE_MESSAGES, MESSAGE_TROP_DE_MESSAGES } from "@/lib/api-context-rules";
 import { genererReponse } from "@/lib/api-generation";
 import {
   completionOpenAI,
@@ -21,7 +22,7 @@ const message = z.object({
 
 const schema = z.object({
   model: z.string().trim().min(1),
-  messages: z.array(message).min(1).max(160),
+  messages: z.array(message).min(1).max(LIMITE_MESSAGES, MESSAGE_TROP_DE_MESSAGES),
   temperature: z.number().min(0).max(2).optional(),
   // Les deux noms coexistent : `max_tokens` est déprécié chez OpenAI mais
   // reste ce que la majorité des clients installés envoient.

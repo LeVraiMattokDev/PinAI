@@ -1,5 +1,12 @@
 import { z } from "zod";
 import { apiGenerationMessages } from "@/lib/api-response-messages";
+import {
+  contexteTropLong,
+  LIMITE_CONTEXTE,
+  LIMITE_MESSAGES,
+  MESSAGE_CONTEXTE_TROP_LONG,
+  MESSAGE_TROP_DE_MESSAGES,
+} from "@/lib/api-context-rules";
 import { authenticateApiPrincipal } from "@/lib/api-principal";
 import { EFFORTS } from "@/lib/effort";
 import { resolveUserEntitlement } from "@/lib/entitlement";
@@ -16,14 +23,20 @@ import { membershipFor } from "@/lib/organizations";
 import { journal } from "@/lib/journal";
 import { recordPinCodeProviderError, recordPinCodeRequest } from "@/lib/pincode-telemetry";
 
+/** Une borne par champ, posée au niveau du total : c'est la somme qui décide. */
+const texteDuContexte = z.string().max(LIMITE_CONTEXTE, MESSAGE_CONTEXTE_TROP_LONG);
+
 const inputMessage = z.object({
   role: z.enum(["user", "assistant"]),
-  content: z.string().min(1).max(40_000),
+  content: texteDuContexte.min(1),
 });
 
 const schema = z.object({
-  input: z.union([z.string().trim().min(1).max(40_000), z.array(inputMessage).min(1).max(160)]),
-  instructions: z.string().trim().min(1).max(20_000).optional(),
+  input: z.union([
+    texteDuContexte.trim().min(1),
+    z.array(inputMessage).min(1).max(LIMITE_MESSAGES, MESSAGE_TROP_DE_MESSAGES),
+  ]),
+  instructions: texteDuContexte.trim().min(1).optional(),
   assistant_id: z.string().min(1).nullable().optional(),
   organization_id: z.string().min(1).nullable().optional(),
   temperature: z.number().min(0).max(2).optional(),
@@ -33,8 +46,10 @@ const schema = z.object({
   session_id: z.string().min(1).max(256).optional(),
   pincode_task_id: z.string().uuid().optional(),
 }).superRefine((value, ctx) => {
-  const total = typeof value.input === "string" ? value.input.length : value.input.reduce((sum, message) => sum + message.content.length, 0);
-  if (total > 120_000) ctx.addIssue({ code: "custom", path: ["input"], message: "Contexte trop long." });
+  // Les consignes comptent dans le même budget que la conversation : c'est leur
+  // somme que le fournisseur doit tenir, et un client agentique met l'essentiel
+  // de son contexte dans les consignes.
+  if (contexteTropLong(value)) ctx.addIssue({ code: "custom", path: ["input"], message: MESSAGE_CONTEXTE_TROP_LONG });
 });
 
 function normalizedInput(input: z.infer<typeof schema>["input"]): ChatMessage[] {

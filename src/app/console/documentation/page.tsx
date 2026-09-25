@@ -204,7 +204,7 @@ console.log(reponse.choices[0].message.content);`}</Code>
           colonnes={["Champ", "Type", "Détail"]}
           lignes={[
             { nom: "model", type: "chaîne, requis", detail: "Le nom d'un assistant, par exemple bunny-1. Le catalogue est donné par GET /models." },
-            { nom: "messages", type: "tableau, requis", detail: "Rôles user, assistant, system et developer. content accepte une chaîne ou des morceaux { type: 'text', text }. 160 messages au plus ; 40 000 caractères par message, 120 000 pour la conversation et 20 000 pour les consignes réunies." },
+            { nom: "messages", type: "tableau, requis", detail: "Rôles user, assistant, system et developer. content accepte une chaîne ou des morceaux { type: 'text', text }. 400 messages au plus ; 400 000 caractères pour l'ensemble, consignes comprises." },
             { nom: "temperature", type: "nombre", detail: "Entre 0 et 2. Sans valeur, celle de l'assistant." },
             { nom: "max_tokens", type: "entier", detail: "Alias accepté de max_completion_tokens. Ramené dans l'intervalle 64–8192 plutôt que refusé." },
             { nom: "max_completion_tokens", type: "entier", detail: "Plafond de la réponse. Même intervalle." },
@@ -264,9 +264,9 @@ data: [DONE]`}</Code>
         <Table
           colonnes={["Champ", "Type", "Détail"]}
           lignes={[
-            { nom: "input", type: "chaîne ou tableau, requis", detail: "Une question, ou une conversation de messages { role, content } avec role valant user ou assistant. 40 000 caractères par message, 120 000 en tout, 160 messages." },
+            { nom: "input", type: "chaîne ou tableau, requis", detail: "Une question, ou une conversation de messages { role, content } avec role valant user ou assistant. 400 000 caractères pour l'ensemble, consignes comprises, et 400 messages au plus." },
             { nom: "assistant_id", type: "chaîne", detail: "Le nom d'un assistant. Omis, celui de votre forfait répond. Nommé mais introuvable, la demande est refusée plutôt que servie par un autre." },
-            { nom: "instructions", type: "chaîne", detail: "Vos consignes, 20 000 caractères au plus. Elles s'ajoutent à l'identité de l'assistant." },
+            { nom: "instructions", type: "chaîne", detail: "Vos consignes. Elles s'ajoutent à l'identité de l'assistant, et comptent dans les 400 000 caractères du contexte." },
             { nom: "organization_id", type: "chaîne", detail: "Joint les documents de cette équipe à la demande. Exige team_knowledge.read et votre appartenance à l'équipe." },
             { nom: "temperature", type: "nombre", detail: "Entre 0 et 2." },
             { nom: "max_output_tokens", type: "entier", detail: "Entre 64 et 8192." },
