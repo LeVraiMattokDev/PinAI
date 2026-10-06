@@ -62,7 +62,7 @@ export function Volet({
           style={{ transformOrigin: sens === "bas" ? "top" : "bottom", ...style }}
           initial={sobre ? false : { opacity: 0, y: decalage, scale: 0.97 }}
           animate={{ opacity: 1, y: 0, scale: 1 }}
-          exit={sobre ? { opacity: 0, transition: { duration: 0 } } : { opacity: 0, y: decalage, scale: 0.97 }}
+          exit={sobre ? { opacity: 0, pointerEvents: "none", transition: { duration: 0 } } : { opacity: 0, y: decalage, scale: 0.97, pointerEvents: "none" }}
           transition={{ duration: 0.16, ease: [0.22, 0.61, 0.36, 1] }}
         >
           {children}

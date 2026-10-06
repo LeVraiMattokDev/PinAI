@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Answer } from "@/components/chat/Answer";
 import { PointsDeSaisie, TexteBrillant } from "@/components/ui/effets";
+import { BarreDeSaisie } from "@/components/ui/BarreDeSaisie";
 import { HButton } from "@/components/ui/interactive";
 import { LogoMark } from "@/components/ui/Logo";
 import { Menu } from "@/components/ui/Menu";
@@ -65,6 +66,15 @@ const ONGLETS = [
   { cle: "reglages", libelle: "Réglages" },
 ] as const;
 type Onglet = (typeof ONGLETS)[number]["cle"];
+
+/** Les commandes `/` : des débuts de phrase, que le bot comprend sans syntaxe. */
+const COMMANDES = [
+  { cle: "routine", nom: "/routine", description: "Une tâche qui revient", texte: "Chaque lundi à 8 h, " },
+  { cle: "rappel", nom: "/rappel", description: "Une seule fois, plus tard", texte: "Dans une heure, rappelle-moi de " },
+  { cle: "retiens", nom: "/retiens", description: "Une note pour la suite", texte: "Retiens que " },
+  { cle: "cherche", nom: "/cherche", description: "Une recherche sur le web", texte: "Cherche sur le web " },
+  { cle: "ordinateur", nom: "/ordinateur", description: "Travailler sur son ordinateur", texte: "Sur ton ordinateur, " },
+];
 
 const heure = new Intl.DateTimeFormat("fr-CH", { hour: "2-digit", minute: "2-digit" });
 const dateHeure = new Intl.DateTimeFormat("fr-CH", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
@@ -371,28 +381,14 @@ export function PinBotView(props: Props) {
               {erreur}
             </div>
           ) : null}
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              void envoyer();
-            }}
-            style={{ maxWidth: 760, margin: "0 auto", display: "flex", alignItems: "flex-end", gap: 10, padding: "12px 12px 12px 16px", background: c.card, border: `1px solid ${c.edge}`, borderRadius: 18, boxShadow: c.ombre }}
-          >
-            <label htmlFor="pinbot-message" className="sr-only">
-              Message à {reglages.nom}
-            </label>
-            <textarea
-              id="pinbot-message"
-              value={brouillon}
-              onChange={(e) => setBrouillon(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
-                  e.preventDefault();
-                  void envoyer();
-                }
-              }}
-              rows={2}
-              maxLength={8000}
+          <div style={{ maxWidth: 760, margin: "0 auto" }}>
+            <BarreDeSaisie
+              valeur={brouillon}
+              onChange={setBrouillon}
+              onEnvoyer={() => void envoyer()}
+              onArreter={() => void arreter()}
+              occupe={enTravail}
+              libelle={`Message à ${reglages.nom}`}
               placeholder={
                 tache?.statut === "attend_reponse"
                   ? "Votre réponse…"
@@ -400,18 +396,10 @@ export function PinBotView(props: Props) {
                     ? "Ajouter une précision pendant qu'il travaille…"
                     : `Confiez une tâche à ${reglages.nom}…`
               }
-              style={{ flex: 1, background: "transparent", border: 0, outline: "none", resize: "none", color: c.ink, fontSize: 15.5, lineHeight: 1.5, fontFamily: f.sans }}
+              commandes={COMMANDES}
+              pied={enTravail ? "Champ vide : le carré arrête la tâche" : "/ pour les commandes · Maj + Entrée pour aller à la ligne"}
             />
-            <HButton
-              type="submit"
-              aria-label="Envoyer"
-              disabled={!brouillon.trim() || envoi}
-              style={{ flex: "none", width: 38, height: 38, borderRadius: "50%", border: "none", background: c.accentDeep, color: c.card, fontWeight: 700, fontSize: 17, cursor: "pointer", opacity: brouillon.trim() ? 1 : 0.5 }}
-              hover={{ background: c.accentHover }}
-            >
-              ↑
-            </HButton>
-          </form>
+          </div>
         </div>
       </main>
 

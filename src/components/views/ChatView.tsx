@@ -10,6 +10,15 @@ import { compresserImage } from "@/lib/image-navigateur";
 import { LogoMark } from "@/components/ui/Logo";
 import { PointsDeSaisie, TexteBrillant } from "@/components/ui/effets";
 import { Chevron, Menu, Volet } from "@/components/ui/Menu";
+import {
+  BoutonEnvoi,
+  CurseurEffort,
+  EtincellesSaisie,
+  useChampAuto,
+  useEnergieFrappe,
+  useMenuJeton,
+  type EntreeJeton,
+} from "@/components/ui/BarreDeSaisie";
 import { signOut } from "next-auth/react";
 import { c, f, line } from "@/lib/theme";
 
@@ -98,6 +107,19 @@ type Props = {
    */
   personaParDefaut: string | null;
 };
+
+/**
+ * Les commandes `/` du composeur : des débuts de consigne, pas une syntaxe.
+ * Le modèle lit une phrase ordinaire ; la commande ne fait que l'écrire.
+ */
+const COMMANDES_CHAT = [
+  { cle: "resume", nom: "/resume", description: "En quelques points", texte: "Résume en quelques points : " },
+  { cle: "traduis", nom: "/traduis", description: "Vers le français", texte: "Traduis en français : " },
+  { cle: "corrige", nom: "/corrige", description: "Orthographe et style", texte: "Corrige l'orthographe et le style de ce texte : " },
+  { cle: "reformule", nom: "/reformule", description: "Plus clair, même sens", texte: "Reformule plus clairement : " },
+  { cle: "explique", nom: "/explique", description: "Simplement, pas à pas", texte: "Explique-moi simplement : " },
+  { cle: "mail", nom: "/mail", description: "Un e-mail prêt à envoyer", texte: "Rédige un e-mail pour " },
+];
 
 const MAX_IMAGES = 2;
 
@@ -271,7 +293,6 @@ export function ChatView(props: Props) {
   >([]);
   const [lecture, setLecture] = useState(0);
   const [listeAssistants, setListeAssistants] = useState(false);
-  const [listeEffort, setListeEffort] = useState(false);
   const [optionsComposeurOuvertes, setOptionsComposeurOuvertes] = useState(false);
   const [webSearch, setWebSearch] = useState(false);
   const [imageGeneration, setImageGeneration] = useState(false);
@@ -407,6 +428,51 @@ export function ChatView(props: Props) {
   // verrouillé, puis l'événement « done » rafraîchit ce nombre depuis la base.
   const imagesRemaining = props.imageQuota.remaining;
   const imageQuotaExceeded = props.imageQuota.exceeded;
+
+  // ─── Barre de saisie ───────────────────────────────────────────────────
+  // Le champ grandit avec le texte, l'effort maximal fait monter des
+  // étincelles qui suivent la frappe, et `/` ou `@` en fin de saisie ouvrent
+  // un menu de commandes ou de sources (voir BarreDeSaisie).
+  const champ = useRef<HTMLTextAreaElement>(null);
+  useChampAuto(champ, draft, 8);
+  const { energie, frappe } = useEnergieFrappe();
+  const effortMax = effort === "high";
+  const mentions: EntreeJeton[] = [
+    ...(supportsWebSearch ? [{ cle: "web", nom: "@web", description: "Chercher sur le Web", icone: "◎" }] : []),
+    ...(!imageQuotaExceeded
+      ? [{ cle: "image", nom: "@image", description: `Générer une image · ${imagesRemaining} restante${imagesRemaining > 1 ? "s" : ""}`, icone: "▣" }]
+      : []),
+    { cle: "fichier", nom: "@fichier", description: "Joindre une image ou un document", icone: "＋" },
+    ...(props.personas.length > 1
+      ? props.personas.map((p) => ({ cle: `assistant:${p.id}`, nom: `@${p.name}`, description: "Changer d'assistant", icone: "◐" }))
+      : []),
+  ];
+  const menuJeton = useMenuJeton({
+    brouillon: draft,
+    commandes: COMMANDES_CHAT,
+    mentions,
+    onChoisir: (type, entree, debut) => {
+      const avant = draft.slice(0, debut);
+      if (type === "/") {
+        setDraft(`${avant}${COMMANDES_CHAT.find((cmd) => cmd.cle === entree.cle)?.texte ?? ""}`);
+      } else {
+        // Une source ne s'écrit pas dans le message : elle règle le composeur.
+        setDraft(avant);
+        if (entree.cle === "web") {
+          setWebSearch(true);
+          setImageGeneration(false);
+        } else if (entree.cle === "image") {
+          setImageGeneration(true);
+          setWebSearch(false);
+        } else if (entree.cle === "fichier") {
+          fileInput.current?.click();
+        } else if (entree.cle.startsWith("assistant:")) {
+          setPersonaId(entree.cle.slice("assistant:".length));
+        }
+      }
+      champ.current?.focus();
+    },
+  });
 
   // ─── Envoi d'un message ────────────────────────────────────────────────
 
@@ -1821,6 +1887,7 @@ export function ChatView(props: Props) {
               onFiles(e.dataTransfer.files);
             }}
             style={{
+              position: "relative",
               maxWidth: 760,
               margin: "0 auto",
               display: "flex",
@@ -1828,13 +1895,21 @@ export function ChatView(props: Props) {
               gap: 10,
               padding: "14px 15px",
               background: survol ? c.blush : c.card,
-              border: `1px ${survol ? "dashed" : "solid"} ${survol ? c.accent : c.edge}`,
+              // L'effort maximal se voit sur le champ lui-même : un liseré plus
+              // clair et un voile qui monte du bas, sous les étincelles.
+              backgroundImage:
+                effortMax && !survol
+                  ? "radial-gradient(120% 140% at 50% 120%, rgba(236,235,232,0.10), transparent 60%)"
+                  : "none",
+              border: `1px ${survol ? "dashed" : "solid"} ${survol ? c.accent : effortMax ? "rgba(236,235,232,0.32)" : c.edge}`,
               borderRadius: 18,
               boxShadow: c.ombre,
               opacity: props.quota.exceeded ? 0.55 : 1,
-              transition: "background 120ms ease",
+              transition: "background 120ms ease, border-color 300ms ease",
             }}
           >
+            <EtincellesSaisie actif={effortMax} couleur={c.ink} energie={energie} />
+            {menuJeton.rendu}
             {documents.length > 0 || lecture > 0 ? (
               <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
                 {documents.map((d, i) => (
@@ -1926,8 +2001,12 @@ export function ChatView(props: Props) {
             ) : null}
 
             <textarea
+              ref={champ}
               value={draft}
-              onChange={(e) => setDraft(e.target.value)}
+              onChange={(e) => {
+                setDraft(e.target.value);
+                frappe();
+              }}
               onPaste={(e) => {
                 // Une capture d'écran vit dans le presse-papiers, pas sur le
                 // disque : sans ceci il faudrait l'enregistrer d'abord.
@@ -1941,12 +2020,13 @@ export function ChatView(props: Props) {
                 }
               }}
               onKeyDown={(e) => {
-                if (e.key === "Enter" && !e.shiftKey) {
+                if (menuJeton.surTouche(e)) return;
+                if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
                   e.preventDefault();
                   void send();
                 }
               }}
-              rows={2}
+              rows={1}
               disabled={props.quota.exceeded}
               placeholder={
                 props.quota.exceeded
@@ -1961,8 +2041,9 @@ export function ChatView(props: Props) {
                 background: "transparent",
                 color: c.ink,
                 fontSize: 15,
-                lineHeight: 1.6,
+                lineHeight: "24px",
                 padding: "2px 2px 0",
+                outline: "none",
               }}
             />
             <div
@@ -2041,15 +2122,18 @@ export function ChatView(props: Props) {
                     />
                   ) : null}
 
-                  <SelecteurEffort
-                    choisi={effort}
-                    ouvert={listeEffort}
-                    setOuvert={setListeEffort}
-                    onChoisir={(value) => {
-                      setEffort(value);
-                      setListeEffort(false);
-                    }}
-                  />
+                  <div className="chat-select-effort">
+                    <CurseurEffort
+                      pas={[
+                        { valeur: "low", libelle: "Rapide" },
+                        { valeur: "medium", libelle: "Équilibrée" },
+                        { valeur: "high", libelle: "Approfondie" },
+                      ]}
+                      valeur={effort}
+                      parDefaut="Par défaut"
+                      onChange={(v) => setEffort(v as typeof effort)}
+                    />
+                  </div>
 
                   {supportsWebSearch ? <HButton
                     className="chat-compose-web"
@@ -2114,30 +2198,14 @@ export function ChatView(props: Props) {
               >
                 ⏎ envoyer
               </span>
-              <HButton
-                className="chat-compose-send"
-                onClick={() => (busy ? abort.current?.abort() : void send())}
-                aria-label={busy ? "Arrêter" : "Envoyer"}
-                disabled={props.quota.exceeded}
-                style={{
-                  width: 38,
-                  height: 38,
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  background: c.accentDeep,
-                  color: c.card,
-                  border: `1px solid ${c.edge}`,
-                  borderRadius: 11,
-                  cursor: props.quota.exceeded ? "not-allowed" : "pointer",
-                  fontSize: 16,
-                  lineHeight: 1,
-                }}
-                hover={{ background: c.accentHover }}
-                active={{ transform: "translate(1px,1px)" }}
-              >
-                {busy ? "■" : "↑"}
-              </HButton>
+              <div className="chat-compose-send">
+                <BoutonEnvoi
+                  arme={draft.trim().length > 0 || attachments.length > 0 || documents.length > 0}
+                  occupe={busy}
+                  disabled={props.quota.exceeded}
+                  onClick={() => (busy ? abort.current?.abort() : void send())}
+                />
+              </div>
             </div>
           </div>
           <div
@@ -2862,144 +2930,6 @@ function SelecteurAssistant({
     </div>
   );
 }
-
-/** Même geste et même habillage que le choix d'assistant, pour la vitesse. */
-function SelecteurEffort({
-  choisi,
-  ouvert,
-  setOuvert,
-  onChoisir,
-}: {
-  choisi: "low" | "medium" | "high" | "";
-  ouvert: boolean;
-  setOuvert: (v: boolean) => void;
-  onChoisir: (value: "low" | "medium" | "high" | "") => void;
-}) {
-  const options: {
-    value: "low" | "medium" | "high" | "";
-    label: string;
-    hint: string;
-  }[] = [
-    { value: "", label: "Par défaut", hint: "Réglage de l'assistant" },
-    { value: "low", label: "⚡ Rapide", hint: "Réfléchit le moins possible" },
-    { value: "medium", label: "◐ Équilibrée", hint: "Bon compromis" },
-    { value: "high", label: "◉ Approfondie", hint: "Prend davantage le temps" },
-  ];
-  const actuel = options.find((option) => option.value === choisi) ?? options[0];
-
-  return (
-    <div className="chat-select-effort" style={{ position: "relative" }}>
-      <HButton
-        onClick={() => setOuvert(!ouvert)}
-        aria-haspopup="listbox"
-        aria-expanded={ouvert}
-        title="Vitesse et profondeur des réponses"
-        style={{
-          display: "flex",
-          alignItems: "center",
-          gap: 7,
-          height: 34,
-          padding: "0 10px 0 12px",
-          background: ouvert || choisi ? c.blush : c.sand,
-          border: `1px solid ${c.edge}`,
-          borderRadius: 9,
-          cursor: "pointer",
-          fontSize: 13,
-          color: c.ink,
-        }}
-        hover={{ background: c.blush }}
-      >
-        <span style={{ fontWeight: 500 }}>{actuel.label}</span>
-        <svg
-          viewBox="0 0 24 24"
-          width={13}
-          height={13}
-          fill="none"
-          stroke={c.ink}
-          strokeWidth={2.4}
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          aria-hidden
-          style={{
-            flex: "none",
-            transform: ouvert ? "rotate(180deg)" : undefined,
-            transition: "transform 140ms ease",
-          }}
-        >
-          <path d="m6 9 6 6 6-6" />
-        </svg>
-      </HButton>
-
-      {ouvert ? (
-        <>
-          <button
-            type="button"
-            aria-label="Fermer le choix de vitesse"
-            onClick={() => setOuvert(false)}
-            style={{
-              position: "fixed",
-              inset: 0,
-              zIndex: 30,
-              background: "transparent",
-              border: "none",
-              cursor: "default",
-            }}
-          />
-        </>
-      ) : null}
-      <Volet
-        ouvert={ouvert}
-        sens="haut"
-        className="chat-select-menu"
-        role="listbox"
-        style={{
-          position: "absolute",
-          bottom: "calc(100% + 8px)",
-          left: 0,
-          zIndex: 31,
-          minWidth: 230,
-          display: "flex",
-          flexDirection: "column",
-          padding: 5,
-          gap: 2,
-          background: c.card,
-          border: `1px solid ${c.edge}`,
-          borderRadius: 13,
-          boxShadow: c.ombre,
-        }}
-      >
-        {options.map((option) => (
-          <HButton
-            key={option.value || "assistant"}
-            role="option"
-            aria-selected={option.value === choisi}
-            onClick={() => onChoisir(option.value)}
-            style={{
-              display: "flex",
-              flexDirection: "column",
-              alignItems: "flex-start",
-              gap: 2,
-              padding: "8px 10px",
-              borderRadius: 9,
-              border: "none",
-              cursor: "pointer",
-              textAlign: "left",
-              background: option.value === choisi ? c.blush : "transparent",
-              color: c.ink,
-            }}
-            hover={{ background: option.value === choisi ? c.blush : c.sand }}
-          >
-            <span style={{ fontSize: 13.5, fontWeight: 600 }}>{option.label}</span>
-            <span style={{ fontSize: 12, color: c.muted, lineHeight: 1.35 }}>
-              {option.hint}
-            </span>
-          </HButton>
-        ))}
-      </Volet>
-    </div>
-  );
-}
-
 
 /**
  * Un document joint, réduit à ce qui compte : son nom, son poids, et le fait
