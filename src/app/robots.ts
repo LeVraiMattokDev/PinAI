@@ -12,12 +12,17 @@ export default function robots(): MetadataRoute.Robots {
   return {
     rules: {
       userAgent: "*",
-      allow: "/",
+      // La règle la plus longue l'emporte : la documentation de l'API reste
+      // ouverte malgré le refus de "/console".
+      allow: ["/", "/console/documentation"],
       disallow: [
         "/api/",
         "/admin",
         "/chat",
         "/parametres",
+        "/pinbot",
+        // La console demande une session, sauf sa documentation (voir allow).
+        "/console",
         // `/teams` sans rien derrière est la page de présentation, qui a sa
         // place dans les résultats ; ce sont les espaces d'équipe qui n'en
         // ont pas.

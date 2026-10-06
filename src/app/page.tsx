@@ -1,4 +1,6 @@
+import type { Metadata } from "next";
 import Image from "next/image";
+import { IMAGE_APERCU, OG_COMMUN } from "@/lib/metadonnees";
 import Link from "next/link";
 import { ComposeurAccueil } from "@/components/site/ComposeurAccueil";
 import { SiteShell } from "@/components/site/SiteShell";
@@ -21,6 +23,22 @@ import { auth } from "@/lib/auth";
 import { c, f } from "@/lib/theme";
 
 export const dynamic = "force-dynamic";
+
+/** L'accueil est la seule page qui se déclare à l'adresse racine. */
+export async function generateMetadata(): Promise<Metadata> {
+  const site = await getDoc<{ metaTitle: string; metaDescription: string }>("site");
+  return {
+    alternates: { canonical: "/", types: { "application/rss+xml": "/blog/rss.xml" } },
+    openGraph: {
+      ...OG_COMMUN,
+      type: "website",
+      title: site.metaTitle,
+      description: site.metaDescription,
+      url: "/",
+      images: [IMAGE_APERCU],
+    },
+  };
+}
 
 type Landing = {
   badge: string;

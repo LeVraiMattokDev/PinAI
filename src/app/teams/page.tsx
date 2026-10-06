@@ -5,8 +5,13 @@ import { TeamsView } from "@/components/views/TeamsView";
 import { formatPrice } from "@/lib/format";
 import { listUserOrganizations } from "@/lib/organizations";
 import { prisma } from "@/lib/prisma";
+import { metaPage } from "@/lib/metadonnees";
 
-export const metadata: Metadata = { title: "Teams", description: "Une IA qui connaît votre équipe." };
+export const metadata: Metadata = metaPage(
+  "Teams",
+  "PinAI pour les équipes : un espace partagé, une base de connaissances commune et des sièges gérés depuis un seul compte. Hébergé en Valais.",
+  "/teams",
+);
 export const dynamic = "force-dynamic";
 export default async function TeamsPage() {
   const session = await auth();

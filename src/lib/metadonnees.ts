@@ -30,17 +30,35 @@ export const IMAGE_APERCU = {
   alt: "PinAI, l'assistant qui ne repart pas de zéro",
 };
 
+/**
+ * Ce que chaque bloc Open Graph répète. Un bloc de page remplace celui du
+ * layout en entier, sans fusion : sans cette répétition, toutes les pages
+ * perdaient la langue et le nom du site dans leurs aperçus.
+ */
+export const OG_COMMUN = { siteName: "PinAI", locale: "fr_CH" } as const;
+
+/**
+ * Le titre d'onglet, sans doubler la marque : le gabarit du layout ajoute
+ * « · PinAI », ce qui donnait « Bien démarrer avec PinAI · PinAI ».
+ */
+export function titreDePage(titre: string): Metadata["title"] {
+  return /\bPinAI\b/.test(titre) ? { absolute: titre } : titre;
+}
+
+export const titreComplet = (titre: string) => (/\bPinAI\b/.test(titre) ? titre : `${titre} · PinAI`);
+
 export function metaPage(
   titre: string,
   description: string,
   chemin: string,
 ): Metadata {
   return {
-    title: titre,
+    title: titreDePage(titre),
     description,
     alternates: { canonical: chemin },
     openGraph: {
-      title: `${titre} · PinAI`,
+      ...OG_COMMUN,
+      title: titreComplet(titre),
       description,
       url: chemin,
       type: "website",

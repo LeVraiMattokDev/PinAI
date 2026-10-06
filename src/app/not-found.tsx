@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { SiteShell } from "@/components/site/SiteShell";
 import { c, f, line } from "@/lib/theme";
-import { metaPage } from "@/lib/metadonnees";
 
 /**
  * Page 404 du site.
@@ -15,11 +14,13 @@ import { metaPage } from "@/lib/metadonnees";
  * Ce même fichier sert aussi les `notFound()` déclenchés par les pages
  * d'article et de documentation.
  */
-export const metadata: Metadata = metaPage(
-  "Page introuvable",
-  "Cette page n'existe pas ou a été déplacée.",
-  "/404",
-);
+// Sans adresse canonique : `/404` n'existe pas, et une page introuvable
+// ne doit désigner aucune adresse de référence.
+export const metadata: Metadata = {
+  title: "Page introuvable",
+  description: "Cette page n'existe pas ou a été déplacée.",
+  robots: { index: false },
+};
 
 /** Les endroits où l'on atterrit le plus souvent après s'être perdu. */
 const PISTES = [

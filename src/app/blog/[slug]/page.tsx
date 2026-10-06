@@ -14,7 +14,7 @@ import {
   readBody,
   toDate,
 } from "@/lib/blog";
-import { IMAGE_APERCU } from "@/lib/metadonnees";
+import { IMAGE_APERCU, OG_COMMUN, titreComplet, titreDePage } from "@/lib/metadonnees";
 import { c, f, line } from "@/lib/theme";
 
 export const dynamic = "force-dynamic";
@@ -25,14 +25,15 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
   const post = await postBySlug((await params).slug);
   if (!post) return { title: "Article introuvable" };
   return {
-    title: post.title,
+    title: titreDePage(post.title),
     description: post.excerpt,
     alternates: { canonical: `/blog/${post.slug}` },
     // `article` plutôt que `website` : les aperçus y ajoutent la date et la
     // signature, qu'une page ordinaire n'a pas.
     openGraph: {
+      ...OG_COMMUN,
       type: "article",
-      title: post.title,
+      title: titreComplet(post.title),
       description: post.excerpt,
       url: `/blog/${post.slug}`,
       publishedTime: toDate(post.publishedAt)?.toISOString(),

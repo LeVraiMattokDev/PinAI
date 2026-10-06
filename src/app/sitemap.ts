@@ -22,7 +22,10 @@ const PAGES: [chemin: string, priorite: number, frequence: "weekly" | "monthly" 
   // Absentes du plan jusqu'ici, alors qu'elles sont publiques et indexables :
   // la page Équipes se visite sans compte, et l'API est une porte d'entrée.
   ["/teams", 0.8, "monthly"],
-  ["/developpeurs", 0.7, "monthly"],
+  // La documentation de l'API, seule page de la console sans session.
+  // `/developpeurs`, longtemps listé ici, n'est plus qu'une redirection :
+  // Google signale une adresse redirigée dans un plan comme une erreur.
+  ["/console/documentation", 0.7, "monthly"],
   ["/blog", 0.8, "weekly"],
   ["/changelog", 0.6, "weekly"],
   ["/contact", 0.5, "yearly"],

@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { JetBrains_Mono, SN_Pro } from "next/font/google";
 import { appUrl } from "@/lib/app-url";
+import { IMAGE_APERCU, OG_COMMUN } from "@/lib/metadonnees";
 import { getDoc } from "@/lib/cms/content";
 import { DonneesStructurees } from "@/components/site/DonneesStructurees";
 import { Mesure } from "@/components/site/Mesure";
@@ -49,17 +50,18 @@ export async function generateMetadata(): Promise<Metadata> {
     // qui décide qu'une PinAI posée sur l'écran d'accueil s'ouvre sans barre
     // d'adresse Safari.
     appleWebApp: { capable: true, title: "PinAI", statusBarStyle: "black" },
+    // Ni adresse canonique ni `og:url` ici : toute page qui ne déclarait pas
+    // les siennes en héritait, et `/teams` ou `/connexion` se disaient alors
+    // copies de l'accueil. Chaque page déclare sa propre adresse.
     alternates: {
-      canonical: "/",
       types: { "application/rss+xml": "/blog/rss.xml" },
     },
     openGraph: {
       type: "website",
-      locale: "fr_CH",
-      siteName: "PinAI",
+      ...OG_COMMUN,
       title: site.metaTitle,
       description: site.metaDescription,
-      url: "/",
+      images: [IMAGE_APERCU],
     },
     // L'image d'aperçu vient de `opengraph-image.tsx` ; il ne reste qu'à
     // demander le grand format, sinon elle s'affiche en vignette.

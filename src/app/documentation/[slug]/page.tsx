@@ -10,7 +10,7 @@ import Image from "next/image";
 import { notFound } from "next/navigation";
 import { SiteShell } from "@/components/site/SiteShell";
 import { documentationBySlug, formatDate, readBody, toDate } from "@/lib/blog";
-import { IMAGE_APERCU } from "@/lib/metadonnees";
+import { IMAGE_APERCU, OG_COMMUN, titreComplet, titreDePage } from "@/lib/metadonnees";
 import { c, f, line } from "@/lib/theme";
 
 export const dynamic = "force-dynamic";
@@ -21,12 +21,13 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
   const article = await documentationBySlug((await params).slug);
   if (!article) return { title: "Guide introuvable" };
   return {
-    title: article.title,
+    title: titreDePage(article.title),
     description: article.excerpt,
     alternates: { canonical: `/documentation/${article.slug}` },
     openGraph: {
+      ...OG_COMMUN,
       type: "article",
-      title: article.title,
+      title: titreComplet(article.title),
       description: article.excerpt,
       url: `/documentation/${article.slug}`,
       publishedTime: toDate(article.publishedAt)?.toISOString(),

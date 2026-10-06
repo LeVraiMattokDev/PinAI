@@ -2,12 +2,13 @@ import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import { ConsoleShell } from "@/components/console/ConsoleShell";
 import { c, f, line } from "@/lib/theme";
+import { metaPage } from "@/lib/metadonnees";
 
-export const metadata: Metadata = {
-  title: "Documentation de l'API",
-  description:
-    "Référence de l'API PinAI : authentification par clé, dialecte compatible OpenAI, dialecte natif, catalogue d'assistants, facturation et erreurs.",
-};
+export const metadata: Metadata = metaPage(
+  "Documentation de l'API",
+  "Référence de l'API PinAI : authentification par clé, dialecte compatible OpenAI, dialecte natif, catalogue d'assistants, facturation et erreurs.",
+  "/console/documentation",
+);
 
 /**
  * La référence de l'API.

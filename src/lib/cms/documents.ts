@@ -468,8 +468,10 @@ const site: DocSpec = {
     { kind: "text", key: "copyright", label: "Mention de copyright" },
   ],
   defaults: {
-    metaTitle: "PinAI",
-    metaDescription: "Votre métier, vos outils, votre façon de travailler : expliqués une fois, retenus ensuite. PinAI est édité par PinStudio, association valaisanne.",
+    // Le titre de l'accueil dans les résultats de recherche : « PinAI » seul
+    // ne disait ni ce que c'est, ni pour qui.
+    metaTitle: "PinAI · L'assistant IA en français qui se souvient de vous",
+    metaDescription: "Assistant IA en français, avec une mémoire qui retient votre métier et PinBot, un agent qui travaille pour vous. Conçu en Valais, gratuit pour essayer.",
     footerTagline: "L'assistant de conversation qui ne repart pas de zéro. Fait en Valais.",
     copyright: "© 2026 PinAI by PinStudio",
   },
