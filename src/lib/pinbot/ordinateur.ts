@@ -167,7 +167,7 @@ export function outilsOrdinateur(mode: ModeOrdinateur): OutilDeclare[] {
       chemin: { type: "string" },
       contenu: { type: "string" },
     }, ["chemin", "contenu"]),
-    fn("demander_la_main", "Demande à l'utilisateur de prendre la main sur l'écran (connexion, code, captcha), puis attend qu'il la rende.", {
+    fn("demander_la_main", "Met la tâche en pause et demande à l'utilisateur de prendre la main sur l'écran : connexion à un compte, code reçu, captcha. Ouvre d'abord la bonne page avec navigateur_ouvrir. Reprend quand il clique « C'est fait ».", {
       raison: { type: "string", description: "Ce qu'il doit faire, en une phrase." },
     }, ["raison"]),
   ];

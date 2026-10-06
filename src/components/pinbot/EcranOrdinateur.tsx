@@ -1,6 +1,8 @@
 "use client";
 
+import { motion, useReducedMotion } from "motion/react";
 import Link from "next/link";
+import { createPortal } from "react-dom";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { HButton } from "@/components/ui/interactive";
 import { Menu } from "@/components/ui/Menu";
@@ -50,7 +52,16 @@ const bouton = {
 
 const boutonPlein = { ...bouton, border: "none", background: c.accentDeep, color: c.card, fontWeight: 600 } as const;
 
-export function EcranOrdinateur({ inclus, attendReprise }: { inclus: boolean; attendReprise: boolean }) {
+export function EcranOrdinateur({
+  inclus,
+  attendReprise,
+  demandeMain = 0,
+}: {
+  inclus: boolean;
+  attendReprise: boolean;
+  /** Incrémenté par le fil quand l'utilisateur clique « Prendre la main ». */
+  demandeMain?: number;
+}) {
   const [etat, setEtat] = useState<Etat | null>(null);
   const [occupe, setOccupe] = useState(false);
   const [erreur, setErreur] = useState<string | null>(null);
@@ -60,6 +71,7 @@ export function EcranOrdinateur({ inclus, attendReprise }: { inclus: boolean; at
   // on ne la remplace que si l'écran signale une déconnexion.
   const [affiche, setAffiche] = useState<{ cle: string; url: string } | null>(null);
   const [deconnexions, setDeconnexions] = useState(0);
+  const [grand, setGrand] = useState(false);
 
   const recharger = useCallback(async () => {
     try {
@@ -108,7 +120,7 @@ export function EcranOrdinateur({ inclus, attendReprise }: { inclus: boolean; at
     return () => clearInterval(t);
   }, [etat?.controleJusqua, recharger]);
 
-  const agir = async (action: "allumer" | "eteindre" | "prendre" | "rendre") => {
+  const agir = useCallback(async (action: "allumer" | "eteindre" | "prendre" | "rendre") => {
     setOccupe(true);
     setErreur(null);
     try {
@@ -124,7 +136,18 @@ export function EcranOrdinateur({ inclus, attendReprise }: { inclus: boolean; at
     } finally {
       setOccupe(false);
     }
-  };
+  }, []);
+
+  // « Prendre la main » cliqué dans le fil : on la prend, et l'écran passe en
+  // grand. Différé d'un tour : l'effet ne doit pas modifier l'état lui-même.
+  useEffect(() => {
+    if (demandeMain === 0) return;
+    const t = setTimeout(async () => {
+      await agir("prendre");
+      setGrand(true);
+    }, 0);
+    return () => clearTimeout(t);
+  }, [demandeMain, agir]);
 
   if (!inclus) {
     return (
@@ -148,6 +171,55 @@ export function EcranOrdinateur({ inclus, attendReprise }: { inclus: boolean; at
   const cle = `${enMain ? "controle" : "vue"}-${deconnexions}`;
   if (etat.ecran && affiche?.cle !== cle) setAffiche({ cle, url: etat.ecran });
   if (!etat.ecran && affiche) setAffiche(null);
+  const statut = `${etat.etat === "allume" ? (enMain ? `Vous avez la main${reste ? ` · ${reste}` : ""}` : "Allumé") : etat.etat === "demarrage" ? "Démarrage…" : "Éteint"} · ${duree(etat.minutesRestantes)} restantes cette semaine`;
+
+  const boutonMain =
+    etat.etat !== "allume" ? (
+      <HButton onClick={() => void agir("allumer")} disabled={occupe || etat.minutesRestantes <= 0} style={boutonPlein} hover={{ background: c.accentHover }}>
+        {occupe ? "Démarrage…" : "Allumer"}
+      </HButton>
+    ) : enMain ? (
+      <HButton
+        onClick={async () => {
+          await agir("rendre");
+          setGrand(false);
+        }}
+        disabled={occupe}
+        style={boutonPlein}
+        hover={{ background: c.accentHover }}
+      >
+        {attendReprise ? "C'est fait, continuer" : "Rendre la main"}
+      </HButton>
+    ) : (
+      <HButton
+        onClick={async () => {
+          await agir("prendre");
+          // Prendre la main, c'est vouloir travailler sur l'écran : il passe
+          // en grand de lui-même.
+          setGrand(true);
+        }}
+        disabled={occupe}
+        style={bouton}
+        hover={{ background: c.blush }}
+      >
+        Prendre la main
+      </HButton>
+    );
+
+  const cadre = etat.ecran ? (
+    <iframe
+      key={affiche?.cle}
+      src={affiche?.url ?? etat.ecran}
+      title={enMain ? "Écran de l'ordinateur, vous avez la main" : "Écran de l'ordinateur, en lecture seule"}
+      // Le clavier va à l'écran dès qu'on prend la main, sans clic de plus.
+      ref={(el) => {
+        if (el && enMain && grand) el.focus();
+      }}
+      allow="clipboard-read; clipboard-write; fullscreen"
+      style={{ width: "100%", height: "100%", border: 0, display: "block" }}
+    />
+  ) : null;
+
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
       {attendReprise && !enMain ? (
@@ -157,24 +229,8 @@ export function EcranOrdinateur({ inclus, attendReprise }: { inclus: boolean; at
       ) : null}
 
       <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-        <span style={{ flex: 1, fontSize: 13, color: c.faint }}>
-          {etat.etat === "allume" ? (enMain ? `Vous avez la main${reste ? ` · ${reste}` : ""}` : "Allumé") : etat.etat === "demarrage" ? "Démarrage…" : "Éteint"}
-          {" · "}
-          {duree(etat.minutesRestantes)} restantes cette semaine
-        </span>
-        {etat.etat !== "allume" ? (
-          <HButton onClick={() => void agir("allumer")} disabled={occupe || etat.minutesRestantes <= 0} style={boutonPlein} hover={{ background: c.accentHover }}>
-            {occupe ? "Démarrage…" : "Allumer"}
-          </HButton>
-        ) : enMain ? (
-          <HButton onClick={() => void agir("rendre")} disabled={occupe} style={boutonPlein} hover={{ background: c.accentHover }}>
-            Rendre la main
-          </HButton>
-        ) : (
-          <HButton onClick={() => void agir("prendre")} disabled={occupe} style={bouton} hover={{ background: c.blush }}>
-            Prendre la main
-          </HButton>
-        )}
+        <span style={{ flex: 1, fontSize: 13, color: c.faint }}>{statut}</span>
+        {boutonMain}
         {etat.etat === "allume" ? (
           <Menu
             etiquette="Plus d'actions sur l'ordinateur"
@@ -182,7 +238,11 @@ export function EcranOrdinateur({ inclus, attendReprise }: { inclus: boolean; at
             largeur={190}
             declencheur="⋯"
             styleBouton={{ ...bouton, width: 34, height: 34, padding: 0 }}
-            entrees={[{ libelle: "Éteindre maintenant", onSelect: () => void agir("eteindre") }]}
+            entrees={[
+              { libelle: "Agrandir l'écran", onSelect: () => setGrand(true) },
+              { separateur: true },
+              { libelle: "Éteindre maintenant", onSelect: () => void agir("eteindre") },
+            ]}
           />
         ) : null}
       </div>
@@ -190,14 +250,24 @@ export function EcranOrdinateur({ inclus, attendReprise }: { inclus: boolean; at
       {erreur ? <div role="alert" style={{ fontSize: 13.5, color: c.red }}>{erreur}</div> : null}
 
       {etat.ecran ? (
-        <div style={{ position: "relative", aspectRatio: "1280 / 800", borderRadius: 12, overflow: "hidden", border: `1px solid ${enMain ? c.ink : c.edge}`, background: "#0e0e0d" }}>
-          <iframe
-            key={affiche?.cle}
-            src={affiche?.url ?? etat.ecran}
-            title={enMain ? "Écran de l'ordinateur, vous avez la main" : "Écran de l'ordinateur, en lecture seule"}
-            style={{ width: "100%", height: "100%", border: 0, display: "block" }}
-          />
-        </div>
+        grand ? (
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "center", aspectRatio: "1280 / 800", borderRadius: 12, border: `1px dashed ${c.edge}`, color: c.faint, fontSize: 13.5 }}>
+            Écran agrandi
+          </div>
+        ) : (
+          <div style={{ position: "relative", aspectRatio: "1280 / 800", borderRadius: 12, overflow: "hidden", border: `1px solid ${enMain ? c.ink : c.edge}`, background: "#0e0e0d" }}>
+            {cadre}
+            <button
+              type="button"
+              onClick={() => setGrand(true)}
+              aria-label="Agrandir l'écran"
+              title="Agrandir l'écran"
+              style={{ position: "absolute", top: 8, right: 8, width: 30, height: 30, borderRadius: 8, border: `1px solid ${c.edge}`, background: "rgba(19,19,18,0.8)", color: c.ink, cursor: "pointer", fontSize: 15, lineHeight: 1 }}
+            >
+              ⤢
+            </button>
+          </div>
+        )
       ) : etat.etat === "allume" ? (
         <p style={{ margin: 0, fontSize: 13.5, color: c.faint }}>L&apos;écran se prépare…</p>
       ) : (
@@ -206,8 +276,112 @@ export function EcranOrdinateur({ inclus, attendReprise }: { inclus: boolean; at
         </p>
       )}
 
+      {grand && etat.ecran
+        ? createPortal(
+            <EcranAgrandi statut={statut} enMain={enMain} bouton={boutonMain} onFermer={() => setGrand(false)}>
+              {cadre}
+            </EcranAgrandi>,
+            document.body
+          )
+        : null}
+
       {etat.etat === "allume" ? <Dossier /> : null}
     </div>
+  );
+}
+
+/**
+ * L'écran en grand, par-dessus la page : assez pour travailler dessus quand
+ * on a la main. Il garde les proportions de l'écran distant, prend toute la
+ * place qu'il peut, et passe en plein écran d'un clic. Échap le referme —
+ * sauf quand le clavier est dans l'écran, où Échap appartient à l'ordinateur.
+ */
+function EcranAgrandi({
+  statut,
+  enMain,
+  bouton: boutonMain,
+  onFermer,
+  children,
+}: {
+  statut: string;
+  enMain: boolean;
+  bouton: React.ReactNode;
+  onFermer: () => void;
+  children: React.ReactNode;
+}) {
+  const sobre = useReducedMotion();
+  const racine = useRef<HTMLDivElement>(null);
+  const [pleinEcran, setPleinEcran] = useState(false);
+
+  useEffect(() => {
+    const touche = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && !document.fullscreenElement) onFermer();
+    };
+    const plein = () => setPleinEcran(Boolean(document.fullscreenElement));
+    window.addEventListener("keydown", touche);
+    document.addEventListener("fullscreenchange", plein);
+    // La page dessous ne défile plus tant que l'écran est ouvert.
+    const avant = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      window.removeEventListener("keydown", touche);
+      document.removeEventListener("fullscreenchange", plein);
+      document.body.style.overflow = avant;
+      if (document.fullscreenElement) void document.exitFullscreen();
+    };
+  }, [onFermer]);
+
+  return (
+    <motion.div
+      ref={racine}
+      role="dialog"
+      aria-modal="true"
+      aria-label="Écran de l'ordinateur de PinBot"
+      initial={sobre ? false : { opacity: 0 }}
+      animate={{ opacity: 1 }}
+      transition={{ duration: 0.18 }}
+      style={{ position: "fixed", inset: 0, zIndex: 100, display: "flex", flexDirection: "column", background: "rgba(10,10,9,0.94)", backdropFilter: "blur(6px)", WebkitBackdropFilter: "blur(6px)", fontFamily: f.sans, color: c.ink }}
+    >
+      <div style={{ display: "flex", alignItems: "center", gap: 10, padding: "10px 16px", borderBottom: `1px solid ${c.edge}` }}>
+        <span style={{ fontWeight: 600, fontSize: 14.5 }}>Ordinateur de PinBot</span>
+        <span style={{ flex: 1, fontSize: 13, color: c.faint, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{statut}</span>
+        {boutonMain}
+        <HButton
+          onClick={() => (pleinEcran ? void document.exitFullscreen() : void racine.current?.requestFullscreen())}
+          style={bouton}
+          hover={{ background: c.blush }}
+        >
+          {pleinEcran ? "Quitter le plein écran" : "Plein écran"}
+        </HButton>
+        <HButton onClick={onFermer} aria-label="Réduire l'écran" title="Réduire (Échap)" style={{ ...bouton, width: 34, height: 34, padding: 0 }} hover={{ background: c.blush }}>
+          ✕
+        </HButton>
+      </div>
+      <div style={{ flex: 1, minHeight: 0, display: "flex", alignItems: "center", justifyContent: "center", padding: 16 }}>
+        <motion.div
+          initial={sobre ? false : { scale: 0.96, opacity: 0 }}
+          animate={{ scale: 1, opacity: 1 }}
+          transition={{ duration: 0.22, ease: [0.22, 0.61, 0.36, 1] }}
+          style={{
+            // La plus grande taille qui tient dans la fenêtre, aux proportions de l'écran.
+            width: "min(100%, calc((100vh - 100px) * 1.6))",
+            aspectRatio: "1280 / 800",
+            borderRadius: 12,
+            overflow: "hidden",
+            border: `1px solid ${enMain ? c.ink : c.edge}`,
+            background: "#0e0e0d",
+            boxShadow: c.ombre,
+          }}
+        >
+          {children}
+        </motion.div>
+      </div>
+      {!enMain ? (
+        <div style={{ padding: "0 16px 14px", textAlign: "center", fontSize: 12.5, color: c.faint }}>
+          Lecture seule : prenez la main pour utiliser la souris et le clavier.
+        </div>
+      ) : null}
+    </motion.div>
   );
 }
 

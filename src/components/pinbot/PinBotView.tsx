@@ -124,6 +124,22 @@ function phraseActivite(e: Evenement): { texte: string; detail?: string; ton: "n
   }
 }
 
+/** Demande la permission de notifier, au premier envoi : un geste de l'utilisateur. */
+function demanderNotifications() {
+  if (typeof Notification !== "undefined" && Notification.permission === "default") {
+    void Notification.requestPermission();
+  }
+}
+
+/**
+ * Prévient l'utilisateur qui a quitté l'onglet : le bot attend une connexion,
+ * un accord ou une réponse, et rien n'avance tant qu'il ne revient pas.
+ */
+function prevenir(titre: string, corps: string) {
+  if (typeof Notification === "undefined" || Notification.permission !== "granted" || !document.hidden) return;
+  new Notification(titre, { body: corps.slice(0, 200), icon: "/icone-192.png", tag: "pinbot" });
+}
+
 export function PinBotView(props: Props) {
   const sobre = useReducedMotion();
   const [messages, setMessages] = useState<Message[]>(props.messages);
@@ -135,6 +151,16 @@ export function PinBotView(props: Props) {
   const [reglages, setReglages] = useState(props.pinbot);
   // Le bot attend qu'on prenne la main : l'écran vient de lui-même au premier plan.
   const [onglet, setOnglet] = useState<Onglet>(props.tache?.statut === "attend_reprise" ? "ordinateur" : "activite");
+  // Un clic sur « Prendre la main » dans le fil demande à l'onglet Ordinateur de
+  // prendre la main et d'ouvrir l'écran en grand : un compteur, pour qu'un
+  // second clic redemande la même chose.
+  const [demandeMain, setDemandeMain] = useState(0);
+  const nomRef = useRef(props.pinbot.nom);
+  const [raisonReprise, setRaisonReprise] = useState<string | null>(
+    props.tache?.statut === "attend_reprise"
+      ? ([...props.messages].reverse().find((m) => m.role === "bot")?.contenu ?? null)
+      : null
+  );
   const [brouillon, setBrouillon] = useState("");
   const [envoi, setEnvoi] = useState(false);
   const [erreur, setErreur] = useState<string | null>(null);
@@ -162,7 +188,16 @@ export function PinBotView(props: Props) {
         } else if (e.tacheId) {
           setTache((t) => ({ id: e.tacheId!, statut, declencheur: t?.declencheur ?? "utilisateur" }));
         }
-        if (statut === "attend_reprise") setOnglet("ordinateur");
+        if (statut === "attend_reprise") {
+          setOnglet("ordinateur");
+          setRaisonReprise(typeof d.raison === "string" ? d.raison : null);
+        }
+        if (["attend_reprise", "attend_accord", "attend_reponse"].includes(statut)) {
+          prevenir(
+            `${nomRef.current} a besoin de vous`,
+            typeof d.raison === "string" ? d.raison : typeof d.question === "string" ? d.question : "Ouvrez PinBot pour continuer."
+          );
+        }
         if (statut === "attend_accord" && d.accord && typeof d.accord === "object") {
           const a = d.accord as Accord;
           setAccords((prev) => (prev.some((x) => x.id === a.id) ? prev : [...prev, a]));
@@ -192,6 +227,12 @@ export function PinBotView(props: Props) {
     fin.current?.scrollIntoView({ behavior: sobre ? "auto" : "smooth", block: "end" });
   }, [messages.length, accords.length, tache?.statut, sobre]);
 
+  // L'onglet porte un repère tant que le bot attend quelque chose de vous.
+  useEffect(() => {
+    const base = document.title.replace(/^\(!\) /, "");
+    document.title = tache?.statut.startsWith("attend_") ? `(!) ${base}` : base;
+  }, [tache?.statut]);
+
   const enTravail = tache?.statut === "en_cours" || tache?.statut === "en_file";
   const derniereEtape = useMemo(() => {
     if (!tache) return null;
@@ -199,7 +240,18 @@ export function PinBotView(props: Props) {
     return e ? phraseActivite(e)?.texte ?? null : null;
   }, [evenements, tache]);
 
+  // « C'est fait » : la main est rendue, même si l'utilisateur ne l'a jamais
+  // prise (déjà connecté, par exemple), et la tâche repart.
+  const continuer = async () => {
+    try {
+      await appeler("/api/pinbot/ordinateur", { method: "POST", body: JSON.stringify({ action: "rendre" }) });
+    } catch (e) {
+      setErreur(e instanceof Error ? e.message : "Reprise impossible.");
+    }
+  };
+
   const envoyer = async () => {
+    demanderNotifications();
     const texte = brouillon.trim();
     if (!texte || envoi) return;
     setEnvoi(true);
@@ -362,15 +414,46 @@ export function PinBotView(props: Props) {
                 <TexteBrillant texte={derniereEtape ?? `${reglages.nom} se met au travail…`} base={c.faint} />
               </div>
             ) : null}
-            {tache?.statut === "attend_reprise" ? (
-              <HButton
-                onClick={() => setOnglet("ordinateur")}
-                style={{ alignSelf: "flex-start", padding: "9px 16px", borderRadius: 999, border: `1px solid ${c.amber}`, background: "transparent", color: c.ink, cursor: "pointer" }}
-                hover={{ background: c.amberBg }}
-              >
-                Ouvrir l&apos;écran pour prendre la main
-              </HButton>
-            ) : null}
+            <AnimatePresence>
+              {tache?.statut === "attend_reprise" ? (
+                <motion.div
+                  key="reprise"
+                  initial={sobre ? false : { opacity: 0, y: 10 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -6 }}
+                  role="alertdialog"
+                  aria-label="PinBot a besoin de vous"
+                  style={{ display: "flex", flexDirection: "column", gap: 12, padding: 18, background: c.card, border: `1px solid ${c.amber}`, borderRadius: 16 }}
+                >
+                  <span style={{ fontSize: 12, letterSpacing: "0.08em", textTransform: "uppercase", color: c.amber }}>
+                    {reglages.nom} a besoin de vous
+                  </span>
+                  <span style={{ fontSize: 16 }}>{raisonReprise ?? "Prenez la main sur l'écran, faites ce qui est demandé, puis revenez ici."}</span>
+                  <span style={{ fontSize: 13, color: c.faint }}>
+                    Vos mots de passe et codes ne passent jamais par le bot : vous les tapez vous-même, sur son écran.
+                  </span>
+                  <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
+                    <HButton
+                      onClick={() => {
+                        setOnglet("ordinateur");
+                        setDemandeMain((n) => n + 1);
+                      }}
+                      style={{ padding: "9px 18px", borderRadius: 999, border: "none", background: c.accentDeep, color: c.card, fontWeight: 600, cursor: "pointer" }}
+                      hover={{ background: c.accentHover }}
+                    >
+                      Prendre la main
+                    </HButton>
+                    <HButton
+                      onClick={() => void continuer()}
+                      style={{ padding: "9px 18px", borderRadius: 999, border: `1px solid ${c.edge}`, background: "transparent", color: c.ink, cursor: "pointer" }}
+                      hover={{ background: c.blush }}
+                    >
+                      C&apos;est fait, continuer
+                    </HButton>
+                  </div>
+                </motion.div>
+              ) : null}
+            </AnimatePresence>
             <div ref={fin} />
           </div>
         </div>
@@ -440,7 +523,11 @@ export function PinBotView(props: Props) {
             >
               {onglet === "activite" ? <PanneauActivite evenements={evenements} /> : null}
               {onglet === "ordinateur" ? (
-                <EcranOrdinateur inclus={props.ordinateurInclus} attendReprise={tache?.statut === "attend_reprise"} />
+                <EcranOrdinateur
+                  inclus={props.ordinateurInclus}
+                  attendReprise={tache?.statut === "attend_reprise"}
+                  demandeMain={demandeMain}
+                />
               ) : null}
               {onglet === "routines" ? <PanneauRoutines routines={routines} setRoutines={setRoutines} onErreur={setErreur} /> : null}
               {onglet === "memoire" ? <PanneauMemoire notes={notes} setNotes={setNotes} onErreur={setErreur} /> : null}
