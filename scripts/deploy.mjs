@@ -149,8 +149,11 @@ const connu = spawnSync(pm2, ["describe", "pinai"], {
 });
 
 if (connu.status === 0) {
-  etape("Rechargement du service", pm2, ["restart", "pinai", "--update-env"]);
-  process.stdout.write("\n   En ligne. `pm2 logs pinai` pour la suite.\n\n");
+  // `startOrReload` sur le fichier plutôt que `restart pinai` : le worker de
+  // PinBot démarre au premier déploiement qui le contient, et les deux
+  // processus repartent ensuite ensemble, sur le même code.
+  etape("Rechargement des services", pm2, ["startOrReload", "ecosystem.config.cjs", "--update-env"]);
+  process.stdout.write("\n   En ligne. `pm2 logs pinai` et `pm2 logs pinai-pinbot` pour la suite.\n\n");
 } else {
   process.stdout.write(
     "\n   Build prêt. PM2 ne gère pas « pinai » ici, rien n'a été rechargé.\n\n"

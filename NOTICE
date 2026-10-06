@@ -1,0 +1,13 @@
+PinAI
+Copyright (c) 2026 PinStudio
+
+PinBot (src/lib/pinbot, src/worker, pinbot/) reprend l'architecture et des
+parties du code de Rakazo, adaptées et modifiées pour PinAI :
+
+  Rakazo — https://github.com/elie222/rakazo
+  Licence Apache 2.0, texte complet dans LICENSES/Rakazo-Apache-2.0.txt
+
+Les fichiers qui en dérivent le signalent dans leur en-tête. Les
+modifications : réécriture pour Next.js et Prisma, un bot par compte,
+facturation sur le budget du forfait PinAI, règles d'accord propres à PinAI,
+textes en français.

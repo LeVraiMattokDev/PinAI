@@ -40,5 +40,27 @@ module.exports = {
       merge_logs: true,
       time: true,
     },
+    {
+      // Le worker de PinBot : les tâches de fond, les routines, et bientôt
+      // l'ordinateur. Il lit le même `.env` que le site (dotenv), et une
+      // seule instance suffit : il réclame ses tâches en base, un second
+      // tournerait à côté sans rien doubler.
+      name: "pinai-pinbot",
+      script: "src/worker/pinbot.ts",
+      interpreter: "node",
+      node_args: "--conditions=react-server --import tsx --import ./src/worker/crochets.mjs",
+      cwd: __dirname,
+      instances: 1,
+      exec_mode: "fork",
+      autorestart: true,
+      max_memory_restart: "512M",
+      // Laisse au worker le temps de rendre ses tâches en cours à la file.
+      kill_timeout: 10000,
+      env: { NODE_ENV: "production" },
+      out_file: "logs/pinai-pinbot.out.log",
+      error_file: "logs/pinai-pinbot.err.log",
+      merge_logs: true,
+      time: true,
+    },
   ],
 };
