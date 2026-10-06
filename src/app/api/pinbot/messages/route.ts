@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { ajouterEvenement, ajouterMessage, tacheActive } from "@/lib/pinbot/journal";
-import { gardePinBot } from "@/lib/pinbot/garde";
+import { adresseNonConfirmee, gardePinBot } from "@/lib/pinbot/garde";
 import { quotaFor } from "@/lib/usage";
 
 const corps = z.object({ texte: z.string().trim().min(1).max(8000) });
@@ -16,6 +16,8 @@ const corps = z.object({ texte: z.string().trim().min(1).max(8000) });
 export async function POST(request: Request) {
   const g = await gardePinBot();
   if ("erreur" in g) return g.erreur;
+  const nonConfirmee = await adresseNonConfirmee(g.userId);
+  if (nonConfirmee) return nonConfirmee;
   const parsed = corps.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return Response.json({ error: "Message vide ou trop long." }, { status: 400 });
 

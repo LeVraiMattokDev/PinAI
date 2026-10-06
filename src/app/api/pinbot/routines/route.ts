@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
-import { gardePinBot } from "@/lib/pinbot/garde";
+import { adresseNonConfirmee, gardePinBot } from "@/lib/pinbot/garde";
 import { FUSEAU_PAR_DEFAUT, planifier } from "@/lib/pinbot/routines-rules";
 
 export async function GET() {
@@ -23,6 +23,8 @@ const corps = z.object({
 export async function POST(request: Request) {
   const g = await gardePinBot();
   if ("erreur" in g) return g.erreur;
+  const nonConfirmee = await adresseNonConfirmee(g.userId);
+  if (nonConfirmee) return nonConfirmee;
   const parsed = corps.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return Response.json({ error: "Routine incomplète." }, { status: 400 });
   const plan = planifier({ cron: parsed.data.cron }, FUSEAU_PAR_DEFAUT, new Date());
