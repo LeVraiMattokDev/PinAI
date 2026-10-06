@@ -185,3 +185,26 @@ fin, donc le dépassement reste borné à un appel.
 - Thème sombre : jamais fait. Ce n'est pas un échange de jetons — 67 endroits
   écrivent `color: c.card` sur un aplat foncé et passeraient foncé sur foncé.
   Demande un jeton sémantique et une passe visuelle, donc une base joignable.
+
+## PinBot
+
+Livré en octobre 2026, `/pinbot`. L'architecture et les commandes
+d'installation sont dans le README et `pinbot/INSTALLATION.md` ; ici, ce qui
+coûte cher quand on l'oublie.
+
+- **Le worker tourne hors de Next.** `next/cache` y est remplacé par
+  `src/worker/crochets.mjs` (`registerHooks`, pas `register` : tsx charge en
+  CommonJS). Un module partagé qui importerait autre chose de Next casserait le
+  worker sans casser le build.
+- **`complete()` n'appelle pas `onUsage`**, seul le flux le fait. Facturer sur
+  l'usage renvoyé ; l'oublier a fait tourner PinBot gratuitement en test.
+- **Le site n'est pas dans le groupe `docker`.** Seul le superviseur l'est, sous
+  l'utilisateur `pinbot`, avec son propre fichier d'environnement : il ne doit
+  pas lire le `.env` du site.
+- **La passerelle impose la cible websockify** (`vue` ou `controle`) d'après le
+  jeton, jamais d'après la requête du navigateur.
+- **Suppression immédiate seulement à la fin d'un abonnement Stripe appliqué** ;
+  toute autre perte d'accès attend un jour (`DELAI_GRACE_MS`), pour qu'une case
+  décochée dans la console n'efface pas tous les bots.
+- Docker dans un LXC, le pare-feu iptables et `userns-remap` ne se vérifient que
+  sur la CT126 : le poste de développement n'en dit rien.

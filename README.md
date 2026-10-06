@@ -981,6 +981,33 @@ Un piège vérifié à la main : une page qui déclare son propre bloc `openGrap
 (`src/lib/metadonnees.ts`) la remet, et c'est par là que passent toutes les
 pages publiques — titre, description, adresse canonique, aperçu.
 
+## PinBot
+
+L'agent toujours en ligne, sur `/pinbot`, réservé aux forfaits qui l'incluent
+(case « PinBot compris » et heures d'ordinateur dans la console). Sa base
+reprend Rakazo (Apache-2.0, voir `NOTICE`).
+
+Quatre processus en plus du site :
+
+| Processus | Lancement | Rôle |
+|---|---|---|
+| `pinai-pinbot` (PM2) | `src/worker/pinbot.ts` | Tâches de fond sous bail, routines, mise en veille, balayage des droits |
+| `pinai-ecran` (PM2) | `src/ecran/passerelle.ts` | Websocket de l'écran sous `/ecran/`, jetons chiffrés |
+| `pinbot-superviseur` (systemd) | `src/superviseur/index.ts` | Seul à toucher Docker, sous l'utilisateur `pinbot` |
+| `pinbot-<compte>` (Docker) | `pinbot/ordinateur/` | L'ordinateur d'un compte : Chromium, terminal, dossier |
+
+- **Accords** : avant d'envoyer, payer, publier, supprimer ou soumettre, le bot
+  s'arrête (`accord-rules.ts`). Un mot de passe ne passe jamais par le modèle :
+  l'utilisateur prend la main sur l'écran.
+- **Facturation** : chaque tour du modèle sur le budget du forfait
+  (`UsageKind.AGENT`, `UsageSource.PINBOT`), les heures d'ordinateur par cycle
+  hebdomadaire comme le budget.
+- **Suppression** : fin effective d'abonnement → tout est effacé tout de suite
+  (`suppression.ts`) ; autre perte d'accès → après un jour ; compte supprimé →
+  conteneur et volume détruits.
+- **Installation** sur la CT126 : `pinbot/INSTALLATION.md`.
+
+
 ## Administration
 
 `/admin`, réservé au rôle `ADMIN`. Un raccourci apparaît dans la barre latérale
