@@ -78,7 +78,7 @@ export function ConsoleShell({
                   color: c.ink,
                   fontWeight: o.cle === active ? 600 : 400,
                   background: o.cle === active ? c.blush : "transparent",
-                  border: `1.5px solid ${o.cle === active ? c.ink : "transparent"}`,
+                  border: "1px solid transparent",
                 }}
               >
                 {o.libelle}

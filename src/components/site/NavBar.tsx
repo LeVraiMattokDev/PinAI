@@ -2,10 +2,12 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { signOut } from "next-auth/react";
 import { HLink } from "@/components/ui/interactive";
 import { LogoMark } from "@/components/ui/Logo";
 import { DiscordLogo } from "@/components/ui/DiscordLogo";
 import { Aimant, Reflet } from "@/components/ui/effets";
+import { Chevron, Menu } from "@/components/ui/Menu";
 import { c, f, line } from "@/lib/theme";
 
 /**
@@ -34,6 +36,39 @@ const boutonAction = {
 } as const;
 
 const boutonSurvol = { background: c.accentHover, color: c.card };
+
+const GROUPE_PRODUIT = ["produit", "pincode", "assistants", "teams"];
+const GROUPE_RESSOURCES = ["changelog"];
+
+/** Une ligne sous chaque page du produit : le menu dit ce qu'on y trouve. */
+const AIDES: Record<string, string> = {
+  produit: "Ce que PinAI sait faire",
+  pincode: "L'assistant de programmation dans le terminal",
+  assistants: "Les modèles disponibles et leur usage",
+  teams: "PinAI pour une équipe ou une organisation",
+};
+
+const RESSOURCES = [
+  { libelle: "Documentation", href: "/documentation" },
+  { libelle: "Console API", href: "/console" },
+  { libelle: "Statut des services", href: "/statut" },
+  { libelle: "Contact", href: "/contact" },
+];
+
+const lienMenu = (actif: boolean) =>
+  ({
+    display: "inline-flex",
+    alignItems: "center",
+    gap: 6,
+    padding: "7px 11px",
+    border: "none",
+    borderRadius: 999,
+    background: actif ? c.blush : "transparent",
+    color: actif ? c.ink : "#B5B3AE",
+    fontSize: 15,
+    fontWeight: actif ? 600 : 400,
+    whiteSpace: "nowrap",
+  }) as const;
 
 export function NavBar({
   links,
@@ -98,31 +133,54 @@ export function NavBar({
 
         <nav
           className="nav-links"
-          style={{
-            display: "flex",
-            alignItems: "center",
-            gap: 4,
-            fontSize: 15,
-          }}
+          aria-label="Navigation principale"
+          style={{ display: "flex", alignItems: "center", gap: 2, fontSize: 15 }}
         >
-          {links.map((l) => (
-            <HLink
-              key={l.key}
-              href={l.href}
-              aria-current={l.key === active ? "page" : undefined}
-              style={{
-                padding: "7px 10px",
-                borderRadius: 999,
-                color: l.key === active ? c.ink : "#B5B3AE",
-                fontWeight: l.key === active ? 600 : 400,
-                background: l.key === active ? c.blush : "transparent",
-                whiteSpace: "nowrap",
-              }}
-              hover={{ color: "#FFFFFF" }}
-            >
-              {l.label}
-            </HLink>
-          ))}
+          {/* Sept liens à plat ne tenaient plus dans la barre : les pages du
+              produit et les ressources passent dans deux menus, seuls les
+              tarifs et le blog restent visibles d'un coup d'œil. */}
+          <Menu
+            declencheur={(ouvert) => (
+              <>
+                Produit <Chevron ouvert={ouvert} />
+              </>
+            )}
+            styleBouton={lienMenu(GROUPE_PRODUIT.includes(active))}
+            styleBoutonOuvert={{ color: "#FFFFFF", background: c.blush }}
+            largeur={260}
+            entrees={links
+              .filter((l) => GROUPE_PRODUIT.includes(l.key))
+              .map((l) => ({ libelle: l.label, href: l.href, aide: AIDES[l.key] }))}
+          />
+          {links
+            .filter((l) => !GROUPE_PRODUIT.includes(l.key) && !GROUPE_RESSOURCES.includes(l.key))
+            .map((l) => (
+              <HLink
+                key={l.key}
+                href={l.href}
+                aria-current={l.key === active ? "page" : undefined}
+                style={lienMenu(l.key === active)}
+                hover={{ color: "#FFFFFF" }}
+              >
+                {l.label}
+              </HLink>
+            ))}
+          <Menu
+            declencheur={(ouvert) => (
+              <>
+                Ressources <Chevron ouvert={ouvert} />
+              </>
+            )}
+            styleBouton={lienMenu(GROUPE_RESSOURCES.includes(active))}
+            styleBoutonOuvert={{ color: "#FFFFFF", background: c.blush }}
+            largeur={240}
+            entrees={[
+              ...links
+                .filter((l) => GROUPE_RESSOURCES.includes(l.key))
+                .map((l) => ({ libelle: l.label, href: l.href })),
+              ...RESSOURCES,
+            ]}
+          />
         </nav>
 
         <a
@@ -154,46 +212,60 @@ export function NavBar({
         >
           {user ? (
             <>
-              <Link
-                href="/parametres"
-                title={user.email}
-                style={{
+              <Menu
+                etiquette={`Compte ${user.email}`}
+                alignement="droite"
+                largeur={240}
+                styleBouton={{
                   display: "flex",
                   alignItems: "center",
                   gap: 8,
                   padding: "5px 10px 5px 5px",
-                  boxSizing: "border-box",
                   background: c.card,
+                  color: c.ink,
                   borderRadius: 99,
                   border: `1px solid ${c.edge}`,
                   fontSize: 15,
                 }}
-              >
-                <span
-                  style={{
-                    width: 28,
-                    minWidth: 28,
-                    height: 28,
-                    flex: "0 0 28px",
-                    boxSizing: "border-box",
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "center",
-                    background: c.clay,
-                    border: `1px solid ${c.edge}`,
-                    borderRadius: 999,
-                    overflow: "hidden",
-                    lineHeight: 1,
-                    fontSize: 12.5,
-                    fontWeight: 600,
-                  }}
-                >
-                  {initials}
-                </span>
-                <span className="nav-username">
-                  {user.name ?? user.email.split("@")[0]}
-                </span>
-              </Link>
+                styleBoutonOuvert={{ background: c.blush }}
+                declencheur={(ouvert) => (
+                  <>
+                    <span
+                      aria-hidden
+                      style={{
+                        width: 28,
+                        height: 28,
+                        flex: "0 0 28px",
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "center",
+                        background: c.clay,
+                        borderRadius: 999,
+                        fontSize: 12.5,
+                        fontWeight: 600,
+                      }}
+                    >
+                      {initials}
+                    </span>
+                    <span className="nav-username">
+                      {user.name ?? user.email.split("@")[0]}
+                    </span>
+                    <Chevron ouvert={ouvert} />
+                  </>
+                )}
+                entrees={[
+                  { titre: user.email },
+                  { libelle: "Paramètres", href: "/parametres", icone: "⚙" },
+                  { libelle: "Mes équipes", href: "/teams", icone: "◉" },
+                  { libelle: "Console API", href: "/console", icone: "⌘" },
+                  { separateur: true },
+                  {
+                    libelle: "Se déconnecter",
+                    icone: "⎋",
+                    onSelect: () => void signOut({ callbackUrl: "/" }),
+                  },
+                ]}
+              />
               <HLink href="/chat" data-magnet data-glare style={boutonAction} hover={boutonSurvol}>
                 Ouvrir l&apos;app
                 <Reflet />

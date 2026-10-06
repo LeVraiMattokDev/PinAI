@@ -1,6 +1,8 @@
 "use client";
 
-import { Fragment, useState } from "react";
+import { useState } from "react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { Chevron } from "@/components/ui/Menu";
 import Link from "next/link";
 import { signOut } from "next-auth/react";
 import { ContentPanel } from "@/components/admin/ContentPanel";
@@ -198,12 +200,19 @@ const NAV = [
   },
 ] as const;
 
+/** Les groupes, dans l'ordre où ils apparaissent pour la première fois. */
+const GROUPES = [...new Set(NAV.map((n) => n.groupe))];
+
 type NavKey = (typeof NAV)[number]["key"];
 
 const PLAN_COLORS = [c.ink, c.amber, c.faint, c.green, "#5D5B57"];
 
 export function AdminView(props: Props) {
   const [page, setPage] = useState<NavKey>("overview");
+  const sobre = useReducedMotion();
+  const [groupesOuverts, setGroupesOuverts] = useState<string[]>([
+    NAV.find((n) => n.key === "overview")?.groupe ?? GROUPES[0],
+  ]);
   const [error, setError] = useState<string | null>(null);
 
   const current = NAV.find((n) => n.key === page) ?? NAV[0];
@@ -315,16 +324,38 @@ export function AdminView(props: Props) {
 
         <div
           className="admin-liens"
-          style={{ display: "flex", flexDirection: "column", gap: 4 }}
+          style={{ display: "flex", flexDirection: "column", gap: 2 }}
         >
-          {NAV.map((n, i) => (
-            <Fragment key={n.key}>
-              {i === 0 || NAV[i - 1].groupe !== n.groupe ? (
-                <span
+          {/* Les groupes se replient : quinze entrées à plat obligeaient à
+              parcourir toute la liste. Le groupe de la page ouverte reste
+              déplié, et le repère de la page active glisse d'une entrée à
+              l'autre au lieu de sauter. */}
+          {GROUPES.map((groupe, rang) => {
+            const deplie = groupesOuverts.includes(groupe);
+            const entrees = NAV.filter((n) => n.groupe === groupe);
+            return (
+              <div key={groupe} style={{ marginTop: rang === 0 ? 0 : 8 }}>
+                <button
+                  type="button"
+                  aria-expanded={deplie}
+                  onClick={() =>
+                    setGroupesOuverts((prev) =>
+                      prev.includes(groupe)
+                        ? prev.filter((g) => g !== groupe)
+                        : [...prev, groupe]
+                    )
+                  }
+                  className="menu-entree"
                   style={{
-                    marginTop: i === 0 ? 0 : 12,
-                    marginBottom: 2,
-                    padding: "0 12px",
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "space-between",
+                    width: "100%",
+                    padding: "6px 12px",
+                    border: "none",
+                    borderRadius: 8,
+                    background: "transparent",
+                    cursor: "pointer",
                     fontFamily: f.mono,
                     fontSize: 10.5,
                     letterSpacing: "0.09em",
@@ -332,64 +363,100 @@ export function AdminView(props: Props) {
                     color: c.faint,
                   }}
                 >
-                  {n.groupe}
-                </span>
-              ) : null}
-            <button
-              type="button"
-              onClick={() => {
-                setPage(n.key);
-                setError(null);
-              }}
-              style={{
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "space-between",
-                gap: 8,
-                width: "100%",
-                textAlign: "left",
-                padding: "7px 12px",
-                borderRadius: 9,
-                cursor: "pointer",
-                fontSize: 14,
-                fontWeight: n.key === page ? 600 : 400,
-                background: n.key === page ? c.blush : "transparent",
-                border: `1.5px solid ${n.key === page ? c.ink : "transparent"}`,
-                color: c.ink,
-              }}
-            >
-              <span>{n.label}</span>
-              {n.key === "etudiants" && props.demandesEnAttente > 0 ? (
-                <span
-                  style={{
-                    fontFamily: f.mono,
-                    fontSize: 11,
-                    padding: "1px 7px",
-                    background: c.amberBg,
-                    border: `1px solid ${c.edge}`,
-                    borderRadius: 99,
-                  }}
-                >
-                  {props.demandesEnAttente}
-                </span>
-              ) : null}
-              {n.key === "users" ? (
-                <span
-                  style={{
-                    fontFamily: f.mono,
-                    fontSize: 11,
-                    padding: "1px 7px",
-                    background: c.card,
-                    border: `1px solid ${c.edge}`,
-                    borderRadius: 99,
-                  }}
-                >
-                  {props.kpis.userCount}
-                </span>
-              ) : null}
-            </button>
-            </Fragment>
-          ))}
+                  {groupe}
+                  <Chevron ouvert={deplie} taille={11} />
+                </button>
+                <AnimatePresence initial={false}>
+                  {deplie ? (
+                    <motion.div
+                      key="liste"
+                      initial={sobre ? false : { height: 0, opacity: 0 }}
+                      animate={{ height: "auto", opacity: 1 }}
+                      exit={sobre ? { opacity: 0, transition: { duration: 0 } } : { height: 0, opacity: 0 }}
+                      transition={{ duration: 0.2, ease: [0.22, 0.61, 0.36, 1] }}
+                      style={{ overflow: "hidden", display: "flex", flexDirection: "column", gap: 2 }}
+                    >
+                      {entrees.map((n) => (
+                        <button
+                          key={n.key}
+                          type="button"
+                          aria-current={n.key === page ? "page" : undefined}
+                          onClick={() => {
+                            setPage(n.key);
+                            setError(null);
+                          }}
+                          className={n.key === page ? undefined : "menu-entree"}
+                          style={{
+                            position: "relative",
+                            display: "flex",
+                            alignItems: "center",
+                            justifyContent: "space-between",
+                            gap: 8,
+                            width: "100%",
+                            textAlign: "left",
+                            padding: "7px 12px",
+                            borderRadius: 9,
+                            cursor: "pointer",
+                            fontSize: 14,
+                            fontWeight: n.key === page ? 600 : 400,
+                            background: "transparent",
+                            border: "none",
+                            color: n.key === page ? c.ink : c.muted,
+                          }}
+                        >
+                          {n.key === page ? (
+                            <motion.span
+                              layoutId={sobre ? undefined : "admin-actif"}
+                              aria-hidden
+                              transition={{ type: "spring", stiffness: 500, damping: 40 }}
+                              style={{
+                                position: "absolute",
+                                inset: 0,
+                                borderRadius: 9,
+                                background: c.blush,
+                                zIndex: 0,
+                              }}
+                            />
+                          ) : null}
+                          <span style={{ position: "relative" }}>{n.label}</span>
+                          {n.key === "etudiants" && props.demandesEnAttente > 0 ? (
+                            <span
+                              style={{
+                                position: "relative",
+                                fontFamily: f.mono,
+                                fontSize: 11,
+                                padding: "1px 7px",
+                                background: c.amberBg,
+                                color: c.amber,
+                                borderRadius: 99,
+                              }}
+                            >
+                              {props.demandesEnAttente}
+                            </span>
+                          ) : null}
+                          {n.key === "users" ? (
+                            <span
+                              style={{
+                                position: "relative",
+                                fontFamily: f.mono,
+                                fontSize: 11,
+                                padding: "1px 7px",
+                                background: c.card,
+                                border: `1px solid ${c.edge}`,
+                                borderRadius: 99,
+                              }}
+                            >
+                              {props.kpis.userCount}
+                            </span>
+                          ) : null}
+                        </button>
+                      ))}
+                    </motion.div>
+                  ) : null}
+                </AnimatePresence>
+              </div>
+            );
+          })}
         </div>
 
         <div

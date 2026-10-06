@@ -1910,3 +1910,16 @@ summary:focus-visible,
 @media (prefers-reduced-motion: reduce) {
   .pfx-liste { animation: none; }
 }
+
+/* ─── Menus (src/components/ui/Menu.tsx) ─────────────────────────────── */
+/* Survol et focus clavier allument la même entrée : les flèches déplacent le
+   focus, et l'entrée focalisée doit se voir autant qu'une entrée survolée. */
+.menu-entree:hover,
+.menu-entree:focus-visible {
+  background: #232321 !important;
+  outline: none;
+}
+
+.menu-entree:focus-visible {
+  box-shadow: inset 0 0 0 1px rgba(236, 235, 232, 0.35);
+}

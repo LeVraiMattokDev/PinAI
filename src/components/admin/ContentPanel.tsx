@@ -416,7 +416,7 @@ export function ContentPanel({
               fontSize: 14,
               fontWeight: d.key === active ? 600 : 400,
               background: d.key === active ? c.blush : "transparent",
-              border: `1.5px solid ${d.key === active ? c.ink : "transparent"}`,
+              border: "1px solid transparent",
               color: c.ink,
             }}
           >

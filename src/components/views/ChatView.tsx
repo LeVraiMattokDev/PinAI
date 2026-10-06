@@ -5,10 +5,12 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Answer } from "@/components/chat/Answer";
 import { AlerteQuota } from "@/components/chat/AlerteQuota";
-import { HButton, HLink } from "@/components/ui/interactive";
+import { HButton } from "@/components/ui/interactive";
 import { compresserImage } from "@/lib/image-navigateur";
 import { LogoMark } from "@/components/ui/Logo";
 import { PointsDeSaisie, TexteBrillant } from "@/components/ui/effets";
+import { Chevron, Menu, Volet } from "@/components/ui/Menu";
+import { signOut } from "next-auth/react";
 import { c, f, line } from "@/lib/theme";
 
 /**
@@ -295,7 +297,6 @@ export function ChatView(props: Props) {
   );
   const [thinkingSeconds, setThinkingSeconds] = useState(0);
   const [error, setError] = useState<string | null>(null);
-  const [menuOpen, setMenuOpen] = useState(false);
 
   // Recherche dans la barre latérale. `resultats` à null : on affiche la
   // liste ordinaire, celle que le serveur a rendue.
@@ -696,7 +697,6 @@ export function ChatView(props: Props) {
     if (!convId) return;
     const title = window.prompt("Nouveau titre", props.activeTitle);
     if (!title?.trim()) return;
-    setMenuOpen(false);
     try {
       const res = await fetch(`/api/conversations/${convId}`, {
         method: "PATCH",
@@ -716,7 +716,6 @@ export function ChatView(props: Props) {
   async function deleteConversation() {
     if (!convId) return;
     if (!window.confirm("Supprimer définitivement cette conversation ?")) return;
-    setMenuOpen(false);
     try {
       const res = await fetch(`/api/conversations/${convId}`, {
         method: "DELETE",
@@ -983,50 +982,6 @@ export function ChatView(props: Props) {
           </span>
         </HButton>
 
-        <HLink
-          href="/teams"
-          style={{
-            display: "flex",
-            alignItems: "center",
-            gap: 9,
-            width: "100%",
-            padding: "9px 12px",
-            background: "transparent",
-            borderRadius: 9,
-            fontSize: 14,
-            color: c.ink,
-            textAlign: "left",
-          }}
-          hover={{ background: c.blush }}
-        >
-          <span style={{ fontSize: 14 }}>◉</span>
-          Mes équipes
-        </HLink>
-
-        {/* Les réglages n'étaient accessibles qu'en cliquant sur son propre
-            nom, tout en bas : personne ne le devinait. Ils prennent leur place
-            ici, nommés, à côté de la mémoire. Le nom du bas y mène toujours,
-            pour qui avait pris l'habitude. */}
-        <HLink
-          href="/parametres"
-          style={{
-            display: "flex",
-            alignItems: "center",
-            gap: 9,
-            width: "100%",
-            padding: "9px 12px",
-            background: "transparent",
-            borderRadius: 9,
-            fontSize: 14,
-            color: c.ink,
-            textAlign: "left",
-          }}
-          hover={{ background: c.blush }}
-        >
-          <span aria-hidden style={{ fontSize: 13 }}>⚙</span>
-          Paramètres
-        </HLink>
-
         <div
           style={{
             display: "flex",
@@ -1220,106 +1175,83 @@ export function ChatView(props: Props) {
           ) : null}
         </div>
 
-        {/* Une seule rangée en bas : le compte à gauche, les deux sorties à
-            droite. Empilés, ces trois éléments prenaient la place de quatre
-            conversations pour trois liens. */}
-        <div
-          style={{
-            display: "flex",
-            alignItems: "center",
-            gap: 8,
-            paddingTop: 12,
-            borderTop: `1px solid ${line(0.18)}`,
-          }}
-        >
-          <Link
-            href="/parametres"
-            title="Paramètres du compte"
-            style={{
+        {/* Le compte ouvre un menu : paramètres, équipes, console et sorties
+            y sont regroupés. Ils occupaient trois lignes en haut de la barre
+            et deux icônes en bas, sans chevron pour dire qu'on pouvait les
+            ouvrir ; le menu porte son nom et sa flèche. */}
+        <div style={{ paddingTop: 12, borderTop: `1px solid ${c.edge}` }}>
+          <Menu
+            sens="haut"
+            largeur={236}
+            etiquette={`Compte ${props.user.email}`}
+            styleBouton={{
               display: "flex",
               alignItems: "center",
               gap: 9,
-              flex: 1,
-              minWidth: 0,
+              width: "100%",
+              padding: "6px 8px",
+              background: "transparent",
+              border: "none",
+              borderRadius: 10,
               color: c.ink,
+              textAlign: "left",
             }}
-          >
-            <span
-              style={{
-                width: 28,
-                minWidth: 28,
-                height: 28,
-                flex: "0 0 28px",
-                boxSizing: "border-box",
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                background: c.clay,
-                border: `1px solid ${c.edge}`,
-                borderRadius: 999,
-                overflow: "hidden",
-                lineHeight: 1,
-                fontSize: 11.5,
-                fontWeight: 600,
-              }}
-            >
-              {initials(props.user.name, props.user.email)}
-            </span>
-            <span
-              style={{
-                fontSize: 13,
-                fontWeight: 500,
-                whiteSpace: "nowrap",
-                overflow: "hidden",
-                textOverflow: "ellipsis",
-              }}
-            >
-              {props.user.name ?? props.user.email}
-            </span>
-          </Link>
-
-          <Link
-            href="/"
-            title="Retour au site"
-            aria-label="Retour au site"
-            style={{
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-              width: 28,
-              height: 28,
-              flex: "none",
-              border: `1px solid ${line(0.3)}`,
-              borderRadius: 8,
-              color: c.muted,
-              fontSize: 13,
-            }}
-          >
-            ←
-          </Link>
-
-          {props.isAdmin ? (
-            <Link
-              href="/admin"
-              title="Console d'administration"
-              aria-label="Console d'administration"
-              style={{
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                width: 28,
-                height: 28,
-                flex: "none",
-                background: c.blush,
-                border: `1px solid ${c.edge}`,
-                borderRadius: 8,
-                color: c.ink,
-                fontSize: 13,
-              }}
-            >
-              ⚙
-            </Link>
-          ) : null}
+            styleBoutonOuvert={{ background: c.blush }}
+            declencheur={(ouvert) => (
+              <>
+                <span
+                  aria-hidden
+                  style={{
+                    width: 30,
+                    height: 30,
+                    flex: "0 0 30px",
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    background: c.clay,
+                    borderRadius: 999,
+                    fontSize: 11.5,
+                    fontWeight: 600,
+                  }}
+                >
+                  {initials(props.user.name, props.user.email)}
+                </span>
+                <span style={{ display: "flex", flexDirection: "column", minWidth: 0, flex: 1 }}>
+                  <span
+                    style={{
+                      fontSize: 13.5,
+                      fontWeight: 500,
+                      whiteSpace: "nowrap",
+                      overflow: "hidden",
+                      textOverflow: "ellipsis",
+                    }}
+                  >
+                    {props.user.name ?? props.user.email}
+                  </span>
+                  <span style={{ fontSize: 12, color: c.faint }}>
+                    {props.quota.planName ?? "Compte"}
+                  </span>
+                </span>
+                <Chevron ouvert={!ouvert} />
+              </>
+            )}
+            entrees={[
+              { titre: props.user.email },
+              { libelle: "Paramètres", href: "/parametres", icone: "⚙" },
+              { libelle: "Mes équipes", href: "/teams", icone: "◉" },
+              { libelle: "Console API", href: "/console", icone: "⌘" },
+              ...(props.isAdmin
+                ? [{ libelle: "Administration", href: "/admin", icone: "▣" }]
+                : []),
+              { separateur: true },
+              { libelle: "Retour au site", href: "/", icone: "←" },
+              {
+                libelle: "Se déconnecter",
+                icone: "⎋",
+                onSelect: () => void signOut({ callbackUrl: "/" }),
+              },
+            ]}
+          />
         </div>
       </aside>
 
@@ -1422,77 +1354,36 @@ export function ChatView(props: Props) {
               position: "relative",
             }}
           >
-            <HButton
-              onClick={() => setMenuOpen((v) => !v)}
-              aria-label="Actions sur la conversation"
-              disabled={!convId}
-              style={{
-                width: 34,
-                height: 34,
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                background: "transparent",
-                border: `1px solid ${c.edge}`,
-                borderRadius: 999,
-                cursor: convId ? "pointer" : "not-allowed",
-                opacity: convId ? 1 : 0.45,
-                fontSize: 16,
-                color: c.ink,
-              }}
-              hover={convId ? { background: c.blush } : undefined}
-            >
-              ⋯
-            </HButton>
-            {menuOpen && convId ? (
-              <div
-                style={{
-                  position: "absolute",
-                  top: 42,
-                  right: 0,
-                  zIndex: 10,
+            {convId ? (
+              <Menu
+                etiquette="Actions sur la conversation"
+                alignement="droite"
+                largeur={200}
+                styleBouton={{
+                  width: 34,
+                  height: 34,
                   display: "flex",
-                  flexDirection: "column",
-                  minWidth: 180,
-                  background: c.card,
+                  alignItems: "center",
+                  justifyContent: "center",
+                  background: "transparent",
                   border: `1px solid ${c.edge}`,
-                  borderRadius: 11,
-                  boxShadow: c.ombre,
-                  overflow: "hidden",
+                  borderRadius: 999,
+                  fontSize: 16,
+                  color: c.ink,
                 }}
-              >
-                <HButton
-                  onClick={renameConversation}
-                  style={{
-                    padding: "10px 14px",
-                    textAlign: "left",
-                    background: "transparent",
-                    border: "none",
-                    cursor: "pointer",
-                    fontSize: 14,
-                    color: c.ink,
-                  }}
-                  hover={{ background: c.blush }}
-                >
-                  Renommer
-                </HButton>
-                <HButton
-                  onClick={deleteConversation}
-                  style={{
-                    padding: "10px 14px",
-                    textAlign: "left",
-                    background: "transparent",
-                    border: "none",
-                    borderTop: `1px solid ${line(0.18)}`,
-                    cursor: "pointer",
-                    fontSize: 14,
-                    color: c.red,
-                  }}
-                  hover={{ background: c.redBg }}
-                >
-                  Supprimer
-                </HButton>
-              </div>
+                styleBoutonOuvert={{ background: c.blush }}
+                declencheur="⋯"
+                entrees={[
+                  { libelle: "Renommer", icone: "✎", onSelect: () => void renameConversation() },
+                  { separateur: true },
+                  {
+                    libelle: "Supprimer",
+                    icone: "🗑",
+                    danger: true,
+                    onSelect: () => void deleteConversation(),
+                  },
+                ]}
+              />
             ) : null}
           </div>
         </header>
@@ -2678,108 +2569,110 @@ function OptionsComposeurMobile({
               cursor: "default",
             }}
           />
-          <div
-            className="chat-compose-mobile-menu"
-            role="menu"
-            aria-label="Options du message"
-            style={{
-              position: "absolute",
-              right: 0,
-              bottom: "calc(100% + 8px)",
-              zIndex: 31,
-              display: "flex",
-              flexDirection: "column",
-              gap: 12,
-              padding: 12,
-              background: c.card,
-              border: `1px solid ${c.edge}`,
-              borderRadius: 13,
-              boxShadow: c.ombre,
-            }}
-          >
-            {assistants.length > 1 ? (
-              <div>
-                <p className="chat-compose-mobile-menu-label">Assistant</p>
-                <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
-                  {assistants.map((assistant) => (
-                    <HButton
-                      key={assistant.id}
-                      role="menuitemradio"
-                      aria-checked={assistant.id === personaId}
-                      onClick={() => {
-                        onPersona(assistant.id);
-                        setOuvert(false);
-                      }}
-                      style={menuOptionStyle(assistant.id === personaId)}
-                      hover={{ background: c.blush }}
-                    >
-                      {assistant.name}
-                    </HButton>
-                  ))}
-                </div>
-              </div>
-            ) : assistantActuel ? (
-              <div>
-                <p className="chat-compose-mobile-menu-label">Assistant</p>
-                <span style={{ fontSize: 13.5, fontWeight: 600 }}>{assistantActuel.name}</span>
-              </div>
-            ) : null}
-
-            <div>
-              <p className="chat-compose-mobile-menu-label">Réponse</p>
-              <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
-                {optionsEffort.map((option) => (
-                  <HButton
-                    key={option.value || "default"}
-                    role="menuitemradio"
-                    aria-checked={option.value === effort}
-                    onClick={() => {
-                      onEffort(option.value);
-                      setOuvert(false);
-                    }}
-                    style={menuOptionStyle(option.value === effort)}
-                    hover={{ background: c.blush }}
-                  >
-                    {option.label}
-                  </HButton>
-                ))}
-              </div>
-            </div>
-
-            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 7 }}>
-              {supportsWebSearch ? <HButton
-                role="menuitemcheckbox"
-                aria-checked={webSearch}
-                onClick={() => {
-                  onWeb();
-                  setOuvert(false);
-                }}
-                style={menuOptionStyle(webSearch)}
-                hover={{ background: c.blush }}
-              >
-                Web{webSearch ? " · activé" : ""}
-              </HButton> : null}
-              <HButton
-                role="menuitemcheckbox"
-                aria-checked={imageGeneration}
-                disabled={imageQuotaExceeded}
-                onClick={() => {
-                  onImage();
-                  setOuvert(false);
-                }}
-                style={{
-                  ...menuOptionStyle(imageGeneration),
-                  opacity: imageQuotaExceeded ? 0.5 : 1,
-                  cursor: imageQuotaExceeded ? "not-allowed" : "pointer",
-                }}
-                hover={imageQuotaExceeded ? {} : { background: c.blush }}
-              >
-                Image · {imagesRemaining}
-              </HButton>
-            </div>
-          </div>
         </>
       ) : null}
+      <Volet
+        ouvert={ouvert}
+        sens="haut"
+        className="chat-compose-mobile-menu"
+        role="menu"
+        aria-label="Options du message"
+        style={{
+          position: "absolute",
+          right: 0,
+          bottom: "calc(100% + 8px)",
+          zIndex: 31,
+          display: "flex",
+          flexDirection: "column",
+          gap: 12,
+          padding: 12,
+          background: c.card,
+          border: `1px solid ${c.edge}`,
+          borderRadius: 13,
+          boxShadow: c.ombre,
+        }}
+      >
+        {assistants.length > 1 ? (
+          <div>
+            <p className="chat-compose-mobile-menu-label">Assistant</p>
+            <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+              {assistants.map((assistant) => (
+                <HButton
+                  key={assistant.id}
+                  role="menuitemradio"
+                  aria-checked={assistant.id === personaId}
+                  onClick={() => {
+                    onPersona(assistant.id);
+                    setOuvert(false);
+                  }}
+                  style={menuOptionStyle(assistant.id === personaId)}
+                  hover={{ background: c.blush }}
+                >
+                  {assistant.name}
+                </HButton>
+              ))}
+            </div>
+          </div>
+        ) : assistantActuel ? (
+          <div>
+            <p className="chat-compose-mobile-menu-label">Assistant</p>
+            <span style={{ fontSize: 13.5, fontWeight: 600 }}>{assistantActuel.name}</span>
+          </div>
+        ) : null}
+
+        <div>
+          <p className="chat-compose-mobile-menu-label">Réponse</p>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+            {optionsEffort.map((option) => (
+              <HButton
+                key={option.value || "default"}
+                role="menuitemradio"
+                aria-checked={option.value === effort}
+                onClick={() => {
+                  onEffort(option.value);
+                  setOuvert(false);
+                }}
+                style={menuOptionStyle(option.value === effort)}
+                hover={{ background: c.blush }}
+              >
+                {option.label}
+              </HButton>
+            ))}
+          </div>
+        </div>
+
+        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 7 }}>
+          {supportsWebSearch ? <HButton
+            role="menuitemcheckbox"
+            aria-checked={webSearch}
+            onClick={() => {
+              onWeb();
+              setOuvert(false);
+            }}
+            style={menuOptionStyle(webSearch)}
+            hover={{ background: c.blush }}
+          >
+            Web{webSearch ? " · activé" : ""}
+          </HButton> : null}
+          <HButton
+            role="menuitemcheckbox"
+            aria-checked={imageGeneration}
+            disabled={imageQuotaExceeded}
+            onClick={() => {
+              onImage();
+              setOuvert(false);
+            }}
+            style={{
+              ...menuOptionStyle(imageGeneration),
+              opacity: imageQuotaExceeded ? 0.5 : 1,
+              cursor: imageQuotaExceeded ? "not-allowed" : "pointer",
+            }}
+            hover={imageQuotaExceeded ? {} : { background: c.blush }}
+          >
+            Image · {imagesRemaining}
+          </HButton>
+        </div>
+      </Volet>
     </div>
   );
 }
@@ -2881,58 +2774,60 @@ function SelecteurAssistant({
               cursor: "default",
             }}
           />
-          <div
-            className="chat-select-menu"
-            role="listbox"
-            style={{
-              position: "absolute",
-              bottom: "calc(100% + 8px)",
-              left: 0,
-              zIndex: 31,
-              minWidth: 250,
-              maxWidth: 320,
-              display: "flex",
-              flexDirection: "column",
-              padding: 5,
-              gap: 2,
-              background: c.card,
-              border: `1px solid ${c.edge}`,
-              borderRadius: 13,
-              boxShadow: c.ombre,
-            }}
-          >
-            {assistants.map((a) => (
-              <HButton
-                key={a.id}
-                role="option"
-                aria-selected={a.id === choisi}
-                onClick={() => onChoisir(a.id)}
-                style={{
-                  display: "flex",
-                  flexDirection: "column",
-                  alignItems: "flex-start",
-                  gap: 2,
-                  padding: "8px 10px",
-                  borderRadius: 9,
-                  border: "none",
-                  cursor: "pointer",
-                  textAlign: "left",
-                  background: a.id === choisi ? c.blush : "transparent",
-                  color: c.ink,
-                }}
-                hover={{ background: a.id === choisi ? c.blush : c.sand }}
-              >
-                <span style={{ fontSize: 13.5, fontWeight: 600 }}>{a.name}</span>
-                {a.tagline ? (
-                  <span style={{ fontSize: 12, color: c.muted, lineHeight: 1.35 }}>
-                    {a.tagline}
-                  </span>
-                ) : null}
-              </HButton>
-            ))}
-          </div>
         </>
       ) : null}
+      <Volet
+        ouvert={ouvert}
+        sens="haut"
+        className="chat-select-menu"
+        role="listbox"
+        style={{
+          position: "absolute",
+          bottom: "calc(100% + 8px)",
+          left: 0,
+          zIndex: 31,
+          minWidth: 250,
+          maxWidth: 320,
+          display: "flex",
+          flexDirection: "column",
+          padding: 5,
+          gap: 2,
+          background: c.card,
+          border: `1px solid ${c.edge}`,
+          borderRadius: 13,
+          boxShadow: c.ombre,
+        }}
+      >
+        {assistants.map((a) => (
+          <HButton
+            key={a.id}
+            role="option"
+            aria-selected={a.id === choisi}
+            onClick={() => onChoisir(a.id)}
+            style={{
+              display: "flex",
+              flexDirection: "column",
+              alignItems: "flex-start",
+              gap: 2,
+              padding: "8px 10px",
+              borderRadius: 9,
+              border: "none",
+              cursor: "pointer",
+              textAlign: "left",
+              background: a.id === choisi ? c.blush : "transparent",
+              color: c.ink,
+            }}
+            hover={{ background: a.id === choisi ? c.blush : c.sand }}
+          >
+            <span style={{ fontSize: 13.5, fontWeight: 600 }}>{a.name}</span>
+            {a.tagline ? (
+              <span style={{ fontSize: 12, color: c.muted, lineHeight: 1.35 }}>
+                {a.tagline}
+              </span>
+            ) : null}
+          </HButton>
+        ))}
+      </Volet>
     </div>
   );
 }
@@ -3019,55 +2914,57 @@ function SelecteurEffort({
               cursor: "default",
             }}
           />
-          <div
-            className="chat-select-menu"
-            role="listbox"
-            style={{
-              position: "absolute",
-              bottom: "calc(100% + 8px)",
-              left: 0,
-              zIndex: 31,
-              minWidth: 230,
-              display: "flex",
-              flexDirection: "column",
-              padding: 5,
-              gap: 2,
-              background: c.card,
-              border: `1px solid ${c.edge}`,
-              borderRadius: 13,
-              boxShadow: c.ombre,
-            }}
-          >
-            {options.map((option) => (
-              <HButton
-                key={option.value || "assistant"}
-                role="option"
-                aria-selected={option.value === choisi}
-                onClick={() => onChoisir(option.value)}
-                style={{
-                  display: "flex",
-                  flexDirection: "column",
-                  alignItems: "flex-start",
-                  gap: 2,
-                  padding: "8px 10px",
-                  borderRadius: 9,
-                  border: "none",
-                  cursor: "pointer",
-                  textAlign: "left",
-                  background: option.value === choisi ? c.blush : "transparent",
-                  color: c.ink,
-                }}
-                hover={{ background: option.value === choisi ? c.blush : c.sand }}
-              >
-                <span style={{ fontSize: 13.5, fontWeight: 600 }}>{option.label}</span>
-                <span style={{ fontSize: 12, color: c.muted, lineHeight: 1.35 }}>
-                  {option.hint}
-                </span>
-              </HButton>
-            ))}
-          </div>
         </>
       ) : null}
+      <Volet
+        ouvert={ouvert}
+        sens="haut"
+        className="chat-select-menu"
+        role="listbox"
+        style={{
+          position: "absolute",
+          bottom: "calc(100% + 8px)",
+          left: 0,
+          zIndex: 31,
+          minWidth: 230,
+          display: "flex",
+          flexDirection: "column",
+          padding: 5,
+          gap: 2,
+          background: c.card,
+          border: `1px solid ${c.edge}`,
+          borderRadius: 13,
+          boxShadow: c.ombre,
+        }}
+      >
+        {options.map((option) => (
+          <HButton
+            key={option.value || "assistant"}
+            role="option"
+            aria-selected={option.value === choisi}
+            onClick={() => onChoisir(option.value)}
+            style={{
+              display: "flex",
+              flexDirection: "column",
+              alignItems: "flex-start",
+              gap: 2,
+              padding: "8px 10px",
+              borderRadius: 9,
+              border: "none",
+              cursor: "pointer",
+              textAlign: "left",
+              background: option.value === choisi ? c.blush : "transparent",
+              color: c.ink,
+            }}
+            hover={{ background: option.value === choisi ? c.blush : c.sand }}
+          >
+            <span style={{ fontSize: 13.5, fontWeight: 600 }}>{option.label}</span>
+            <span style={{ fontSize: 12, color: c.muted, lineHeight: 1.35 }}>
+              {option.hint}
+            </span>
+          </HButton>
+        ))}
+      </Volet>
     </div>
   );
 }

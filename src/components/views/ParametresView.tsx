@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { signOut } from "next-auth/react";
+import { motion, useReducedMotion } from "motion/react";
 import {
   AppareilsConnectes,
   type AppareilAffiche,
@@ -213,6 +214,7 @@ type Props = {
 export function ParametresView(props: Props) {
   const router = useRouter();
   const [tab, setTab] = useState<TabKey>("account");
+  const sobre = useReducedMotion();
   const [saved, setSaved] = useState(false);
   const [fields, setFields] = useState<Record<FieldKey, string>>({
     name: props.user.name ?? "",
@@ -617,6 +619,7 @@ export function ParametresView(props: Props) {
               // la bordure : rien qu'un lecteur d'écran puisse annoncer.
               aria-current={t.key === tab ? "page" : undefined}
               style={{
+                position: "relative",
                 width: "100%",
                 textAlign: "left",
                 padding: "9px 12px",
@@ -624,12 +627,20 @@ export function ParametresView(props: Props) {
                 cursor: "pointer",
                 fontSize: 14.5,
                 fontWeight: t.key === tab ? 600 : 400,
-                background: t.key === tab ? c.blush : "transparent",
-                border: `1.5px solid ${t.key === tab ? c.ink : "transparent"}`,
+                background: "transparent",
+                border: "1px solid transparent",
                 color: c.ink,
               }}
             >
-              {t.label}
+              {t.key === tab ? (
+                <motion.span
+                  layoutId={sobre ? undefined : "param-actif"}
+                  aria-hidden
+                  transition={{ type: "spring", stiffness: 500, damping: 40 }}
+                  style={{ position: "absolute", inset: 0, borderRadius: 9, background: c.blush }}
+                />
+              ) : null}
+              <span style={{ position: "relative" }}>{t.label}</span>
             </button>
           ))}
         </div>
@@ -1372,7 +1383,7 @@ export function ParametresView(props: Props) {
                           width: 280,
                           padding: "9px 12px",
                           background: r.readOnly ? c.sand : c.paper,
-                          border: `1.5px solid ${r.readOnly ? line(0.35) : c.ink}`,
+                          border: `1px solid ${r.readOnly ? line(0.2) : c.edge}`,
                           borderRadius: 9,
                           fontSize: 14.5,
                           color: r.readOnly ? c.muted : c.ink,
