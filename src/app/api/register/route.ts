@@ -6,6 +6,7 @@ import { prisma } from "@/lib/prisma";
 import { clientIp, rateLimit, tooManyRequests } from "@/lib/ratelimit";
 import { issueToken } from "@/lib/tokens";
 import { journal } from "@/lib/journal";
+import { captchaValide } from "@/lib/captcha";
 
 const schema = z.object({
   name: z.string().trim().min(1).max(80).optional(),
@@ -28,7 +29,15 @@ export async function POST(request: Request) {
     );
   }
 
-  const parsed = schema.safeParse(await request.json().catch(() => null));
+  const corps = await request.json().catch(() => null);
+  if (!captchaValide(corps?.captcha)) {
+    return Response.json(
+      { error: "La vérification anti-robot a échoué. Rechargez la page et réessayez.", code: "CAPTCHA" },
+      { status: 400 }
+    );
+  }
+
+  const parsed = schema.safeParse(corps);
   if (!parsed.success) {
     return Response.json(
       { error: parsed.error.issues[0]?.message ?? "Requête invalide." },

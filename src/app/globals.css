@@ -1944,3 +1944,11 @@ summary:focus-visible,
     border-top: 1px solid #2e2e2c;
   }
 }
+
+/* Indicateur de calcul (vérification anti-robot). Sans mouvement, il reste
+   un anneau immobile : le texte à côté dit déjà ce qui se passe. */
+@keyframes pinai-tourne { to { transform: rotate(360deg); } }
+.pinai-tourne { animation: pinai-tourne 0.8s linear infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .pinai-tourne { animation: none; }
+}

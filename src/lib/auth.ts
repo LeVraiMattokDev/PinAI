@@ -1,4 +1,5 @@
-import NextAuth, { type DefaultSession } from "next-auth";
+import NextAuth, { CredentialsSignin, type DefaultSession } from "next-auth";
+import { captchaValide } from "@/lib/captcha";
 import { PrismaAdapter } from "@auth/prisma-adapter";
 import Credentials from "next-auth/providers/credentials";
 import Google from "next-auth/providers/google";
@@ -63,6 +64,11 @@ export const googleEnabled = Boolean(
   process.env.AUTH_GOOGLE_ID && process.env.AUTH_GOOGLE_SECRET
 );
 
+/** Distingue un captcha refusé d'un mauvais mot de passe, côté formulaire. */
+class CaptchaRefuse extends CredentialsSignin {
+  code = "captcha";
+}
+
 const credentialsSchema = z.object({
   email: z.string().email(),
   password: z.string().min(8),
@@ -94,8 +100,12 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       credentials: {
         email: { label: "E-mail", type: "email" },
         password: { label: "Mot de passe", type: "password" },
+        captcha: { type: "hidden" },
       },
       async authorize(raw) {
+        // Avant le mot de passe : sans quoi le captcha n'empêcherait pas
+        // d'essayer des mots de passe en série, seulement de réussir.
+        if (!captchaValide(raw?.captcha)) throw new CaptchaRefuse();
         const parsed = credentialsSchema.safeParse(raw);
         if (!parsed.success) return null;
 

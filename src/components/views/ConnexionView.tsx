@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { signIn } from "next-auth/react";
 import { HButton, HLink } from "@/components/ui/interactive";
 import { ChatIllustration } from "@/components/ui/illustrations";
+import { EtatVerification, useCaptcha } from "@/components/ui/Captcha";
 import { c, f, line } from "@/lib/theme";
 import { LogoMark } from "@/components/ui/Logo";
 
@@ -36,6 +37,7 @@ export function ConnexionView({
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const captcha = useCaptcha();
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -48,7 +50,7 @@ export function ConnexionView({
         const res = await fetch("/api/register", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ name: name.trim() || undefined, email, password }),
+          body: JSON.stringify({ name: name.trim() || undefined, email, password, captcha: await captcha.prendre() }),
         });
         if (!res.ok) {
           const detail = await res.json().catch(() => null);
@@ -60,16 +62,22 @@ export function ConnexionView({
       const result = await signIn("credentials", {
         email,
         password,
+        captcha: await captcha.prendre(),
         redirect: false,
       });
 
       if (result?.error) {
-        setError("E-mail ou mot de passe incorrect.");
+        setError(
+          result.code === "captcha"
+            ? "La vérification anti-robot a échoué. Réessayez."
+            : "E-mail ou mot de passe incorrect.",
+        );
         return;
       }
       router.push(next);
       router.refresh();
     } catch {
+      // Un défi irrésoluble passe aussi par ici : prendre() rejette.
       setError("Le serveur n'a pas répondu. Réessayez.");
     } finally {
       setBusy(false);
@@ -260,6 +268,8 @@ export function ConnexionView({
                 style={fieldStyle}
               />
             </div>
+
+            <EtatVerification etat={captcha.etat} onRelancer={captcha.relancer} />
 
             {error ? (
               <p
