@@ -68,13 +68,21 @@ function relativeDate(date: Date): string {
 export default async function ChatPage({
   searchParams,
 }: {
-  searchParams: Promise<{ c?: string }>;
+  searchParams: Promise<{ c?: string; q?: string }>;
 }) {
-  const session = await auth();
-  if (!session?.user?.id) redirect("/connexion?next=/chat");
-  const userId = session.user.id;
+  const { c: requestedId, q } = await searchParams;
+  // La demande tapée sur l'accueil doit survivre au détour par la connexion.
+  const brouillon = q?.trim().slice(0, 4000) || undefined;
 
-  const { c: requestedId } = await searchParams;
+  const session = await auth();
+  if (!session?.user?.id) {
+    redirect(
+      `/connexion?next=${encodeURIComponent(
+        brouillon ? `/chat?q=${encodeURIComponent(brouillon)}` : "/chat"
+      )}`
+    );
+  }
+  const userId = session.user.id;
 
   const [conversations, active, memories, settings, quota, imageQuota, entitlement] =
     await Promise.all([
@@ -147,6 +155,7 @@ export default async function ChatPage({
       activeId={active?.id ?? null}
       activeTitle={active?.title ?? "Nouvelle conversation"}
       activeDate={active ? relativeDate(active.updatedAt) : ""}
+      brouillon={active ? undefined : brouillon}
       messages={
         active?.messages.map((m) => ({
           id: m.id,

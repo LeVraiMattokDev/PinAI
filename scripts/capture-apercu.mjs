@@ -132,6 +132,13 @@ try {
       deviceScaleFactor: 2,
       mobile: false,
     });
+    // Un refus de mesure déjà enregistré : sans lui, le bandeau des cookies
+    // s'affiche par-dessus le champ de saisie, au milieu de la capture.
+    await envoyer("Network.setCookie", {
+      name: "pinai-mesure",
+      value: "refuse",
+      url: URL_PAGE,
+    });
     await envoyer("Page.navigate", { url: URL_PAGE });
     await new Promise((r) => setTimeout(r, 9000));
 

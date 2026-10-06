@@ -25,10 +25,10 @@ function CodeBlock({ language, source }: { language: string; source: string }) {
   return (
     <div
       style={{
-        border: `2px solid ${c.ink}`,
+        border: `1px solid ${c.edge}`,
         borderRadius: 12,
         overflow: "hidden",
-        background: "#FBF8EE",
+        background: "#0E0E0D",
       }}
     >
       <div
@@ -38,7 +38,7 @@ function CodeBlock({ language, source }: { language: string; source: string }) {
           justifyContent: "space-between",
           padding: "8px 12px",
           background: c.sand,
-          borderBottom: `1.5px solid ${c.ink}`,
+          borderBottom: `1px solid ${c.edge}`,
         }}
       >
         <span style={{ fontFamily: f.mono, fontSize: 11.5, color: c.faint }}>
@@ -54,7 +54,7 @@ function CodeBlock({ language, source }: { language: string; source: string }) {
             fontSize: 11.5,
             fontWeight: 500,
             background: c.card,
-            border: `1.5px solid ${c.ink}`,
+            border: `1px solid ${c.edge}`,
             borderRadius: 7,
             cursor: "pointer",
             color: c.ink,
@@ -92,17 +92,17 @@ const components: Components = {
     <p style={{ margin: 0, textWrap: "pretty" }}>{children}</p>
   ),
   h1: ({ children }) => (
-    <h3 style={{ margin: 0, fontFamily: f.serif, fontWeight: 500, fontSize: 22 }}>
+    <h3 style={{ margin: 0, fontFamily: f.titre, fontWeight: 500, fontSize: 22 }}>
       {children}
     </h3>
   ),
   h2: ({ children }) => (
-    <h3 style={{ margin: 0, fontFamily: f.serif, fontWeight: 500, fontSize: 20 }}>
+    <h3 style={{ margin: 0, fontFamily: f.titre, fontWeight: 500, fontSize: 20 }}>
       {children}
     </h3>
   ),
   h3: ({ children }) => (
-    <h4 style={{ margin: 0, fontFamily: f.serif, fontWeight: 500, fontSize: 18 }}>
+    <h4 style={{ margin: 0, fontFamily: f.titre, fontWeight: 500, fontSize: 18 }}>
       {children}
     </h4>
   ),
@@ -122,7 +122,8 @@ const components: Components = {
       href={href}
       target="_blank"
       rel="noopener noreferrer"
-      style={{ color: c.accentDeep, textDecoration: "underline" }}
+      // Sans accent coloré, seul le soulignement distingue le lien du texte.
+      style={{ color: c.ink, textDecoration: "underline", textDecorationColor: "rgba(236,235,232,0.45)", textUnderlineOffset: 3 }}
     >
       {children}
     </a>
@@ -141,7 +142,7 @@ const components: Components = {
     </blockquote>
   ),
   hr: () => (
-    <hr style={{ border: "none", borderTop: `1.5px solid ${line(0.2)}` }} />
+    <hr style={{ border: "none", borderTop: `1px solid ${line(0.2)}` }} />
   ),
   table: ({ children }) => (
     <div style={{ overflowX: "auto" }}>
@@ -149,7 +150,7 @@ const components: Components = {
         style={{
           borderCollapse: "collapse",
           fontSize: 14,
-          border: `1.5px solid ${c.ink}`,
+          border: `1px solid ${c.edge}`,
           borderRadius: 8,
         }}
       >

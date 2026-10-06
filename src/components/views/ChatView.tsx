@@ -8,6 +8,7 @@ import { AlerteQuota } from "@/components/chat/AlerteQuota";
 import { HButton, HLink } from "@/components/ui/interactive";
 import { compresserImage } from "@/lib/image-navigateur";
 import { LogoMark } from "@/components/ui/Logo";
+import { PointsDeSaisie, TexteBrillant } from "@/components/ui/effets";
 import { c, f, line } from "@/lib/theme";
 
 /**
@@ -52,6 +53,11 @@ type Props = {
   activeId: string | null;
   activeTitle: string;
   activeDate: string;
+  /**
+   * Demande tapée sur l'accueil avant d'ouvrir l'app. Posée dans le champ,
+   * jamais envoyée d'office : le visiteur choisit encore l'assistant.
+   */
+  brouillon?: string;
   messages: ChatMessage[];
   memories: ChatMemory[];
   memoryEnabled: boolean;
@@ -229,6 +235,16 @@ function initials(name: string | null, email: string) {
   return (parts[0]?.[0] ?? "?").concat(parts[1]?.[0] ?? "").toUpperCase();
 }
 
+/** La marque et le nom de l'assistant, au-dessus de chaque réponse. */
+function SignatureAssistant({ nom }: { nom: string }) {
+  return (
+    <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+      <LogoMark size={24} bouncing={false} rings={false} />
+      <span style={{ fontSize: 15, fontWeight: 600 }}>{nom}</span>
+    </div>
+  );
+}
+
 function dureeThinking(secondes: number) {
   if (secondes < 60) return `${secondes}s`;
   return `${Math.floor(secondes / 60)} min ${secondes % 60}s`;
@@ -239,7 +255,7 @@ export function ChatView(props: Props) {
 
   const [convId, setConvId] = useState<string | null>(props.activeId);
   const [messages, setMessages] = useState<ChatMessage[]>(props.messages);
-  const [draft, setDraft] = useState("");
+  const [draft, setDraft] = useState(props.brouillon ?? "");
   // Sous 860 px la barre latérale se retire hors de l'écran : à 360 px elle
   // ne laissait qu'une centaine de pixels à la conversation, soit un ou deux
   // mots par ligne.
@@ -880,14 +896,14 @@ export function ChatView(props: Props) {
         className={`chat-tiroir${tiroirOuvert ? " ouvert" : ""}`}
         style={{
           overflowY: "auto",
-          width: 290,
+          width: 264,
           flex: "none",
           display: "flex",
           flexDirection: "column",
-          gap: 20,
-          padding: "20px 18px",
+          gap: 18,
+          padding: "18px 14px",
           background: c.sand,
-          borderRight: `2px solid ${c.ink}`,
+          borderRight: `1px solid ${c.edge}`,
         }}
       >
         {/* La marque ramene au site public : c'est ce qu'on essaie partout
@@ -903,14 +919,8 @@ export function ChatView(props: Props) {
             width: "fit-content",
           }}
         >
-          <LogoMark size={36} />
-          <span
-            style={{
-              fontFamily: f.serif,
-              fontSize: 22,
-              letterSpacing: "-0.01em",
-            }}
-          >
+          <LogoMark size={28} />
+          <span style={{ fontSize: 17, fontWeight: 700, letterSpacing: "-0.01em" }}>
             PinAI
           </span>
         </Link>
@@ -926,22 +936,13 @@ export function ChatView(props: Props) {
             padding: "11px 14px",
             background: c.accentDeep,
             color: c.card,
-            border: `2px solid ${c.ink}`,
-            borderRadius: 11,
-            boxShadow: `3px 3px 0 ${c.ink}`,
+            border: "none",
+            borderRadius: 10,
             fontSize: 14,
             fontWeight: 600,
             cursor: "pointer",
           }}
-          hover={{
-            background: c.accentHover,
-            transform: "translate(1px,1px)",
-            boxShadow: `2px 2px 0 ${c.ink}`,
-          }}
-          active={{
-            transform: "translate(3px,3px)",
-            boxShadow: `0 0 0 ${c.ink}`,
-          }}
+          hover={{ background: c.accentHover }}
         >
           <span style={{ fontSize: 17, lineHeight: 1 }}>+</span>
           Nouvelle conversation
@@ -955,9 +956,9 @@ export function ChatView(props: Props) {
             gap: 9,
             width: "100%",
             padding: "9px 12px",
-            background: c.card,
-            border: `1.5px solid ${c.ink}`,
-            borderRadius: 10,
+            background: "transparent",
+            border: "none",
+            borderRadius: 9,
             cursor: "pointer",
             fontSize: 14,
             color: c.ink,
@@ -974,7 +975,7 @@ export function ChatView(props: Props) {
               fontSize: 11.5,
               padding: "1px 8px",
               background: c.blush,
-              border: `1.5px solid ${c.ink}`,
+              border: `1px solid ${c.edge}`,
               borderRadius: 99,
             }}
           >
@@ -990,15 +991,13 @@ export function ChatView(props: Props) {
             gap: 9,
             width: "100%",
             padding: "9px 12px",
-            background: c.blush,
-            border: `1.5px solid ${c.ink}`,
-            borderRadius: 10,
+            background: "transparent",
+            borderRadius: 9,
             fontSize: 14,
-            fontWeight: 600,
             color: c.ink,
             textAlign: "left",
           }}
-          hover={{ background: c.card }}
+          hover={{ background: c.blush }}
         >
           <span style={{ fontSize: 14 }}>◉</span>
           Mes équipes
@@ -1016,9 +1015,8 @@ export function ChatView(props: Props) {
             gap: 9,
             width: "100%",
             padding: "9px 12px",
-            background: c.card,
-            border: `1.5px solid ${c.ink}`,
-            borderRadius: 10,
+            background: "transparent",
+            borderRadius: 9,
             fontSize: 14,
             color: c.ink,
             textAlign: "left",
@@ -1066,10 +1064,10 @@ export function ChatView(props: Props) {
               aria-label="Rechercher dans les conversations"
               style={{
                 width: "100%",
-                padding: "7px 26px 7px 10px",
-                background: c.card,
-                border: `1.5px solid ${line(0.3)}`,
-                borderRadius: 9,
+                padding: "9px 26px 9px 12px",
+                background: "transparent",
+                border: `1px solid ${c.clay}`,
+                borderRadius: 10,
                 fontSize: 13,
                 fontFamily: f.sans,
                 color: c.ink,
@@ -1111,12 +1109,14 @@ export function ChatView(props: Props) {
                   : "Aucune conversation pour l'instant."}
             </p>
           ) : null}
-          {listeConversations.map((x) => (
-            <button
+          {listeConversations.map((x, rang) => (
+            <HButton
               key={x.id}
-              type="button"
               onClick={() => router.push(`/chat?c=${x.id}`)}
+              className="pfx-liste"
               style={{
+                // Échelonnement plafonné : la trentième ligne n'attend pas une seconde.
+                animationDelay: `${Math.min(rang, 8) * 35}ms`,
                 display: "flex",
                 flexDirection: "column",
                 alignItems: "flex-start",
@@ -1128,9 +1128,10 @@ export function ChatView(props: Props) {
                 cursor: "pointer",
                 fontSize: 14,
                 background: x.id === convId ? c.blush : "transparent",
-                border: `1.5px solid ${x.id === convId ? c.ink : "transparent"}`,
+                border: "none",
                 color: c.ink,
               }}
+              hover={{ background: x.id === convId ? c.blush : "#1F1F1E" }}
             >
               <span
                 style={{
@@ -1159,7 +1160,7 @@ export function ChatView(props: Props) {
                 </span>
               ) : null}
               <span style={{ fontSize: 11.5, color: c.faint }}>{x.date}</span>
-            </button>
+            </HButton>
           ))}
         </div>
 
@@ -1228,7 +1229,7 @@ export function ChatView(props: Props) {
             alignItems: "center",
             gap: 8,
             paddingTop: 12,
-            borderTop: `1.5px solid ${line(0.18)}`,
+            borderTop: `1px solid ${line(0.18)}`,
           }}
         >
           <Link
@@ -1254,7 +1255,7 @@ export function ChatView(props: Props) {
                 alignItems: "center",
                 justifyContent: "center",
                 background: c.clay,
-                border: `1.5px solid ${c.ink}`,
+                border: `1px solid ${c.edge}`,
                 borderRadius: 999,
                 overflow: "hidden",
                 lineHeight: 1,
@@ -1288,7 +1289,7 @@ export function ChatView(props: Props) {
               width: 28,
               height: 28,
               flex: "none",
-              border: `1.5px solid ${line(0.3)}`,
+              border: `1px solid ${line(0.3)}`,
               borderRadius: 8,
               color: c.muted,
               fontSize: 13,
@@ -1310,7 +1311,7 @@ export function ChatView(props: Props) {
                 height: 28,
                 flex: "none",
                 background: c.blush,
-                border: `1.5px solid ${c.ink}`,
+                border: `1px solid ${c.edge}`,
                 borderRadius: 8,
                 color: c.ink,
                 fontSize: 13,
@@ -1332,7 +1333,7 @@ export function ChatView(props: Props) {
             position: "fixed",
             inset: 0,
             zIndex: 39,
-            background: "rgba(58,40,30,0.45)",
+            background: "rgba(0,0,0,0.6)",
             border: "none",
             cursor: "pointer",
           }}
@@ -1354,8 +1355,9 @@ export function ChatView(props: Props) {
             alignItems: "center",
             justifyContent: "space-between",
             gap: 16,
-            padding: "16px 28px",
-            borderBottom: `2px solid ${c.ink}`,
+            minHeight: 60,
+            padding: "10px 24px",
+            borderBottom: `1px solid ${c.edge}`,
             background: c.paper,
           }}
         >
@@ -1374,7 +1376,7 @@ export function ChatView(props: Props) {
               justifyContent: "center",
               gap: 4,
               background: c.card,
-              border: `2px solid ${c.ink}`,
+              border: `1px solid ${c.edge}`,
               borderRadius: 10,
               cursor: "pointer",
             }}
@@ -1398,9 +1400,8 @@ export function ChatView(props: Props) {
             <h1
               style={{
                 margin: 0,
-                fontFamily: f.serif,
-                fontSize: 20,
-                fontWeight: 500,
+                fontSize: 15,
+                fontWeight: 600,
                 whiteSpace: "nowrap",
                 overflow: "hidden",
                 textOverflow: "ellipsis",
@@ -1431,9 +1432,9 @@ export function ChatView(props: Props) {
                 display: "flex",
                 alignItems: "center",
                 justifyContent: "center",
-                background: c.card,
-                border: `1.5px solid ${c.ink}`,
-                borderRadius: 9,
+                background: "transparent",
+                border: `1px solid ${c.edge}`,
+                borderRadius: 999,
                 cursor: convId ? "pointer" : "not-allowed",
                 opacity: convId ? 1 : 0.45,
                 fontSize: 16,
@@ -1454,9 +1455,9 @@ export function ChatView(props: Props) {
                   flexDirection: "column",
                   minWidth: 180,
                   background: c.card,
-                  border: `2px solid ${c.ink}`,
+                  border: `1px solid ${c.edge}`,
                   borderRadius: 11,
-                  boxShadow: `3px 3px 0 ${c.ink}`,
+                  boxShadow: c.ombre,
                   overflow: "hidden",
                 }}
               >
@@ -1482,7 +1483,7 @@ export function ChatView(props: Props) {
                     textAlign: "left",
                     background: "transparent",
                     border: "none",
-                    borderTop: `1.5px solid ${line(0.18)}`,
+                    borderTop: `1px solid ${line(0.18)}`,
                     cursor: "pointer",
                     fontSize: 14,
                     color: c.red,
@@ -1528,7 +1529,7 @@ export function ChatView(props: Props) {
                 <h2
                   style={{
                     margin: 0,
-                    fontFamily: f.serif,
+                    fontFamily: f.titre,
                     fontSize: 26,
                     fontWeight: 500,
                   }}
@@ -1558,10 +1559,9 @@ export function ChatView(props: Props) {
                       display: "flex",
                       flexDirection: "column",
                       gap: 10,
-                      padding: "14px 17px",
-                      background: c.blush,
-                      border: `2px solid ${c.ink}`,
-                      borderRadius: "16px 16px 5px 16px",
+                      padding: "14px 18px",
+                      background: "#222220",
+                      borderRadius: 16,
                     }}
                   >
                     {(m.documents ?? []).length > 0 ? (
@@ -1588,7 +1588,7 @@ export function ChatView(props: Props) {
                           maxHeight: 260,
                           width: "100%",
                           objectFit: "contain",
-                          border: `1.5px solid ${c.ink}`,
+                          border: `1px solid ${c.edge}`,
                           borderRadius: 10,
                           background: c.card,
                         }}
@@ -1625,7 +1625,7 @@ export function ChatView(props: Props) {
                             resize: "vertical",
                             padding: "8px 10px",
                             background: c.card,
-                            border: `1.5px solid ${c.ink}`,
+                            border: `1px solid ${c.edge}`,
                             borderRadius: 9,
                             fontFamily: f.sans,
                             fontSize: 15,
@@ -1647,7 +1647,7 @@ export function ChatView(props: Props) {
                             style={{
                               padding: "5px 11px",
                               background: "transparent",
-                              border: `1.5px solid ${line(0.35)}`,
+                              border: `1px solid ${line(0.35)}`,
                               borderRadius: 8,
                               cursor: "pointer",
                               color: c.muted,
@@ -1663,7 +1663,7 @@ export function ChatView(props: Props) {
                               padding: "5px 11px",
                               background: c.accentDeep,
                               color: c.card,
-                              border: `1.5px solid ${c.ink}`,
+                              border: `1px solid ${c.edge}`,
                               borderRadius: 8,
                               cursor: edition.texte.trim()
                                 ? "pointer"
@@ -1716,14 +1716,11 @@ export function ChatView(props: Props) {
               ) : (
                 <div
                   key={m.id}
-                  style={{ display: "flex", gap: 13, alignItems: "flex-start" }}
+                  style={{ display: "flex", flexDirection: "column", gap: 12 }}
                 >
-                  <div style={{ marginTop: 2 }}>
-                    <LogoMark size={32} />
-                  </div>
+                  <SignatureAssistant nom={m.assistant ?? "PinAI"} />
                   <div
                     style={{
-                      flex: 1,
                       minWidth: 0,
                       display: "flex",
                       flexDirection: "column",
@@ -1732,7 +1729,7 @@ export function ChatView(props: Props) {
                   >
                     {m.images.map((src, i) => (
                       // eslint-disable-next-line @next/next/no-img-element
-                      <img key={i} src={src} alt="Image générée par PinAI" style={{ width: "100%", maxHeight: 620, objectFit: "contain", background: c.sand, border: `2px solid ${c.ink}`, borderRadius: 12 }} />
+                      <img key={i} src={src} alt="Image générée par PinAI" style={{ width: "100%", maxHeight: 620, objectFit: "contain", background: c.sand, border: `1px solid ${c.edge}`, borderRadius: 12 }} />
                     ))}
                     {m.content ? <Answer text={m.content} /> : null}
                     {m.sources?.length ? (
@@ -1741,7 +1738,7 @@ export function ChatView(props: Props) {
                         style={{
                           padding: "10px 12px",
                           background: c.sand,
-                          border: `1.5px solid ${line(0.3)}`,
+                          border: `1px solid ${line(0.3)}`,
                           borderRadius: 10,
                           fontSize: 12.5,
                           color: c.muted,
@@ -1764,17 +1761,6 @@ export function ChatView(props: Props) {
                         gap: 12,
                       }}
                     >
-                      {m.assistant ? (
-                        <span
-                          style={{
-                            fontSize: 12,
-                            color: c.faint,
-                            fontFamily: f.mono,
-                          }}
-                        >
-                          {m.assistant}
-                        </span>
-                      ) : null}
                       {/* Seulement sous la dernière réponse : plus haut, il
                           faudrait effacer tout ce qui suit sans le dire. */}
                       {rang === messages.length - 1 &&
@@ -1803,56 +1789,22 @@ export function ChatView(props: Props) {
             )}
 
             {pending ? (
-              <div style={{ display: "flex", gap: 13, alignItems: "flex-start" }}>
-                <div style={{ marginTop: 2 }}>
-                  <LogoMark size={32} />
-                </div>
-                <div
-                  style={{
-                    flex: 1,
-                    minWidth: 0,
-                    display: "flex",
-                    flexDirection: "column",
-                    gap: 14,
-                  }}
-                >
-                  {pending.text ? (
-                    <Answer text={pending.text} />
-                  ) : (
-                    <div
-                      style={{
-                        display: "flex",
-                        alignItems: "center",
-                        gap: 10,
-                        padding: "10px 15px",
-                        width: "fit-content",
-                        background: c.card,
-                        border: `1.5px solid ${line(0.3)}`,
-                        borderRadius: 12,
-                      }}
-                    >
-                      <div style={{ display: "flex", gap: 5 }}>
-                        {[0, 0.15, 0.3].map((delay) => (
-                          <span
-                            key={delay}
-                            className="pinai-typing-dot"
-                            style={{
-                              width: 6,
-                              height: 6,
-                              borderRadius: "50%",
-                              background: c.accent,
-                              display: "block",
-                              animationDelay: `${delay}s`,
-                            }}
-                          />
-                        ))}
-                      </div>
-                      <span style={{ fontSize: 13, color: c.faint }}>
-                        PinAI réfléchit… {dureeThinking(thinkingSeconds)}
-                      </span>
-                    </div>
-                  )}
-                </div>
+              <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+                <SignatureAssistant nom="PinAI" />
+                {pending.text ? (
+                  <Answer text={pending.text} />
+                ) : (
+                  <div
+                    role="status"
+                    style={{ display: "flex", alignItems: "center", gap: 12, fontSize: 14 }}
+                  >
+                    <PointsDeSaisie couleur={c.ink} />
+                    <TexteBrillant
+                      texte={`PinAI réfléchit… ${dureeThinking(thinkingSeconds)}`}
+                      base={c.faint}
+                    />
+                  </div>
+                )}
               </div>
             ) : null}
 
@@ -1875,7 +1827,27 @@ export function ChatView(props: Props) {
           </div>
         </div>
 
-        <div style={{ padding: "8px 28px 26px" }}>
+        <div style={{ position: "relative", padding: "8px 28px 26px" }}>
+          {/* Flou dégradé : le fil s'efface sous le champ au lieu d'y être
+              coupé net. Un voile qui se renforce vers le bas, et un flou
+              d'arrière-plan masqué de la même façon. */}
+          <div
+            aria-hidden
+            className="chat-flou-bas"
+            style={{
+              position: "absolute",
+              left: 0,
+              right: 0,
+              top: -40,
+              height: 48,
+              pointerEvents: "none",
+              background: `linear-gradient(to bottom, transparent, ${c.paper})`,
+              backdropFilter: "blur(6px)",
+              WebkitBackdropFilter: "blur(6px)",
+              maskImage: "linear-gradient(to bottom, transparent, #000)",
+              WebkitMaskImage: "linear-gradient(to bottom, transparent, #000)",
+            }}
+          />
           {props.quota.exceeded ? (
             <div
               style={{
@@ -1886,7 +1858,7 @@ export function ChatView(props: Props) {
                 gap: 14,
                 padding: "14px 16px",
                 background: c.blush,
-                border: `2px solid ${c.ink}`,
+                border: `1px solid ${c.edge}`,
                 borderRadius: 14,
                 fontSize: 14,
               }}
@@ -1902,7 +1874,7 @@ export function ChatView(props: Props) {
                   padding: "8px 14px",
                   background: c.accentDeep,
                   color: c.card,
-                  border: `2px solid ${c.ink}`,
+                  border: `1px solid ${c.edge}`,
                   borderRadius: 10,
                   fontSize: 13.5,
                   fontWeight: 600,
@@ -1934,9 +1906,9 @@ export function ChatView(props: Props) {
               gap: 10,
               padding: "14px 15px",
               background: survol ? c.blush : c.card,
-              border: `2px ${survol ? "dashed" : "solid"} ${c.ink}`,
+              border: `1px ${survol ? "dashed" : "solid"} ${survol ? c.accent : c.edge}`,
               borderRadius: 18,
-              boxShadow: `4px 4px 0 ${c.ink}`,
+              boxShadow: c.ombre,
               opacity: props.quota.exceeded ? 0.55 : 1,
               transition: "background 120ms ease",
             }}
@@ -1963,7 +1935,7 @@ export function ChatView(props: Props) {
                       fontSize: 12.5,
                       color: c.muted,
                       background: c.sand,
-                      border: `1.5px dashed ${line(0.35)}`,
+                      border: `1px dashed ${line(0.35)}`,
                       borderRadius: 9,
                     }}
                   >
@@ -1984,7 +1956,7 @@ export function ChatView(props: Props) {
                       width: 66,
                       height: 66,
                       flex: "none",
-                      border: `1.5px solid ${c.ink}`,
+                      border: `1px solid ${c.edge}`,
                       borderRadius: 9,
                       overflow: "hidden",
                       background: c.sand,
@@ -2015,7 +1987,7 @@ export function ChatView(props: Props) {
                         alignItems: "center",
                         justifyContent: "center",
                         background: c.card,
-                        border: `1.5px solid ${c.ink}`,
+                        border: `1px solid ${c.edge}`,
                         borderRadius: "50%",
                         cursor: "pointer",
                         padding: 0,
@@ -2110,7 +2082,7 @@ export function ChatView(props: Props) {
                     height: 34,
                     padding: "0 12px 0 10px",
                     background: c.sand,
-                    border: `1.5px solid ${c.ink}`,
+                    border: `1px solid ${c.edge}`,
                     borderRadius: 9,
                     cursor:
                       attachments.length >= MAX_IMAGES ? "not-allowed" : "pointer",
@@ -2164,7 +2136,7 @@ export function ChatView(props: Props) {
                       setImageGeneration(false);
                     }}
                     aria-pressed={webSearch}
-                    style={{ height: 34, padding: "0 11px", background: webSearch ? c.blush : c.sand, border: `1.5px solid ${c.ink}`, borderRadius: 9, cursor: "pointer", fontSize: 13, color: c.ink }}
+                    style={{ height: 34, padding: "0 11px", background: webSearch ? c.blush : c.sand, border: `1px solid ${c.edge}`, borderRadius: 9, cursor: "pointer", fontSize: 13, color: c.ink }}
                     hover={{ background: c.blush }}
                   >
                     Web
@@ -2180,7 +2152,7 @@ export function ChatView(props: Props) {
                     aria-label={`Générer une image, ${imagesRemaining} restante${imagesRemaining > 1 ? "s" : ""}`}
                     title={imageQuotaExceeded ? "Quota d'images atteint pour ce cycle" : `${imagesRemaining} image${imagesRemaining > 1 ? "s" : ""} restante${imagesRemaining > 1 ? "s" : ""} pour ce cycle`}
                     disabled={imageQuotaExceeded}
-                    style={{ height: 34, padding: "0 11px", background: imageGeneration ? c.blush : c.sand, border: `1.5px solid ${c.ink}`, borderRadius: 9, cursor: imageQuotaExceeded ? "not-allowed" : "pointer", opacity: imageQuotaExceeded ? 0.5 : 1, fontSize: 13, color: c.ink }}
+                    style={{ height: 34, padding: "0 11px", background: imageGeneration ? c.blush : c.sand, border: `1px solid ${c.edge}`, borderRadius: 9, cursor: imageQuotaExceeded ? "not-allowed" : "pointer", opacity: imageQuotaExceeded ? 0.5 : 1, fontSize: 13, color: c.ink }}
                     hover={imageQuotaExceeded ? {} : { background: c.blush }}
                   >
                     Image · {imagesRemaining}
@@ -2233,7 +2205,7 @@ export function ChatView(props: Props) {
                   justifyContent: "center",
                   background: c.accentDeep,
                   color: c.card,
-                  border: `2px solid ${c.ink}`,
+                  border: `1px solid ${c.edge}`,
                   borderRadius: 11,
                   cursor: props.quota.exceeded ? "not-allowed" : "pointer",
                   fontSize: 16,
@@ -2318,7 +2290,7 @@ function MemoryDrawer({
         zIndex: 20,
         display: "flex",
         justifyContent: "flex-end",
-        background: "rgba(58,40,30,0.28)",
+        background: "rgba(0,0,0,0.5)",
       }}
     >
       <div onClick={onClose} style={{ flex: 1 }} aria-hidden />
@@ -2330,7 +2302,7 @@ function MemoryDrawer({
           display: "flex",
           flexDirection: "column",
           background: c.paper,
-          borderLeft: `2px solid ${c.ink}`,
+          borderLeft: `1px solid ${c.edge}`,
         }}
       >
         <div
@@ -2340,13 +2312,13 @@ function MemoryDrawer({
             justifyContent: "space-between",
             gap: 14,
             padding: "20px 22px",
-            borderBottom: `2px solid ${c.ink}`,
+            borderBottom: `1px solid ${c.edge}`,
           }}
         >
           <div style={{ display: "flex", flexDirection: "column", gap: 3 }}>
             <h2
               id="memoire-titre"
-              style={{ margin: 0, fontFamily: f.serif, fontSize: 22, fontWeight: 500 }}
+              style={{ margin: 0, fontFamily: f.titre, fontSize: 22, fontWeight: 500 }}
             >
               Mémoire
             </h2>
@@ -2365,7 +2337,7 @@ function MemoryDrawer({
               alignItems: "center",
               justifyContent: "center",
               background: c.card,
-              border: `1.5px solid ${c.ink}`,
+              border: `1px solid ${c.edge}`,
               borderRadius: 8,
               cursor: "pointer",
               fontSize: 15,
@@ -2383,7 +2355,7 @@ function MemoryDrawer({
             alignItems: "center",
             gap: 12,
             padding: "14px 22px",
-            borderBottom: `1.5px solid ${line(0.2)}`,
+            borderBottom: `1px solid ${line(0.2)}`,
           }}
         >
           <div
@@ -2412,7 +2384,7 @@ function MemoryDrawer({
               height: 25,
               flex: "none",
               borderRadius: 99,
-              border: `2px solid ${c.ink}`,
+              border: `1px solid ${c.edge}`,
               cursor: "pointer",
               padding: 2,
               display: "flex",
@@ -2501,7 +2473,7 @@ function MemoryDrawer({
                     padding: "3px 10px",
                     fontSize: 12,
                     background: c.card,
-                    border: `1.5px solid ${line(0.4)}`,
+                    border: `1px solid ${line(0.4)}`,
                     borderRadius: 7,
                     cursor: "pointer",
                     color: c.muted,
@@ -2534,7 +2506,7 @@ function MemoryDrawer({
             flexDirection: "column",
             gap: 10,
             padding: "16px 22px",
-            borderTop: `2px solid ${c.ink}`,
+            borderTop: `1px solid ${c.edge}`,
           }}
         >
           <div style={{ display: "flex", gap: 9 }}>
@@ -2554,7 +2526,7 @@ function MemoryDrawer({
                 minWidth: 0,
                 padding: "10px 12px",
                 background: c.card,
-                border: `1.5px solid ${c.ink}`,
+                border: `1px solid ${c.edge}`,
                 borderRadius: 10,
                 fontSize: 14,
                 color: c.ink,
@@ -2567,7 +2539,7 @@ function MemoryDrawer({
                 padding: "10px 15px",
                 background: c.accentDeep,
                 color: c.card,
-                border: `2px solid ${c.ink}`,
+                border: `1px solid ${c.edge}`,
                 borderRadius: 10,
                 fontSize: 14,
                 fontWeight: 600,
@@ -2661,7 +2633,7 @@ function OptionsComposeurMobile({
           height: 34,
           padding: "0 11px",
           background: ouvert || actif ? c.blush : c.sand,
-          border: `1.5px solid ${c.ink}`,
+          border: `1px solid ${c.edge}`,
           borderRadius: 9,
           cursor: "pointer",
           fontSize: 13,
@@ -2720,9 +2692,9 @@ function OptionsComposeurMobile({
               gap: 12,
               padding: 12,
               background: c.card,
-              border: `2px solid ${c.ink}`,
+              border: `1px solid ${c.edge}`,
               borderRadius: 13,
-              boxShadow: `4px 4px 0 ${c.ink}`,
+              boxShadow: c.ombre,
             }}
           >
             {assistants.length > 1 ? (
@@ -2816,7 +2788,7 @@ function menuOptionStyle(selected: boolean) {
   return {
     minHeight: 34,
     padding: "6px 9px",
-    border: `1.5px solid ${c.ink}`,
+    border: `1px solid ${c.edge}`,
     borderRadius: 8,
     background: selected ? c.blush : c.sand,
     color: c.ink,
@@ -2864,7 +2836,7 @@ function SelecteurAssistant({
           height: 34,
           padding: "0 10px 0 12px",
           background: ouvert ? c.blush : c.sand,
-          border: `1.5px solid ${c.ink}`,
+          border: `1px solid ${c.edge}`,
           borderRadius: 9,
           cursor: "pointer",
           fontSize: 13,
@@ -2924,9 +2896,9 @@ function SelecteurAssistant({
               padding: 5,
               gap: 2,
               background: c.card,
-              border: `2px solid ${c.ink}`,
+              border: `1px solid ${c.edge}`,
               borderRadius: 13,
-              boxShadow: `4px 4px 0 ${c.ink}`,
+              boxShadow: c.ombre,
             }}
           >
             {assistants.map((a) => (
@@ -3003,7 +2975,7 @@ function SelecteurEffort({
           height: 34,
           padding: "0 10px 0 12px",
           background: ouvert || choisi ? c.blush : c.sand,
-          border: `1.5px solid ${c.ink}`,
+          border: `1px solid ${c.edge}`,
           borderRadius: 9,
           cursor: "pointer",
           fontSize: 13,
@@ -3061,9 +3033,9 @@ function SelecteurEffort({
               padding: 5,
               gap: 2,
               background: c.card,
-              border: `2px solid ${c.ink}`,
+              border: `1px solid ${c.edge}`,
               borderRadius: 13,
-              boxShadow: `4px 4px 0 ${c.ink}`,
+              boxShadow: c.ombre,
             }}
           >
             {options.map((option) => (
@@ -3135,7 +3107,7 @@ function PastilleDocument({
         maxWidth: 260,
         padding: discret ? "4px 9px" : "6px 10px",
         background: discret ? "transparent" : c.sand,
-        border: `1.5px solid ${discret ? line(0.25) : c.ink}`,
+        border: `1px solid ${discret ? line(0.25) : c.edge}`,
         borderRadius: 9,
         fontSize: 12.5,
       }}
