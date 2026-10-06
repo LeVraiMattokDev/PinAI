@@ -1925,23 +1925,46 @@ summary:focus-visible,
 }
 
 /* ─── PinBot ──────────────────────────────────────────────────────────── */
-/* Sous 1000 px, le panneau passe sous le fil au lieu de le serrer. */
+/* Les boutons qui passent du fil au panneau n'existent que sur petit écran. */
+.pinbot-vers-panneau,
+.pinbot-vers-fil {
+  display: none;
+}
+
+/*
+ * Sous 1000 px, le fil et le panneau ne tiennent plus côte à côte. Empilés,
+ * le champ de saisie flottait au milieu de la page et l'écran de
+ * l'ordinateur finissait tout en bas : on montre donc l'un ou l'autre, en
+ * plein écran, et `dvh` suit la barre d'adresse des navigateurs mobiles.
+ */
 @media (max-width: 1000px) {
   .pinbot-page {
-    flex-direction: column;
-    height: auto !important;
-    min-height: 100vh;
-    overflow: visible !important;
-  }
-
-  .pinbot-page > main {
-    min-height: 70vh;
+    height: 100dvh !important;
   }
 
   .pinbot-panneau {
     width: 100% !important;
     border-left: none !important;
-    border-top: 1px solid #2e2e2c;
+  }
+
+  .pinbot-page[data-vue="fil"] > .pinbot-panneau,
+  .pinbot-page[data-vue="panneau"] > main {
+    display: none !important;
+  }
+
+  .pinbot-vers-panneau {
+    display: inline-flex;
+  }
+
+  .pinbot-vers-fil {
+    display: block;
+  }
+}
+
+/* Sur un écran tactile, il n'y a pas de touche Maj à presser. */
+@media (hover: none) and (pointer: coarse) {
+  .seulement-clavier {
+    display: none;
   }
 }
 

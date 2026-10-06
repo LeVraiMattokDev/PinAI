@@ -511,7 +511,8 @@ export function ParametresView(props: Props) {
         </Link>
         <Link
           href="/chat"
-          style={{ fontSize: 13.5, color: c.faint, padding: "0 4px" }}
+          // Assez haut pour un doigt : 21 px de texte seul ne l'étaient pas.
+          style={{ display: "inline-block", fontSize: 13.5, color: c.faint, padding: "10px 4px", margin: "-10px 0" }}
         >
           ← Retour aux conversations
         </Link>

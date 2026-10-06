@@ -151,6 +151,10 @@ export function PinBotView(props: Props) {
   const [reglages, setReglages] = useState(props.pinbot);
   // Le bot attend qu'on prenne la main : l'écran vient de lui-même au premier plan.
   const [onglet, setOnglet] = useState<Onglet>(props.tache?.statut === "attend_reprise" ? "ordinateur" : "activite");
+  // Sur un téléphone, le fil et le panneau ne tiennent pas côte à côte : on
+  // montre l'un ou l'autre (voir `.pinbot-page[data-vue]`). Sur grand écran,
+  // ce choix n'a aucun effet.
+  const [vue, setVue] = useState<"fil" | "panneau">("fil");
   // Un clic sur « Prendre la main » dans le fil demande à l'onglet Ordinateur de
   // prendre la main et d'ouvrir l'écran en grand : un compteur, pour qu'un
   // second clic redemande la même chose.
@@ -287,6 +291,7 @@ export function PinBotView(props: Props) {
   return (
     <div
       className="chat-scope pinbot-page"
+      data-vue={vue}
       style={{ display: "flex", height: "100vh", background: c.paper, color: c.ink, fontFamily: f.sans, fontSize: 15, lineHeight: 1.6, overflow: "hidden" }}
     >
       {/* ─── Le fil ─────────────────────────────────────────────────── */}
@@ -301,7 +306,14 @@ export function PinBotView(props: Props) {
             borderBottom: `1px solid ${c.edge}`,
           }}
         >
-          <Link href="/chat" aria-label="Retour au chat" title="Retour au chat" style={{ display: "flex", color: c.muted }}>
+          {/* 40 px de côté : la flèche seule faisait une cible de 15 px,
+              trop petite pour un doigt. */}
+          <Link
+            href="/chat"
+            aria-label="Retour au chat"
+            title="Retour au chat"
+            style={{ display: "grid", placeItems: "center", width: 40, height: 40, margin: "0 -10px", color: c.muted, fontSize: 18 }}
+          >
             ←
           </Link>
           <LogoMark size={26} bouncing={enTravail} rings={false} />
@@ -325,6 +337,14 @@ export function PinBotView(props: Props) {
               </motion.div>
             ) : null}
           </AnimatePresence>
+          <button
+            type="button"
+            className="pinbot-vers-panneau"
+            onClick={() => setVue("panneau")}
+            style={{ alignItems: "center", gap: 6, minHeight: 40, padding: "0 14px", borderRadius: 999, border: `1px solid ${c.edge}`, background: "transparent", color: c.ink, fontSize: 13.5, cursor: "pointer" }}
+          >
+            {ONGLETS.find((o) => o.cle === onglet)?.libelle ?? "Panneau"} ›
+          </button>
         </header>
 
         <div style={{ flex: 1, overflowY: "auto", padding: "28px 24px 12px" }}>
@@ -480,7 +500,15 @@ export function PinBotView(props: Props) {
                     : `Confiez une tâche à ${reglages.nom}…`
               }
               commandes={COMMANDES}
-              pied={enTravail ? "Champ vide : le carré arrête la tâche" : "/ pour les commandes · Maj + Entrée pour aller à la ligne"}
+              pied={
+                enTravail ? (
+                  "Champ vide : le carré arrête la tâche"
+                ) : (
+                  <>
+                    / pour les commandes<span className="seulement-clavier"> · Maj + Entrée pour aller à la ligne</span>
+                  </>
+                )
+              }
             />
           </div>
         </div>
@@ -491,14 +519,22 @@ export function PinBotView(props: Props) {
         className="pinbot-panneau"
         style={{ width: 420, flex: "none", display: "flex", flexDirection: "column", background: c.sand, borderLeft: `1px solid ${c.edge}` }}
       >
-        <nav aria-label="Panneau PinBot" style={{ display: "flex", gap: 2, padding: "12px 12px 0", borderBottom: `1px solid ${c.edge}` }}>
+        <nav aria-label="Panneau PinBot" style={{ display: "flex", gap: 2, padding: "12px 12px 0", borderBottom: `1px solid ${c.edge}`, overflowX: "auto", scrollbarWidth: "none" }}>
+          <button
+            type="button"
+            className="pinbot-vers-fil"
+            onClick={() => setVue("fil")}
+            style={{ flex: "none", padding: "8px 10px 12px", border: "none", background: "transparent", cursor: "pointer", color: c.ink, fontSize: 13.5 }}
+          >
+            ‹ Fil
+          </button>
           {ONGLETS.map((o) => (
             <button
               key={o.cle}
               type="button"
               onClick={() => setOnglet(o.cle)}
               aria-current={onglet === o.cle ? "page" : undefined}
-              style={{ position: "relative", padding: "8px 10px 12px", border: "none", background: "transparent", cursor: "pointer", color: onglet === o.cle ? c.ink : c.faint, fontSize: 13.5, fontWeight: onglet === o.cle ? 600 : 400 }}
+              style={{ position: "relative", flex: "none", padding: "8px 10px 12px", border: "none", background: "transparent", cursor: "pointer", color: onglet === o.cle ? c.ink : c.faint, fontSize: 13.5, fontWeight: onglet === o.cle ? 600 : 400 }}
             >
               {o.libelle}
               {onglet === o.cle ? (
