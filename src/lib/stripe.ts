@@ -8,6 +8,7 @@ import { prisma } from "@/lib/prisma";
 import { journal } from "@/lib/journal";
 import { createOrganizationInTransaction } from "@/lib/organizations";
 import { idDuForfaitGratuit } from "@/lib/admin/forfait-gratuit";
+import { appliquerDroitsPinBot } from "@/lib/pinbot/suppression";
 import { teamBillingGrantsAccess, teamCheckoutItems } from "@/lib/organization-billing-rules";
 import {
   abonnementDonneDroit,
@@ -141,6 +142,8 @@ export async function applySubscription(subscription: Stripe.Subscription) {
   // pas refléter deux événements différents, et un événement plus ancien que
   // le reflet déjà enregistré est ignoré — sans quoi le `deleted` d'un
   // abonnement remplacé rétrograderait un compte fraîchement réabonné.
+  // Un événement ignoré comme périmé ne doit rien effacer.
+  let applique = false as boolean;
   await prisma.$transaction(async (tx) => {
     const existant = await tx.subscription.findUnique({
       where: { userId: user.id },
@@ -165,7 +168,13 @@ export async function applySubscription(subscription: Stripe.Subscription) {
       where: { id: user.id },
       data: { planId: decision.planId },
     });
+    applique = true;
   });
+
+  // Fin effective de l'abonnement : PinBot et son ordinateur sont effacés
+  // tout de suite, comme Mathys l'a demandé. Un échec de paiement n'y mène
+  // pas : `past_due` donne encore droit.
+  if (applique && !donneDroit) await appliquerDroitsPinBot(user.id, true);
 }
 
 /** Met à jour le reflet local d'un abonnement d'organisation. Les sièges

@@ -1,6 +1,8 @@
 import { z } from "zod";
 import { isLastAdmin, requireAdmin } from "@/lib/admin";
 import { prisma } from "@/lib/prisma";
+import { detruireOrdinateur } from "@/lib/pinbot/ordinateur";
+import { journal } from "@/lib/journal";
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -86,6 +88,8 @@ export async function DELETE(_request: Request, { params }: Params) {
     );
   }
 
+  // Le conteneur de PinBot ne part pas avec la cascade de la base.
+  await detruireOrdinateur(id).catch((e) => journal.erreur("Ordinateur PinBot non détruit à la suppression du compte", e));
   await prisma.userSettings.deleteMany({ where: { userId: id } });
   const deleted = await prisma.user.deleteMany({ where: { id } });
   if (deleted.count === 0) {

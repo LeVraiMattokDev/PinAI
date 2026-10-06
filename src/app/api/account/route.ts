@@ -2,6 +2,7 @@ import bcrypt from "bcryptjs";
 import { currentUserId } from "@/lib/auth";
 import { journal } from "@/lib/journal";
 import { prisma } from "@/lib/prisma";
+import { detruireOrdinateur } from "@/lib/pinbot/ordinateur";
 import { clientIp, rateLimit, tooManyRequests } from "@/lib/ratelimit";
 import { stripe, stripeEnabled } from "@/lib/stripe";
 
@@ -101,6 +102,10 @@ export async function DELETE(request: Request) {
       );
     }
   }
+
+  // L'ordinateur de PinBot vit hors de la base : son conteneur et son dossier
+  // ne partiraient pas avec la cascade. Il est détruit d'abord.
+  await detruireOrdinateur(userId).catch((e) => journal.erreur("Ordinateur PinBot non détruit à la suppression du compte", e));
 
   // Les deux écritures ensemble : un échec de la seconde laissait jusqu'ici un
   // compte indélébile et sans réglages.

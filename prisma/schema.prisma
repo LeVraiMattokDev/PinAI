@@ -1317,6 +1317,10 @@ model PinBot {
   consignes String   @default("")
   /// Assistant choisi ; nul = celui du forfait.
   personaId String?
+  /// Le compte a perdu PinBot ou son ordinateur sans fin d'abonnement (siège
+  /// retiré, forfait modifié) : les données attendent un jour avant d'être
+  /// effacées, au cas où il s'agirait d'une erreur.
+  sansDroitDepuis DateTime?
   /// Prochain numéro d'événement : le flux du navigateur reprend à partir
   /// d'un numéro, jamais d'une date, pour ne rien manquer ni rien doubler.
   prochainSeq Int    @default(1)

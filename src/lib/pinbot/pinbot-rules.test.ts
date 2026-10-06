@@ -169,3 +169,27 @@ test("un jeton échu, modifié ou sans bail de prise en main est refusé", () =>
   assert.equal(ouvrir(falsifie, secret), null);
   assert.equal(ouvrir(sceller({ u: "x", p: 22, m: "vue", g: 1, e: Date.now() + 60_000 }, secret), secret), null);
 });
+
+import { decisionDroits, DELAI_GRACE_MS } from "./acces-rules";
+
+test("la fin d'un abonnement efface tout, tout de suite", () => {
+  assert.deepEqual(decisionDroits(null, null, new Date(), true), { action: "supprimer", quoi: "tout" });
+});
+
+test("une perte d'accès par une autre voie attend vingt-quatre heures", () => {
+  const t0 = new Date("2026-10-07T10:00:00Z");
+  assert.deepEqual(decisionDroits(null, null, t0, false), { action: "marquer" });
+  assert.deepEqual(decisionDroits(null, t0, new Date(t0.getTime() + 60_000), false), { action: "rien" });
+  assert.deepEqual(decisionDroits(null, t0, new Date(t0.getTime() + DELAI_GRACE_MS), false), { action: "supprimer", quoi: "tout" });
+});
+
+test("un forfait qui garde le bot sans ordinateur n'efface que l'ordinateur", () => {
+  assert.deepEqual(
+    decisionDroits({ pinbotInclus: true, pinbotHeuresMois: 0 }, null, new Date(), true),
+    { action: "supprimer", quoi: "ordinateur" }
+  );
+});
+
+test("des droits retrouvés pendant le délai annulent la suppression", () => {
+  assert.deepEqual(decisionDroits({ pinbotInclus: true, pinbotHeuresMois: 10 }, new Date(), new Date(), false), { action: "lever" });
+});

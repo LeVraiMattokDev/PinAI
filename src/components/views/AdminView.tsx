@@ -24,6 +24,7 @@ import { UsersPanel } from "@/components/admin/UsersPanel";
 import { ConversationsPanel } from "@/components/admin/ConversationsPanel";
 import { TeamsPanel } from "@/components/admin/TeamsPanel";
 import { PinCodePanel } from "@/components/admin/PinCodePanel";
+import { PinBotPanel } from "@/components/admin/PinBotPanel";
 import { VersionsPanel } from "@/components/admin/VersionsPanel";
 import { Bascule } from "@/components/ui/anim";
 import type {
@@ -162,6 +163,13 @@ const NAV = [
     label: "Conversations",
     title: "Conversations",
     sub: "Consulter les échanges utilisateurs depuis la console",
+  },
+  {
+    key: "pinbot",
+    groupe: "Usage",
+    label: "PinBot",
+    title: "PinBot",
+    sub: "Ordinateurs allumés, tâches en cours et routines, en direct",
   },
   {
     key: "pincode",
@@ -896,6 +904,7 @@ export function AdminView(props: Props) {
           {page === "conversations" ? <ConversationsPanel onError={setError} /> : null}
 
           {page === "pincode" ? <PinCodePanel onError={setError} /> : null}
+          {page === "pinbot" ? <PinBotPanel onError={setError} /> : null}
 
           {page === "teams" ? (
             <TeamsPanel plans={props.plans} onError={setError} />

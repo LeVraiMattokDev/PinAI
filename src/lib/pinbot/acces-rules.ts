@@ -48,3 +48,41 @@ export function minutesUtilisees(
   }
   return Math.ceil(total / 60_000);
 }
+
+/**
+ * Délai avant d'effacer les données d'un compte qui a perdu PinBot par une
+ * autre voie que la fin de son abonnement (siège d'équipe retiré, forfait
+ * modifié dans la console). Sans lui, une case décochée par erreur dans la
+ * console effacerait les bots de tous les abonnés au balayage suivant.
+ */
+export const DELAI_GRACE_MS = 24 * 60 * 60_000;
+
+export type DecisionDroits =
+  | { action: "rien" }
+  | { action: "marquer" }
+  | { action: "lever" }
+  | { action: "supprimer"; quoi: "tout" | "ordinateur" };
+
+/**
+ * Que faire des données PinBot d'un compte, au vu de ses droits ?
+ *
+ * `immediat` : la perte vient de la fin effective de l'abonnement, que
+ * Mathys veut voir suivie d'une suppression immédiate. Un échec de paiement
+ * n'y mène pas : Stripe garde le statut `past_due`, qui donne encore droit.
+ */
+export function decisionDroits(
+  droits: DroitsPinBot,
+  sansDroitDepuis: Date | null,
+  maintenant: Date,
+  immediat: boolean
+): DecisionDroits {
+  const bot = aAccesPinBot(droits);
+  const ordinateur = aUnOrdinateur(droits);
+  if (bot && ordinateur) return sansDroitDepuis ? { action: "lever" } : { action: "rien" };
+  const quoi = bot ? "ordinateur" : "tout";
+  if (immediat) return { action: "supprimer", quoi };
+  if (!sansDroitDepuis) return { action: "marquer" };
+  return maintenant.getTime() - sansDroitDepuis.getTime() >= DELAI_GRACE_MS
+    ? { action: "supprimer", quoi }
+    : { action: "rien" };
+}

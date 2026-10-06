@@ -6,6 +6,7 @@ import { prisma } from "@/lib/prisma";
 import { executerTache } from "@/lib/pinbot/agent";
 import { declencherRoutinesEchues } from "@/lib/pinbot/routines";
 import { mettreEnVeille } from "@/lib/pinbot/ordinateur";
+import { balayerDroitsPinBot } from "@/lib/pinbot/suppression";
 import { BAIL_MS, RENOUVELLEMENT_MS } from "@/lib/pinbot/taches-rules";
 import { journal } from "@/lib/journal";
 
@@ -103,6 +104,8 @@ async function boucle() {
       if (tic % 5 === 0) await surveillerArrets();
       if (tic % 20 === 0) await declencherRoutinesEchues();
       if (tic % 60 === 30) await mettreEnVeille();
+      // Toutes les dix minutes : les pertes d'accès hors fin d'abonnement.
+      if (tic % 600 === 300) await balayerDroitsPinBot();
     } catch (e) {
       journal.erreur("PinBot : boucle du worker", e);
     }
