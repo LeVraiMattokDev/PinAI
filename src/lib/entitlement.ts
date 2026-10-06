@@ -22,6 +22,8 @@ export type UserEntitlement = {
     budgetMensuelCents: number;
     imageQuota: number;
     priceMonthlyCents: number;
+    pinbotInclus: boolean;
+    pinbotHeuresMois: number;
   } | null;
   source: "personal" | "organization" | "none";
   organizationId: string | null;
@@ -31,14 +33,14 @@ export type UserEntitlement = {
 const entitlementSelect = {
   id: true,
   plan: {
-    select: { id: true, name: true, budgetMensuelCents: true, imageQuota: true, priceMonthlyCents: true },
+    select: { id: true, name: true, budgetMensuelCents: true, imageQuota: true, priceMonthlyCents: true, pinbotInclus: true, pinbotHeuresMois: true },
   },
   organizationMemberships: { select: { organizationId: true } },
   assignedOrganizationSeats: {
     select: {
       organizationId: true,
       billingSource: true,
-      plan: { select: { id: true, name: true, budgetMensuelCents: true, imageQuota: true, priceMonthlyCents: true } },
+      plan: { select: { id: true, name: true, budgetMensuelCents: true, imageQuota: true, priceMonthlyCents: true, pinbotInclus: true, pinbotHeuresMois: true } },
       organization: { select: { name: true, billing: { select: { status: true } } } },
     },
   },

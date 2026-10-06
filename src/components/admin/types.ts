@@ -16,6 +16,10 @@ export type AdminPlan = {
   perLabelYearly: string | null;
   budgetMensuelCents: number;
   imageQuota: number;
+  /** PinBot compris dans ce forfait. */
+  pinbotInclus: boolean;
+  /** Heures d'ordinateur de PinBot par mois. 0 = bot sans ordinateur. */
+  pinbotHeuresMois: number;
   stripePriceMonthly: string | null;
   stripePriceYearly: string | null;
   features: string[];
@@ -75,6 +79,8 @@ export const emptyPlan: PlanDraft = {
   perLabelYearly: null,
   budgetMensuelCents: 0,
   imageQuota: 0,
+  pinbotInclus: false,
+  pinbotHeuresMois: 0,
   stripePriceMonthly: null,
   stripePriceYearly: null,
   features: [],

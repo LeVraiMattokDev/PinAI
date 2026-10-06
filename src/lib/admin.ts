@@ -54,6 +54,9 @@ export const planInputSchema = z.object({
   // Plafond à 10 000 $ par mois : au-delà, c'est une faute de frappe.
   budgetMensuelCents: z.number().int().min(0).max(1_000_000).default(0),
   imageQuota: z.number().int().min(0).max(100_000).default(0),
+  /// PinBot compris, et ses heures d'ordinateur par mois (0 = bot sans ordinateur).
+  pinbotInclus: z.boolean().default(false),
+  pinbotHeuresMois: z.number().int().min(0).max(744).default(0),
   /// Identifiants de prix Stripe. Sans eux, le forfait n'est pas achetable.
   stripePriceMonthly: z.string().trim().max(120).nullable().optional(),
   stripePriceYearly: z.string().trim().max(120).nullable().optional(),

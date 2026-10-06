@@ -61,6 +61,8 @@ function toDraft(plan: AdminPlan): PlanDraft {
     perLabelYearly: plan.perLabelYearly,
     budgetMensuelCents: plan.budgetMensuelCents,
     imageQuota: plan.imageQuota,
+    pinbotInclus: plan.pinbotInclus,
+    pinbotHeuresMois: plan.pinbotHeuresMois,
     stripePriceMonthly: plan.stripePriceMonthly,
     stripePriceYearly: plan.stripePriceYearly,
     features: plan.features,
@@ -247,6 +249,13 @@ function PlanForm({
             style={field}
           />
         </Field>
+        <Field title="PinBot : heures d'ordinateur / mois (0 = sans ordinateur)">
+          <ChampNombre
+            value={draft.pinbotHeuresMois}
+            onChange={(n) => set("pinbotHeuresMois", n)}
+            style={field}
+          />
+        </Field>
       </div>
 
       <div
@@ -367,6 +376,7 @@ function PlanForm({
             // plus cher en valeur absolue là où le tarif est le plus haut, et
             // personne n'étudie en payant le forfait du dessus.
             ["etudiantEligible", "Ouvert au tarif étudiant"],
+            ["pinbotInclus", "PinBot compris"],
           ] as const
         ).map(([key, text]) => (
           <label
@@ -682,6 +692,9 @@ export function PlansPanel({
                 {plan.imageQuota === 0
                   ? "aucune image"
                   : `${nombre(plan.imageQuota)} image${plan.imageQuota > 1 ? "s" : ""} / cycle`}
+                {plan.pinbotInclus
+                  ? ` · PinBot`
+                  : ""}
                 {plan.priceMonthlyCents > 0 && !plan.stripePriceMonthly
                   ? " · ⚠ sans prix Stripe, non achetable"
                   : ""}

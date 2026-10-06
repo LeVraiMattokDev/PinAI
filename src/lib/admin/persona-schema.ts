@@ -23,6 +23,8 @@ export const personaSchema = z.object({
   systemPrompt: z.string().trim().max(20_000).nullable().optional(),
   memoryInstructions: z.string().trim().max(20_000).nullable().optional(),
   isDefault: z.boolean().default(false),
+  /// Le modèle lit-il les images ? Décide si PinBot peut piloter l'écran.
+  vision: z.boolean().default(false),
   isPublic: z.boolean().default(true),
   position: z.number().int().min(0).max(999).default(0),
   allowedPlanIds: z.array(z.string().min(1)).max(20).default([]),

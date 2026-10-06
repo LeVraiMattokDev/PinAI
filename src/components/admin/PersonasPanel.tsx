@@ -28,6 +28,7 @@ export type AdminPersona = {
   memoryInstructions: string | null;
   isDefault: boolean;
   isPublic: boolean;
+  vision: boolean;
   position: number;
   allowedPlanIds: string[];
 };
@@ -69,6 +70,7 @@ const blank: Draft = {
   memoryInstructions: "",
   isDefault: false,
   isPublic: true,
+  vision: false,
   position: 0,
   allowedPlanIds: [],
 };
@@ -422,6 +424,9 @@ function PersonaForm({
           [
             ["isDefault", "Par défaut"],
             ["isPublic", "Proposé"],
+            // À cocher d'après la fiche du modèle : PinBot n'envoie des captures
+            // d'écran qu'aux assistants qui voient.
+            ["vision", "Lit les images"],
           ] as const
         ).map(([key, text]) => (
           <label

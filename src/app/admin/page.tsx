@@ -257,6 +257,8 @@ export default async function AdminPage() {
         perLabelYearly: p.perLabelYearly,
         budgetMensuelCents: p.budgetMensuelCents,
         imageQuota: p.imageQuota,
+        pinbotInclus: p.pinbotInclus,
+        pinbotHeuresMois: p.pinbotHeuresMois,
         stripePriceMonthly: p.stripePriceMonthly,
         stripePriceYearly: p.stripePriceYearly,
         features: p.features,

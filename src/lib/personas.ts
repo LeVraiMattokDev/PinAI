@@ -184,6 +184,8 @@ export type ResolvedPersona = {
   temperature: number;
   /** Effort de réflexion demandé au modèle, « auto » pour n'en demander aucun. */
   effort: Effort;
+  /** Le modèle lit-il les images ? PinBot n'en pilote l'écran qu'à cette condition. */
+  vision: boolean;
   /** Poids d'un jeton de cet assistant dans le quota. */
   coefficient: number;
   /** Tarif API, en micro-euros par million de jetons. Zéro : non facturable. */
@@ -226,6 +228,7 @@ export async function resolvePersona(
       llmProvider: llmProvider(),
       temperature: settings.temperature,
       effort: settings.effort,
+      vision: false,
       coefficient: 1,
       // Aucun assistant résolu : rien à facturer à l'API, qui refusera.
       prixEntreeMicros: 0,
@@ -251,6 +254,7 @@ export async function resolvePersona(
     // règle que pour la température et les prompts.
     effort: estEffort(chosen.effort) ? chosen.effort : settings.effort,
     coefficient: chosen.coefficient,
+    vision: chosen.vision,
     prixEntreeMicros: chosen.prixEntreeMicros,
     prixSortieMicros: chosen.prixSortieMicros,
     identity: identiteComposee(

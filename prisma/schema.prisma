@@ -51,6 +51,9 @@ model User {
   oauthAuthorizations          OAuthAuthorization[]
   oauthAuthorizationCodes      OAuthAuthorizationCode[]
   pinCodeTasks                 PinCodeTask[]
+  pinbot                       PinBot?
+  ordinateur                   Ordinateur?
+  sessionsOrdinateur           SessionOrdinateur[]
 
   @@index([planId])
   @@map("users")
@@ -84,6 +87,11 @@ model Plan {
   budgetMensuelCents Int      @default(0)
   /// Images incluses par cycle. 0 désactive la génération pour ce forfait.
   imageQuota         Int      @default(0)
+  /// PinBot, l'agent toujours en ligne, est-il compris dans ce forfait ?
+  pinbotInclus       Boolean  @default(false)
+  /// Heures d'ordinateur de PinBot par mois. 0 = pas d'ordinateur, seulement
+  /// le bot (recherche, routines, mémoire).
+  pinbotHeuresMois   Int      @default(0)
   /// Forfait appliqué aux comptes qui n'en ont aucun. Un seul devrait porter
   /// ce drapeau ; s'il y en a plusieurs, le premier par position l'emporte.
   /// Sans lui, ces comptes retombent sur la variable d'environnement, qui ne
@@ -771,6 +779,8 @@ enum UsageKind {
   MEMORY
   /// Titrage automatique d'une conversation.
   TITLE
+  /// Un tour de PinBot, l'agent en arrière-plan.
+  AGENT
   /// Correction passée à la main depuis la console. Le total peut être
   /// négatif : c'est ainsi qu'on rend du quota sans effacer l'historique de
   /// consommation, qui reste utile pour comprendre les coûts.
@@ -784,6 +794,7 @@ enum UsageSource {
   API
   PINCODE
   INTEGRATION
+  PINBOT
 }
 
 /// Une ligne par appel au modèle. Sert au quota et au suivi des coûts.
@@ -987,6 +998,11 @@ model Persona {
 
   /// Forfaits autorisés. Vide = accessible à tous.
   allowedPlanIds String[] @default([])
+
+  /// Le modèle accepte-t-il des images ? PinBot ne pilote l'écran de son
+  /// ordinateur qu'avec un assistant qui voit ; les autres se limitent au
+  /// terminal et au texte des pages.
+  vision Boolean @default(false)
 
   /// Tarif public de l'API, en micro-euros par million de jetons. Facturé aux
   /// crédits, jamais au forfait. Zéro des deux côtés : l'assistant n'est pas
@@ -1283,4 +1299,180 @@ model EmailCampaign {
 
   @@index([createdAt(sort: Desc)])
   @@map("email_campaigns")
+}
+
+// ─── PinBot : l'agent toujours en ligne ─────────────────────────────────────
+//
+// Reprise de la base de Rakazo (Apache-2.0), réécrite pour PinAI : un bot par
+// compte, un fil unique, des tâches qui tournent dans le worker même onglet
+// fermé, des routines planifiées, et un ordinateur Docker par compte.
+
+/// Le bot d'un compte. Un seul : son fil continu fait partie de son identité.
+model PinBot {
+  id        String   @id @default(cuid())
+  userId    String   @unique
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  nom       String   @default("PinBot")
+  /// Consignes permanentes données par l'utilisateur.
+  consignes String   @default("")
+  /// Assistant choisi ; nul = celui du forfait.
+  personaId String?
+  /// Prochain numéro d'événement : le flux du navigateur reprend à partir
+  /// d'un numéro, jamais d'une date, pour ne rien manquer ni rien doubler.
+  prochainSeq Int    @default(1)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  messages   PinBotMessage[]
+  evenements PinBotEvenement[]
+  taches     PinBotTache[]
+  routines   PinBotRoutine[]
+  notes      PinBotNote[]
+
+  @@map("pinbots")
+}
+
+/// Un message du fil : ce que l'utilisateur écrit, ce que le bot répond.
+model PinBotMessage {
+  id        String   @id @default(cuid())
+  pinbotId  String
+  pinbot    PinBot   @relation(fields: [pinbotId], references: [id], onDelete: Cascade)
+  /// "utilisateur" ou "bot".
+  role      String
+  contenu   String
+  tacheId   String?
+  createdAt DateTime @default(now())
+
+  @@index([pinbotId, createdAt])
+  @@map("pinbot_messages")
+}
+
+/// Le journal d'activité : progression, outils appelés, accords demandés.
+model PinBotEvenement {
+  id        String   @id @default(cuid())
+  pinbotId  String
+  pinbot    PinBot   @relation(fields: [pinbotId], references: [id], onDelete: Cascade)
+  seq       Int
+  type      String
+  donnees   Json     @default("{}")
+  tacheId   String?
+  createdAt DateTime @default(now())
+
+  @@unique([pinbotId, seq])
+  @@map("pinbot_evenements")
+}
+
+/// Une exécution du bot, déclenchée par un message ou une routine.
+model PinBotTache {
+  id          String    @id @default(cuid())
+  pinbotId    String
+  pinbot      PinBot    @relation(fields: [pinbotId], references: [id], onDelete: Cascade)
+  /// en_file, en_cours, attend_accord, attend_reponse, attend_reprise,
+  /// terminee, echouee, annulee — transitions dans `pinbot-taches-rules.ts`.
+  statut      String    @default("en_file")
+  /// "utilisateur" ou "routine".
+  declencheur String    @default("utilisateur")
+  routineId   String?
+  /// Bail du worker : qui la tient, jusqu'à quand, et une barrière qui
+  /// invalide un worker qui aurait perdu le bail sans le savoir.
+  bailDe      String?
+  bailJusqua  DateTime?
+  bailFence   Int       @default(0)
+  /// L'état de la conversation avec le modèle, pour reprendre après un
+  /// redémarrage du worker ou une attente d'accord.
+  etat        Json?
+  tours       Int       @default(0)
+  erreur      String?
+  createdAt   DateTime  @default(now())
+  debut       DateTime?
+  fin         DateTime?
+
+  accords PinBotAccord[]
+
+  @@index([statut, createdAt])
+  @@index([pinbotId, statut])
+  @@map("pinbot_taches")
+}
+
+/// Une action engageante que le bot n'exécute qu'avec l'accord de l'utilisateur.
+model PinBotAccord {
+  id        String      @id @default(cuid())
+  tacheId   String
+  tache     PinBotTache @relation(fields: [tacheId], references: [id], onDelete: Cascade)
+  outil     String
+  /// La demande exacte : c'est elle qui sera exécutée, et rien d'autre.
+  demande   Json
+  /// Pourquoi l'action est jugée engageante, montré à l'utilisateur.
+  motif     String
+  /// en_attente, accepte, refuse, execute.
+  statut    String      @default("en_attente")
+  createdAt DateTime    @default(now())
+  decideAt  DateTime?
+
+  @@index([tacheId])
+  @@map("pinbot_accords")
+}
+
+/// Un travail planifié : « chaque lundi à 8 h, fais-moi… ».
+model PinBotRoutine {
+  id                 String    @id @default(cuid())
+  pinbotId           String
+  pinbot             PinBot    @relation(fields: [pinbotId], references: [id], onDelete: Cascade)
+  nom                String
+  consigne           String
+  /// Expressions cron à cinq champs ; "@once" pour une seule fois.
+  crons              String[]
+  fuseau             String    @default("Europe/Zurich")
+  active             Boolean   @default(true)
+  prochaineExecution DateTime?
+  derniereExecution  DateTime?
+  createdAt          DateTime  @default(now())
+
+  @@index([active, prochaineExecution])
+  @@map("pinbot_routines")
+}
+
+/// Ce que le bot retient, visible et modifiable comme la mémoire du chat.
+model PinBotNote {
+  id        String   @id @default(cuid())
+  pinbotId  String
+  pinbot    PinBot   @relation(fields: [pinbotId], references: [id], onDelete: Cascade)
+  contenu   String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([pinbotId])
+  @@map("pinbot_notes")
+}
+
+/// L'ordinateur Docker d'un compte, tenu par le superviseur.
+model Ordinateur {
+  id               String    @id @default(cuid())
+  userId           String    @unique
+  user             User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// arrete, demarrage, allume.
+  etat             String    @default("arrete")
+  derniereActivite DateTime?
+  /// Prise en main de l'écran par l'utilisateur, avec son échéance.
+  controleBail     String?
+  controleJusqua   DateTime?
+  /// Change à chaque redémarrage : un jeton d'écran d'une génération passée
+  /// ne mène plus nulle part.
+  generation       Int       @default(0)
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  @@map("ordinateurs")
+}
+
+/// Une période où l'ordinateur était allumé : sert au quota d'heures.
+model SessionOrdinateur {
+  id     String    @id @default(cuid())
+  userId String
+  user   User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  debut  DateTime  @default(now())
+  fin    DateTime?
+
+  @@index([userId, debut])
+  @@map("sessions_ordinateur")
 }
