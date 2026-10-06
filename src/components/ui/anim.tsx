@@ -1,7 +1,8 @@
 "use client";
 
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import type { ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
+import { euros, nombre } from "@/lib/format";
 
 /**
  * Les quelques mouvements que PinAI s'autorise.
@@ -127,28 +128,42 @@ export function Bascule({
 /**
  * Un nombre qui monte jusqu'à sa valeur.
  *
- * Réservé aux tuiles de la console. Le texte final est rendu immédiatement
- * dans le DOM — l'animation ne porte que sur ce qui est affiché — pour qu'un
- * lecteur d'écran lise la valeur et non le défilé.
+ * Réservé aux tuiles de la console. La valeur finale est donnée au lecteur
+ * d'écran dès le départ : il lit le montant, pas le défilé. Le format est un
+ * nom et non une fonction, parce que les tuiles sont rendues côté serveur et
+ * qu'une fonction ne traverse pas la frontière vers le client.
  */
 export function Compteur({
   valeur,
-  rendu,
+  format,
 }: {
   valeur: number;
-  rendu: (v: number) => string;
+  format: "euros" | "nombre";
 }) {
   const sobre = useReducedMotion();
-  if (sobre || valeur === 0) return <>{rendu(valeur)}</>;
+  const rendu = format === "euros" ? euros : nombre;
+  const [affiche, setAffiche] = useState(0);
+  const immobile = sobre || valeur === 0;
+
+  useEffect(() => {
+    if (immobile) return;
+    // 0,6 s : un peu plus que le reste du fichier, le temps que le chiffre
+    // soit perçu comme une montée et non comme un saut.
+    const duree = 600;
+    const debut = performance.now();
+    let image = 0;
+    const pas = (t: number) => {
+      const p = Math.min(1, (t - debut) / duree);
+      setAffiche(Math.round(valeur * (1 - (1 - p) ** 3)));
+      if (p < 1) image = requestAnimationFrame(pas);
+    };
+    image = requestAnimationFrame(pas);
+    return () => cancelAnimationFrame(image);
+  }, [valeur, immobile]);
 
   return (
-    <motion.span
-      aria-label={rendu(valeur)}
-      initial={{ opacity: 0.35 }}
-      animate={{ opacity: 1 }}
-      transition={DOUX}
-    >
-      {rendu(valeur)}
-    </motion.span>
+    <span aria-label={rendu(valeur)} style={{ fontVariantNumeric: "tabular-nums" }}>
+      <span aria-hidden>{rendu(immobile ? valeur : affiche)}</span>
+    </span>
   );
 }

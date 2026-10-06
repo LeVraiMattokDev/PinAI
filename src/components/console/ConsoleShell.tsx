@@ -35,7 +35,7 @@ export function ConsoleShell({
 }) {
   return (
     <div style={{ minHeight: "100dvh", background: c.paper, color: c.ink, fontFamily: f.sans }}>
-      <header style={{ borderBottom: `2px solid ${c.ink}`, background: c.card }}>
+      <header style={{ borderBottom: `1px solid ${c.edge}`, background: c.card }}>
         <div
           style={{
             maxWidth: 1120,
@@ -52,7 +52,7 @@ export function ConsoleShell({
             style={{ display: "flex", alignItems: "center", gap: 10, textDecoration: "none", color: c.ink }}
           >
             <LogoMark size={30} />
-            <span style={{ fontFamily: f.serif, fontSize: 21, fontWeight: 500 }}>PinAI</span>
+            <span style={{ fontFamily: f.titre, fontSize: 21, fontWeight: 500 }}>PinAI</span>
             <span
               style={{
                 fontFamily: f.mono,
@@ -91,7 +91,7 @@ export function ConsoleShell({
             href="/chat"
             style={{
               padding: "7px 13px",
-              border: `1.5px solid ${line(0.35)}`,
+              border: `1px solid ${line(0.35)}`,
               borderRadius: 9,
               fontSize: 14,
               textDecoration: "none",
@@ -104,7 +104,7 @@ export function ConsoleShell({
       </header>
 
       <main style={{ maxWidth: 1120, margin: "0 auto", padding: "40px 32px 80px" }}>
-        <h1 style={{ margin: 0, fontFamily: f.serif, fontWeight: 500, fontSize: 38, lineHeight: 1.15 }}>
+        <h1 style={{ margin: 0, fontFamily: f.titre, fontWeight: 500, fontSize: 38, lineHeight: 1.15 }}>
           {titre}
         </h1>
         {sous ? (
@@ -125,7 +125,7 @@ export function Carte({
   note,
 }: {
   label: string;
-  valeur: string;
+  valeur: React.ReactNode;
   note?: React.ReactNode;
 }) {
   return (
@@ -133,7 +133,7 @@ export function Carte({
       style={{
         padding: "18px 20px",
         background: c.card,
-        border: `2px solid ${c.ink}`,
+        border: `1px solid ${c.edge}`,
         borderRadius: 14,
         display: "flex",
         flexDirection: "column",
@@ -141,7 +141,7 @@ export function Carte({
       }}
     >
       <span style={{ fontSize: 14, color: c.faint }}>{label}</span>
-      <strong style={{ fontFamily: f.serif, fontSize: 30, fontWeight: 500 }}>{valeur}</strong>
+      <strong style={{ fontFamily: f.titre, fontSize: 30, fontWeight: 500 }}>{valeur}</strong>
       {note ? <span style={{ fontSize: 13.5, color: c.muted }}>{note}</span> : null}
     </div>
   );

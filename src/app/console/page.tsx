@@ -3,6 +3,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { auth } from "@/lib/auth";
 import { Carte, ConsoleShell } from "@/components/console/ConsoleShell";
+import { Compteur } from "@/components/ui/anim";
 import { etatDeLaConsole } from "@/lib/console";
 import { OffreBienvenue } from "@/components/console/OffreBienvenue";
 import { offreDejaPrise, offreDeCredits } from "@/lib/offre-credits";
@@ -55,7 +56,7 @@ export default async function ConsolePage() {
       >
         <Carte
           label="Crédits restants"
-          valeur={euros(etat.soldeMicros)}
+          valeur={<Compteur valeur={etat.soldeMicros} format="euros" />}
           note={
             etat.soldeMicros <= 0 ? (
               <span style={{ color: c.red }}>L&apos;API ne répond plus. Rechargez pour reprendre.</span>
@@ -68,19 +69,24 @@ export default async function ConsolePage() {
         />
         <Carte
           label="Dépensé sur 30 jours"
-          valeur={euros(etat.depense30)}
+          valeur={<Compteur valeur={etat.depense30} format="euros" />}
           note={`${nombre(etat.appels30)} appel${etat.appels30 > 1 ? "s" : ""}`}
         />
         <Carte
           label="Coût moyen par appel"
-          valeur={euros(etat.appels30 ? Math.round(etat.depense30 / etat.appels30) : 0)}
+          valeur={
+            <Compteur
+              valeur={etat.appels30 ? Math.round(etat.depense30 / etat.appels30) : 0}
+              format="euros"
+            />
+          }
           note="sur la même période"
         />
       </div>
 
       {etat.jours.length > 0 ? (
         <section style={{ marginTop: 34 }}>
-          <h2 style={{ margin: "0 0 14px", fontFamily: f.serif, fontWeight: 500, fontSize: 25 }}>
+          <h2 style={{ margin: "0 0 14px", fontFamily: f.titre, fontWeight: 500, fontSize: 25 }}>
             Dépense par jour
           </h2>
           <div
@@ -91,7 +97,7 @@ export default async function ConsolePage() {
               height: 120,
               padding: 14,
               background: c.card,
-              border: `2px solid ${c.ink}`,
+              border: `1px solid ${c.edge}`,
               borderRadius: 14,
             }}
           >
@@ -104,7 +110,7 @@ export default async function ConsolePage() {
                   minWidth: 4,
                   height: `${Math.max(2, (j.prixMicros / maxJour) * 100)}%`,
                   background: c.accentDeep,
-                  border: `1px solid ${c.ink}`,
+                  border: `1px solid ${c.edge}`,
                   borderRadius: 3,
                 }}
               />
@@ -114,7 +120,7 @@ export default async function ConsolePage() {
       ) : null}
 
       <section style={{ marginTop: 34 }}>
-        <h2 style={{ margin: "0 0 14px", fontFamily: f.serif, fontWeight: 500, fontSize: 25 }}>
+        <h2 style={{ margin: "0 0 14px", fontFamily: f.titre, fontWeight: 500, fontSize: 25 }}>
           Par assistant
         </h2>
         {etat.assistants.length === 0 ? (
@@ -123,7 +129,7 @@ export default async function ConsolePage() {
               margin: 0,
               padding: "18px 20px",
               background: c.sand,
-              border: `1.5px solid ${line(0.25)}`,
+              border: `1px solid ${line(0.25)}`,
               borderRadius: 12,
               color: c.muted,
               textWrap: "pretty",
@@ -151,7 +157,7 @@ export default async function ConsolePage() {
                   gap: 12,
                   padding: "14px 18px",
                   background: c.card,
-                  border: `1.5px solid ${line(0.35)}`,
+                  border: `1px solid ${line(0.35)}`,
                   borderRadius: 11,
                 }}
               >
