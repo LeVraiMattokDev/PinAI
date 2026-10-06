@@ -128,7 +128,11 @@ RemainAfterExit=yes
 WantedBy=multi-user.target
 UNIT
     systemctl daemon-reload
-    systemctl enable --now pinbot-reseau.service
+    # `restart` et non `enable --now` : le service, à usage unique, reste
+    # « actif » après sa première exécution, et `--now` ne relançait rien.
+    # Une version corrigée du script s'installait sans s'appliquer.
+    systemctl enable pinbot-reseau.service
+    systemctl restart pinbot-reseau.service
     echo "Règles appliquées et rendues permanentes."
     ;;
   *)
