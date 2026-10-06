@@ -14,6 +14,7 @@ import {
   type TarifsContent,
 } from "@/components/views/TarifsView";
 import { metaPage } from "@/lib/metadonnees";
+import { volumesRelatifs } from "@/lib/tarifs-rules";
 import { DonneesStructurees } from "@/components/site/DonneesStructurees";
 import { jsonLd, logiciel, questionsFrequentes } from "@/lib/donnees-structurees";
 
@@ -39,6 +40,7 @@ export default async function TarifsPage() {
     offreEtudiante(),
     session?.user?.id ? demandeDe(session.user.id) : null,
   ]);
+  const volumes = volumesRelatifs(plans.map((p) => p.budgetMensuelCents));
 
   return (
     <SiteShell active="tarifs">
@@ -69,7 +71,7 @@ export default async function TarifsPage() {
         demande={etatDemande(demande)}
         motifRefus={demande?.motif ?? null}
         finDroit={demande?.fin ? dateLongue(demande.fin) : null}
-        plans={plans.map((p) => ({
+        plans={plans.map((p, i) => ({
           id: p.id,
           slug: p.slug,
           name: p.name,
@@ -90,6 +92,10 @@ export default async function TarifsPage() {
           free: p.priceMonthlyCents === 0 && !p.stripePriceMonthly,
           purchasable: Boolean(p.stripePriceMonthly || p.stripePriceYearly),
           etudiantEligible: p.etudiantEligible,
+          volume: volumes[i],
+          images: p.imageQuota,
+          pinbot: p.pinbotInclus,
+          heuresOrdinateur: p.pinbotInclus ? p.pinbotHeuresMois : 0,
         }))}
       />
     </SiteShell>

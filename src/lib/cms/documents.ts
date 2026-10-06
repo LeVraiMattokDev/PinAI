@@ -371,9 +371,10 @@ const tarifs: DocSpec = {
   ],
   defaults: {
     title: "Tarifs",
-    intro: "Un pourcentage d'usage s'affiche en permanence dans l'app. Il repart à zéro chaque semaine, le même jour que celui de votre inscription. La mémoire, la lecture d'images et les documents joints sont compris dans tous les forfaits : ce qui change de l'un à l'autre, c'est le volume.",
+    intro: "Un pourcentage d'usage s'affiche en permanence dans l'app. Il repart à zéro chaque semaine, le même jour que celui de votre inscription. La mémoire, les documents joints et PinBot avec son ordinateur sont compris dans tous les forfaits : ce qui change de l'un à l'autre, c'est le volume.",
     tableTitle: "Ce que couvre chaque forfait",
     tableHead: [
+      "Free",
       "Lite",
       "Pro",
       "Max",
@@ -381,61 +382,27 @@ const tarifs: DocSpec = {
     ],
     tableRows: [
       {
-        label: "Volume d'usage hebdomadaire",
-        values: [
-          "6 fois Free",
-          "10 fois Lite",
-          "2,5 fois Pro",
-          "3 fois Max",
-        ],
-      },
-      {
         label: "Mémoire persistante",
-        values: [
-          "Oui",
-          "Oui",
-          "Oui",
-          "Oui",
-        ],
+        values: ["Oui", "Oui", "Oui", "Oui", "Oui"],
       },
       {
-        label: "Lecture d'images",
-        values: [
-          "Oui",
-          "Oui",
-          "Oui",
-          "Oui",
-        ],
-      },
-      {
-        label: "Documents joints (PDF, Word)",
-        values: [
-          "Oui",
-          "Oui",
-          "Oui",
-          "Oui",
-        ],
+        label: "Lecture d'images et de documents",
+        values: ["Oui", "Oui", "Oui", "Oui", "Oui"],
       },
       {
         label: "Export de vos données",
-        values: [
-          "Oui",
-          "Oui",
-          "Oui",
-          "Oui",
-        ],
+        values: ["Oui", "Oui", "Oui", "Oui", "Oui"],
+      },
+      {
+        label: "Support prioritaire",
+        values: ["Non", "Non", "Oui", "Oui", "Oui"],
       },
       {
         label: "Avant-première des modèles",
-        values: [
-          "Non",
-          "Non",
-          "Oui",
-          "Oui",
-        ],
+        values: ["Non", "Non", "Non", "Oui", "Oui"],
       },
     ],
-    tableNote: "Une réponse plus longue ou une pièce jointe pèse plus qu'un simple message, et consomme donc le quota plus vite.",
+    tableNote: "Le volume se lit par rapport au forfait Free. Une réponse longue, une pièce jointe ou une tâche de PinBot pèsent plus qu'un simple message, et consomment donc le volume plus vite.",
     etudiantActif: true,
     etudiantRemise: "30",
     etudiantTitre: "Vous étudiez ?",
@@ -447,6 +414,14 @@ const tarifs: DocSpec = {
       {
         a: "L'envoi s'arrête jusqu'au renouvellement. Rien n'est facturé en plus sans que vous l'ayez demandé, et vos conversations restent lisibles.",
         q: "Que se passe-t-il quand j'arrive à 100 % ?",
+      },
+      {
+        a: "Le temps pendant lequel l'ordinateur de PinBot est allumé : il démarre quand une tâche en a besoin et se met en veille après dix minutes sans activité. Les heures du mois se répartissent sur les semaines, comme le volume, et ne se reportent pas.",
+        q: "Qu'est-ce qu'une heure d'ordinateur ?",
+      },
+      {
+        a: "PinBot continue sans écran : il cherche, lit, écrit et suit vos routines. Il ne retrouve son ordinateur qu'au renouvellement de vos heures.",
+        q: "Et quand mes heures d'ordinateur sont épuisées ?",
       },
       {
         a: "Parce qu'un message n'est pas une unité fiable : une question rapide et la réécriture complète d'un site ne peuvent pas coûter la même chose.",
