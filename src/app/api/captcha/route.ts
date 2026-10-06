@@ -1,0 +1,12 @@
+import { nouveauDefi } from "@/lib/captcha";
+import { clientIp, rateLimit, tooManyRequests } from "@/lib/ratelimit";
+
+export const dynamic = "force-dynamic";
+
+/** Un défi anti-robot, pour la connexion ou l'inscription. */
+export async function GET(request: Request) {
+  // Un défi ne coûte rien à poser, mais on n'en distribue pas à l'infini.
+  const verdict = rateLimit(`captcha:${clientIp(request)}`, 60, 10 * 60 * 1000);
+  if (!verdict.ok) return tooManyRequests(verdict, "Trop de tentatives. Patientez un instant.");
+  return Response.json(nouveauDefi(), { headers: { "Cache-Control": "no-store" } });
+}
