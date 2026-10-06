@@ -38,8 +38,16 @@ regles() {
 
 appliquer_famille() {
   local outil="$1" plages="$2"
+  # Trente secondes au plus : au démarrage de la machine, Docker crée la
+  # chaîne un peu après nous. Au-delà, elle ne viendra pas, et attendre sans
+  # fin bloquerait `systemctl` en silence.
+  local essais=0
   until "$outil" -L DOCKER-USER -n >/dev/null 2>&1; do
-    echo "Chaîne DOCKER-USER absente : Docker tourne-t-il avec iptables ?" >&2
+    essais=$((essais + 1))
+    if [ "$essais" -ge 15 ]; then
+      echo "$outil : chaîne DOCKER-USER introuvable. Docker utilise-t-il le pare-feu iptables ?" >&2
+      return 1
+    fi
     sleep 2
   done
   # On repart de zéro à chaque application : les règles de PinBot d'abord
@@ -70,7 +78,13 @@ case "${1:-}" in
     ;;
   --appliquer)
     appliquer_famille iptables "$interdites_v4"
-    if [ -e /proc/net/if_inet6 ]; then appliquer_famille ip6tables "$interdites_v6"; fi
+    # Docker ne crée la chaîne IPv6 que si l'IPv6 des conteneurs est activé ;
+    # sans elle, les conteneurs n'ont pas d'IPv6, et il n'y a rien à fermer.
+    if [ -e /proc/net/if_inet6 ] && ip6tables -L DOCKER-USER -n >/dev/null 2>&1; then
+      appliquer_famille ip6tables "$interdites_v6"
+    else
+      echo "IPv6 : pas de chaîne DOCKER-USER, les conteneurs n'ont pas d'IPv6 — rien à fermer."
+    fi
     ;;
   --retirer)
     retirer_famille iptables "$interdites_v4" || true
