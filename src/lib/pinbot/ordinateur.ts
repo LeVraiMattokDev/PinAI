@@ -104,7 +104,26 @@ async function capture(userId: string): Promise<string> {
   return `data:image/jpeg;base64,${r.sortie}`;
 }
 
+/**
+ * Relance Chromium s'il ne tourne plus, et attend son port de pilotage.
+ *
+ * L'image ne le lance qu'au démarrage de l'ordinateur : fermé d'un clic
+ * pendant une prise en main, ou tombé, rien ne le rouvrait. Le bot échouait
+ * alors sur chaque page, et la prise en main montrait un bureau vide.
+ * `$HOME` reste littéral dans la ligne de commande de bash : `pgrep` ne se
+ * trouve donc pas lui-même.
+ */
+const RELANCE_NAVIGATEUR =
+  'pgrep -f -- "--user-data-dir=$HOME/.config/pinbot-chromium" >/dev/null || { ' +
+  "setsid -f pinbot-navigateur about:blank >>/tmp/pinbot/navigateur.log 2>&1 </dev/null; " +
+  "for _ in $(seq 1 60); do curl -sf -m 1 http://127.0.0.1:9222/json/version >/dev/null && break; sleep 0.25; done; }";
+
+async function assurerNavigateur(userId: string) {
+  await executer(userId, ["bash", "-c", RELANCE_NAVIGATEUR], { delaiMs: 25_000 });
+}
+
 async function pagePilote(userId: string, commande: "navigate" | "snapshot" | "act", args: Record<string, unknown>) {
+  await assurerNavigateur(userId);
   const r = await executer(userId, ["pinbot-page", commande], { entree: `${JSON.stringify(args)}\n`, delaiMs: 45_000 });
   let resultat: Record<string, unknown>;
   try {
@@ -426,6 +445,7 @@ export async function allumerOrdinateur(userId: string, droits: DroitsPinBot) {
 /** L'utilisateur prend la souris et le clavier pour quinze minutes. */
 export async function prendreLaMain(userId: string, droits: DroitsPinBot) {
   await allumerOrdinateur(userId, droits);
+  await assurerNavigateur(userId);
   await prisma.ordinateur.update({
     where: { userId },
     data: {
