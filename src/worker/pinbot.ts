@@ -5,6 +5,7 @@ import { randomBytes } from "node:crypto";
 import { prisma } from "@/lib/prisma";
 import { executerTache } from "@/lib/pinbot/agent";
 import { declencherRoutinesEchues } from "@/lib/pinbot/routines";
+import { mettreEnVeille } from "@/lib/pinbot/ordinateur";
 import { BAIL_MS, RENOUVELLEMENT_MS } from "@/lib/pinbot/taches-rules";
 import { journal } from "@/lib/journal";
 
@@ -101,6 +102,7 @@ async function boucle() {
       }
       if (tic % 5 === 0) await surveillerArrets();
       if (tic % 20 === 0) await declencherRoutinesEchues();
+      if (tic % 60 === 30) await mettreEnVeille();
     } catch (e) {
       journal.erreur("PinBot : boucle du worker", e);
     }

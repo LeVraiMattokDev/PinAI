@@ -1,41 +1,360 @@
 import "server-only";
 
 import type { OutilDeclare } from "@/lib/llm";
-import type { DroitsPinBot } from "@/lib/pinbot/acces-rules";
+import { prisma } from "@/lib/prisma";
+import { aUnOrdinateur, minutesDuCycle, minutesUtilisees, type DroitsPinBot } from "@/lib/pinbot/acces-rules";
 import type { ElementDePage } from "@/lib/pinbot/accord-rules";
 import type { ContexteOutil, ResultatOutil } from "@/lib/pinbot/outils";
+import { superviseur, superviseurConfigure } from "@/lib/pinbot/superviseur";
+import { ancreDuCycle, debutDuCycle } from "@/lib/usage";
+import { journal } from "@/lib/journal";
 
 /**
  * L'ordinateur de PinBot, vu du worker.
  *
- * Premier lot : aucun ordinateur. Le bot fonctionne sans (recherche,
- * routines, mémoire), et ce module garde les signatures que la boucle de
- * l'agent appelle déjà.
+ * Il s'allume à la première action qui en a besoin, et s'éteint après dix
+ * minutes sans activité : dix ordinateurs allumés à la fois, c'est la
+ * capacité visée sur la machine, pas le nombre d'abonnés. Le dossier et le
+ * profil du navigateur, eux, restent sur disque d'une session à l'autre.
+ *
+ * Les outils et leur découpage (lire la page, agir sur ses éléments nommés,
+ * regarder l'écran, terminal, fichiers) suivent ceux de Rakazo (Apache-2.0).
  */
 export type ModeOrdinateur = "aucun" | "texte" | "ecran";
 
-export async function modeOrdinateur(
-  _userId: string,
-  _droits: DroitsPinBot,
-  _vision: boolean
-): Promise<ModeOrdinateur> {
-  return "aucun";
+const MAX_ALLUMES = Math.max(1, Number(process.env.PINBOT_ORDINATEURS_MAX ?? 10));
+const VEILLE_MS = 10 * 60_000;
+const SORTIE_TERMINAL = 20_000;
+
+class ErreurOrdinateur extends Error {}
+
+/** Le dernier relevé de page de chaque compte, pour juger un clic. */
+const releves = new Map<string, Record<string, ElementDePage>>();
+
+async function minutesRestantes(userId: string, heuresMois: number) {
+  const debut = debutDuCycle(await ancreDuCycle(userId));
+  const sessions = await prisma.sessionOrdinateur.findMany({
+    where: { userId, OR: [{ fin: null }, { fin: { gt: debut } }] },
+    select: { debut: true, fin: true },
+  });
+  return minutesDuCycle(heuresMois) - minutesUtilisees(sessions, debut, new Date());
 }
 
-export function outilsOrdinateur(_mode: ModeOrdinateur): OutilDeclare[] {
-  return [];
+export async function modeOrdinateur(userId: string, droits: DroitsPinBot, vision: boolean): Promise<ModeOrdinateur> {
+  if (!superviseurConfigure() || !aUnOrdinateur(droits)) return "aucun";
+  if ((await minutesRestantes(userId, droits!.pinbotHeuresMois)) <= 0) return "aucun";
+  return vision ? "ecran" : "texte";
+}
+
+/** Allume l'ordinateur s'il ne l'est pas, et note l'activité. */
+async function assurerAllume(userId: string) {
+  const ordi = await prisma.ordinateur.upsert({ where: { userId }, create: { userId }, update: {} });
+  if (ordi.etat === "allume") {
+    await prisma.ordinateur.update({ where: { userId }, data: { derniereActivite: new Date() } });
+    return;
+  }
+  const allumes = await prisma.ordinateur.count({ where: { etat: { in: ["allume", "demarrage"] } } });
+  if (allumes >= MAX_ALLUMES) {
+    throw new ErreurOrdinateur("Tous les ordinateurs sont occupés en ce moment. Réessayez dans quelques minutes, ou continuez sans.");
+  }
+  // Réservé avant l'appel au superviseur : deux tâches simultanées ne
+  // dépassent pas ensemble le plafond.
+  const reserve = await prisma.ordinateur.updateMany({ where: { userId, etat: "arrete" }, data: { etat: "demarrage" } });
+  if (reserve.count === 0) {
+    await new Promise((r) => setTimeout(r, 3_000));
+    return assurerAllume(userId);
+  }
+  try {
+    await superviseur.allumer(userId);
+  } catch (e) {
+    await prisma.ordinateur.update({ where: { userId }, data: { etat: "arrete" } });
+    journal.erreur("PinBot : ordinateur non allumé", e);
+    throw new ErreurOrdinateur("L'ordinateur n'a pas pu démarrer. Réessayez plus tard.");
+  }
+  await prisma.$transaction([
+    prisma.ordinateur.update({
+      where: { userId },
+      data: { etat: "allume", derniereActivite: new Date(), generation: { increment: 1 } },
+    }),
+    prisma.sessionOrdinateur.create({ data: { userId } }),
+  ]);
+}
+
+/** L'utilisateur tient-il la souris en ce moment ? */
+async function controleUtilisateur(userId: string) {
+  const ordi = await prisma.ordinateur.findUnique({ where: { userId }, select: { controleJusqua: true } });
+  return Boolean(ordi?.controleJusqua && ordi.controleJusqua > new Date());
+}
+
+async function executer(userId: string, argv: string[], options: { entree?: string; delaiMs?: number; binaire?: boolean } = {}) {
+  await assurerAllume(userId);
+  return superviseur.executer(userId, argv, options);
+}
+
+/** Une capture de l'écran, en JPEG pour garder le contexte léger. */
+async function capture(userId: string): Promise<string> {
+  const r = await executer(userId, ["bash", "-c", "import -window root -quality 70 jpeg:-"], { binaire: true, delaiMs: 20_000 });
+  if (r.code !== 0 || !r.sortie) throw new ErreurOrdinateur("Capture d'écran impossible.");
+  return `data:image/jpeg;base64,${r.sortie}`;
+}
+
+async function pagePilote(userId: string, commande: "navigate" | "snapshot" | "act", args: Record<string, unknown>) {
+  const r = await executer(userId, ["pinbot-page", commande], { entree: `${JSON.stringify(args)}\n`, delaiMs: 45_000 });
+  let resultat: Record<string, unknown>;
+  try {
+    resultat = JSON.parse(r.sortie.trim().split("\n").pop() || "{}");
+  } catch {
+    throw new ErreurOrdinateur(`Le navigateur n'a pas répondu (${r.erreur.slice(0, 200)}).`);
+  }
+  // Le relevé sert à juger les clics suivants : on le garde.
+  if (Array.isArray(resultat.elements)) {
+    releves.set(
+      userId,
+      Object.fromEntries(
+        (resultat.elements as { ref: string; role?: string; name?: string; type?: string }[]).map((e) => [
+          e.ref,
+          { role: e.role, nom: e.name, type: e.type },
+        ])
+      )
+    );
+  }
+  return resultat;
+}
+
+export async function elementsDeLaPage(userId: string): Promise<Record<string, ElementDePage>> {
+  return releves.get(userId) ?? {};
+}
+
+const fn = (name: string, description: string, properties: Record<string, unknown>, required: string[] = []): OutilDeclare => ({
+  type: "function",
+  function: { name, description, parameters: { type: "object", properties, required, additionalProperties: false } },
+});
+
+export function outilsOrdinateur(mode: ModeOrdinateur): OutilDeclare[] {
+  if (mode === "aucun") return [];
+  const outils: OutilDeclare[] = [
+    fn("navigateur_ouvrir", "Ouvre une adresse dans le navigateur de l'ordinateur.", { url: { type: "string" } }, ["url"]),
+    fn("navigateur_lire", "Lit la page ouverte : son texte et ses éléments interactifs, chacun avec une référence (e…).", {}),
+    fn(
+      "navigateur_agir",
+      "Agit sur les éléments de la page par leur référence, lue juste avant avec navigateur_lire. Renvoie la page après coup.",
+      {
+        actions: {
+          type: "array",
+          maxItems: 12,
+          items: {
+            type: "object",
+            properties: {
+              kind: { type: "string", enum: ["click", "fill", "type"] },
+              ref: { type: "string" },
+              text: { type: "string" },
+            },
+            required: ["kind", "ref"],
+            additionalProperties: false,
+          },
+        },
+      },
+      ["actions"]
+    ),
+    fn("terminal", "Lance une commande bash dans le dossier de travail (~). Deux minutes au plus.", {
+      commande: { type: "string" },
+    }, ["commande"]),
+    fn("fichiers", "Liste un dossier de l'ordinateur.", { chemin: { type: "string" } }),
+    fn("fichier_lire", "Lit un fichier texte de l'ordinateur.", { chemin: { type: "string" } }, ["chemin"]),
+    fn("fichier_ecrire", "Écrit un fichier texte sur l'ordinateur (le remplace s'il existe).", {
+      chemin: { type: "string" },
+      contenu: { type: "string" },
+    }, ["chemin", "contenu"]),
+    fn("demander_la_main", "Demande à l'utilisateur de prendre la main sur l'écran (connexion, code, captcha), puis attend qu'il la rende.", {
+      raison: { type: "string", description: "Ce qu'il doit faire, en une phrase." },
+    }, ["raison"]),
+  ];
+  if (mode === "ecran") {
+    outils.push(
+      fn("ecran_observer", "Regarde l'écran de l'ordinateur.", {}),
+      fn(
+        "ecran_agir",
+        "Souris et clavier sur l'écran 1280×800, quand les outils du navigateur ne suffisent pas. Renvoie une capture après coup.",
+        {
+          actions: {
+            type: "array",
+            maxItems: 16,
+            items: {
+              type: "object",
+              properties: {
+                type: { type: "string", enum: ["clic", "double_clic", "clic_droit", "deplacer", "taper", "touche", "defiler", "attendre"] },
+                x: { type: "number" },
+                y: { type: "number" },
+                texte: { type: "string" },
+                touche: { type: "string", description: "Ex. Return, ctrl+l, Escape." },
+                sens: { type: "string", enum: ["haut", "bas"] },
+                ms: { type: "number" },
+              },
+              required: ["type"],
+              additionalProperties: false,
+            },
+          },
+        },
+        ["actions"]
+      )
+    );
+  }
+  return outils;
+}
+
+const texte = (args: Record<string, unknown>, cle: string) => (typeof args[cle] === "string" ? (args[cle] as string) : "");
+
+/** Un chemin relatif part du dossier de travail ; un chemin absolu reste tel quel. */
+const chemin = (brut: string) => (brut.startsWith("/") || brut.startsWith("~") ? brut.replace(/^~/, "/home/pinbot") : `/home/pinbot/${brut}`);
+
+function couper(s: string, max: number) {
+  return s.length > max ? `${s.slice(0, max)}\n[… ${s.length - max} caractères coupés]` : s;
+}
+
+function xdotool(action: Record<string, unknown>): string[] | null {
+  const x = Math.round(Number(action.x));
+  const y = Math.round(Number(action.y));
+  const position = Number.isFinite(x) && Number.isFinite(y) ? ["mousemove", String(x), String(y)] : [];
+  switch (action.type) {
+    case "clic":
+      return ["xdotool", ...position, "click", "1"];
+    case "double_clic":
+      return ["xdotool", ...position, "click", "--repeat", "2", "1"];
+    case "clic_droit":
+      return ["xdotool", ...position, "click", "3"];
+    case "deplacer":
+      return position.length ? ["xdotool", ...position] : null;
+    case "taper":
+      return ["xdotool", "type", "--delay", "15", "--", texte(action, "texte")];
+    case "touche":
+      return ["xdotool", "key", "--", texte(action, "touche") || "Return"];
+    case "defiler":
+      return ["xdotool", ...position, "click", "--repeat", "5", action.sens === "haut" ? "4" : "5"];
+    default:
+      return null;
+  }
 }
 
 export async function executerOutilOrdinateur(
-  _nom: string,
-  _args: Record<string, unknown>,
-  _ctx: ContexteOutil,
-  _mode: ModeOrdinateur
+  nom: string,
+  args: Record<string, unknown>,
+  ctx: ContexteOutil,
+  mode: ModeOrdinateur
 ): Promise<ResultatOutil | null> {
-  return null;
+  if (mode === "aucun") return null;
+  const { userId } = ctx;
+  try {
+    const agitSurLEcran = ["navigateur_ouvrir", "navigateur_agir", "ecran_agir"].includes(nom);
+    if (agitSurLEcran && (await controleUtilisateur(userId))) {
+      return { texte: "L'utilisateur a la main sur l'écran. Attendez qu'il la rende avant d'agir dessus ; le terminal et les fichiers restent disponibles." };
+    }
+
+    switch (nom) {
+      case "navigateur_ouvrir": {
+        const r = await pagePilote(userId, "navigate", { url: texte(args, "url") });
+        return { texte: r.ok ? `Ouvert : ${r.title} (${r.url}). Lisez la page avant d'agir.` : `Échec : ${r.error}` };
+      }
+      case "navigateur_lire": {
+        const r = await pagePilote(userId, "snapshot", {});
+        return { texte: r.ok ? `${r.title}\n${r.url}\n\n${couper(String(r.tree ?? ""), 14_000)}` : `Échec : ${r.error}` };
+      }
+      case "navigateur_agir": {
+        const r = await pagePilote(userId, "act", { actions: args.actions });
+        if (!r.ok) {
+          return { texte: `Échec après ${r.completed ?? 0} action(s) : ${r.error}${r.uncertain ? " — l'effet de la dernière est incertain : relisez la page avant de recommencer." : ""}` };
+        }
+        return { texte: `Fait. Page : ${r.title}\n${r.url}\n\n${couper(String(r.tree ?? ""), 10_000)}` };
+      }
+      case "ecran_observer": {
+        return { texte: "Capture jointe.", image: await capture(userId) };
+      }
+      case "ecran_agir": {
+        const actions = Array.isArray(args.actions) ? (args.actions as Record<string, unknown>[]).slice(0, 16) : [];
+        for (const action of actions) {
+          if (action.type === "attendre") {
+            await new Promise((r) => setTimeout(r, Math.min(Math.max(Number(action.ms) || 500, 100), 5_000)));
+            continue;
+          }
+          const argv = xdotool(action);
+          if (!argv) continue;
+          const r = await executer(userId, argv, { delaiMs: 20_000 });
+          if (r.code !== 0) return { texte: `Action « ${action.type} » impossible : ${r.erreur.slice(0, 300)}` };
+        }
+        await new Promise((r) => setTimeout(r, 400));
+        return { texte: "Fait. Capture jointe.", image: await capture(userId) };
+      }
+      case "terminal": {
+        const commande = texte(args, "commande");
+        if (!commande.trim()) return { texte: "Commande vide." };
+        const r = await executer(userId, ["bash", "-lc", commande], { delaiMs: 120_000 });
+        const sortie = [r.sortie, r.erreur ? `[stderr]\n${r.erreur}` : ""].filter(Boolean).join("\n");
+        return { texte: `Code de sortie ${r.code}${r.tronque ? " (interrompue ou tronquée)" : ""}\n${couper(sortie, SORTIE_TERMINAL)}` };
+      }
+      case "fichiers": {
+        const r = await executer(userId, ["ls", "-la", "--time-style=long-iso", chemin(texte(args, "chemin") || ".")]);
+        return { texte: r.code === 0 ? couper(r.sortie, 8_000) : `Échec : ${r.erreur.slice(0, 300)}` };
+      }
+      case "fichier_lire": {
+        const r = await executer(userId, ["head", "-c", "200000", chemin(texte(args, "chemin"))]);
+        return { texte: r.code === 0 ? couper(r.sortie, 30_000) : `Échec : ${r.erreur.slice(0, 300)}` };
+      }
+      case "fichier_ecrire": {
+        const cible = chemin(texte(args, "chemin"));
+        const r = await executer(userId, ["bash", "-c", 'mkdir -p "$(dirname "$1")" && cat > "$1"', "ecrire", cible], {
+          entree: texte(args, "contenu"),
+        });
+        return { texte: r.code === 0 ? `Écrit : ${cible}` : `Échec : ${r.erreur.slice(0, 300)}` };
+      }
+      case "demander_la_main": {
+        await assurerAllume(userId);
+        return { texte: texte(args, "raison") || "Prenez la main sur l'écran, puis rendez-la.", pause: "attend_reprise" };
+      }
+      default:
+        return null;
+    }
+  } catch (e) {
+    if (e instanceof ErreurOrdinateur) return { texte: e.message };
+    throw e;
+  }
 }
 
-/** Le dernier relevé de la page du navigateur, pour juger un clic. */
-export async function elementsDeLaPage(_userId: string): Promise<Record<string, ElementDePage>> {
-  return {};
+/** Éteint ce qui dort depuis dix minutes, et ce qui a épuisé ses heures. */
+export async function mettreEnVeille() {
+  if (!superviseurConfigure()) return;
+  const allumes = await prisma.ordinateur.findMany({
+    where: { etat: "allume" },
+    include: { user: { select: { pinbot: { select: { id: true } } } } },
+  });
+  const maintenant = Date.now();
+  for (const ordi of allumes) {
+    if (ordi.controleJusqua && ordi.controleJusqua.getTime() > maintenant) continue;
+    const inactif = !ordi.derniereActivite || maintenant - ordi.derniereActivite.getTime() > VEILLE_MS;
+    const occupe = ordi.user.pinbot
+      ? (await prisma.pinBotTache.count({ where: { pinbotId: ordi.user.pinbot.id, statut: "en_cours" } })) > 0
+      : false;
+    if (inactif && !occupe) await eteindre(ordi.userId);
+  }
+}
+
+export async function eteindre(userId: string) {
+  try {
+    await superviseur.eteindre(userId);
+  } catch (e) {
+    journal.avert("PinBot : extinction refusée par le superviseur", e);
+  }
+  await prisma.$transaction([
+    prisma.ordinateur.updateMany({ where: { userId }, data: { etat: "arrete", controleBail: null, controleJusqua: null } }),
+    prisma.sessionOrdinateur.updateMany({ where: { userId, fin: null }, data: { fin: new Date() } }),
+  ]);
+}
+
+/** Supprime l'ordinateur et tout son contenu : fin d'abonnement, compte supprimé. */
+export async function detruireOrdinateur(userId: string) {
+  if (superviseurConfigure()) {
+    await superviseur.detruire(userId);
+  }
+  await prisma.$transaction([
+    prisma.ordinateur.deleteMany({ where: { userId } }),
+    prisma.sessionOrdinateur.updateMany({ where: { userId, fin: null }, data: { fin: new Date() } }),
+  ]);
 }

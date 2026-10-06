@@ -91,7 +91,7 @@ export function decider(
   if (outil === "terminal") {
     const commande = typeof args.commande === "string" ? args.commande : "";
     for (const { motif, raison } of COMMANDES_ENGAGEANTES) {
-      if (motif.test(commande)) return { decision: "accord", motif: `cette commande ${raison}` };
+      if (motif.test(commande)) return { decision: "accord", motif: `lancer une commande qui ${raison}` };
     }
     return { decision: "libre" };
   }

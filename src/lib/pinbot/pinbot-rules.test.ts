@@ -118,3 +118,35 @@ test("les vieux résultats d'outils raccourcissent, les récents et la structure
   assert.equal((r[4].content as string).length, 10_000);
   assert.equal(r[2].tool_call_id, "1");
 });
+
+import { argumentsCreation, identifiantSur, nomPont, portPublie } from "./conteneur-rules";
+
+test("un identifiant forgé ne vise pas le conteneur d'un autre", () => {
+  assert.throws(() => identifiantSur("../../etc"));
+  assert.throws(() => identifiantSur("abc"));
+  assert.equal(identifiantSur("CmUx6ijx40004r53xq8g589om"), "cmux6ijx40004r53xq8g589om");
+});
+
+test("le conteneur tourne sans privilège, borné, sans autre montage que son dossier", () => {
+  const args = argumentsCreation("cmux6ijx40004r53xq8g589om");
+  const apres = (option: string) => args[args.indexOf(option) + 1];
+  assert.equal(apres("--user"), "1000:1000");
+  assert.equal(apres("--cap-drop"), "ALL");
+  assert.equal(apres("--security-opt"), "no-new-privileges:true");
+  assert.equal(apres("--memory"), apres("--memory-swap"));
+  assert.equal(apres("--publish"), "127.0.0.1::6080");
+  assert.equal(args.filter((a) => a === "--mount" || a === "-v" || a === "--volume").length, 1);
+  assert.match(apres("--mount"), /^type=volume,source=pinbot-dossier-[a-z0-9]+,target=\/home\/pinbot$/);
+  assert.equal(args.includes("--privileged"), false);
+  assert.equal(args.some((a) => a.includes("docker.sock")), false);
+});
+
+test("le nom du pont tient dans les quinze caractères de Linux", () => {
+  assert.ok(nomPont("cmux6ijx40004r53xq8g589om").length <= 15);
+  assert.ok(nomPont("cmux6ijx40004r53xq8g589om").startsWith("pbc"));
+});
+
+test("seul un port publié sur la boucle locale est retenu", () => {
+  assert.equal(portPublie("127.0.0.1:49153\n"), 49153);
+  assert.equal(portPublie("0.0.0.0:49153\n"), null);
+});

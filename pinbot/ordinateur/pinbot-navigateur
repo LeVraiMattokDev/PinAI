@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+# Chromium de PinBot, au profil persistant dans le dossier du compte : les
+# connexions faites par l'utilisateur pendant une prise en main restent
+# valables pour les tâches suivantes. Le port de débogage n'écoute que sur la
+# boucle locale du conteneur ; l'aide `pinbot-page` s'y attache.
+# Adapté de rakazo-browser (Apache-2.0).
+set -u
+PROFIL="$HOME/.config/pinbot-chromium"
+mkdir -p "$PROFIL"
+# Un verrou laissé par un arrêt brutal empêcherait Chromium de rouvrir le profil.
+rm -f "$PROFIL/SingletonLock" "$PROFIL/SingletonSocket" "$PROFIL/SingletonCookie"
+if pgrep -f -- "--user-data-dir=$PROFIL" >/dev/null 2>&1; then
+  # Déjà ouvert : un nouvel onglet suffit.
+  exec chromium --user-data-dir="$PROFIL" "$@"
+fi
+exec chromium \
+  --no-sandbox --test-type --disable-dev-shm-usage --disable-gpu \
+  --no-first-run --no-default-browser-check \
+  --disable-session-crashed-bubble --hide-crash-restore-bubble \
+  --password-store=basic --restore-last-session --start-maximized \
+  --lang=fr-CH \
+  --remote-debugging-address=127.0.0.1 --remote-debugging-port=9222 \
+  --user-data-dir="$PROFIL" "$@"

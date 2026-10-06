@@ -1,0 +1,106 @@
+#!/usr/bin/env bash
+# Pare-feu des ordinateurs de PinBot : Internet public seulement.
+#
+# Les conteneurs gardent l'accès au web public, mais ne peuvent plus joindre :
+#   - la machine elle-même (Postgres, le site, le superviseur) ;
+#   - le réseau local, Proxmox et les plages privées (10/8, 172.16/12,
+#     192.168/16, CGNAT, lien-local et métadonnées 169.254.169.254) ;
+#   - le multicast et les plages réservées, en IPv4 comme en IPv6.
+#
+# Les règles portent sur le préfixe des ponts que le superviseur attribue à
+# chaque ordinateur (pbc…), jamais sur les sous-réseaux de Docker, qui
+# changent. Il faut le moteur Docker avec le pare-feu iptables (chaîne
+# DOCKER-USER). Adapté de restrict-computer-egress.sh, Rakazo (Apache-2.0).
+#
+#   sudo bash restreindre-reseau.sh            # appliquer et rendre permanent
+#   sudo bash restreindre-reseau.sh --appliquer  # appliquer seulement (service systemd)
+#   bash restreindre-reseau.sh --afficher       # montrer les règles sans rien changer
+#   sudo bash restreindre-reseau.sh --retirer    # tout enlever
+
+set -Eeuo pipefail
+PREFIXE="pbc"
+CHEMIN=/usr/local/sbin/pinbot-reseau
+UNITE=/etc/systemd/system/pinbot-reseau.service
+
+interdites_v4="0.0.0.0/8 10.0.0.0/8 100.64.0.0/10 127.0.0.0/8 169.254.0.0/16 172.16.0.0/12 192.0.0.0/24 192.168.0.0/16 198.18.0.0/15 224.0.0.0/4 240.0.0.0/4"
+interdites_v6="::1/128 fc00::/7 fe80::/10 ff00::/8"
+
+regles() {
+  local famille="$1" plages="$2"
+  # L'ordre compte : le retour à Docker pour un même pont avant les refus, et
+  # dans INPUT l'acceptation des réponses avant le refus général — sans quoi
+  # le superviseur ne joindrait plus l'écran qu'il a lui-même publié.
+  echo "DOCKER-USER -i ${PREFIXE}+ -o ${PREFIXE}+ -j RETURN"
+  for plage in $plages; do echo "DOCKER-USER -i ${PREFIXE}+ -d ${plage} -j DROP"; done
+  echo "INPUT -i ${PREFIXE}+ -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT"
+  echo "INPUT -i ${PREFIXE}+ -j DROP"
+}
+
+appliquer_famille() {
+  local outil="$1" plages="$2"
+  until "$outil" -L DOCKER-USER -n >/dev/null 2>&1; do
+    echo "Chaîne DOCKER-USER absente : Docker tourne-t-il avec iptables ?" >&2
+    sleep 2
+  done
+  # On repart de zéro à chaque application : les règles de PinBot d'abord
+  # retirées, puis remises en tête, dans l'ordre.
+  retirer_famille "$outil" "$plages"
+  local i=1
+  while read -r chaine reste; do
+    if [ "$chaine" = "DOCKER-USER" ]; then
+      "$outil" -I DOCKER-USER "$i" $reste
+      i=$((i + 1))
+    else
+      "$outil" -I "$chaine" 1 $reste
+    fi
+  done < <(regles "$outil" "$plages" | grep '^DOCKER-USER'; regles "$outil" "$plages" | grep '^INPUT' | tac)
+}
+
+retirer_famille() {
+  local outil="$1" plages="$2"
+  while read -r chaine reste; do
+    while "$outil" -C "$chaine" $reste >/dev/null 2>&1; do "$outil" -D "$chaine" $reste; done
+  done < <(regles "$outil" "$plages")
+}
+
+case "${1:-}" in
+  --afficher)
+    regles iptables "$interdites_v4" | sed 's/^/iptables -A /'
+    regles ip6tables "$interdites_v6" | sed 's/^/ip6tables -A /'
+    ;;
+  --appliquer)
+    appliquer_famille iptables "$interdites_v4"
+    if [ -e /proc/net/if_inet6 ]; then appliquer_famille ip6tables "$interdites_v6"; fi
+    ;;
+  --retirer)
+    retirer_famille iptables "$interdites_v4" || true
+    retirer_famille ip6tables "$interdites_v6" || true
+    systemctl disable --now pinbot-reseau.service 2>/dev/null || true
+    rm -f "$UNITE" "$CHEMIN"
+    systemctl daemon-reload
+    ;;
+  "")
+    install -m 0755 "$0" "$CHEMIN"
+    cat > "$UNITE" <<UNIT
+[Unit]
+Description=Pare-feu des ordinateurs de PinBot
+After=docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=$CHEMIN --appliquer
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target
+UNIT
+    systemctl daemon-reload
+    systemctl enable --now pinbot-reseau.service
+    echo "Règles appliquées et rendues permanentes."
+    ;;
+  *)
+    echo "Usage : $0 [--appliquer|--afficher|--retirer]" >&2
+    exit 2
+    ;;
+esac
