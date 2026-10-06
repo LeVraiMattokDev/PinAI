@@ -27,7 +27,7 @@ export const DOCS: Record<string, LegalDoc> = {
   privacy: {
     label: "Confidentialité",
     title: "Politique de confidentialité",
-    updated: "16 septembre 2026",
+    updated: "7 octobre 2026",
     sections: [
       {
         h: "Qui traite vos données",
@@ -46,7 +46,17 @@ export const DOCS: Record<string, LegalDoc> = {
           "Contenu : vos messages, les images que vous y joignez, les réponses de l'assistant, et les notes de mémoire qu'il en tire.",
           "Usage : volume consommé par message, horodatage, et journaux d'erreur du serveur.",
           "Paiement : si vous souscrivez un abonnement, un identifiant client Stripe. Aucune donnée de carte bancaire ne transite par nos serveurs ni n'est stockée chez nous.",
+          "PinBot, si votre forfait l'inclut : le fil avec le bot, ses notes, ses routines, le journal de ce qu'il a fait, et le dossier et le profil de navigateur de son ordinateur — y compris les connexions aux sites que vous y avez ouvertes.",
         ],
+      },
+      {
+        h: "PinBot, l'agent en arrière-plan",
+        paras: [
+          "PinBot agit pour vous, à votre demande ou selon les routines que vous lui confiez, même quand l'application est fermée. Avant d'envoyer un message, de payer, de publier, de supprimer ou de soumettre un formulaire, il s'arrête et vous demande votre accord.",
+          "Son ordinateur tourne sur les serveurs de l'association, isolé du reste du service, avec un accès limité à Internet public. Les mots de passe que vous y saisissez en prenant la main ne passent jamais par l'assistant.",
+          "Pour travailler, PinBot transmet au prestataire qui fait tourner le modèle ce qu'il lit : vos demandes, ses notes, le texte des pages qu'il consulte, le résultat de ses commandes et, avec un assistant qui lit les images, des captures de son écran.",
+        ],
+        list: null,
       },
       {
         h: "La mémoire de l'assistant",
@@ -77,6 +87,7 @@ export const DOCS: Record<string, LegalDoc> = {
         paras: [
           "Une conversation supprimée l'est immédiatement et définitivement, ses messages avec. Il en va de même des notes de mémoire. La suppression de votre compte, possible depuis vos paramètres, efface l'ensemble des contenus associés, hors obligations comptables légales portant sur les factures.",
           "Les relevés de consommation sont conservés pour la facturation et le suivi des quotas.",
+          "Les données de PinBot, ordinateur compris, sont effacées dès la fin effective de votre abonnement et à la suppression de votre compte. Si vous perdez l'accès autrement — un siège d'équipe retiré, par exemple —, elles sont effacées au bout de vingt-quatre heures. Un échec de paiement que le prestataire de paiement réessaie n'efface rien.",
         ],
         list: null,
       },
@@ -101,7 +112,7 @@ export const DOCS: Record<string, LegalDoc> = {
   terms: {
     label: "Conditions d'utilisation",
     title: "Conditions générales d'utilisation",
-    updated: "16 septembre 2026",
+    updated: "7 octobre 2026",
     sections: [
       {
         h: "Objet",
@@ -128,6 +139,19 @@ export const DOCS: Record<string, LegalDoc> = {
           "Une fois le volume atteint, l'envoi de nouveaux messages est suspendu jusqu'au cycle suivant. Aucun dépassement n'est facturé sans votre accord.",
         ],
         list: null,
+      },
+      {
+        h: "PinBot",
+        paras: [
+          "Les forfaits qui l'incluent donnent accès à PinBot, un agent qui agit pour vous en arrière-plan, et le cas échéant à un ordinateur pour un nombre d'heures par mois indiqué sur la page Tarifs. Ses appels au modèle comptent dans le volume hebdomadaire du forfait.",
+          "Vous restez responsable de ce que vous lui demandez, des actions que vous approuvez, et de l'usage qu'il fait des comptes auxquels vous le connectez. PinBot peut se tromper : vérifiez ce qu'il produit avant de vous en servir, comme pour toute réponse de PinAI.",
+          "L'ordinateur s'éteint de lui-même après dix minutes d'inactivité, et peut être éteint à tout moment, notamment quand la capacité du service est atteinte. Son contenu est effacé à la fin de l'abonnement.",
+        ],
+        list: [
+          "PinBot ne doit pas servir à accéder sans droit à un système, à contourner les conditions ou les protections d'un autre service, ni à envoyer des messages en masse.",
+          "Son ordinateur ne doit pas servir à miner, à attaquer ou à scanner des réseaux, ni à héberger ou distribuer des contenus illicites.",
+          "Un usage contraire entraîne l'arrêt immédiat de l'ordinateur et peut entraîner la suspension du compte.",
+        ],
       },
       {
         h: "Abonnement et facturation",
@@ -202,7 +226,7 @@ export const DOCS: Record<string, LegalDoc> = {
   subprocessors: {
     label: "Sous-traitants",
     title: "Liste des sous-traitants",
-    updated: "16 septembre 2026",
+    updated: "7 octobre 2026",
     sections: [
       {
         h: "Infrastructure",
@@ -212,12 +236,14 @@ export const DOCS: Record<string, LegalDoc> = {
         list: [
           "Hébergement applicatif : aucun prestataire. L'application tourne sur les serveurs de l'association, dans ses locaux à Granges (Suisse).",
           "Base de données : aucun prestataire. Le Postgres qui contient les comptes, les conversations et la mémoire tourne sur la même machine, dans les locaux de l'association.",
+          "Ordinateurs de PinBot : aucun prestataire. Les conteneurs tournent sur la même machine, dans les locaux de l'association.",
         ],
       },
       {
         h: "Traitement des messages",
         paras: [
-          "Vos messages et les images que vous joignez sont transmis au prestataire qui rédige les réponses. Ce traitement peut avoir lieu hors de Suisse.",
+          "Vos messages et les images que vous joignez sont transmis au prestataire qui rédige les réponses. Selon l'assistant choisi, il s'agit d'OpenRouter, de RunPod ou de SaladCloud. Ce traitement peut avoir lieu hors de Suisse, notamment aux États-Unis.",
+          "Pour PinBot s'y ajoutent ce que le bot lit en travaillant : le texte des pages consultées, le résultat de ses commandes et, avec un assistant qui lit les images, des captures de l'écran de son ordinateur.",
           "Nous ne transmettons ni votre nom ni votre adresse e-mail avec vos messages : seuls le contenu de la conversation et les notes de mémoire nécessaires à la réponse sont envoyés.",
         ],
         list: null,
