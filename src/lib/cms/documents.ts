@@ -25,16 +25,31 @@ import {
 const landing: DocSpec = {
   key: "landing",
   title: "Page d'accueil",
-  description: "Le premier écran, les trois arguments et l'appel final.",
+  description:
+    "Le héros et son champ de saisie, l'aperçu, les arguments, la mémoire, les questions fréquentes et l'appel final.",
   fields: [
     { kind: "text", key: "badge", label: "Étiquette au-dessus du titre" },
     { kind: "text", key: "title", label: "Titre" },
-    { kind: "textarea", key: "subtitle", label: "Sous-titre", rows: 3 },
-    { kind: "text", key: "ctaPrimary", label: "Bouton principal" },
-    { kind: "text", key: "ctaSecondary", label: "Bouton secondaire" },
-    { kind: "text", key: "note", label: "Mention sous les boutons" },
-    { kind: "text", key: "captionLabel", label: "Légende de la capture" },
-    { kind: "text", key: "featuresTitle", label: "Titre de la section" },
+    {
+      kind: "textarea",
+      key: "subtitle",
+      label: "Sous-titre",
+      rows: 3,
+      hint: "Écrivez {mot} à l'endroit où les mots ci-dessous défilent. Sans {mot}, le sous-titre s'affiche tel quel.",
+    },
+    { kind: "lines", key: "rotatingWords", label: "Mots qui défilent dans le sous-titre, un par ligne" },
+    {
+      kind: "lines",
+      key: "promptExamples",
+      label: "Exemples tapés dans le champ de saisie, un par ligne",
+      hint: "Le premier sert aussi de texte fixe quand les animations sont coupées.",
+    },
+    { kind: "lines", key: "suggestions", label: "Suggestions sous le champ, une par ligne" },
+    { kind: "text", key: "note", label: "Mention dans le champ de saisie" },
+    { kind: "text", key: "previewEyebrow", label: "Surtitre de l'aperçu" },
+    { kind: "text", key: "captionLabel", label: "Titre de l'aperçu, aussi légende de la capture" },
+    { kind: "text", key: "featuresEyebrow", label: "Surtitre des arguments" },
+    { kind: "text", key: "featuresTitle", label: "Titre des arguments" },
     {
       kind: "list",
       key: "features",
@@ -46,14 +61,27 @@ const landing: DocSpec = {
         { kind: "textarea", key: "body", label: "Texte", rows: 3 },
       ],
     },
-    { kind: "text", key: "featuresLink", label: "Lien sous les arguments" },
+    { kind: "text", key: "featuresLink", label: "Lien vers la page Produit" },
+    { kind: "text", key: "memoryEyebrow", label: "Surtitre de la mémoire" },
+    { kind: "text", key: "memoryTitle", label: "Titre de la mémoire" },
     {
       kind: "lines",
       key: "memoryNotes",
-      label: "Notes montrées dans le panneau Mémoire, une par ligne",
+      label: "Notes montrées en exemple, une par ligne",
       hint: "Ce que l'accueil donne en exemple de ce que PinAI retient.",
     },
-    { kind: "text", key: "memoryFoot", label: "Phrase sous le panneau" },
+    { kind: "text", key: "memoryFoot", label: "Phrase sous les notes" },
+    { kind: "text", key: "faqTitle", label: "Titre des questions fréquentes" },
+    {
+      kind: "list",
+      key: "faq",
+      label: "Questions fréquentes",
+      itemLabel: "question",
+      fields: [
+        { kind: "text", key: "q", label: "Question" },
+        { kind: "textarea", key: "a", label: "Réponse", rows: 4 },
+      ],
+    },
     { kind: "text", key: "closingTitle", label: "Titre de clôture" },
     {
       kind: "textarea",
@@ -64,14 +92,33 @@ const landing: DocSpec = {
     { kind: "text", key: "closingCta", label: "Bouton de clôture" },
   ],
   defaults: {
-    badge: "Votre espace de travail avec l'IA",
+    badge: "Fait en Valais · Hébergé chez nous",
     title: "Une IA qui comprend votre travail, pas seulement votre dernier message.",
     subtitle:
-      "Écrivez, cherchez, analysez des documents et revenez au cœur du sujet : PinAI garde le contexte que vous décidez de lui confier.",
-    ctaPrimary: "Commencer gratuitement",
-    ctaSecondary: "Découvrir le produit",
-    note: "Sans carte bancaire. Vous gardez le contrôle sur votre mémoire.",
+      "Écrivez, cherchez, analysez vos documents : PinAI vous aide à préparer {mot}, en gardant le contexte que vous décidez de lui confier.",
+    rotatingWords: [
+      "un e-mail délicat",
+      "le résumé d'une séance",
+      "une lettre de motivation",
+      "le plan d'une présentation",
+    ],
+    promptExamples: [
+      "Demandez quelque chose à PinAI…",
+      "Résume ce PDF de 40 pages en une page",
+      "Rédige une réponse polie à ce client mécontent",
+      "Explique-moi cette facture d'électricité",
+    ],
+    suggestions: [
+      "Rédiger un e-mail",
+      "Résumer un document",
+      "Préparer une présentation",
+      "Corriger un texte",
+      "Expliquer un concept",
+    ],
+    note: "Gratuit, sans carte bancaire.",
+    previewEyebrow: "Aperçu",
     captionLabel: "Une conversation dans PinAI",
+    featuresEyebrow: "Fonctionnalités",
     featuresTitle: "Pensé pour suivre vos idées",
     features: [
       {
@@ -91,6 +138,8 @@ const landing: DocSpec = {
       },
     ],
     featuresLink: "Le produit en détail →",
+    memoryEyebrow: "Mémoire",
+    memoryTitle: "Ce que PinAI retient, vous le lisez.",
     memoryNotes: [
       "Elle préfère des réponses concises et structurées.",
       "Elle travaille quotidiennement avec TypeScript.",
@@ -98,6 +147,38 @@ const landing: DocSpec = {
       "Elle souhaite que les sources soient citées pour les recherches.",
     ],
     memoryFoot: "Rien ne se décide dans votre dos.",
+    faqTitle: "Questions fréquentes",
+    // Chaque réponse décrit ce que fait le code, pas ce qu'on aimerait qu'il
+    // fasse : la mémoire est jointe en entier (`memoriesForPrompt`), seule la
+    // base de connaissances d'équipe passe par une recherche
+    // (`retrieveTeamKnowledge`), et les lieux de traitement suivent
+    // `src/lib/legal.ts`. Corriger l'un, c'est corriger l'autre.
+    faq: [
+      {
+        q: "Où sont conservées mes données ?",
+        a: "Votre compte, vos conversations et votre mémoire sont conservés sur les serveurs de l'association PinStudio, dans ses locaux à Granges, en Valais. Pour rédiger une réponse, vos messages sont transmis au prestataire qui fait tourner le modèle ; ce traitement peut avoir lieu hors de Suisse. Votre nom et votre adresse e-mail ne lui sont jamais transmis.",
+      },
+      {
+        q: "Mes conversations servent-elles à entraîner une IA ?",
+        a: "Non. Ni la nôtre, ni celle d'un tiers.",
+      },
+      {
+        q: "Comment PinAI se souvient-il de moi ?",
+        a: "Par sa mémoire : de courtes notes que vous pouvez lire, corriger, supprimer ou désactiver, depuis le panneau Mémoire ou vos paramètres. Quand elle est active, toutes vos notes sont jointes à chaque message, avec les consignes de l'assistant. Il n'y a ni tri ni sélection cachée : ce que vous lisez dans le panneau est exactement ce que l'assistant reçoit.",
+      },
+      {
+        q: "Et les documents de mon équipe ?",
+        a: "Dans un espace Teams, PinAI fait de la génération augmentée par récupération (RAG) : à chaque question, une recherche dans les documents partagés par l'équipe retient les cinq passages les plus pertinents et les joint au message. Un document que vous joignez vous-même à un message est, lui, transmis en entier, jusqu'à 60 000 caractères.",
+      },
+      {
+        q: "Combien coûte PinAI ?",
+        a: "Le forfait Découverte est gratuit et ne demande pas de carte bancaire. Les forfaits payants augmentent votre budget d'utilisation ; le détail est sur la page Tarifs.",
+      },
+      {
+        q: "Dans quelles langues puis-je l'utiliser ?",
+        a: "L'interface est en français. L'assistant répond en français, ou dans la langue dans laquelle vous lui écrivez.",
+      },
+    ],
     closingTitle: "L'IA est plus utile quand elle vous connaît.",
     closingBody: "Ouvrez une conversation, donnez-lui un vrai sujet et ajustez votre mémoire selon vos règles.",
     closingCta: "Ouvrir PinAI",

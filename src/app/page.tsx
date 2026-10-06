@@ -1,10 +1,24 @@
-import Link from "next/link";
-import { SiteShell } from "@/components/site/SiteShell";
-import { HLink } from "@/components/ui/interactive";
 import Image from "next/image";
+import Link from "next/link";
+import { ComposeurAccueil } from "@/components/site/ComposeurAccueil";
+import { SiteShell } from "@/components/site/SiteShell";
+import {
+  Etincelles,
+  GrilleDePoints,
+  Halo,
+  Inclinaison,
+  MotTournant,
+  Reflet,
+  TexteBrillant,
+  TexteAuDefilement,
+  TexteDechiffre,
+  TexteFlou,
+} from "@/components/ui/effets";
+import { Apparait } from "@/components/ui/anim";
+import { HLink } from "@/components/ui/interactive";
 import { getDoc } from "@/lib/cms/content";
 import { auth } from "@/lib/auth";
-import { c, f, line } from "@/lib/theme";
+import { c, f } from "@/lib/theme";
 
 export const dynamic = "force-dynamic";
 
@@ -12,19 +26,54 @@ type Landing = {
   badge: string;
   title: string;
   subtitle: string;
-  ctaPrimary: string;
-  ctaSecondary: string;
+  rotatingWords: string[];
+  promptExamples: string[];
+  suggestions: string[];
   note: string;
+  previewEyebrow: string;
   captionLabel: string;
+  featuresEyebrow: string;
   featuresTitle: string;
   features: { n: string; title: string; body: string }[];
   featuresLink: string;
+  memoryEyebrow: string;
+  memoryTitle: string;
   memoryNotes: string[];
   memoryFoot: string;
+  faqTitle: string;
+  faq: { q: string; a: string }[];
   closingTitle: string;
   closingBody: string;
   closingCta: string;
 };
+
+/** Le marqueur que le sous-titre du CMS remplace par le mot qui tourne. */
+const MOT = "{mot}";
+
+const surtitre = {
+  fontSize: 14,
+  color: c.faint,
+  letterSpacing: "0.08em",
+  textTransform: "uppercase",
+} as const;
+
+const titreSection = {
+  margin: 0,
+  fontFamily: f.titre,
+  fontSize: 44,
+  fontWeight: 600,
+  letterSpacing: "-0.025em",
+  lineHeight: 1.1,
+  textWrap: "balance",
+} as const;
+
+const section = {
+  position: "relative",
+  padding: "100px 48px",
+  borderTop: `1px solid ${c.edge}`,
+} as const;
+
+const largeur = { maxWidth: 1200, margin: "0 auto" } as const;
 
 export default async function LandingPage() {
   const [d, session] = await Promise.all([getDoc<Landing>("landing"), auth()]);
@@ -32,410 +81,371 @@ export default async function LandingPage() {
   /**
    * Un visiteur déjà connecté se voyait proposer « Créer un compte » dans le
    * héros et en bas de page, alors que l'en-tête affichait « Ouvrir l'app » et
-   * son nom. On aligne les deux appels à l'action sur la barre de navigation.
+   * son nom. On aligne l'appel final sur la barre de navigation.
    */
   const connecte = Boolean(session?.user?.id);
   const cta = connecte
-    ? { href: "/chat", principal: "Ouvrir l’app", final: "Ouvrir l’app" }
-    : { href: "/connexion?mode=signup", principal: d.ctaPrimary, final: d.closingCta };
+    ? { href: "/chat", libelle: "Ouvrir l’app" }
+    : { href: "/connexion?mode=signup", libelle: d.closingCta };
+
+  // Un sous-titre enregistré avant l'arrivée du mot tournant n'a pas de
+  // marqueur : il s'affiche alors tel quel, sans trou.
+  const [avant, apres] = d.subtitle.includes(MOT)
+    ? d.subtitle.split(MOT, 2)
+    : [d.subtitle, null];
 
   return (
     <SiteShell active="">
-      <section
-        style={{
-          maxWidth: 1120,
-          margin: "0 auto",
-          padding: "72px 40px 56px",
-          display: "flex",
-          flexDirection: "column",
-          alignItems: "center",
-          textAlign: "center",
-          gap: 22,
-        }}
-      >
-        <span
+      <div data-spark style={{ position: "relative" }}>
+        <Etincelles couleur={c.ink} />
+
+        <section
+          data-bg
           style={{
-            padding: "6px 14px",
-            fontSize: 14,
-            fontWeight: 500,
-            background: c.blush,
-            border: `1.5px solid ${c.ink}`,
-            borderRadius: 99,
-          }}
-        >
-          {d.badge}
-        </span>
-        <h1
-          style={{
-            margin: 0,
-            fontFamily: f.serif,
-            fontWeight: 500,
-            fontSize: 67,
-            lineHeight: 1.08,
-            letterSpacing: "-0.02em",
-            maxWidth: "16ch",
-            textWrap: "balance",
-          }}
-        >
-          {d.title}
-        </h1>
-        <p
-          style={{
-            margin: 0,
-            maxWidth: "56ch",
-            fontSize: 21,
-            color: c.muted,
-            textWrap: "pretty",
-          }}
-        >
-          {d.subtitle}
-        </p>
-        <div style={{ display: "flex", gap: 12, marginTop: 6 }}>
-          <HLink
-            href={cta.href}
-            style={{
-              padding: "13px 24px",
-              background: c.accentDeep,
-              color: c.card,
-              border: `2px solid ${c.ink}`,
-              borderRadius: 12,
-              boxShadow: `4px 4px 0 ${c.ink}`,
-              fontWeight: 600,
-            }}
-            hover={{ background: c.accentHover, color: c.card }}
-          >
-            {cta.principal}
-          </HLink>
-          <HLink
-            href="#produit"
-            style={{
-              padding: "13px 24px",
-              background: c.card,
-              border: `2px solid ${c.ink}`,
-              borderRadius: 12,
-              fontWeight: 600,
-            }}
-            hover={{ background: c.blush }}
-          >
-            {d.ctaSecondary}
-          </HLink>
-        </div>
-        <span style={{ fontSize: 14.5, color: c.faint, fontFamily: f.mono }}>
-          {d.note}
-        </span>
-        <Link
-          href="/documentation"
-          style={{
-            marginTop: -8,
-            fontSize: 15,
-            fontWeight: 600,
-            color: c.ink,
-            borderBottom: `1.5px solid ${c.accent}`,
-          }}
-        >
-          Lire la documentation →
-        </Link>
-      </section>
-
-      <section
-        id="produit"
-        style={{ maxWidth: 1120, margin: "0 auto", padding: "0 40px 84px" }}
-      >
-        <div
-          style={{
-            border: `2px solid ${c.ink}`,
-            borderRadius: 18,
-            boxShadow: `6px 6px 0 ${c.ink}`,
-            background: c.sand,
-            padding: 20,
-          }}
-        >
-          {/* Capture de l'écran de conversation, refaite par `npm run apercu`
-              depuis /apercu : c'est la vraie interface, pas une maquette. */}
-          <Image
-            src="/apercu-chat.png"
-            alt={d.captionLabel}
-            width={2800}
-            height={1760}
-            priority
-            sizes="(max-width: 1160px) 100vw, 1040px"
-            style={{
-              display: "block",
-              width: "100%",
-              height: "auto",
-              border: `1.5px solid ${c.ink}`,
-              borderRadius: 10,
-            }}
-          />
-        </div>
-      </section>
-
-      {/*
-        Le cœur de l'argument n'est pas une grille de trois cartes : c'est ce
-        que PinAI retient, lisible ligne à ligne. On montre donc le panneau
-        lui-même, à côté des arguments plutôt qu'au-dessus, dans deux colonnes
-        de largeurs différentes. Il remonte sur la bordure de section : c'est
-        ce qui casse l'alignement sage du reste de la page.
-      */}
-      <section
-        style={{
-          borderTop: `2px solid ${c.ink}`,
-          borderBottom: `2px solid ${c.ink}`,
-          background: c.sand,
-        }}
-      >
-        <div
-          style={{
-            maxWidth: 1120,
-            margin: "0 auto",
-            padding: "72px 40px",
-            display: "grid",
-            gridTemplateColumns: "1fr 0.82fr",
-            gap: 52,
-            alignItems: "start",
-          }}
-        >
-          <div style={{ display: "flex", flexDirection: "column", gap: 30 }}>
-            <h2
-              style={{
-                margin: 0,
-                fontFamily: f.serif,
-                fontWeight: 500,
-                fontSize: 43,
-                letterSpacing: "-0.015em",
-                maxWidth: "18ch",
-              }}
-            >
-              {d.featuresTitle}
-            </h2>
-
-            {/* Les arguments s'enchaînent, séparés d'un filet. Numérotés dans
-                trois cartes égales, ils se lisaient comme un gabarit. */}
-            <div style={{ display: "flex", flexDirection: "column" }}>
-              {d.features.map((feat, i) => (
-                <div
-                  key={i}
-                  style={{
-                    display: "flex",
-                    gap: 16,
-                    padding: "18px 0",
-                    borderTop: i === 0 ? "none" : `1.5px solid ${line(0.18)}`,
-                  }}
-                >
-                  <span
-                    style={{
-                      flex: "none",
-                      width: 22,
-                      paddingTop: 4,
-                      fontFamily: f.mono,
-                      fontSize: 14,
-                      color: c.faint,
-                    }}
-                  >
-                    {feat.n}
-                  </span>
-                  <div
-                    style={{ display: "flex", flexDirection: "column", gap: 5 }}
-                  >
-                    <h3
-                      style={{
-                        margin: 0,
-                        fontFamily: f.serif,
-                        fontWeight: 500,
-                        fontSize: 23,
-                        lineHeight: 1.25,
-                      }}
-                    >
-                      {feat.title}
-                    </h3>
-                    <p
-                      style={{
-                        margin: 0,
-                        color: c.muted,
-                        fontSize: 17.5,
-                        textWrap: "pretty",
-                      }}
-                    >
-                      {feat.body}
-                    </p>
-                  </div>
-                </div>
-              ))}
-            </div>
-
-            <Link
-              href="/produit"
-              style={{
-                alignSelf: "flex-start",
-                fontWeight: 600,
-                borderBottom: `2px solid ${c.accent}`,
-                paddingBottom: 2,
-              }}
-            >
-              {d.featuresLink}
-            </Link>
-          </div>
-
-          <div
-            className="r-remonte"
-            style={{
-              marginTop: -46,
-              display: "flex",
-              flexDirection: "column",
-              gap: 12,
-            }}
-          >
-            <div
-              style={{
-                background: c.card,
-                border: `2px solid ${c.ink}`,
-                borderRadius: 16,
-                boxShadow: `6px 6px 0 ${c.ink}`,
-                overflow: "hidden",
-              }}
-            >
-              <div
-                style={{
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "space-between",
-                  gap: 12,
-                  padding: "14px 18px",
-                  borderBottom: `2px solid ${c.ink}`,
-                  background: c.sand,
-                }}
-              >
-                <span
-                  style={{
-                    fontFamily: f.mono,
-                    fontSize: 13.5,
-                    letterSpacing: "0.1em",
-                    textTransform: "uppercase",
-                    color: c.faint,
-                  }}
-                >
-                  Mémoire
-                </span>
-                <span
-                  aria-hidden
-                  style={{
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "flex-end",
-                    width: 38,
-                    height: 21,
-                    padding: 2,
-                    background: c.accent,
-                    border: `1.5px solid ${c.ink}`,
-                    borderRadius: 999,
-                  }}
-                >
-                  <span
-                    style={{
-                      width: 15,
-                      height: 15,
-                      background: c.card,
-                      border: `1.5px solid ${c.ink}`,
-                      borderRadius: "50%",
-                    }}
-                  />
-                </span>
-              </div>
-
-              <ul style={{ margin: 0, padding: 0, listStyle: "none" }}>
-                {d.memoryNotes.map((note, i) => (
-                  <li
-                    key={i}
-                    style={{
-                      display: "flex",
-                      alignItems: "baseline",
-                      gap: 12,
-                      padding: "13px 18px",
-                      borderTop: i === 0 ? "none" : `1.5px solid ${line(0.14)}`,
-                      fontSize: 16.5,
-                      textWrap: "pretty",
-                    }}
-                  >
-                    <span style={{ flex: 1 }}>{note}</span>
-                    <span
-                      aria-hidden
-                      style={{
-                        flex: "none",
-                        fontFamily: f.mono,
-                        fontSize: 13.5,
-                        color: c.faint,
-                        letterSpacing: "0.14em",
-                      }}
-                    >
-                      corriger · retirer
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-
-            <p
-              style={{
-                margin: 0,
-                paddingRight: 6,
-                fontSize: 15,
-                color: c.muted,
-                textAlign: "right",
-              }}
-            >
-              {d.memoryFoot}
-            </p>
-          </div>
-        </div>
-      </section>
-
-      <section style={{ borderTop: `2px solid ${c.ink}` }}>
-        <div
-          style={{
-            maxWidth: 1120,
-            margin: "0 auto",
-            padding: "84px 40px",
+            position: "relative",
+            isolation: "isolate",
             display: "flex",
             flexDirection: "column",
             alignItems: "center",
-            gap: 18,
+            padding: "120px 48px 110px",
+            gap: 28,
             textAlign: "center",
           }}
         >
-          <h2
+          <GrilleDePoints point="#262624" actif="#ECEBE8" />
+          <span
+            style={{
+              display: "flex",
+              alignItems: "center",
+              gap: 8,
+              fontSize: 14,
+              border: `1px solid ${c.edge}`,
+              borderRadius: 999,
+              padding: "7px 14px",
+            }}
+          >
+            {/* Le seul point de couleur de la page : il désigne l'origine. */}
+            <span
+              aria-hidden
+              style={{
+                width: 7,
+                height: 7,
+                borderRadius: "50%",
+                background: "oklch(0.62 0.2 27)",
+              }}
+            />
+            <TexteBrillant texte={d.badge} base="#B5B3AE" />
+          </span>
+          <h1
             style={{
               margin: 0,
-              fontFamily: f.serif,
-              fontWeight: 500,
-              fontSize: 47,
-              letterSpacing: "-0.015em",
-              maxWidth: "18ch",
+              fontFamily: f.titre,
+              fontSize: 68,
+              fontWeight: 600,
+              letterSpacing: "-0.035em",
+              lineHeight: 1.05,
+              maxWidth: 980,
               textWrap: "balance",
             }}
           >
-            {d.closingTitle}
-          </h2>
-          <p style={{ margin: 0, color: c.muted, maxWidth: "50ch" }}>
-            {d.closingBody}
-          </p>
-          <HLink
-            href={cta.href}
+            <TexteFlou texte={d.title} />
+          </h1>
+          <p
             style={{
-              marginTop: 8,
-              padding: "14px 26px",
-              background: c.accentDeep,
-              color: c.card,
-              border: `2px solid ${c.ink}`,
-              borderRadius: 12,
-              boxShadow: `4px 4px 0 ${c.ink}`,
-              fontWeight: 600,
+              margin: 0,
+              fontSize: 20,
+              lineHeight: 1.5,
+              color: c.muted,
+              maxWidth: 700,
+              textWrap: "pretty",
             }}
-            hover={{ background: c.accentHover, color: c.card }}
           >
-            {cta.final}
-          </HLink>
-        </div>
-      </section>
+            {avant}
+            {apres !== null ? (
+              <>
+                <MotTournant mots={d.rotatingWords} couleur={c.ink} />
+                {apres}
+              </>
+            ) : null}
+          </p>
+          <ComposeurAccueil
+            exemples={d.promptExamples}
+            suggestions={d.suggestions}
+            note={d.note}
+            connecte={connecte}
+          />
+        </section>
+
+        <section id="produit" style={section}>
+          <Apparait decalage={28} style={{ ...largeur, display: "flex", flexDirection: "column", gap: 48 }}>
+            <div
+              style={{
+                display: "flex",
+                justifyContent: "space-between",
+                alignItems: "flex-end",
+                gap: 24,
+                flexWrap: "wrap",
+              }}
+            >
+              <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+                <span style={surtitre}>
+                  <TexteDechiffre texte={d.previewEyebrow} />
+                </span>
+                <h2 style={titreSection}>{d.captionLabel}</h2>
+              </div>
+              <Link href="/produit" style={{ fontSize: 15, color: "#B5B3AE" }}>
+                {d.featuresLink}
+              </Link>
+            </div>
+            <div
+              data-spot
+              style={{
+                position: "relative",
+                background: "#1A1A19",
+                border: `1px solid ${c.edge}`,
+                borderRadius: 18,
+                padding: 14,
+                overflow: "hidden",
+              }}
+            >
+              <Halo />
+              {/* Capture de l'écran de conversation, refaite par `npm run apercu`
+                  depuis /apercu : c'est la vraie interface, pas une maquette. */}
+              <Image
+                src="/apercu-chat.png"
+                alt={d.captionLabel}
+                width={2800}
+                height={1760}
+                priority
+                sizes="(max-width: 1250px) 100vw, 1200px"
+                style={{
+                  position: "relative",
+                  display: "block",
+                  width: "100%",
+                  height: "auto",
+                  borderRadius: 10,
+                }}
+              />
+            </div>
+          </Apparait>
+        </section>
+
+        <section style={section}>
+          <Apparait
+            decalage={28}
+            style={{
+              ...largeur,
+              display: "grid",
+              gridTemplateColumns: "420px 1fr",
+              gap: 80,
+            }}
+          >
+            <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+              <span style={surtitre}>
+                <TexteDechiffre texte={d.featuresEyebrow} />
+              </span>
+              <h2 style={titreSection}>{d.featuresTitle}</h2>
+            </div>
+            {/* Filets d'un pixel obtenus par l'écart de la grille sur un fond
+                de la couleur du filet : aucune cellule ne double sa bordure. */}
+            <div
+              style={{
+                display: "grid",
+                gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
+                gap: 1,
+                background: c.edge,
+                border: `1px solid ${c.edge}`,
+                borderRadius: 18,
+                overflow: "hidden",
+                alignSelf: "start",
+              }}
+            >
+              {d.features.map((feat, i) => (
+                <div
+                  key={i}
+                  data-spot
+                  style={{
+                    position: "relative",
+                    background: c.paper,
+                    padding: 32,
+                    display: "flex",
+                    flexDirection: "column",
+                    gap: 10,
+                    // Un nombre impair d'arguments laisserait une case vide :
+                    // le premier prend alors toute la largeur.
+                    gridColumn: d.features.length % 2 === 1 && i === 0 ? "span 2" : undefined,
+                  }}
+                >
+                  <Halo />
+                  <span style={{ fontFamily: f.mono, fontSize: 13, color: "#7D7B76" }}>{feat.n}</span>
+                  <h3 style={{ margin: 0, fontSize: 20, fontWeight: 600 }}>{feat.title}</h3>
+                  <p style={{ margin: 0, fontSize: 15, lineHeight: 1.55, color: c.muted }}>
+                    {feat.body}
+                  </p>
+                </div>
+              ))}
+            </div>
+          </Apparait>
+        </section>
+
+        {/*
+          La maquette place ici des témoignages. PinAI n'en a pas qu'on puisse
+          publier, et des citations inventées n'ont pas leur place sur un site
+          qui demande qu'on lui confie ses données : la section montre à la
+          place ce que la mémoire retient, note par note.
+        */}
+        <section style={section}>
+          <Apparait decalage={28} style={{ ...largeur, display: "flex", flexDirection: "column", gap: 48 }}>
+            <div
+              style={{
+                display: "flex",
+                flexDirection: "column",
+                gap: 12,
+                alignItems: "center",
+                textAlign: "center",
+              }}
+            >
+              <span style={surtitre}>
+                <TexteDechiffre texte={d.memoryEyebrow} />
+              </span>
+              <h2 style={titreSection}>{d.memoryTitle}</h2>
+            </div>
+            <ul
+              style={{
+                margin: 0,
+                padding: 0,
+                listStyle: "none",
+                display: "grid",
+                gridTemplateColumns: `repeat(${d.memoryNotes.length === 4 ? 2 : 3}, minmax(0, 1fr))`,
+                gap: 20,
+              }}
+            >
+              {d.memoryNotes.map((note, i) => (
+                <li
+                  key={i}
+                  data-spot
+                  data-tilt
+                  style={{
+                    position: "relative",
+                    background: "#1A1A19",
+                    border: `1px solid ${c.edge}`,
+                    borderRadius: 18,
+                    padding: 30,
+                    display: "flex",
+                    flexDirection: "column",
+                    justifyContent: "space-between",
+                    gap: 28,
+                  }}
+                >
+                  <Halo />
+                  <Inclinaison />
+                  <p style={{ margin: 0, fontSize: 17, lineHeight: 1.55, color: "#DDDBD6", textWrap: "pretty" }}>
+                    {note}
+                  </p>
+                  <span
+                    aria-hidden
+                    style={{
+                      fontFamily: f.mono,
+                      fontSize: 13,
+                      color: c.faint,
+                      letterSpacing: "0.08em",
+                    }}
+                  >
+                    corriger · retirer
+                  </span>
+                </li>
+              ))}
+            </ul>
+            <p style={{ margin: 0, textAlign: "center", fontSize: 16, color: c.muted }}>
+              {d.memoryFoot}
+            </p>
+          </Apparait>
+        </section>
+
+        {d.faq.length > 0 ? (
+          <section style={section}>
+            <Apparait
+              decalage={28}
+              style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 40 }}
+            >
+              <h2 style={titreSection}>{d.faqTitle}</h2>
+              {/* `<details>` plutôt qu'un état React : l'accordéon s'ouvre au
+                  clavier, se lit sans JavaScript, et Chrome cherche dedans
+                  avec Ctrl+F. */}
+              <div style={{ width: "100%", maxWidth: 820, borderTop: `1px solid ${c.edge}` }}>
+                {d.faq.map((item, i) => (
+                  <details key={i} className="faq" style={{ borderBottom: `1px solid ${c.edge}` }}>
+                    <summary
+                      style={{
+                        padding: "24px 4px",
+                        cursor: "pointer",
+                        display: "flex",
+                        justifyContent: "space-between",
+                        alignItems: "center",
+                        gap: 20,
+                        fontSize: 18,
+                        fontWeight: 500,
+                      }}
+                    >
+                      {item.q}
+                      <span aria-hidden className="faq-signe" style={{ fontSize: 22, color: c.faint, width: 20, textAlign: "center" }} />
+                    </summary>
+                    <p
+                      style={{
+                        margin: 0,
+                        padding: "0 4px 24px",
+                        fontSize: 16,
+                        lineHeight: 1.6,
+                        color: c.muted,
+                        maxWidth: 700,
+                      }}
+                    >
+                      {item.a}
+                    </p>
+                  </details>
+                ))}
+              </div>
+            </Apparait>
+          </section>
+        ) : null}
+
+        <section style={section}>
+          <div
+            style={{
+              ...largeur,
+              display: "flex",
+              flexDirection: "column",
+              alignItems: "center",
+              gap: 18,
+              textAlign: "center",
+            }}
+          >
+            <h2 style={{ ...titreSection, maxWidth: "18ch" }}>
+              <TexteAuDefilement texte={d.closingTitle} />
+            </h2>
+            <p style={{ margin: 0, color: c.muted, maxWidth: "50ch" }}>{d.closingBody}</p>
+            <HLink
+              href={cta.href}
+              data-glare
+              style={{
+                position: "relative",
+                overflow: "hidden",
+                marginTop: 8,
+                padding: "13px 24px",
+                background: c.accentDeep,
+                color: c.card,
+                borderRadius: 999,
+                fontSize: 16,
+                fontWeight: 600,
+              }}
+              hover={{ background: c.accentHover, color: c.card }}
+            >
+              {cta.libelle}
+              <Reflet />
+            </HLink>
+          </div>
+        </section>
+      </div>
     </SiteShell>
   );
 }

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { HLink } from "@/components/ui/interactive";
 import { LogoMark } from "@/components/ui/Logo";
 import { DiscordLogo } from "@/components/ui/DiscordLogo";
+import { Aimant, Reflet } from "@/components/ui/effets";
 import { c, f, line } from "@/lib/theme";
 
 /**
@@ -17,6 +18,22 @@ import { c, f, line } from "@/lib/theme";
  */
 
 export type NavLink = { key: string; label: string; href: string };
+
+/** La pilule claire de la maquette, seul aplat lumineux de l'en-tête. */
+const boutonAction = {
+  position: "relative",
+  overflow: "hidden",
+  display: "inline-block",
+  padding: "10px 18px",
+  background: c.accentDeep,
+  color: c.card,
+  borderRadius: 999,
+  fontSize: 15,
+  fontWeight: 600,
+  whiteSpace: "nowrap",
+} as const;
+
+const boutonSurvol = { background: c.accentHover, color: c.card };
 
 export function NavBar({
   links,
@@ -49,14 +66,13 @@ export function NavBar({
         zIndex: 20,
         // Le fond devient translucide au défilement : le contenu qui passe
         // dessous reste deviné, sans jamais gêner la lecture.
-        background: scrolled ? "rgba(245,244,237,0.86)" : c.paper,
+        background: scrolled ? "rgba(19,19,18,0.82)" : c.paper,
         backdropFilter: scrolled ? "blur(10px)" : undefined,
         WebkitBackdropFilter: scrolled ? "blur(10px)" : undefined,
-        borderBottom: `2px solid ${c.ink}`,
-        boxShadow: scrolled ? `0 3px 0 ${line(0.08)}` : undefined,
+        borderBottom: `1px solid ${scrolled ? c.edge : "transparent"}`,
         fontFamily: f.sans,
         color: c.ink,
-        transition: "background 160ms ease, box-shadow 160ms ease",
+        transition: "background 160ms ease, border-color 160ms ease",
       }}
     >
       <div
@@ -68,7 +84,7 @@ export function NavBar({
           alignItems: "center",
           justifyContent: "space-between",
           gap: 16,
-          padding: "12px 40px",
+          padding: "16px 48px",
         }}
       >
         <Link
@@ -77,7 +93,7 @@ export function NavBar({
           style={{ display: "flex", alignItems: "center", gap: 10, flex: "none" }}
         >
           <LogoMark size={34} />
-          <span style={{ fontFamily: f.serif, fontSize: 24 }}>PinAI</span>
+          <span style={{ fontSize: 20, fontWeight: 700, letterSpacing: "-0.01em" }}>PinAI</span>
         </Link>
 
         <nav
@@ -85,25 +101,27 @@ export function NavBar({
           style={{
             display: "flex",
             alignItems: "center",
-            gap: 1,
-            fontSize: 16,
+            gap: 4,
+            fontSize: 15,
           }}
         >
           {links.map((l) => (
-            <Link
+            <HLink
               key={l.key}
               href={l.href}
+              aria-current={l.key === active ? "page" : undefined}
               style={{
-                padding: "7px 9px",
-                borderRadius: 9,
+                padding: "7px 10px",
+                borderRadius: 999,
+                color: l.key === active ? c.ink : "#B5B3AE",
                 fontWeight: l.key === active ? 600 : 400,
                 background: l.key === active ? c.blush : "transparent",
-                border: `1.5px solid ${l.key === active ? c.ink : "transparent"}`,
                 whiteSpace: "nowrap",
               }}
+              hover={{ color: "#FFFFFF" }}
             >
               {l.label}
-            </Link>
+            </HLink>
           ))}
         </nav>
 
@@ -116,13 +134,13 @@ export function NavBar({
             display: "inline-flex",
             alignItems: "center",
             gap: 6,
-            padding: "8px 11px",
-            border: "1.5px solid #404EED",
-            borderRadius: 9,
-            background: "#5865F2",
-            color: "#fff",
-            fontSize: 15,
-            fontWeight: 600,
+            padding: "8px 13px",
+            border: `1px solid ${c.edge}`,
+            borderRadius: 999,
+            background: "transparent",
+            color: "#B5B3AE",
+            fontSize: 14.5,
+            fontWeight: 500,
             whiteSpace: "nowrap",
           }}
         >
@@ -147,7 +165,7 @@ export function NavBar({
                   boxSizing: "border-box",
                   background: c.card,
                   borderRadius: 99,
-                  border: `1.5px solid ${c.ink}`,
+                  border: `1px solid ${c.edge}`,
                   fontSize: 15,
                 }}
               >
@@ -162,7 +180,7 @@ export function NavBar({
                     alignItems: "center",
                     justifyContent: "center",
                     background: c.clay,
-                    border: `1.5px solid ${c.ink}`,
+                    border: `1px solid ${c.edge}`,
                     borderRadius: 999,
                     overflow: "hidden",
                     lineHeight: 1,
@@ -176,21 +194,10 @@ export function NavBar({
                   {user.name ?? user.email.split("@")[0]}
                 </span>
               </Link>
-              <HLink
-                href="/chat"
-                style={{
-                  padding: "9px 16px",
-                  background: c.accentDeep,
-                  color: c.card,
-                  border: `2px solid ${c.ink}`,
-                  borderRadius: 10,
-                  boxShadow: `3px 3px 0 ${c.ink}`,
-                  fontSize: 16.5,
-                  fontWeight: 600,
-                }}
-                hover={{ background: c.accentHover, color: c.card }}
-              >
+              <HLink href="/chat" data-magnet data-glare style={boutonAction} hover={boutonSurvol}>
                 Ouvrir l&apos;app
+                <Reflet />
+                <Aimant />
               </HLink>
             </>
           ) : (
@@ -198,25 +205,20 @@ export function NavBar({
               <Link
                 href="/connexion"
                 className="nav-signin"
-                style={{ fontSize: 16.5, fontWeight: 500, padding: "0 6px" }}
+                style={{ fontSize: 15, padding: "10px 12px" }}
               >
                 Se connecter
               </Link>
               <HLink
                 href="/connexion?mode=signup"
-                style={{
-                  padding: "9px 16px",
-                  background: c.accentDeep,
-                  color: c.card,
-                  border: `2px solid ${c.ink}`,
-                  borderRadius: 10,
-                  boxShadow: `3px 3px 0 ${c.ink}`,
-                  fontSize: 16.5,
-                  fontWeight: 600,
-                }}
-                hover={{ background: c.accentHover, color: c.card }}
+                data-magnet
+                data-glare
+                style={boutonAction}
+                hover={boutonSurvol}
               >
                 Essayer PinAI
+                <Reflet />
+                <Aimant />
               </HLink>
             </>
           )}
@@ -237,7 +239,7 @@ export function NavBar({
             gap: 4,
             flexDirection: "column",
             background: c.card,
-            border: `2px solid ${c.ink}`,
+            border: `1px solid ${c.edge}`,
             borderRadius: 10,
             cursor: "pointer",
           }}
@@ -283,7 +285,7 @@ export function NavBar({
             flexDirection: "column",
             gap: 2,
             padding: "10px 20px 18px",
-            borderTop: `1.5px solid ${line(0.2)}`,
+            borderTop: `1px solid ${line(0.2)}`,
             background: c.paper,
           }}
         >
@@ -315,7 +317,7 @@ export function NavBar({
               marginTop: 8,
               padding: "11px 12px",
               borderRadius: 9,
-              border: `1.5px solid ${c.ink}`,
+              border: `1px solid ${c.edge}`,
               background: "#5865F2",
               color: "#fff",
               fontSize: 17,
@@ -331,7 +333,7 @@ export function NavBar({
               gap: 10,
               marginTop: 10,
               paddingTop: 14,
-              borderTop: `1.5px solid ${line(0.2)}`,
+              borderTop: `1px solid ${line(0.2)}`,
             }}
           >
             {user ? (
@@ -343,7 +345,7 @@ export function NavBar({
                     flex: 1,
                     textAlign: "center",
                     padding: "11px 14px",
-                    border: `2px solid ${c.ink}`,
+                    border: `1px solid ${c.edge}`,
                     borderRadius: 10,
                     background: c.card,
                     fontWeight: 600,
@@ -361,7 +363,7 @@ export function NavBar({
                     padding: "11px 14px",
                     background: c.accentDeep,
                     color: c.card,
-                    border: `2px solid ${c.ink}`,
+                    border: `1px solid ${c.edge}`,
                     borderRadius: 10,
                     fontWeight: 600,
                     fontSize: 16.5,
@@ -379,7 +381,7 @@ export function NavBar({
                     flex: 1,
                     textAlign: "center",
                     padding: "11px 14px",
-                    border: `2px solid ${c.ink}`,
+                    border: `1px solid ${c.edge}`,
                     borderRadius: 10,
                     background: c.card,
                     fontWeight: 600,
@@ -397,7 +399,7 @@ export function NavBar({
                     padding: "11px 14px",
                     background: c.accentDeep,
                     color: c.card,
-                    border: `2px solid ${c.ink}`,
+                    border: `1px solid ${c.edge}`,
                     borderRadius: 10,
                     fontWeight: 600,
                     fontSize: 16.5,
