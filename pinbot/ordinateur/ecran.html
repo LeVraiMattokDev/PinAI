@@ -1,0 +1,34 @@
+<!doctype html>
+<!--
+  L'écran de PinBot dans l'onglet Ordinateur de PinAI. Remplace la page de
+  démonstration de noVNC : pas de barre, mise à l'échelle, et la page parente
+  est prévenue des connexions. Le chemin du websocket arrive en paramètre,
+  signé par PinAI ; la passerelle choisit la lecture seule ou la main selon ce
+  jeton, quoi que dise `lecture`, qui ne sert qu'à l'affichage.
+-->
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Écran de PinBot</title>
+  <style>
+    html, body { margin: 0; height: 100%; background: #0e0e0d; overflow: hidden; }
+    #ecran { width: 100%; height: 100%; }
+  </style>
+</head>
+<body>
+  <div id="ecran"></div>
+  <script type="module">
+    import RFB from "./core/rfb.js";
+    const p = new URLSearchParams(location.search);
+    const url = (location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/" + (p.get("chemin") || "");
+    const signaler = (etat) => parent.postMessage({ pinbotEcran: etat }, "*");
+    const rfb = new RFB(document.getElementById("ecran"), url, { shared: true });
+    rfb.viewOnly = p.get("lecture") === "1";
+    rfb.scaleViewport = true;
+    rfb.background = "#0e0e0d";
+    rfb.addEventListener("connect", () => signaler("connecte"));
+    rfb.addEventListener("disconnect", () => signaler("deconnecte"));
+  </script>
+</body>
+</html>

@@ -150,3 +150,22 @@ test("seul un port publié sur la boucle locale est retenu", () => {
   assert.equal(portPublie("127.0.0.1:49153\n"), 49153);
   assert.equal(portPublie("0.0.0.0:49153\n"), null);
 });
+
+import { ouvrir, sceller } from "./jeton-ecran-rules";
+
+test("un jeton d'écran s'ouvre avec le bon secret, pas autrement", () => {
+  const contenu = { u: "cmux6ijx40004r53xq8g589om", p: 49153, m: "vue" as const, g: 2, e: Date.now() + 60_000 };
+  const jeton = sceller(contenu, "secret-de-test-assez-long-pour-servir");
+  assert.deepEqual(ouvrir(jeton, "secret-de-test-assez-long-pour-servir"), contenu);
+  assert.equal(ouvrir(jeton, "un-autre-secret-tout-aussi-long-que-lui"), null);
+});
+
+test("un jeton échu, modifié ou sans bail de prise en main est refusé", () => {
+  const secret = "secret-de-test-assez-long-pour-servir";
+  assert.equal(ouvrir(sceller({ u: "x", p: 49153, m: "vue", g: 1, e: Date.now() - 1 }, secret), secret), null);
+  assert.equal(ouvrir(sceller({ u: "x", p: 49153, m: "controle", g: 1, e: Date.now() + 60_000 }, secret), secret), null);
+  const jeton = sceller({ u: "x", p: 49153, m: "vue", g: 1, e: Date.now() + 60_000 }, secret);
+  const falsifie = jeton.slice(0, -2) + (jeton.endsWith("A") ? "BB" : "AA");
+  assert.equal(ouvrir(falsifie, secret), null);
+  assert.equal(ouvrir(sceller({ u: "x", p: 22, m: "vue", g: 1, e: Date.now() + 60_000 }, secret), secret), null);
+});

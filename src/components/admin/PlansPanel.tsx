@@ -693,7 +693,7 @@ export function PlansPanel({
                   ? "aucune image"
                   : `${nombre(plan.imageQuota)} image${plan.imageQuota > 1 ? "s" : ""} / cycle`}
                 {plan.pinbotInclus
-                  ? ` · PinBot`
+                  ? ` · PinBot${plan.pinbotHeuresMois > 0 ? `, ${plan.pinbotHeuresMois} h d'ordinateur / mois` : " sans ordinateur"}`
                   : ""}
                 {plan.priceMonthlyCents > 0 && !plan.stripePriceMonthly
                   ? " · ⚠ sans prix Stripe, non achetable"

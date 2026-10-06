@@ -62,5 +62,23 @@ module.exports = {
       merge_logs: true,
       time: true,
     },
+    {
+      // La passerelle d'écran de PinBot : le websocket que Next ne sait pas
+      // servir. Le proxy lui envoie le chemin /ecran/ (websockets activés).
+      name: "pinai-ecran",
+      script: "src/ecran/passerelle.ts",
+      interpreter: "node",
+      node_args: "--import tsx",
+      cwd: __dirname,
+      instances: 1,
+      exec_mode: "fork",
+      autorestart: true,
+      max_memory_restart: "256M",
+      env: { NODE_ENV: "production" },
+      out_file: "logs/pinai-ecran.out.log",
+      error_file: "logs/pinai-ecran.err.log",
+      merge_logs: true,
+      time: true,
+    },
   ],
 };

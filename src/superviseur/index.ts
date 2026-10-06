@@ -87,7 +87,7 @@ async function allumer(userId: string) {
 function executer(
   userId: string,
   argv: string[],
-  entree: string | undefined,
+  entree: string | Buffer | undefined,
   delaiMs: number,
   binaire = false
 ): Promise<{ code: number; sortie: string; erreur: string; tronque: boolean }> {
@@ -194,7 +194,13 @@ const serveur = createServer(async (req, res) => {
         return repondre(res, 400, { erreur: "argv invalide." });
       }
       const delai = Math.min(Math.max(Number(corps.delaiMs ?? 60_000), 1_000), 600_000);
-      const entree = typeof corps.entree === "string" ? corps.entree : undefined;
+      // Un fichier déposé par l'utilisateur arrive en base64 : il peut être binaire.
+      const entree =
+        typeof corps.entreeBase64 === "string"
+          ? Buffer.from(corps.entreeBase64, "base64")
+          : typeof corps.entree === "string"
+            ? corps.entree
+            : undefined;
       return repondre(res, 200, await executer(userId, argv as string[], entree, delai, corps.binaire === true));
     }
     if (req.method === "POST" && action === "eteindre") {

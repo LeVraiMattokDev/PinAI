@@ -6,6 +6,8 @@ import { aUnOrdinateur, minutesDuCycle, minutesUtilisees, type DroitsPinBot } fr
 import type { ElementDePage } from "@/lib/pinbot/accord-rules";
 import type { ContexteOutil, ResultatOutil } from "@/lib/pinbot/outils";
 import { superviseur, superviseurConfigure } from "@/lib/pinbot/superviseur";
+import { DUREE_JETON_MS, sceller, type ContenuJeton } from "@/lib/pinbot/jeton-ecran-rules";
+import { randomBytes } from "node:crypto";
 import { ancreDuCycle, debutDuCycle } from "@/lib/usage";
 import { journal } from "@/lib/journal";
 
@@ -357,4 +359,139 @@ export async function detruireOrdinateur(userId: string) {
     prisma.ordinateur.deleteMany({ where: { userId } }),
     prisma.sessionOrdinateur.updateMany({ where: { userId, fin: null }, data: { fin: new Date() } }),
   ]);
+}
+
+/* ─── Ce que l'onglet Ordinateur montre et permet ──────────────────────── */
+
+const DUREE_PRISE_MS = 15 * 60_000;
+
+/** L'adresse de la passerelle d'écran, telle que le navigateur la voit. */
+const BASE_ECRAN = (process.env.PINBOT_ECRAN_URL ?? "/ecran").replace(/\/$/, "");
+
+function urlEcran(contenu: ContenuJeton) {
+  const jeton = sceller(contenu, process.env.PINBOT_ECRAN_SECRET ?? "");
+  // Le chemin du websocket est relatif à l'hôte de la passerelle, sans
+  // barre initiale : la page d'écran le recolle à `location.host`.
+  const cheminWs = `${new URL(`${BASE_ECRAN}/${jeton}/websockify`, "http://x").pathname.slice(1)}`;
+  return `${BASE_ECRAN}/${jeton}/pinbot.html?chemin=${encodeURIComponent(cheminWs)}${contenu.m === "vue" ? "&lecture=1" : ""}`;
+}
+
+export type EtatOrdinateur = {
+  disponible: boolean;
+  etat: "arrete" | "demarrage" | "allume";
+  minutesRestantes: number;
+  /** Échéance de la prise en main, si l'utilisateur la tient. */
+  controleJusqua: string | null;
+  ecran: string | null;
+};
+
+export async function etatOrdinateur(userId: string, droits: DroitsPinBot): Promise<EtatOrdinateur> {
+  const disponible = superviseurConfigure() && aUnOrdinateur(droits) && Boolean(process.env.PINBOT_ECRAN_SECRET);
+  const ordi = await prisma.ordinateur.findUnique({ where: { userId } });
+  const minutes = aUnOrdinateur(droits) ? await minutesRestantes(userId, droits!.pinbotHeuresMois) : 0;
+  const controle = ordi?.controleJusqua && ordi.controleJusqua > new Date() ? ordi : null;
+  let ecran: string | null = null;
+  if (disponible && ordi?.etat === "allume") {
+    const { port } = await superviseur.etat(userId);
+    if (port) {
+      ecran = urlEcran(
+        controle
+          ? { u: userId, p: port, m: "controle", g: ordi.generation, b: ordi.controleBail!, e: controle.controleJusqua!.getTime() }
+          : { u: userId, p: port, m: "vue", g: ordi.generation, e: Date.now() + DUREE_JETON_MS }
+      );
+    }
+  }
+  return {
+    disponible,
+    etat: (ordi?.etat as EtatOrdinateur["etat"]) ?? "arrete",
+    minutesRestantes: Math.max(0, minutes),
+    controleJusqua: controle ? controle.controleJusqua!.toISOString() : null,
+    ecran,
+  };
+}
+
+/** Allumé à la demande de l'utilisateur, avec les mêmes garde-fous que pour le bot. */
+export async function allumerOrdinateur(userId: string, droits: DroitsPinBot) {
+  if (!aUnOrdinateur(droits)) throw new ErreurOrdinateur("Votre forfait n'inclut pas d'heures d'ordinateur.");
+  if ((await minutesRestantes(userId, droits!.pinbotHeuresMois)) <= 0) {
+    throw new ErreurOrdinateur("Vos heures d'ordinateur de la semaine sont épuisées.");
+  }
+  await assurerAllume(userId);
+}
+
+/** L'utilisateur prend la souris et le clavier pour quinze minutes. */
+export async function prendreLaMain(userId: string, droits: DroitsPinBot) {
+  await allumerOrdinateur(userId, droits);
+  await prisma.ordinateur.update({
+    where: { userId },
+    data: {
+      controleBail: randomBytes(16).toString("hex"),
+      controleJusqua: new Date(Date.now() + DUREE_PRISE_MS),
+      derniereActivite: new Date(),
+    },
+  });
+}
+
+/**
+ * L'utilisateur rend la main. Une tâche qui attendait cette reprise repart :
+ * c'est le geste qui la débloque.
+ */
+export async function rendreLaMain(userId: string) {
+  await prisma.ordinateur.updateMany({ where: { userId }, data: { controleBail: null, controleJusqua: null, derniereActivite: new Date() } });
+  const bot = await prisma.pinBot.findUnique({ where: { userId }, select: { id: true } });
+  if (!bot) return null;
+  const tache = await prisma.pinBotTache.findFirst({ where: { pinbotId: bot.id, statut: "attend_reprise" } });
+  if (!tache) return null;
+  await prisma.pinBotTache.updateMany({ where: { id: tache.id, statut: "attend_reprise" }, data: { statut: "en_file" } });
+  return { pinbotId: bot.id, tacheId: tache.id };
+}
+
+export { ErreurOrdinateur };
+
+/* ─── Fichiers ─────────────────────────────────────────────────────────── */
+
+/** Un chemin choisi depuis l'interface : toujours sous le dossier du compte. */
+export function cheminDuDossier(relatif: string): string | null {
+  const morceaux = relatif.split("/").filter((m) => m && m !== ".");
+  if (morceaux.some((m) => m === "..")) return null;
+  return ["/home/pinbot", ...morceaux].join("/");
+}
+
+export async function listerFichiers(userId: string, relatif: string) {
+  const cible = cheminDuDossier(relatif);
+  if (!cible) throw new ErreurOrdinateur("Chemin refusé.");
+  await assurerAllume(userId);
+  // Une ligne par entrée, séparée par des tabulations : type, taille, date, nom.
+  const r = await superviseur.executer(userId, [
+    "find", cible, "-mindepth", "1", "-maxdepth", "1", "-not", "-name", ".*",
+    "-printf", "%y\\t%s\\t%TY-%Tm-%Td %TH:%TM\\t%f\\n",
+  ]);
+  if (r.code !== 0) throw new ErreurOrdinateur("Dossier introuvable.");
+  return r.sortie
+    .split("\n")
+    .filter(Boolean)
+    .map((ligne) => {
+      const [type, taille, date, ...nom] = ligne.split("\t");
+      return { nom: nom.join("\t"), dossier: type === "d", taille: Number(taille), date };
+    })
+    .sort((a, b) => Number(b.dossier) - Number(a.dossier) || a.nom.localeCompare(b.nom, "fr"));
+}
+
+export async function lireFichier(userId: string, relatif: string) {
+  const cible = cheminDuDossier(relatif);
+  if (!cible) throw new ErreurOrdinateur("Chemin refusé.");
+  await assurerAllume(userId);
+  const r = await superviseur.executer(userId, ["head", "-c", String(4 * 1024 * 1024), cible], { binaire: true });
+  if (r.code !== 0) throw new ErreurOrdinateur("Fichier illisible.");
+  return Buffer.from(r.sortie, "base64");
+}
+
+export async function deposerFichier(userId: string, relatif: string, contenu: Buffer) {
+  const cible = cheminDuDossier(relatif);
+  if (!cible) throw new ErreurOrdinateur("Chemin refusé.");
+  await assurerAllume(userId);
+  const r = await superviseur.executer(userId, ["bash", "-c", 'mkdir -p "$(dirname "$1")" && cat > "$1"', "deposer", cible], {
+    entreeBase64: contenu.toString("base64"),
+  });
+  if (r.code !== 0) throw new ErreurOrdinateur("Le fichier n'a pas pu être déposé.");
 }

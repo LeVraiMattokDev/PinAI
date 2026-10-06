@@ -28,6 +28,7 @@ COPY --chmod=755 demarrer.sh /usr/local/bin/pinbot-ordinateur
 COPY --chmod=755 pinbot-navigateur /usr/local/bin/pinbot-navigateur
 COPY --chmod=755 pinbot-page /usr/local/bin/pinbot-page
 COPY --chmod=644 fluxbox-init /etc/pinbot/fluxbox-init
+COPY --chmod=644 ecran.html /usr/share/novnc/pinbot.html
 # Une copie extraite d'un dépôt Windows garde ses CRLF : les shebangs ne
 # trouveraient plus leur interpréteur.
 RUN sed -i 's/\r$//' /usr/local/bin/pinbot-ordinateur /usr/local/bin/pinbot-navigateur \

@@ -293,6 +293,8 @@ export async function executerTache(tacheId: string, fence: number, signal: Abor
           return;
         }
         if (r.pause === "attend_reprise") {
+          // La raison va dans le fil : c'est elle qui dit quoi faire à l'écran.
+          await ajouterMessage(pinbot.id, "bot", r.texte, tacheId);
           await suspendre("attend_reprise", { raison: r.texte });
           return;
         }

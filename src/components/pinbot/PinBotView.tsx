@@ -123,7 +123,8 @@ export function PinBotView(props: Props) {
   const [routines, setRoutines] = useState<Routine[]>(props.routines);
   const [notes, setNotes] = useState<Note[]>(props.notes);
   const [reglages, setReglages] = useState(props.pinbot);
-  const [onglet, setOnglet] = useState<Onglet>("activite");
+  // Le bot attend qu'on prenne la main : l'écran vient de lui-même au premier plan.
+  const [onglet, setOnglet] = useState<Onglet>(props.tache?.statut === "attend_reprise" ? "ordinateur" : "activite");
   const [brouillon, setBrouillon] = useState("");
   const [envoi, setEnvoi] = useState(false);
   const [erreur, setErreur] = useState<string | null>(null);
@@ -151,6 +152,7 @@ export function PinBotView(props: Props) {
         } else if (e.tacheId) {
           setTache((t) => ({ id: e.tacheId!, statut, declencheur: t?.declencheur ?? "utilisateur" }));
         }
+        if (statut === "attend_reprise") setOnglet("ordinateur");
         if (statut === "attend_accord" && d.accord && typeof d.accord === "object") {
           const a = d.accord as Accord;
           setAccords((prev) => (prev.some((x) => x.id === a.id) ? prev : [...prev, a]));

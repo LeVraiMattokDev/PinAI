@@ -35,7 +35,7 @@ export const superviseur = {
   executer: (
     userId: string,
     argv: string[],
-    options: { entree?: string; delaiMs?: number; binaire?: boolean } = {}
+    options: { entree?: string; entreeBase64?: string; delaiMs?: number; binaire?: boolean } = {}
   ) =>
     appel<{ code: number; sortie: string; erreur: string; tronque: boolean }>(
       `${chemin(userId)}/executer`,
