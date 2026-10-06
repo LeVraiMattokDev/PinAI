@@ -5,8 +5,9 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { signIn } from "next-auth/react";
 import { HButton, HLink } from "@/components/ui/interactive";
-import { ChatIllustration } from "@/components/ui/illustrations";
+import Image from "next/image";
 import { EtatVerification, useCaptcha } from "@/components/ui/Captcha";
+import apercu from "../../../public/apercu-chat.png";
 import { c, f, line } from "@/lib/theme";
 import { LogoMark } from "@/components/ui/Logo";
 
@@ -379,7 +380,10 @@ export function ConnexionView({
           flexDirection: "column",
           justifyContent: "center",
           gap: 26,
-          padding: "56px 60px",
+          // Pas de marge à droite : la capture sort du cadre, comme une
+          // fenêtre de l'application posée sur le bord.
+          padding: "56px 0 56px 60px",
+          overflow: "hidden",
         }}
       >
         <p
@@ -396,13 +400,24 @@ export function ConnexionView({
         </p>
         <div
           style={{
+            position: "relative",
+            height: "min(60vh, 520px)",
             border: `1px solid ${c.edge}`,
-            borderRadius: 16,
-            background: c.card,
-            padding: 16,
+            borderRight: "none",
+            borderRadius: "16px 0 0 16px",
+            background: c.paper,
+            boxShadow: c.ombre,
+            overflow: "hidden",
           }}
         >
-          <ChatIllustration />
+          {/* Une vraie capture de l'application plutôt qu'un dessin : c'est ce
+              que la personne retrouvera une fois connectée. */}
+          <Image
+            src={apercu}
+            alt="Une conversation dans PinAI, avec la mémoire et l'historique dans la barre latérale."
+            sizes="900px"
+            style={{ position: "absolute", top: 0, left: 0, height: "100%", width: "auto", maxWidth: "none" }}
+          />
         </div>
         <HLink
           href="/produit"
