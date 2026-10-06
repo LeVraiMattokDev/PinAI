@@ -947,6 +947,37 @@ export function ChatView(props: Props) {
           Nouvelle conversation
         </HButton>
 
+        {/* PinBot vit sur sa propre page : un agent qui travaille en fond n'a
+            pas sa place dans le fil d'une conversation. */}
+        <Link
+          href="/pinbot"
+          className="menu-entree"
+          style={{
+            display: "flex",
+            alignItems: "center",
+            gap: 9,
+            width: "100%",
+            padding: "9px 12px",
+            borderRadius: 9,
+            fontSize: 14,
+            color: c.ink,
+          }}
+        >
+          <span aria-hidden style={{ fontSize: 14 }}>◎</span>
+          PinBot
+          <span
+            style={{
+              marginLeft: "auto",
+              fontSize: 11,
+              letterSpacing: "0.06em",
+              textTransform: "uppercase",
+              color: c.faint,
+            }}
+          >
+            Agent
+          </span>
+        </Link>
+
         <HButton
           onClick={() => setMemoryOpen(true)}
           style={{

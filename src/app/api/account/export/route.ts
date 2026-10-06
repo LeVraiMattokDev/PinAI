@@ -40,6 +40,19 @@ export async function GET() {
           updatedAt: true,
         },
       },
+      // PinBot : son fil, ce qu'il a retenu et ses routines. Le journal
+      // d'activité technique n'en fait pas partie : il décrit le travail du bot,
+      // pas des données que l'utilisateur a confiées.
+      pinbot: {
+        select: {
+          nom: true,
+          consignes: true,
+          createdAt: true,
+          messages: { orderBy: { createdAt: "asc" }, select: { role: true, contenu: true, createdAt: true } },
+          notes: { orderBy: { createdAt: "asc" }, select: { contenu: true, createdAt: true } },
+          routines: { orderBy: { createdAt: "asc" }, select: { nom: true, consigne: true, crons: true, fuseau: true, active: true, createdAt: true } },
+        },
+      },
       conversations: {
         orderBy: { createdAt: "asc" },
         select: {
@@ -75,6 +88,7 @@ export async function GET() {
     },
     memories: user.memories,
     conversations: user.conversations,
+    pinbot: user.pinbot,
   };
 
   const stamp = new Date().toISOString().slice(0, 10);

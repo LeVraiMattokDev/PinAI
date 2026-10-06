@@ -3,6 +3,7 @@ import { auth } from "@/lib/auth";
 
 const LINKS = [
   { key: "produit", label: "Produit", href: "/produit" },
+  { key: "pinbot", label: "PinBot", href: "/pinbot" },
   { key: "pincode", label: "PinCode", href: "/pincode" },
   { key: "assistants", label: "Assistants", href: "/assistants" },
   { key: "teams", label: "Teams", href: "/teams" },

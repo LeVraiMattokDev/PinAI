@@ -37,12 +37,13 @@ const boutonAction = {
 
 const boutonSurvol = { background: c.accentHover, color: c.card };
 
-const GROUPE_PRODUIT = ["produit", "pincode", "assistants", "teams"];
+const GROUPE_PRODUIT = ["produit", "pinbot", "pincode", "assistants", "teams"];
 const GROUPE_RESSOURCES = ["changelog"];
 
 /** Une ligne sous chaque page du produit : le menu dit ce qu'on y trouve. */
 const AIDES: Record<string, string> = {
   produit: "Ce que PinAI sait faire",
+  pinbot: "L'agent qui travaille en fond, même onglet fermé",
   pincode: "L'assistant de programmation dans le terminal",
   assistants: "Les modèles disponibles et leur usage",
   teams: "PinAI pour une équipe ou une organisation",
