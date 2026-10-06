@@ -171,9 +171,9 @@ const NAV = [
   {
     key: "content",
     groupe: "Publication",
-    label: "Contenu",
-    title: "Contenu du site",
-    sub: "Les textes des pages publiques, et les prompts du modèle",
+    label: "Réglages et e-mails",
+    title: "Réglages et e-mails",
+    sub: "Les e-mails, les prompts du modèle, l'offre de crédits et la remise étudiante. Les textes du site se modifient dans le code.",
   },
   {
     key: "posts",

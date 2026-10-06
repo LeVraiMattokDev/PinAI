@@ -3,15 +3,15 @@ import "server-only";
 import { unstable_cache } from "next/cache";
 import { TAGS } from "@/lib/cache";
 import { docSpec } from "@/lib/cms/documents";
+import { partieEditable } from "@/lib/cms/edition-rules";
 import { prisma } from "@/lib/prisma";
 
 /**
  * Lecture du contenu éditorial.
  *
- * Le contenu par défaut est celui livré avec l'application ; ce qui est
- * enregistré en base le recouvre champ par champ. Résultat : une page
- * n'est jamais vide, même sur une base fraîche, et modifier un seul champ
- * depuis la console ne fait pas disparaître les autres.
+ * Le contenu fait foi dans le code. La base ne recouvre que les champs que
+ * la console peut encore modifier (`edition-rules.ts`), champ par champ :
+ * modifier un réglage ne fait pas disparaître les autres.
  */
 const readDocument = unstable_cache(
   async (key: string) => prisma.siteDocument.findUnique({ where: { key } }),
@@ -37,10 +37,13 @@ export async function getDocWithMeta<T = Record<string, unknown>>(
   const defaults = (spec?.defaults ?? {}) as Record<string, unknown>;
 
   const row = await readDocument(key);
-  const stored =
+  // Seuls les champs encore éditables depuis la console recouvrent le code.
+  const stored = partieEditable(
+    key,
     row && typeof row.data === "object" && row.data !== null && !Array.isArray(row.data)
       ? (row.data as Record<string, unknown>)
-      : {};
+      : {}
+  );
 
   // Un champ vide ou absent retombe sur la valeur par défaut : on ne se
   // retrouve pas avec un titre blanc parce qu'il a été effacé par mégarde.

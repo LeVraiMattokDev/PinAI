@@ -1,9 +1,9 @@
 /**
  * Documents légaux servis par défaut.
  *
- * Ils sont éditables depuis la console (volet Contenu → Documents légaux) :
- * une correction juridique n'a pas à passer par un déploiement. Ce fichier
- * n'est que le texte livré à l'installation.
+ * Ils font foi tels qu'écrits ici : ils ne sont plus éditables depuis la
+ * console, dont une copie enregistrée en base masquait une révision plus
+ * récente du code.
  *
  * Ce qu'ils affirment doit rester vrai. Si l'hébergement, le siège ou le
  * traitement des messages changent, ces textes changent avec — et la date de

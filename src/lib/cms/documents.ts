@@ -1,4 +1,5 @@
 import type { DocSpec } from "@/lib/cms/types";
+import { champEditable, estEditable } from "@/lib/cms/edition-rules";
 import { EFFORTS, LIBELLES_EFFORT } from "@/lib/effort";
 import { DOCS as LEGAL_DEFAULTS } from "@/lib/legal";
 import {
@@ -47,7 +48,8 @@ const landing: DocSpec = {
     { kind: "lines", key: "suggestions", label: "Suggestions sous le champ, une par ligne" },
     { kind: "text", key: "note", label: "Mention dans le champ de saisie" },
     { kind: "text", key: "previewEyebrow", label: "Surtitre de l'aperçu" },
-    { kind: "text", key: "captionLabel", label: "Titre de l'aperçu, aussi légende de la capture" },
+    { kind: "text", key: "captionLabel", label: "Légende de la capture" },
+    { kind: "text", key: "previewTitle", label: "Titre de l'aperçu" },
     { kind: "text", key: "featuresEyebrow", label: "Surtitre des arguments" },
     { kind: "text", key: "featuresTitle", label: "Titre des arguments" },
     {
@@ -92,10 +94,10 @@ const landing: DocSpec = {
     { kind: "text", key: "closingCta", label: "Bouton de clôture" },
   ],
   defaults: {
-    badge: "Fait en Valais · Hébergé chez nous",
-    title: "Une IA qui comprend votre travail, pas seulement votre dernier message.",
+    badge: "Lancement",
+    title: "Rabbit 1, le modèle qui se souvient de vous",
     subtitle:
-      "Écrivez, cherchez, analysez vos documents : PinAI vous aide à préparer {mot}, en gardant le contexte que vous décidez de lui confier.",
+      "Vos habitudes, vos projets, votre façon d'écrire : Rabbit 1 les note au fil des conversations. Vous préparez {mot} sans tout réexpliquer.",
     rotatingWords: [
       "un e-mail délicat",
       "le résumé d'une séance",
@@ -115,26 +117,27 @@ const landing: DocSpec = {
       "Corriger un texte",
       "Expliquer un concept",
     ],
-    note: "Gratuit, sans carte bancaire.",
+    note: "Gratuit et sans carte bancaire.",
     previewEyebrow: "Aperçu",
-    captionLabel: "Une conversation dans PinAI",
+    captionLabel: "Capture : une conversation avec Rabbit 1.",
+    previewTitle: "Une conversation avec Rabbit 1",
     featuresEyebrow: "Fonctionnalités",
-    featuresTitle: "Pensé pour suivre vos idées",
+    featuresTitle: "Pourquoi PinAI ?",
     features: [
       {
         n: "01",
-        title: "Un espace clair pour penser",
-        body: "Une conversation qui reste lisible, des réponses qui arrivent en direct et des outils disponibles seulement quand vous en avez besoin.",
+        title: "Un modèle qui suit votre sujet",
+        body: "Du code Rust à une histoire pour enfants, Rabbit 1 change de registre sans qu'on le lui demande.",
       },
       {
         n: "02",
-        title: "Une mémoire que vous pilotez",
-        body: "PinAI peut retenir ce qui rend les échanges plus utiles. Chaque note reste visible, modifiable, supprimable — et la mémoire se désactive en un geste.",
+        title: "Données confidentielles",
+        body: "Vos messages partent chez notre prestataire sans votre nom ni votre adresse e-mail, et vos conversations ne servent pas à entraîner Rabbit ni ses futurs modèles.",
       },
       {
         n: "03",
-        title: "Le bon niveau de détail",
-        body: "Choisissez un assistant et le niveau d'effort pour privilégier la rapidité ou une réponse plus approfondie, sans quitter votre fil.",
+        title: "Il lit ce que vous lui montrez",
+        body: "Capture d'écran, rapport comptable, fichier Word : joignez-le et posez votre question dessus.",
       },
     ],
     featuresLink: "Le produit en détail →",
@@ -179,9 +182,9 @@ const landing: DocSpec = {
         a: "L'interface est en français. L'assistant répond en français, ou dans la langue dans laquelle vous lui écrivez.",
       },
     ],
-    closingTitle: "L'IA est plus utile quand elle vous connaît.",
-    closingBody: "Ouvrez une conversation, donnez-lui un vrai sujet et ajustez votre mémoire selon vos règles.",
-    closingCta: "Ouvrir PinAI",
+    closingTitle: "Essayez, c'est gratuit",
+    closingBody: "Posez une première question. La suivante, il s'en souviendra.",
+    closingCta: "Créer un compte",
   },
 };
 
@@ -226,12 +229,10 @@ const produit: DocSpec = {
   defaults: {
     eyebrow: "Produit",
     title: "Ce que Rabbit sait faire",
-    intro:
-      "La plupart des assistants oublient tout entre deux visites. Rabbit garde ce qui compte et s'en sert tout seul. Voici ce que ça change au quotidien.",
+    intro: "La plupart des assistants oublient tout entre deux visites. Rabbit garde ce qui compte et s'en sert tout seul. Voici ce que ça change au quotidien.",
     blocks: [
       {
         n: "01",
-        title: "Une mémoire que vous ouvrez quand vous voulez",
         body: "Rabbit note ce qui ne changera pas demain : votre langue, votre métier, vos outils, tout ce que vous ne voulez plus réexpliquer. Rien ne se décide dans votre dos.",
         items: [
           "Le panneau « Mémoire » liste tout ce qu'il a retenu",
@@ -239,10 +240,10 @@ const produit: DocSpec = {
           "Un interrupteur coupe tout, enregistrement compris",
         ],
         media: "aperçu, le panneau Mémoire",
+        title: "Une mémoire que vous ouvrez quand vous voulez",
       },
       {
         n: "02",
-        title: "La réponse s'écrit devant vous",
         body: "Elle ne tombe pas d'un bloc à la fin : elle arrive mot après mot. Vous voyez tout de suite si elle part dans la bonne direction, et vous pouvez couper sans attendre.",
         items: [
           "Lisible dès le premier mot",
@@ -250,10 +251,10 @@ const produit: DocSpec = {
           "L'assistant se choisit au premier message",
         ],
         media: "aperçu : une réponse en cours d'écriture",
+        title: "La réponse s'écrit devant vous",
       },
       {
         n: "03",
-        title: "Images et documents",
         body: "Que ce soit une capture d'écran, une photo ou un fichier Word, Rabbit le lit et en parle avec vous. Sur les questions techniques, le code arrive en blocs prêts à copier.",
         items: [
           "Deux images par message",
@@ -261,25 +262,26 @@ const produit: DocSpec = {
           "Coloration du code et copie en un clic",
         ],
         media: "aperçu, une image commentée dans le fil",
+        title: "Images et documents",
       },
     ],
     stepsTitle: "Comment on commence",
-    stepsIntro: "Trois étapes, et la dernière se joue la semaine suivante.",
+    stepsIntro: "Trois étapes",
     steps: [
       {
         n: "01",
-        title: "Créez un compte",
         body: "Une adresse et un mot de passe suffisent. Le forfait se choisit ensuite, et se change quand vous voulez.",
+        title: "Créez un compte",
       },
       {
         n: "02",
-        title: "Posez votre question",
         body: "En langage courant. Joignez une image quand elle explique mieux que vous.",
+        title: "Posez votre question",
       },
       {
         n: "03",
-        title: "Revenez",
         body: "C'est là que ça se voit. Rabbit sait déjà à qui il parle, vous entrez directement dans le sujet.",
+        title: "Revenez",
       },
     ],
     closingTitle: "Le plus simple est d'essayer",
@@ -369,69 +371,102 @@ const tarifs: DocSpec = {
   ],
   defaults: {
     title: "Tarifs",
-    intro:
-      "Un pourcentage d'usage s'affiche en permanence dans l'app, et repart à zéro chaque semaine, le jour où vous avez ouvert votre compte. La mémoire et la lecture d'images sont comprises dans tous les forfaits : ce qui change de l'un à l'autre, c'est le volume.",
+    intro: "Un pourcentage d'usage s'affiche en permanence dans l'app. Il repart à zéro chaque semaine, le même jour que celui de votre inscription. La mémoire, la lecture d'images et les documents joints sont compris dans tous les forfaits : ce qui change de l'un à l'autre, c'est le volume.",
     tableTitle: "Ce que couvre chaque forfait",
-    tableHead: ["", "Découverte", "Pro", "Max", "Ultra"],
+    tableHead: [
+      "Lite",
+      "Pro",
+      "Max",
+      "Ultra",
+    ],
     tableRows: [
       {
         label: "Volume d'usage hebdomadaire",
         values: [
-          "Pour essayer",
-          "10 fois Découverte",
+          "6 fois Free",
+          "10 fois Lite",
           "2,5 fois Pro",
           "3 fois Max",
         ],
       },
       {
         label: "Mémoire persistante",
-        values: ["Oui", "Oui", "Oui", "Oui"],
+        values: [
+          "Oui",
+          "Oui",
+          "Oui",
+          "Oui",
+        ],
       },
-      { label: "Lecture d'images", values: ["Oui", "Oui", "Oui", "Oui"] },
+      {
+        label: "Lecture d'images",
+        values: [
+          "Oui",
+          "Oui",
+          "Oui",
+          "Oui",
+        ],
+      },
       {
         label: "Documents joints (PDF, Word)",
-        values: ["Oui", "Oui", "Oui", "Oui"],
+        values: [
+          "Oui",
+          "Oui",
+          "Oui",
+          "Oui",
+        ],
       },
       {
         label: "Export de vos données",
-        values: ["Oui", "Oui", "Oui", "Oui"],
+        values: [
+          "Oui",
+          "Oui",
+          "Oui",
+          "Oui",
+        ],
+      },
+      {
+        label: "Avant-première des modèles",
+        values: [
+          "Non",
+          "Non",
+          "Oui",
+          "Oui",
+        ],
       },
     ],
-    tableNote:
-      "Une réponse plus longue ou une pièce jointe pèse plus qu'un simple message, et consomme donc le quota plus vite.",
+    tableNote: "Une réponse plus longue ou une pièce jointe pèse plus qu'un simple message, et consomme donc le quota plus vite.",
     etudiantActif: true,
     etudiantRemise: "30",
     etudiantTitre: "Vous étudiez ?",
-    etudiantTexte:
-      "Les étudiantes et les étudiants paient {remise} % de moins, sur présentation d'une carte en cours de validité.",
+    etudiantTexte: "Les étudiantes et les étudiants paient {remise} % de moins, sur présentation d'une carte en cours de validité.",
     etudiantBouton: "Demander le tarif étudiant",
-    etudiantNote:
-      "Votre demande est examinée à la main : indiquez votre école, et tout ce qui permet de vérifier. Vous recevrez un e-mail dès qu'elle est tranchée.",
+    etudiantNote: "Votre demande est examinée à la main : indiquez votre école, et tout ce qui permet de vérifier. Vous recevrez un e-mail dès qu'elle est tranchée.",
     faqTitle: "Questions fréquentes",
     faq: [
       {
-        q: "Que se passe-t-il quand j'arrive à 100 % ?",
         a: "L'envoi s'arrête jusqu'au renouvellement. Rien n'est facturé en plus sans que vous l'ayez demandé, et vos conversations restent lisibles.",
+        q: "Que se passe-t-il quand j'arrive à 100 % ?",
       },
       {
-        q: "Pourquoi un pourcentage plutôt qu'un nombre de messages ?",
         a: "Parce qu'un message n'est pas une unité fiable : une question rapide et la réécriture complète d'un site ne peuvent pas coûter la même chose.",
+        q: "Pourquoi un pourcentage plutôt qu'un nombre de messages ?",
       },
       {
-        q: "Mes conversations servent-elles à entraîner une intelligence artificielle ?",
         a: "Non, jamais. Elles servent uniquement à vous répondre, et disparaissent avec votre compte si vous le supprimez. La confidentialité passe avant.",
+        q: "Mes conversations servent-elles à entraîner une intelligence artificielle ?",
       },
       {
-        q: "Que retient-il exactement de moi ?",
         a: "Ouvrez le panneau « Mémoire » : vous y voyez tout ce qu'il a retenu, en toutes lettres. Chaque note se corrige ou se supprime, et un interrupteur coupe l'ensemble.",
+        q: "Que retient-il exactement de moi ?",
       },
       {
-        q: "Où sont mes données ?",
         a: "Sur nos serveurs, en Valais. Vos messages partent en revanche chez le prestataire qui rédige les réponses, sans votre nom ni votre adresse e-mail.",
+        q: "Où sont mes données ?",
       },
       {
+        a: "Oui, à tout moment, depuis vos paramètres. Le nouveau forfait s'applique dès la validation du paiement.",
         q: "Puis-je changer de forfait en cours de mois ?",
-        a: "Oui, dans les deux sens. La différence est calculée au prorata sur la période restante.",
       },
     ],
   },
@@ -459,10 +494,8 @@ const site: DocSpec = {
   ],
   defaults: {
     metaTitle: "PinAI",
-    metaDescription:
-      "Votre métier, vos outils, votre façon de travailler : expliqués une fois, retenus ensuite. PinAI est édité par PinStudio, association valaisanne.",
-    footerTagline:
-      "L'assistant de conversation qui ne repart pas de zéro. Fait en Valais, hébergé chez nous.",
+    metaDescription: "Votre métier, vos outils, votre façon de travailler : expliqués une fois, retenus ensuite. PinAI est édité par PinStudio, association valaisanne.",
+    footerTagline: "L'assistant de conversation qui ne repart pas de zéro. Fait en Valais.",
     copyright: "© 2026 PinAI by PinStudio",
   },
 };
@@ -632,23 +665,61 @@ const changelog: DocSpec = {
   ],
   defaults: {
     title: "Ce qui a changé",
-    intro:
-      "Une livraison toutes les deux semaines environ. Les corrections mineures ne sont pas listées.",
+    intro: "Une livraison toutes les deux semaines environ. Les corrections mineures ne sont pas listées.",
     releases: [
       {
-        version: "v0.1",
+        date: "6 septembre 2026",
+        image: "/televerse/10f2dd4c819b14c8.png",
+        intro: "Plusieurs fonctionnalités ont été ajoutés à PinAI. Vous les trouverez dans la liste en dessous. ",
+        items: [
+          "NOUVEAU : Choix de l’effort de réponse par message : Par défaut, Rapide, Équilibrée ou Approfondie.",
+          "NOUVEAU : Indicateur du temps de réflexion de PinAI pendant la préparation d’une réponse.",
+          "NOUVEAU : Recherche sur le Web, activable directement depuis la zone de saisie.",
+          "NOUVEAU : Génération d’images depuis une conversation.",
+          "NOUVEAU : Quota de générations d’images inclus dans chaque forfait.",
+          "NOUVEAU : Nombre d’images restantes affiché directement dans la zone de saisie.",
+          "AMÉLIORÉ : Les réponses restent fluides pendant les demandes plus longues ou plus complexes.",
+          "AMÉLIORÉ : Les réponses utilisent mieux le contexte de la conversation, la mémoire et les documents joints.",
+          "AMÉLIORÉ : La génération d’images est plus compatible avec les différents modèles disponibles.",
+          "AMÉLIORÉ : Les erreurs temporaires de génération sont mieux détectées et suivies afin d’améliorer la fiabilité du service.",
+          "AMÉLIORÉ : Les actions de la zone de saisie s’affichent désormais dans une grille lisible sur mobile, avec le bouton d’envoi toujours accessible.",
+          "AMÉLIORÉ : Les noms d’assistants trop longs se tronquent proprement sur mobile.",
+          "CORRIGÉ : Le bouton d’arrêt interrompt désormais réellement une réponse en cours de génération.",
+          "CORRIGÉ : Le bouton de recherche Web lance bien une recherche lorsque vous l’activez.",
+          "CORRIGÉ : Le composeur mobile ne laisse plus les boutons Joindre, assistant, effort, Web et Image se chevaucher.",
+        ],
+        media: "",
+        title: "Mise à jour majeure",
+        version: "v0.2",
+      },
+      {
         date: "2 septembre 2026",
-        title: "Première mise en service",
-        intro:
-          "La première version en ligne. Conversation, mémoire, pièces jointes, comptes et forfaits : de quoi s'en servir tous les jours, en sachant que tout n'est pas encore rodé.",
         image: "",
-        media: "aperçu : l'écran de conversation",
+        intro: "Bonjour, \nNous avons effectues une mise à jour sur PinAI et les modèles Rabbit 1 \nVous trouverez les modifications et les ajouts dans la partie juste en dessous.\nCordialement, \nL'équipe de PinAI",
+        items: [
+          "NOUVEAU : Le quota passe d'un quota mensuelle à un quota semainier, aucun changement dans les quantités, le quota que vous aviez par mois est maintenant disponible par semaine.",
+          "NOUVEAU : Le plan Ultra fait son arrivé dans notre gamme pour offrir aux utilisateurs ayant le besoin d'avoir plus de quota que Max la possibilité de l'avoir.",
+          "AMÉLIORÉ : Le plan free est maintenant plus généreux.",
+          "CORRIGÉ : Le modèle Rabbit 1 avait des soucis d'overthinking, ils sont maintenant corrrigés.",
+          "CORRIGÉ : Mise à jour de sécurité.",
+        ],
+        media: "aucune image",
+        title: "Mise à jour de PinAI",
+        version: "v0.1.1",
+      },
+      {
+        date: "2 septembre 2026",
+        image: "",
+        intro: "La première version en ligne. Conversation, mémoire, pièces jointes, comptes et forfaits : de quoi s'en servir tous les jours, en sachant que tout n'est pas encore rodé.",
         items: [
           "NOUVEAU : conversation avec mémoire d'une fois sur l'autre, consultable et modifiable.",
           "NOUVEAU : lecture d'images et de documents joints, PDF et Word compris.",
           "NOUVEAU : plusieurs assistants au choix, changeables en cours de conversation.",
           "NOUVEAU : comptes, forfaits et quota exprimé en pourcentage d'usage.",
         ],
+        media: "aperçu : l'écran de conversation",
+        title: "Première mise en service",
+        version: "v0.1",
       },
     ],
   },
@@ -950,3 +1021,14 @@ export const DOCUMENTS: DocSpec[] = [
 export function docSpec(key: string) {
   return DOCUMENTS.find((d) => d.key === key);
 }
+
+/**
+ * Ce que le volet « Réglages et e-mails » de la console affiche : les seuls
+ * documents encore éditables, réduits à leurs champs éditables.
+ */
+export const DOCUMENTS_EDITABLES: DocSpec[] = DOCUMENTS.filter((d) =>
+  estEditable(d.key)
+).map((d) => ({
+  ...d,
+  fields: d.fields.filter((champ) => champEditable(d.key, champ.key)),
+}));

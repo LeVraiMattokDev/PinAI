@@ -32,6 +32,7 @@ type Landing = {
   note: string;
   previewEyebrow: string;
   captionLabel: string;
+  previewTitle: string;
   featuresEyebrow: string;
   featuresTitle: string;
   features: { n: string; title: string; body: string }[];
@@ -191,7 +192,7 @@ export default async function LandingPage() {
                 <span style={surtitre}>
                   <TexteDechiffre texte={d.previewEyebrow} />
                 </span>
-                <h2 style={titreSection}>{d.captionLabel}</h2>
+                <h2 style={titreSection}>{d.previewTitle}</h2>
               </div>
               <Link href="/produit" style={{ fontSize: 15, color: "#B5B3AE" }}>
                 {d.featuresLink}

@@ -40,9 +40,11 @@ l'aveugle.
   media queries, `@supports`.
 - Survol et focus passent par `HButton`, `HLink`, `HDiv` et `HAnchor` de
   `src/components/ui/interactive.tsx`.
-- Les textes du site vitrine viennent du CMS (`src/lib/cms/documents.ts`,
-  table `SiteDocument`), pas du code : ils se corrigent depuis la console, sans
-  déploiement. Le code ne porte que la valeur livrée à l'installation.
+- Les textes du site vivent **dans le code** (`src/lib/cms/documents.ts`,
+  `src/lib/legal.ts`). Depuis octobre 2026, la console n'édite plus que les
+  e-mails, les prompts du modèle, l'offre de crédits et la remise étudiante
+  (`edition-rules.ts`) ; un ancien texte resté en base est ignoré. Corriger une
+  page, c'est un commit.
 
 ## Les règles pures
 
@@ -131,8 +133,8 @@ Livrée le 16 septembre 2026. `/console`, sa propre enveloppe
 utilisation, modèles, clés, documentation. `/developpeurs` y redirige.
 
 La documentation de l'API est la **seule page de la console sans session** :
-on évalue une API avant d'ouvrir un compte. Elle vit dans le code et non dans
-le CMS, contrairement au reste de la vitrine, parce qu'elle décrit des routes
+on évalue une API avant d'ouvrir un compte. Elle vit dans le code, comme le reste
+de la vitrine désormais, parce qu'elle décrit des routes
 et des bornes — un texte modifiable sans déploiement décrirait tôt ou tard une
 version qui n'est plus en ligne. La corriger fait donc partie de tout
 changement d'API.
@@ -179,7 +181,7 @@ fin, donc le dépassement reste borné à un appel.
   destructrice.
 - `ALERTE_WEBHOOK_URL` absente, et pas de sonde externe sur `/api/sante`.
 - Mentions légales incomplètes : adresse de l'association, IDE, responsable de
-  publication, hébergeur (`[À COMPLÉTER]` dans le CMS).
+  publication, hébergeur — à revérifier dans `legal.ts`.
 - Thème sombre : jamais fait. Ce n'est pas un échange de jetons — 67 endroits
   écrivent `color: c.card` sur un aplat foncé et passeraient foncé sur foncé.
   Demande un jeton sémantique et une passe visuelle, donc une base joignable.

@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { HButton } from "@/components/ui/interactive";
 import { ChampLignes } from "@/components/admin/champs";
 import { c, f, line } from "@/lib/theme";
-import { DOCUMENTS } from "@/lib/cms/documents";
+import { DOCUMENTS_EDITABLES as DOCUMENTS } from "@/lib/cms/documents";
 import { emptyItem, type FieldSpec } from "@/lib/cms/types";
 
 /**
