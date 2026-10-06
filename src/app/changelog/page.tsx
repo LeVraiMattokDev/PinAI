@@ -93,7 +93,7 @@ export default async function ChangelogPage() {
         <h1
           style={{
             margin: 0,
-            fontFamily: f.serif,
+            fontFamily: f.titre,
             fontWeight: 500,
             fontSize: 55,
             lineHeight: 1.1,
@@ -156,7 +156,7 @@ export default async function ChangelogPage() {
                 fontSize: 14.5,
                 color: c.muted,
                 padding: "4px 0",
-                borderTop: `1.5px solid ${line(0.18)}`,
+                borderTop: `1px solid ${line(0.18)}`,
               }}
             >
               {i.label}
@@ -183,7 +183,7 @@ export default async function ChangelogPage() {
                 gap: 16,
                 padding: "28px 30px",
                 background: c.card,
-                border: `2px solid ${c.ink}`,
+                border: `1px solid ${c.edge}`,
                 borderRadius: 16,
               }}
             >
@@ -202,7 +202,7 @@ export default async function ChangelogPage() {
                     fontWeight: 500,
                     padding: "4px 11px",
                     background: c.blush,
-                    border: `1.5px solid ${c.ink}`,
+                    border: `1px solid ${c.edge}`,
                     borderRadius: 8,
                   }}
                 >
@@ -213,7 +213,7 @@ export default async function ChangelogPage() {
               <h2
                 style={{
                   margin: 0,
-                  fontFamily: f.serif,
+                  fontFamily: f.titre,
                   fontWeight: 500,
                   fontSize: 30,
                   lineHeight: 1.2,
@@ -234,7 +234,7 @@ export default async function ChangelogPage() {
               {r.image || r.media ? (
                 <div
                   style={{
-                    border: `1.5px solid ${c.ink}`,
+                    border: `1px solid ${c.edge}`,
                     borderRadius: 12,
                     overflow: "hidden",
                     lineHeight: 0,
@@ -262,7 +262,7 @@ export default async function ChangelogPage() {
                   flexDirection: "column",
                   gap: 9,
                   paddingTop: 6,
-                  borderTop: `1.5px solid ${line(0.2)}`,
+                  borderTop: `1px solid ${line(0.2)}`,
                 }}
               >
                 {r.items.map(splitItem).map(({ kind, text }) => (
@@ -283,7 +283,7 @@ export default async function ChangelogPage() {
                         fontSize: 12,
                         fontWeight: 600,
                         padding: "2px 8px",
-                        border: `1.5px solid ${c.ink}`,
+                        border: `1px solid ${c.edge}`,
                         borderRadius: 99,
                         background: KINDS[kind].bg,
                         color: KINDS[kind].fg,

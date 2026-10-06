@@ -6,10 +6,10 @@ import { c } from "@/lib/theme";
  */
 const COLORS = {
   plain: c.ink,
-  kw: "#A8452B",
-  str: "#5F7A47",
-  num: "#9C6B22",
-  com: "#9A8B7E",
+  kw: "#E8957C",
+  str: "#A3C485",
+  num: "#D4A03F",
+  com: "#7D7B76",
 } as const;
 
 export type Token = { t: string; c: string };

@@ -37,7 +37,7 @@ const input = {
   minWidth: 0,
   padding: "8px 10px",
   background: c.paper,
-  border: `1.5px solid ${c.ink}`,
+  border: `1px solid ${c.edge}`,
   borderRadius: 8,
   color: c.ink,
   font: "inherit",
@@ -46,7 +46,7 @@ const input = {
 const button = {
   padding: "7px 10px",
   background: c.card,
-  border: `1.5px solid ${c.ink}`,
+  border: `1px solid ${c.edge}`,
   borderRadius: 8,
   color: c.ink,
   cursor: "pointer",
@@ -294,7 +294,7 @@ export function TeamsPanel({ plans, onError }: { plans: AdminPlan[]; onError: (m
   );
 
   return (
-    <>{notice ? <p role="status" style={{ margin: "0 0 14px", padding: "10px 12px", background: c.greenBg, border: `1.5px solid ${c.green}`, borderRadius: 9 }}>{notice}</p> : null}{paymentUrl ? <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", margin: "0 0 14px", padding: 10, background: c.sand, border: `1.5px solid ${line(.24)}`, borderRadius: 9 }}><strong>Lien de paiement</strong><input aria-label="Lien de paiement" readOnly value={paymentUrl} style={{ ...input, flex: "1 1 260px" }}/><HButton onClick={() => void navigator.clipboard.writeText(paymentUrl).then(() => setNotice("Lien de paiement copié.")).catch(() => onError("La copie a échoué. Sélectionnez le lien manuellement."))} style={button}>Copier</HButton><a href={paymentUrl} target="_blank" rel="noreferrer" style={{ ...button, display: "inline-block" }}>Ouvrir</a></div> : null}<div style={{ display: "grid", gridTemplateColumns: "minmax(280px, .8fr) minmax(0, 1.7fr)", gap: 18 }} className="admin-teams-layout">
+    <>{notice ? <p role="status" style={{ margin: "0 0 14px", padding: "10px 12px", background: c.greenBg, border: `1.5px solid ${c.green}`, borderRadius: 9 }}>{notice}</p> : null}{paymentUrl ? <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", margin: "0 0 14px", padding: 10, background: c.sand, border: `1px solid ${line(.24)}`, borderRadius: 9 }}><strong>Lien de paiement</strong><input aria-label="Lien de paiement" readOnly value={paymentUrl} style={{ ...input, flex: "1 1 260px" }}/><HButton onClick={() => void navigator.clipboard.writeText(paymentUrl).then(() => setNotice("Lien de paiement copié.")).catch(() => onError("La copie a échoué. Sélectionnez le lien manuellement."))} style={button}>Copier</HButton><a href={paymentUrl} target="_blank" rel="noreferrer" style={{ ...button, display: "inline-block" }}>Ouvrir</a></div> : null}<div style={{ display: "grid", gridTemplateColumns: "minmax(280px, .8fr) minmax(0, 1.7fr)", gap: 18 }} className="admin-teams-layout">
       <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
         <section style={card}>
           <h2 style={heading}>Créer une équipe</h2>
@@ -303,7 +303,7 @@ export function TeamsPanel({ plans, onError }: { plans: AdminPlan[]; onError: (m
             <SeatBundlePicker plans={purchasablePlans} quantities={creationQuantities} onChange={setCreationQuantities} disabled={busy} />
             <label style={label}>Nom de l&apos;équipe<input required value={teamName} onChange={(event) => setTeamName(event.target.value)} placeholder="Ex. PinStudio" style={input} /></label>
             <label style={label}>E-mail du propriétaire<input required type="email" value={ownerEmail} onChange={(event) => setOwnerEmail(event.target.value)} placeholder="personne@entreprise.ch" style={input} /></label>
-            {selectedCreationPlan ? <div aria-live="polite" style={{ padding: 11, background: c.sand, border: `1.5px solid ${line(.24)}`, borderRadius: 9 }}><strong style={{ display: "block" }}>{creationSeatCount} siège{creationSeatCount > 1 ? "s" : ""} sélectionné{creationSeatCount > 1 ? "s" : ""}</strong><small style={{ ...small, marginTop: 3 }}>{complimentary ? "Accès immédiat, sans paiement." : creationRequiresPayment ? `${creationTotal} par mois au total. L'équipe sera créée après paiement.` : "Accès immédiat, sans paiement."}</small></div> : null}
+            {selectedCreationPlan ? <div aria-live="polite" style={{ padding: 11, background: c.sand, border: `1px solid ${line(.24)}`, borderRadius: 9 }}><strong style={{ display: "block" }}>{creationSeatCount} siège{creationSeatCount > 1 ? "s" : ""} sélectionné{creationSeatCount > 1 ? "s" : ""}</strong><small style={{ ...small, marginTop: 3 }}>{complimentary ? "Accès immédiat, sans paiement." : creationRequiresPayment ? `${creationTotal} par mois au total. L'équipe sera créée après paiement.` : "Accès immédiat, sans paiement."}</small></div> : null}
             <label style={{ display: "flex", alignItems: "flex-start", gap: 8, color: c.ink, fontSize: 13, cursor: "pointer" }}>
               <input type="checkbox" checked={complimentary} onChange={(event) => setComplimentary(event.target.checked)} style={{ marginTop: 2 }} />
               <span><strong>Offre administrateur</strong><small style={{ ...small, marginTop: 1 }}>Active les sièges sans paiement Stripe.</small></span>
@@ -319,7 +319,7 @@ export function TeamsPanel({ plans, onError }: { plans: AdminPlan[]; onError: (m
           </div>
           <input value={search} onChange={(event) => setSearch(event.target.value)} onKeyDown={(event) => event.key === "Enter" && void loadTeams(search)} placeholder="Nom ou propriétaire" aria-label="Rechercher une équipe" style={{ ...input, width: "100%", boxSizing: "border-box" }} />
           <div style={{ display: "grid", gap: 7, marginTop: 12 }}>
-            {teams.map((team) => <button key={team.id} type="button" onClick={() => void loadTeam(team.id)} aria-pressed={team.id === selectedId} style={{ textAlign: "left", padding: 11, background: team.id === selectedId ? c.blush : c.sand, border: `1.5px solid ${c.ink}`, borderRadius: 9, cursor: "pointer", color: c.ink }}><strong>{team.name}</strong><span style={{ display: "block", marginTop: 2, color: c.muted, fontSize: 12 }}>{team.owner.name ?? team.owner.email} · {team.usedSeats}/{team.seats} sièges</span></button>)}
+            {teams.map((team) => <button key={team.id} type="button" onClick={() => void loadTeam(team.id)} aria-pressed={team.id === selectedId} style={{ textAlign: "left", padding: 11, background: team.id === selectedId ? c.blush : c.sand, border: `1px solid ${c.edge}`, borderRadius: 9, cursor: "pointer", color: c.ink }}><strong>{team.name}</strong><span style={{ display: "block", marginTop: 2, color: c.muted, fontSize: 12 }}>{team.owner.name ?? team.owner.email} · {team.usedSeats}/{team.seats} sièges</span></button>)}
             {!loading && teams.length === 0 ? <p style={hint}>Aucune équipe ne correspond à cette recherche.</p> : null}
           </div>
         </section>
@@ -327,7 +327,7 @@ export function TeamsPanel({ plans, onError }: { plans: AdminPlan[]; onError: (m
 
       <section style={card}>
         {!selected ? <p style={hint}>Sélectionnez une équipe pour voir ses membres, sièges, invitations et connaissances.</p> : <>
-          <header style={{ display: "flex", alignItems: "flex-start", gap: 12, flexWrap: "wrap", paddingBottom: 16, borderBottom: `1.5px solid ${line(.2)}` }}>
+          <header style={{ display: "flex", alignItems: "flex-start", gap: 12, flexWrap: "wrap", paddingBottom: 16, borderBottom: `1px solid ${line(.2)}` }}>
             <div style={{ flex: 1 }}><h2 style={{ ...heading, marginBottom: 3 }}>{selected.name}</h2><p style={hint}>Propriétaire : {selected.owner.name ?? selected.owner.email} · {selected.owner.email}</p></div>
             <span style={{ ...badge, background: selected.billing?.status === "active" ? c.greenBg : c.blush }}>{complimentaryTeam ? "Offre administrateur" : `Facturation : ${billingLabel(selected.billing?.status)}`}</span>
             {!teamBillingGrantsAccess(selected.billing?.status) && selected.seats.some((seat) => seat.plan.priceMonthlyCents > 0) ? <HButton onClick={() => void preparePayment()} disabled={busy} style={{ ...button, background: c.accentDeep, color: c.card }}>{busy ? "Préparation…" : "Créer le lien de paiement"}</HButton> : null}
@@ -379,7 +379,7 @@ export function TeamsPanel({ plans, onError }: { plans: AdminPlan[]; onError: (m
   );
 }
 
-function Metric({ label, value }: { label: string; value: number }) { return <div style={{ padding: 11, background: c.sand, border: `1.5px solid ${line(.3)}`, borderRadius: 9 }}><small style={{ color: c.faint }}>{label}</small><strong style={{ display: "block", fontFamily: f.serif, fontSize: 27 }}>{value}</strong></div>; }
+function Metric({ label, value }: { label: string; value: number }) { return <div style={{ padding: 11, background: c.sand, border: `1px solid ${line(.3)}`, borderRadius: 9 }}><small style={{ color: c.faint }}>{label}</small><strong style={{ display: "block", fontFamily: f.titre, fontSize: 27 }}>{value}</strong></div>; }
 function billingLabel(status: string | undefined) { return status === "active" ? "active" : status === "trialing" ? "essai" : status === "past_due" ? "paiement en retard" : status === "canceled" ? "annulée" : "à finaliser"; }
 function roleLabel(role: string) { return role === "OWNER" ? "Propriétaire" : role === "ADMIN" ? "Admin" : "Membre"; }
 function formatDate(date: string) { return new Intl.DateTimeFormat("fr-CH", { dateStyle: "medium" }).format(new Date(date)); }
@@ -399,12 +399,12 @@ function adminActionSuccess(action: unknown) {
   if (action === "knowledge.delete") return "Document supprimé des connaissances de l'équipe.";
   return "Modification enregistrée.";
 }
-const card = { padding: 20, background: c.card, border: `2px solid ${c.ink}`, borderRadius: 16 };
-const heading = { margin: "0 0 8px", fontFamily: f.serif, fontSize: 27, fontWeight: 500 };
-const subheading = { margin: "0 0 8px", fontFamily: f.serif, fontSize: 21, fontWeight: 500 };
+const card = { padding: 20, background: c.card, border: `1px solid ${c.edge}`, borderRadius: 16 };
+const heading = { margin: "0 0 8px", fontFamily: f.titre, fontSize: 27, fontWeight: 500 };
+const subheading = { margin: "0 0 8px", fontFamily: f.titre, fontSize: 21, fontWeight: 500 };
 const hint = { margin: 0, color: c.muted, fontSize: 13.5 };
 const label = { display: "grid", gap: 5, color: c.muted, fontSize: 12.5, fontWeight: 600 };
-const list = { display: "grid", background: c.paper, border: `1.5px solid ${line(.25)}`, borderRadius: 10, overflow: "hidden" };
+const list = { display: "grid", background: c.paper, border: `1px solid ${line(.25)}`, borderRadius: 10, overflow: "hidden" };
 const row = { display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" as const, padding: "9px 11px", borderTop: `1px solid ${line(.16)}` };
 const small = { display: "block", marginTop: 2, color: c.muted, fontSize: 12 };
 const badge = { display: "inline-block", padding: "3px 7px", border: `1px solid ${line(.4)}`, borderRadius: 99, fontSize: 11.5, whiteSpace: "nowrap" as const };

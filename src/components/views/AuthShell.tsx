@@ -30,7 +30,7 @@ export function AuthShell({
     >
       <Link href="/" style={{ display: "flex", alignItems: "center", gap: 10 }}>
         <LogoMark size={34} />
-        <span style={{ fontFamily: f.serif, fontSize: 22 }}>PinAI</span>
+        <span style={{ fontFamily: f.titre, fontSize: 22 }}>PinAI</span>
       </Link>
 
       <div
@@ -43,16 +43,16 @@ export function AuthShell({
           gap: 18,
           padding: "30px 32px",
           background: c.card,
-          border: `2px solid ${c.ink}`,
+          border: `1px solid ${c.edge}`,
           borderRadius: 18,
-          boxShadow: `5px 5px 0 ${c.ink}`,
+          boxShadow: c.ombre,
         }}
       >
         <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
           <h1
             style={{
               margin: 0,
-              fontFamily: f.serif,
+              fontFamily: f.titre,
               fontWeight: 500,
               fontSize: 30,
               lineHeight: 1.15,

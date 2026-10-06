@@ -28,7 +28,7 @@ function Ligne({ label, valeur }: { label: string; valeur: React.ReactNode }) {
         gridTemplateColumns: "minmax(140px, 220px) 1fr",
         gap: 14,
         padding: "9px 0",
-        borderBottom: `1.5px solid ${line(0.14)}`,
+        borderBottom: `1px solid ${line(0.14)}`,
         fontSize: 14,
       }}
     >
@@ -57,12 +57,12 @@ function Cadre({
         gap: 10,
         padding: "20px 22px",
         background: c.card,
-        border: `2px solid ${c.ink}`,
+        border: `1px solid ${c.edge}`,
         borderRadius: 16,
       }}
     >
       <div style={{ display: "flex", alignItems: "baseline", gap: 12 }}>
-        <h2 style={{ margin: 0, fontFamily: f.serif, fontWeight: 500, fontSize: 20 }}>
+        <h2 style={{ margin: 0, fontFamily: f.titre, fontWeight: 500, fontSize: 20 }}>
           {titre}
         </h2>
         {sous ? (
@@ -231,7 +231,7 @@ export function VersionsPanel({
                   style={{
                     height: 12,
                     background: c.sand,
-                    border: `1.5px solid ${line(0.25)}`,
+                    border: `1px solid ${line(0.25)}`,
                     borderRadius: 99,
                     overflow: "hidden",
                   }}

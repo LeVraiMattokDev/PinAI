@@ -66,9 +66,9 @@ export function PinCodeView() {
                 padding: "12px 19px",
                 background: c.accentDeep,
                 color: c.card,
-                border: `2px solid ${c.ink}`,
+                border: `1px solid ${c.edge}`,
                 borderRadius: 11,
-                boxShadow: `4px 4px 0 ${c.ink}`,
+                boxShadow: c.ombre,
                 fontWeight: 600,
               }}
               hover={{ background: c.accentHover, color: c.card }}

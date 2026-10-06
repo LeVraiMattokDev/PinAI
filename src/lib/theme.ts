@@ -1,86 +1,82 @@
 /**
- * Jetons de design PinAI, repris tels quels des maquettes Claude Design
- * (projet 72b6c003-c337-4139-8cf3-4ae68a2ba5a0).
+ * Jetons de design PinAI, direction « Graphite » (maquette Claude Design
+ * « PinAI Graphite », octobre 2026) : neutre chaud, sombre, sans accent coloré.
  *
- * Les maquettes utilisent des styles en ligne avec des valeurs hexadécimales
- * littérales. On les centralise ici pour que le portage reste fidèle tout en
- * restant modifiable en un seul endroit.
+ * Les noms de jetons sont ceux de la palette précédente, claire. On les a
+ * gardés parce qu'ils décrivent un rôle et non une teinte, et que soixante-dix
+ * fichiers s'y appuient. La correspondance qui fait tenir la bascule : le fond
+ * devient sombre, l'encre devient claire, et l'accent — qui portait les boutons
+ * d'action — devient l'aplat clair de la maquette. Les 67 endroits qui posent
+ * `color: c.card` sur un aplat `ink` ou `accentDeep` donnent donc du foncé sur
+ * clair : exactement les boutons de Graphite.
  */
 
 export const c = {
   /** Fond principal du site et de l'app */
-  paper: "#F5F4ED",
+  paper: "#131312",
   /** Fond des zones secondaires : sidebar, sections alternées, pied de page */
-  sand: "#F0EEE2",
-  /** Fond des cartes et des champs */
-  card: "#FDFBF4",
-  /** Rose pâle : états actifs, bulles utilisateur, badges */
-  blush: "#F1DDD2",
-  /** Beige des avatars et des pistes d'interrupteur */
-  clay: "#E9E3D2",
+  sand: "#171716",
+  /** Fond des cartes et des champs ; aussi le texte posé sur un aplat clair */
+  card: "#1C1C1B",
+  /** États actifs, bulles utilisateur, badges */
+  blush: "#232321",
+  /** Avatars et pistes d'interrupteur */
+  clay: "#2A2A28",
 
-  /** Texte principal, également couleur des bordures pleines */
-  ink: "#3A281E",
-  /** Texte secondaire */
-  muted: "#6B5749",
+  /** Texte principal, également aplat des boutons inversés */
+  ink: "#ECEBE8",
+  /** Texte secondaire. 7,3:1 sur `paper`. */
+  muted: "#A3A19C",
   /**
-   * Texte tertiaire, légendes. Assombri depuis `#8A7A6D`, qui plafonnait à
-   * 3,75:1 sur `paper` alors que ce jeton habille surtout de la petite
-   * typographie (horodatages, mentions, aides de champ).
-   * 5,06:1 sur `paper`, 5,39:1 sur `card`, 4,79:1 sur `sand`.
-   * Sur `blush`, `clay` et `redBg` — plus sombres — préférer `muted`.
+   * Texte tertiaire, légendes. 5,6:1 sur `paper`, 4,75:1 sur `blush`. Sur
+   * `clay`, il tombe à 4,3:1 : y préférer `muted`.
    */
-  faint: "#75655A",
+  faint: "#8F8D88",
 
-  /** Accent principal : bordures, icônes, aplats décoratifs (seuil 3:1) */
-  accent: "#D96845",
   /**
-   * Accent survolé, fond des boutons au survol. Assombri depuis `#C75C3B` :
-   * celui-ci ne tenait que 4,04:1 avec `card`, donc survoler un bouton faisait
-   * *baisser* son contraste sous les 4,94:1 du repos. 5,96:1 désormais.
+   * Filet des cartes, champs et séparateurs. La maquette ne trace jamais une
+   * bordure dans la couleur du texte : c'est ce qui la rend calme.
    */
-  accentHover: "#A04629",
+  edge: "#2E2E2C",
+  /** Ombre portée des surfaces qui flottent : composeur, cartes mises en avant. */
+  ombre: "0 20px 60px rgba(0,0,0,0.35)",
+
+  /** Accent décoratif : icônes, jauges, interrupteurs allumés (seuil 3:1). */
+  accent: "#BDBBB6",
+  /** Aplat des boutons d'action au survol. */
+  accentHover: "#FFFFFF",
   /**
-   * Accent lisible : fond des boutons d'action et liens du chat.
-   * `accent` ne tient que 3,37:1 avec `card` en texte dessus, sous les 4,5:1
-   * exigés ; celui-ci donne 4,94:1. À utiliser dès qu'un texte se pose sur
-   * l'accent ou que l'accent est lui-même du texte.
+   * Aplat des boutons d'action, et couleur d'un lien posé dans un texte.
+   * Graphite n'a pas d'accent coloré : l'action est le seul aplat clair de
+   * l'écran, et c'est ce contraste qui la désigne.
    */
-  accentDeep: "#B44F31",
+  accentDeep: "#ECEBE8",
 
   /**
    * Vert des états opérationnels. `green` ne sert que de pastille, de bordure
-   * et de remplissage de jauge — seuil non-texte de 3:1, que `#7E9A5E`
-   * n'atteignait pas (2,70:1 sur `sand`). 3,92:1 sur `sand`, 4,14:1 sur
-   * `paper`. `greenText` est du texte : 5,03:1 sur `sand`, 5,32:1 sur `paper`.
+   * et de remplissage de jauge (seuil 3:1) ; `greenText` est du texte.
    */
-  green: "#647E42",
-  greenText: "#586B3C",
-  greenBg: "#EDF0E4",
+  green: "#7FA35A",
+  greenText: "#A3C485",
+  greenBg: "#1C2418",
+  /** Ambre des états dégradés, même partage des rôles que le vert. */
+  amber: "#D4A03F",
+  amberBg: "#2B2416",
   /**
-   * Ambre des états dégradés. Même rôle non-texte que `green`, mais `#D9A445`
-   * tombait à 1,80:1 sur `amberBg` — une pastille « dégradé » indiscernable de
-   * son propre bandeau. 3,19:1 sur `amberBg`, 3,42:1 sur `sand`.
+   * Rouge des pannes et des actions destructrices. Texte lisible sur `redBg`
+   * comme sur `paper`, et aplat de bouton sous un texte `card`.
    */
-  amber: "#A87619",
-  amberBg: "#F6E4C4",
-  /**
-   * Rouge des pannes et des actions destructrices. `#C0553F` ne tenait que
-   * 3,13:1 sur `redBg` : le message d'erreur était le moins lisible de
-   * l'écran. 4,64:1 sur `redBg`, 6,12:1 sur `paper`, 6,52:1 sur `card` — et
-   * 6,52:1 en fond de bouton avec `card` en texte.
-   */
-  red: "#9E3B28",
-  redBg: "#F0CFC5",
+  red: "#EF8A76",
+  redBg: "#361C17",
 } as const;
 
-/** Bordure de teinte encre à opacité variable (utilisée partout dans les maquettes) */
-export const line = (alpha: number) => `rgba(58,40,30,${alpha})`;
+/** Filet de teinte encre à opacité variable. */
+export const line = (alpha: number) => `rgba(236,235,232,${alpha})`;
 
 /** Familles de polices, câblées sur les variables posées par next/font */
 export const f = {
   sans: "var(--font-sans), system-ui, sans-serif",
-  serif: "var(--font-serif), Newsreader, serif",
+  /** Titres. Graphite n'a qu'une famille : SN Pro, plus grasse et plus serrée. */
+  titre: "var(--font-sans), system-ui, sans-serif",
   mono: "var(--font-mono), 'JetBrains Mono', monospace",
 } as const;
-

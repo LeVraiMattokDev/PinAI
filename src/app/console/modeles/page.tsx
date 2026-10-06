@@ -35,7 +35,7 @@ export default async function ModelesPage() {
             margin: 0,
             padding: "18px 20px",
             background: c.sand,
-            border: `1.5px solid ${line(0.25)}`,
+            border: `1px solid ${line(0.25)}`,
             borderRadius: 12,
             color: c.muted,
           }}
@@ -74,12 +74,12 @@ export default async function ModelesPage() {
                 alignItems: "center",
                 padding: "16px 18px",
                 background: c.card,
-                border: `1.5px solid ${line(0.35)}`,
+                border: `1px solid ${line(0.35)}`,
                 borderRadius: 12,
               }}
             >
               <div style={{ minWidth: 0 }}>
-                <strong style={{ fontFamily: f.serif, fontSize: 19, fontWeight: 500 }}>
+                <strong style={{ fontFamily: f.titre, fontSize: 19, fontWeight: 500 }}>
                   {a.nom}
                 </strong>
                 {a.description ? (
@@ -115,7 +115,7 @@ export default async function ModelesPage() {
           margin: "24px 0 0",
           padding: "14px 18px",
           background: c.sand,
-          border: `1.5px solid ${line(0.2)}`,
+          border: `1px solid ${line(0.2)}`,
           borderRadius: 12,
           fontSize: 15,
           color: c.muted,

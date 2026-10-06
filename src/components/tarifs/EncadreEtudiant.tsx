@@ -152,7 +152,7 @@ export function EncadreEtudiant({
             minWidth: 220,
           }}
         >
-          <span style={{ fontFamily: f.serif, fontSize: 23 }}>
+          <span style={{ fontFamily: f.titre, fontSize: 23 }}>
             {offre.titre}
           </span>
           <span style={{ fontSize: 17, textWrap: "pretty" }}>
@@ -261,7 +261,7 @@ export function EncadreEtudiant({
                   alignItems: "center",
                   justifyContent: "center",
                   background: applique ? c.card : "transparent",
-                  border: `1.5px solid ${applique ? c.card : c.ink}`,
+                  border: `1px solid ${applique ? c.card : c.edge}`,
                   borderRadius: 4,
                   color: c.accentDeep,
                   fontSize: 12.5,
@@ -286,7 +286,7 @@ export function EncadreEtudiant({
             flexDirection: "column",
             gap: 12,
             paddingTop: 16,
-            borderTop: `1.5px solid ${line(0.25)}`,
+            borderTop: `1px solid ${line(0.25)}`,
           }}
         >
           <label style={{ display: "flex", flexDirection: "column", gap: 6 }}>
@@ -340,7 +340,7 @@ export function EncadreEtudiant({
                   ...bouton,
                   background: c.card,
                   color: c.ink,
-                  border: `1.5px solid ${c.ink}`,
+                  border: `1px solid ${c.edge}`,
                   padding: "8px 14px",
                   fontSize: 15,
                 }}
@@ -369,7 +369,7 @@ export function EncadreEtudiant({
                     alt="Carte d'étudiant jointe"
                     style={{
                       height: 54,
-                      border: `1.5px solid ${c.ink}`,
+                      border: `1px solid ${c.edge}`,
                       borderRadius: 8,
                       background: c.card,
                     }}
@@ -450,9 +450,9 @@ const encadre = {
   gap: 14,
   padding: "20px 24px",
   background: c.blush,
-  border: `2px solid ${c.ink}`,
+  border: `1px solid ${c.edge}`,
   borderRadius: 16,
-  boxShadow: `4px 4px 0 ${c.ink}`,
+  boxShadow: c.ombre,
 };
 
 const mention = {
@@ -465,7 +465,7 @@ const bouton = {
   padding: "10px 16px",
   background: c.accentDeep,
   color: c.card,
-  border: `2px solid ${c.ink}`,
+  border: `1px solid ${c.edge}`,
   borderRadius: 11,
   cursor: "pointer",
   fontSize: 16,
@@ -476,7 +476,7 @@ const bouton = {
 const pastille = {
   display: "inline-block",
   padding: "9px 15px",
-  border: `2px solid ${c.ink}`,
+  border: `1px solid ${c.edge}`,
   borderRadius: 11,
   fontSize: 16,
   fontWeight: 600,
@@ -487,7 +487,7 @@ const champ = {
   width: "100%",
   padding: "9px 12px",
   background: c.card,
-  border: `1.5px solid ${c.ink}`,
+  border: `1px solid ${c.edge}`,
   borderRadius: 9,
   fontSize: 16,
   fontFamily: f.sans,

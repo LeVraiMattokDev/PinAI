@@ -200,7 +200,7 @@ const NAV = [
 
 type NavKey = (typeof NAV)[number]["key"];
 
-const PLAN_COLORS = [c.accent, "#B9772F", "#C8BFA8", "#7E9A5E", "#8A7A6D"];
+const PLAN_COLORS = [c.ink, c.amber, c.faint, c.green, "#5D5B57"];
 
 export function AdminView(props: Props) {
   const [page, setPage] = useState<NavKey>("overview");
@@ -254,7 +254,7 @@ export function AdminView(props: Props) {
       count: p.userCount,
       color: PLAN_COLORS[i % PLAN_COLORS.length],
     })),
-    { name: "Sans forfait", count: props.withoutPlan, color: c.clay },
+    { name: "Sans forfait", count: props.withoutPlan, color: "#4A4945" },
   ].filter((p) => p.count > 0 || props.plans.length <= 5);
 
   const distributionTotal = Math.max(1, totalUsersInPlans + props.withoutPlan);
@@ -283,7 +283,7 @@ export function AdminView(props: Props) {
           gap: 22,
           padding: "20px 16px",
           background: c.sand,
-          borderRight: `2px solid ${c.ink}`,
+          borderRight: `1px solid ${c.edge}`,
         }}
       >
         <div
@@ -299,7 +299,7 @@ export function AdminView(props: Props) {
           <div
             style={{ display: "flex", flexDirection: "column", lineHeight: 1.15 }}
           >
-            <span style={{ fontFamily: f.serif, fontSize: 19 }}>PinAI</span>
+            <span style={{ fontFamily: f.titre, fontSize: 19 }}>PinAI</span>
             <span
               style={{
                 fontSize: 11,
@@ -366,7 +366,7 @@ export function AdminView(props: Props) {
                     fontSize: 11,
                     padding: "1px 7px",
                     background: c.amberBg,
-                    border: `1.5px solid ${c.ink}`,
+                    border: `1px solid ${c.edge}`,
                     borderRadius: 99,
                   }}
                 >
@@ -380,7 +380,7 @@ export function AdminView(props: Props) {
                     fontSize: 11,
                     padding: "1px 7px",
                     background: c.card,
-                    border: `1.5px solid ${c.ink}`,
+                    border: `1px solid ${c.edge}`,
                     borderRadius: 99,
                   }}
                 >
@@ -408,7 +408,7 @@ export function AdminView(props: Props) {
               gap: 6,
               padding: "12px 13px",
               background: c.card,
-              border: `1.5px solid ${line(0.35)}`,
+              border: `1px solid ${line(0.35)}`,
               borderRadius: 12,
             }}
           >
@@ -425,7 +425,7 @@ export function AdminView(props: Props) {
               alignItems: "center",
               gap: 10,
               padding: "12px 6px 4px",
-              borderTop: `1.5px solid ${line(0.18)}`,
+              borderTop: `1px solid ${line(0.18)}`,
             }}
           >
             <div
@@ -437,7 +437,7 @@ export function AdminView(props: Props) {
                 alignItems: "center",
                 justifyContent: "center",
                 background: c.clay,
-                border: `1.5px solid ${c.ink}`,
+                border: `1px solid ${c.edge}`,
                 borderRadius: "50%",
                 fontSize: 11.5,
                 fontWeight: 600,
@@ -503,13 +503,13 @@ export function AdminView(props: Props) {
             justifyContent: "space-between",
             gap: 16,
             padding: "15px 28px",
-            borderBottom: `2px solid ${c.ink}`,
+            borderBottom: `1px solid ${c.edge}`,
           }}
         >
           <div
             style={{ display: "flex", flexDirection: "column", lineHeight: 1.25 }}
           >
-            <span style={{ fontFamily: f.serif, fontSize: 21 }}>
+            <span style={{ fontFamily: f.titre, fontSize: 21 }}>
               {current.title}
             </span>
             <span style={{ fontSize: 12, color: c.faint }}>{current.sub}</span>
@@ -582,7 +582,7 @@ export function AdminView(props: Props) {
                       gap: 5,
                       padding: "18px 20px",
                       background: c.card,
-                      border: `2px solid ${c.ink}`,
+                      border: `1px solid ${c.edge}`,
                       borderRadius: 14,
                     }}
                   >
@@ -591,7 +591,7 @@ export function AdminView(props: Props) {
                     </span>
                     <span
                       style={{
-                        fontFamily: f.serif,
+                        fontFamily: f.titre,
                         fontSize: 33,
                         lineHeight: 1.05,
                       }}
@@ -626,7 +626,7 @@ export function AdminView(props: Props) {
                     gap: 16,
                     padding: "20px 22px",
                     background: c.card,
-                    border: `2px solid ${c.ink}`,
+                    border: `1px solid ${c.edge}`,
                     borderRadius: 16,
                   }}
                 >
@@ -641,7 +641,7 @@ export function AdminView(props: Props) {
                       gap: 8,
                     }}
                   >
-                    <span style={{ fontFamily: f.serif, fontSize: 20 }}>
+                    <span style={{ fontFamily: f.titre, fontSize: 20 }}>
                       Tokens consommés par jour
                     </span>
                     <span
@@ -686,7 +686,7 @@ export function AdminView(props: Props) {
                               background: c.blush,
                               border:
                                 total - chat > 0
-                                  ? `1.5px solid ${c.ink}`
+                                  ? `1px solid ${c.edge}`
                                   : "none",
                               borderBottom: "none",
                               borderRadius: "4px 4px 0 0",
@@ -696,7 +696,7 @@ export function AdminView(props: Props) {
                             style={{
                               height: `${chat}%`,
                               background: c.accent,
-                              border: chat > 0 ? `1.5px solid ${c.ink}` : "none",
+                              border: chat > 0 ? `1px solid ${c.edge}` : "none",
                               borderRadius: "0 0 4px 4px",
                             }}
                           />
@@ -711,7 +711,7 @@ export function AdminView(props: Props) {
                       fontSize: 13,
                       color: c.muted,
                       paddingTop: 4,
-                      borderTop: `1.5px solid ${line(0.2)}`,
+                      borderTop: `1px solid ${line(0.2)}`,
                     }}
                   >
                     {[
@@ -731,7 +731,7 @@ export function AdminView(props: Props) {
                             width: 11,
                             height: 11,
                             background: l.bg,
-                            border: `1.5px solid ${c.ink}`,
+                            border: `1px solid ${c.edge}`,
                             borderRadius: 3,
                             display: "block",
                           }}
@@ -749,11 +749,11 @@ export function AdminView(props: Props) {
                     gap: 14,
                     padding: "20px 22px",
                     background: c.sand,
-                    border: `2px solid ${c.ink}`,
+                    border: `1px solid ${c.edge}`,
                     borderRadius: 16,
                   }}
                 >
-                  <span style={{ fontFamily: f.serif, fontSize: 20 }}>
+                  <span style={{ fontFamily: f.titre, fontSize: 20 }}>
                     Répartition des forfaits
                   </span>
                   {distribution.map((p) => {
@@ -788,7 +788,7 @@ export function AdminView(props: Props) {
                         <div
                           style={{
                             height: 10,
-                            border: `1.5px solid ${c.ink}`,
+                            border: `1px solid ${c.edge}`,
                             borderRadius: 99,
                             background: c.card,
                             overflow: "hidden",

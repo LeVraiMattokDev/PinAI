@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { JetBrains_Mono, Newsreader, Work_Sans } from "next/font/google";
+import { JetBrains_Mono, SN_Pro } from "next/font/google";
 import { appUrl } from "@/lib/app-url";
 import { getDoc } from "@/lib/cms/content";
 import { DonneesStructurees } from "@/components/site/DonneesStructurees";
@@ -7,18 +7,11 @@ import { Mesure } from "@/components/site/Mesure";
 import { jsonLd, organisation } from "@/lib/donnees-structurees";
 import "./globals.css";
 
-const workSans = Work_Sans({
+const snPro = SN_Pro({
   subsets: ["latin"],
-  weight: ["400", "500", "600"],
-  variable: "--font-sans",
-  display: "swap",
-});
-
-const newsreader = Newsreader({
-  subsets: ["latin"],
-  weight: ["400", "500", "600"],
+  weight: ["400", "500", "600", "700"],
   style: ["normal", "italic"],
-  variable: "--font-serif",
+  variable: "--font-sans",
   display: "swap",
 });
 
@@ -32,11 +25,12 @@ const jetbrainsMono = JetBrains_Mono({
 /**
  * La couleur de la barre système une fois l'application installée.
  *
- * Elle reprend l'encre du site : sans elle, Android affiche une barre blanche
- * qui coupe l'écran en deux au-dessus du fond sable.
+ * Elle reprend le fond du site : sans elle, Android affiche une barre blanche
+ * qui coupe l’écran en deux au-dessus du fond graphite.
  */
 export const viewport: Viewport = {
-  themeColor: "#3A281E",
+  themeColor: "#131312",
+  colorScheme: "dark",
 };
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -54,7 +48,7 @@ export async function generateMetadata(): Promise<Metadata> {
     // iOS ne lit pas `display: standalone` du manifeste : c'est cette balise
     // qui décide qu'une PinAI posée sur l'écran d'accueil s'ouvre sans barre
     // d'adresse Safari.
-    appleWebApp: { capable: true, title: "PinAI", statusBarStyle: "default" },
+    appleWebApp: { capable: true, title: "PinAI", statusBarStyle: "black" },
     alternates: {
       canonical: "/",
       types: { "application/rss+xml": "/blog/rss.xml" },
@@ -93,7 +87,7 @@ export default async function RootLayout({
   return (
     <html lang="fr">
       <body
-        className={`${workSans.variable} ${newsreader.variable} ${jetbrainsMono.variable}`}
+        className={`${snPro.variable} ${jetbrainsMono.variable}`}
       >
         {/* Décrit l'éditeur une fois pour tout le site. Les autres blocs s'y
             rattachent par `@id`, ce qui évite de le répéter et dit aux moteurs

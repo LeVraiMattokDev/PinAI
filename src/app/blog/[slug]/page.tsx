@@ -121,7 +121,7 @@ export default async function ArticlePage({ params }: Params) {
           <h1
             style={{
               margin: 0,
-              fontFamily: f.serif,
+              fontFamily: f.titre,
               fontWeight: 500,
               fontSize: 49,
               lineHeight: 1.12,
@@ -138,7 +138,7 @@ export default async function ArticlePage({ params }: Params) {
               alignItems: "center",
               gap: 12,
               paddingBottom: 22,
-              borderBottom: `2px solid ${c.ink}`,
+              borderBottom: `1px solid ${c.edge}`,
             }}
           >
             <div
@@ -149,7 +149,7 @@ export default async function ArticlePage({ params }: Params) {
                 alignItems: "center",
                 justifyContent: "center",
                 background: c.clay,
-                border: `1.5px solid ${c.ink}`,
+                border: `1px solid ${c.edge}`,
                 borderRadius: "50%",
                 fontSize: 14.5,
                 fontWeight: 600,
@@ -176,7 +176,7 @@ export default async function ArticlePage({ params }: Params) {
 
           <div
             style={{
-              border: `2px solid ${c.ink}`,
+              border: `1px solid ${c.edge}`,
               borderRadius: 16,
               overflow: "hidden",
             }}
@@ -188,10 +188,10 @@ export default async function ArticlePage({ params }: Params) {
             <p
               style={{
                 margin: 0,
-                fontFamily: f.serif,
+                fontFamily: f.titre,
                 fontSize: 24,
                 lineHeight: 1.5,
-                color: "#4A362A",
+                color: c.muted,
                 textWrap: "pretty",
               }}
             >
@@ -208,7 +208,7 @@ export default async function ArticlePage({ params }: Params) {
                   style={{
                     scrollMarginTop: 90,
                     margin: "18px 0 0",
-                    fontFamily: f.serif,
+                    fontFamily: f.titre,
                     fontWeight: 500,
                     fontSize: 31,
                     letterSpacing: "-0.01em",
@@ -226,9 +226,9 @@ export default async function ArticlePage({ params }: Params) {
                     margin: "10px 0",
                     padding: "20px 24px",
                     background: c.blush,
-                    border: `2px solid ${c.ink}`,
+                    border: `1px solid ${c.edge}`,
                     borderRadius: 14,
-                    fontFamily: f.serif,
+                    fontFamily: f.titre,
                     fontSize: 23,
                     lineHeight: 1.45,
                     fontStyle: "italic",
@@ -259,7 +259,7 @@ export default async function ArticlePage({ params }: Params) {
               gap: 10,
               paddingTop: 26,
               marginTop: 14,
-              borderTop: `1.5px solid ${line(0.25)}`,
+              borderTop: `1px solid ${line(0.25)}`,
             }}
           >
             <span style={{ fontSize: 16, color: c.faint, marginRight: "auto" }}>
@@ -300,7 +300,7 @@ export default async function ArticlePage({ params }: Params) {
                     fontSize: 16,
                     color: c.muted,
                     padding: "5px 0",
-                    borderTop: `1.5px solid ${line(0.18)}`,
+                    borderTop: `1px solid ${line(0.18)}`,
                   }}
                 >
                   {t}
@@ -314,7 +314,7 @@ export default async function ArticlePage({ params }: Params) {
       {next.length > 0 ? (
         <section
           style={{
-            borderTop: `2px solid ${c.ink}`,
+            borderTop: `1px solid ${c.edge}`,
             background: c.sand,
             marginTop: 56,
           }}
@@ -332,7 +332,7 @@ export default async function ArticlePage({ params }: Params) {
             <h2
               style={{
                 margin: 0,
-                fontFamily: f.serif,
+                fontFamily: f.titre,
                 fontWeight: 500,
                 fontSize: 33,
               }}
@@ -356,12 +356,12 @@ export default async function ArticlePage({ params }: Params) {
                     gap: 8,
                     padding: 20,
                     background: c.card,
-                    border: `2px solid ${c.ink}`,
+                    border: `1px solid ${c.edge}`,
                     borderRadius: 14,
                     color: c.ink,
                   }}
                   hover={{
-                    boxShadow: `4px 4px 0 ${c.ink}`,
+                    boxShadow: c.ombre,
                     transform: "translate(-1px,-1px)",
                     color: c.ink,
                   }}
@@ -378,7 +378,7 @@ export default async function ArticlePage({ params }: Params) {
                   <h3
                     style={{
                       margin: 0,
-                      fontFamily: f.serif,
+                      fontFamily: f.titre,
                       fontWeight: 500,
                       fontSize: 22,
                       lineHeight: 1.3,

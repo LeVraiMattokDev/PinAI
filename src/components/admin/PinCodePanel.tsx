@@ -54,14 +54,14 @@ type Data = {
 
 const STATUS: Record<DisplayStatus, { label: string; color: string; background: string }> = {
   RUNNING: { label: "En cours", color: c.greenText, background: c.greenBg },
-  WARNING: { label: "Avertissement", color: "#9C6B22", background: c.amberBg },
+  WARNING: { label: "Avertissement", color: c.amber, background: c.amberBg },
   BLOCKED: { label: "Bloquée", color: c.red, background: c.redBg },
-  WAITING: { label: "Attend une réponse", color: "#9C6B22", background: c.amberBg },
+  WAITING: { label: "Attend une réponse", color: c.amber, background: c.amberBg },
   COMPLETED: { label: "Terminée", color: c.greenText, background: c.greenBg },
-  COMPLETED_WITH_WARNINGS: { label: "Terminée avec réserves", color: "#9C6B22", background: c.amberBg },
+  COMPLETED_WITH_WARNINGS: { label: "Terminée avec réserves", color: c.amber, background: c.amberBg },
   FAILED: { label: "Échec", color: c.red, background: c.redBg },
   CANCELLED: { label: "Annulée", color: c.muted, background: c.sand },
-  STALE: { label: "Sans nouvelles", color: "#9C6B22", background: c.amberBg },
+  STALE: { label: "Sans nouvelles", color: c.amber, background: c.amberBg },
 };
 
 const EVENT_LABELS: Record<string, string> = {

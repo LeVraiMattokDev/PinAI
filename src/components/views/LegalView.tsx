@@ -53,7 +53,7 @@ export function LegalView({
         <h1
           style={{
             margin: 0,
-            fontFamily: f.serif,
+            fontFamily: f.titre,
             fontWeight: 500,
             fontSize: 51,
             lineHeight: 1.1,
@@ -77,7 +77,7 @@ export function LegalView({
                 padding: "8px 16px",
                 fontSize: 16,
                 fontWeight: x.key === doc ? 600 : 400,
-                border: `1.5px solid ${c.ink}`,
+                border: `1px solid ${c.edge}`,
                 borderRadius: 10,
                 cursor: "pointer",
                 background: x.key === doc ? c.blush : c.card,
@@ -117,7 +117,7 @@ export function LegalView({
               <h2
                 style={{
                   margin: 0,
-                  fontFamily: f.serif,
+                  fontFamily: f.titre,
                   fontWeight: 500,
                   fontSize: 27,
                   letterSpacing: "-0.01em",
@@ -147,7 +147,7 @@ export function LegalView({
                     gap: 8,
                     padding: "16px 18px",
                     background: c.card,
-                    border: `1.5px solid ${line(0.35)}`,
+                    border: `1px solid ${line(0.35)}`,
                     borderRadius: 12,
                     maxWidth: "70ch",
                   }}
@@ -166,7 +166,7 @@ export function LegalView({
             style={{
               padding: "20px 22px",
               background: c.blush,
-              border: `2px solid ${c.ink}`,
+              border: `1px solid ${c.edge}`,
               borderRadius: 14,
               maxWidth: "70ch",
             }}
@@ -213,7 +213,7 @@ export function LegalView({
                 fontSize: 15,
                 color: c.muted,
                 padding: "5px 0",
-                borderTop: `1.5px solid ${line(0.18)}`,
+                borderTop: `1px solid ${line(0.18)}`,
               }}
             >
               {s.h}

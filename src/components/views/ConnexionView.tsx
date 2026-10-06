@@ -12,7 +12,7 @@ import { LogoMark } from "@/components/ui/Logo";
 const fieldStyle = {
   padding: "12px 13px",
   background: c.card,
-  border: `1.5px solid ${c.ink}`,
+  border: `1px solid ${c.edge}`,
   borderRadius: 10,
   fontSize: 15,
   color: c.ink,
@@ -96,12 +96,12 @@ export function ConnexionView({
           display: "flex",
           flexDirection: "column",
           padding: "34px 48px",
-          borderRight: `2px solid ${c.ink}`,
+          borderRight: `1px solid ${c.edge}`,
         }}
       >
         <Link href="/" style={{ display: "flex", alignItems: "center", gap: 10 }}>
           <LogoMark size={34} />
-          <span style={{ fontFamily: f.serif, fontSize: 22 }}>PinAI</span>
+          <span style={{ fontFamily: f.titre, fontSize: 22 }}>PinAI</span>
         </Link>
 
         <form
@@ -122,7 +122,7 @@ export function ConnexionView({
             <h1
               style={{
                 margin: 0,
-                fontFamily: f.serif,
+                fontFamily: f.titre,
                 fontWeight: 500,
                 fontSize: 38,
                 lineHeight: 1.15,
@@ -149,7 +149,7 @@ export function ConnexionView({
                   gap: 10,
                   padding: "11px 16px",
                   background: c.card,
-                  border: `2px solid ${c.ink}`,
+                  border: `1px solid ${c.edge}`,
                   borderRadius: 11,
                   fontSize: 15,
                   fontWeight: 500,
@@ -285,9 +285,9 @@ export function ConnexionView({
                 padding: "13px 18px",
                 background: busy ? c.accentHover : c.accent,
                 color: c.card,
-                border: `2px solid ${c.ink}`,
+                border: `1px solid ${c.edge}`,
                 borderRadius: 11,
-                boxShadow: `3px 3px 0 ${c.ink}`,
+                boxShadow: c.ombre,
                 fontWeight: 600,
                 fontSize: 15,
                 cursor: busy ? "wait" : "pointer",
@@ -375,7 +375,7 @@ export function ConnexionView({
         <p
           style={{
             margin: 0,
-            fontFamily: f.serif,
+            fontFamily: f.titre,
             fontSize: 29,
             lineHeight: 1.35,
             maxWidth: "22ch",
@@ -386,7 +386,7 @@ export function ConnexionView({
         </p>
         <div
           style={{
-            border: `2px solid ${c.ink}`,
+            border: `1px solid ${c.edge}`,
             borderRadius: 16,
             background: c.card,
             padding: 16,

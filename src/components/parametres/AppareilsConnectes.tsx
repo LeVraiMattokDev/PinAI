@@ -95,7 +95,7 @@ export function AppareilsConnectes({
         display: "flex",
         flexDirection: "column",
         background: c.card,
-        border: `2px solid ${c.ink}`,
+        border: `1px solid ${c.edge}`,
         borderRadius: 16,
         overflow: "hidden",
       }}
@@ -107,11 +107,11 @@ export function AppareilsConnectes({
           justifyContent: "space-between",
           gap: 12,
           padding: "14px 20px",
-          borderBottom: `2px solid ${c.ink}`,
+          borderBottom: `1px solid ${c.edge}`,
           background: c.sand,
         }}
       >
-        <span style={{ fontFamily: f.serif, fontSize: 19 }}>
+        <span style={{ fontFamily: f.titre, fontSize: 19 }}>
           Appareils connectés
         </span>
         <span style={{ fontFamily: f.mono, fontSize: 12, color: c.muted }}>
@@ -128,7 +128,7 @@ export function AppareilsConnectes({
             alignItems: "center",
             gap: 16,
             padding: "14px 20px",
-            borderBottom: `1.5px solid ${line(0.14)}`,
+            borderBottom: `1px solid ${line(0.14)}`,
             opacity: busy === a.id ? 0.5 : 1,
           }}
         >
@@ -151,7 +151,7 @@ export function AppareilsConnectes({
                     fontSize: 11,
                     fontWeight: 600,
                     background: c.blush,
-                    border: `1.5px solid ${c.ink}`,
+                    border: `1px solid ${c.edge}`,
                     borderRadius: 99,
                   }}
                 >
@@ -173,7 +173,7 @@ export function AppareilsConnectes({
               padding: "6px 12px",
               fontSize: 13,
               background: c.card,
-              border: `1.5px solid ${line(0.4)}`,
+              border: `1px solid ${line(0.4)}`,
               borderRadius: 9,
               cursor: "pointer",
               color: c.muted,
@@ -219,7 +219,7 @@ export function AppareilsConnectes({
               padding: "7px 13px",
               fontSize: 13,
               background: c.card,
-              border: `1.5px solid ${c.ink}`,
+              border: `1px solid ${c.edge}`,
               borderRadius: 9,
               cursor: "pointer",
               color: c.ink,

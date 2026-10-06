@@ -80,7 +80,7 @@ export async function Footer() {
   return (
     <footer
       style={{
-        borderTop: `2px solid ${c.ink}`,
+        borderTop: `1px solid ${c.edge}`,
         background: c.sand,
         fontFamily: f.sans,
         color: c.ink,
@@ -110,7 +110,7 @@ export async function Footer() {
             }}
           >
             <LogoMark size={32} bouncing={false} />
-            <span style={{ fontFamily: f.serif, fontSize: 24 }}>PinAI</span>
+            <span style={{ fontFamily: f.titre, fontSize: 24 }}>PinAI</span>
           </Link>
           <p
             style={{
@@ -132,7 +132,7 @@ export async function Footer() {
               width: "fit-content",
               padding: "6px 10px",
               background: c.card,
-              border: `1.5px solid ${line(0.35)}`,
+              border: `1px solid ${line(0.35)}`,
               borderRadius: 99,
               fontSize: 14,
               fontFamily: f.mono,
@@ -162,10 +162,10 @@ export async function Footer() {
             gap: 12,
             padding: "18px",
             background: "#5865F2",
-            color: c.card,
-            border: "2px solid #404EED",
+            color: "#FFFFFF",
+            border: "1px solid #404EED",
             borderRadius: 15,
-            boxShadow: `4px 4px 0 ${c.accent}`,
+            boxShadow: c.ombre,
           }}
         >
           <span
@@ -182,7 +182,7 @@ export async function Footer() {
           <h2
             style={{
               margin: 0,
-              fontFamily: f.serif,
+              fontFamily: f.titre,
               fontWeight: 500,
               fontSize: 26,
               lineHeight: 1.08,
@@ -214,7 +214,7 @@ export async function Footer() {
               padding: "9px 11px",
               background: "#fff",
               color: "#404EED",
-              border: `1.5px solid ${c.card}`,
+              border: "1px solid #FFFFFF",
               borderRadius: 9,
               fontSize: 15,
               fontWeight: 600,
@@ -230,7 +230,7 @@ export async function Footer() {
           maxWidth: 1120,
           margin: "0 auto",
           padding: "17px 40px 27px",
-          borderTop: `1.5px solid ${line(0.2)}`,
+          borderTop: `1px solid ${line(0.2)}`,
           display: "flex",
           alignItems: "center",
           justifyContent: "space-between",

@@ -190,10 +190,10 @@ export function TarifsView({
     row.map((v, ci) => ({
       key: `${ri}-${ci}`,
       v: v || " ",
-      top: ri === 0 ? "none" : `1.5px solid ${line(0.2)}`,
-      left: ci === 0 ? "none" : `1.5px solid ${line(0.2)}`,
+      top: ri === 0 ? "none" : `1px solid ${line(0.2)}`,
+      left: ci === 0 ? "none" : `1px solid ${line(0.2)}`,
       weight: ri === 0 || ci === 0 ? 600 : 400,
-      color: v === "–" ? "#A0917F" : c.ink,
+      color: v === "–" ? c.faint : c.ink,
       bg: ri === 0 ? c.blush : "transparent",
     })),
   );
@@ -215,7 +215,7 @@ export function TarifsView({
         <h1
           style={{
             margin: 0,
-            fontFamily: f.serif,
+            fontFamily: f.titre,
             fontWeight: 500,
             fontSize: 59,
             lineHeight: 1.1,
@@ -244,7 +244,7 @@ export function TarifsView({
               marginTop: 8,
               padding: 5,
               background: c.sand,
-              border: `1.5px solid ${c.ink}`,
+              border: `1px solid ${c.edge}`,
               borderRadius: 99,
             }}
           >
@@ -381,9 +381,9 @@ export function TarifsView({
                     gap: 16,
                     padding: "28px 26px",
                     background: p.highlighted ? c.blush : c.card,
-                    border: `2px solid ${c.ink}`,
+                    border: `1px solid ${c.edge}`,
                     borderRadius: 16,
-                    boxShadow: p.highlighted ? `5px 5px 0 ${c.ink}` : "none",
+                    boxShadow: p.highlighted ? c.ombre : "none",
                   }}
                 >
                   <div
@@ -394,7 +394,7 @@ export function TarifsView({
                       gap: 10,
                     }}
                   >
-                    <span style={{ fontFamily: f.serif, fontSize: 26 }}>
+                    <span style={{ fontFamily: f.titre, fontSize: 26 }}>
                       {p.name}
                     </span>
                     {p.badge ? (
@@ -405,7 +405,7 @@ export function TarifsView({
                           fontWeight: 600,
                           background: c.accentDeep,
                           color: c.card,
-                          border: `1.5px solid ${c.ink}`,
+                          border: `1px solid ${c.edge}`,
                           borderRadius: 99,
                         }}
                       >
@@ -435,7 +435,7 @@ export function TarifsView({
                     ) : null}
                     <span
                       style={{
-                        fontFamily: f.serif,
+                        fontFamily: f.titre,
                         fontSize: 47,
                         lineHeight: 1,
                         whiteSpace: "nowrap",
@@ -462,7 +462,7 @@ export function TarifsView({
                         flexDirection: "column",
                         gap: 8,
                         paddingTop: 4,
-                        borderTop: `1.5px solid ${line(0.2)}`,
+                        borderTop: `1px solid ${line(0.2)}`,
                       }}
                     >
                       {p.features.map((it) => (
@@ -484,7 +484,7 @@ export function TarifsView({
                         padding: "11px 18px",
                         background: c.sand,
                         color: c.muted,
-                        border: `2px solid ${line(0.35)}`,
+                        border: `1px solid ${line(0.35)}`,
                         borderRadius: 11,
                         fontWeight: 600,
                       }}
@@ -500,7 +500,7 @@ export function TarifsView({
                         padding: "11px 18px",
                         background: p.highlighted ? c.accentDeep : c.card,
                         color: p.highlighted ? c.card : c.ink,
-                        border: `2px solid ${c.ink}`,
+                        border: `1px solid ${c.edge}`,
                         borderRadius: 11,
                         fontWeight: 600,
                       }}
@@ -517,7 +517,7 @@ export function TarifsView({
                         padding: "11px 18px",
                         background: p.highlighted ? c.accentDeep : c.card,
                         color: p.highlighted ? c.card : c.ink,
-                        border: `2px solid ${c.ink}`,
+                        border: `1px solid ${c.edge}`,
                         borderRadius: 11,
                         fontWeight: 600,
                         cursor: busy ? "wait" : "pointer",
@@ -540,7 +540,7 @@ export function TarifsView({
                         padding: "11px 18px",
                         background: c.card,
                         color: c.ink,
-                        border: `2px solid ${c.ink}`,
+                        border: `1px solid ${c.edge}`,
                         borderRadius: 11,
                         fontWeight: 600,
                       }}
@@ -556,7 +556,7 @@ export function TarifsView({
         )}
       </section>
 
-      <section style={{ borderTop: `2px solid ${c.ink}`, background: c.sand }}>
+      <section style={{ borderTop: `1px solid ${c.edge}`, background: c.sand }}>
         <div
           style={{
             maxWidth: 1120,
@@ -570,7 +570,7 @@ export function TarifsView({
           <h2
             style={{
               margin: 0,
-              fontFamily: f.serif,
+              fontFamily: f.titre,
               fontWeight: 500,
               fontSize: 37,
               letterSpacing: "-0.015em",
@@ -590,7 +590,7 @@ export function TarifsView({
                 gridTemplateColumns: `repeat(${colonnes},minmax(150px,1fr))`,
                 minWidth: colonnes > 4 ? colonnes * 150 : undefined,
                 gap: 0,
-                border: `2px solid ${c.ink}`,
+                border: `1px solid ${c.edge}`,
                 borderRadius: 14,
                 overflow: "hidden",
                 background: c.card,
@@ -627,7 +627,7 @@ export function TarifsView({
         </div>
       </section>
 
-      <section style={{ borderTop: `2px solid ${c.ink}` }}>
+      <section style={{ borderTop: `1px solid ${c.edge}` }}>
         <div
           style={{
             maxWidth: 820,
@@ -641,7 +641,7 @@ export function TarifsView({
           <h2
             style={{
               margin: "0 0 18px",
-              fontFamily: f.serif,
+              fontFamily: f.titre,
               fontWeight: 500,
               fontSize: 37,
               letterSpacing: "-0.015em",
@@ -657,13 +657,13 @@ export function TarifsView({
                 flexDirection: "column",
                 gap: 6,
                 padding: "20px 0",
-                borderTop: `1.5px solid ${line(0.25)}`,
+                borderTop: `1px solid ${line(0.25)}`,
               }}
             >
               <h3
                 style={{
                   margin: 0,
-                  fontFamily: f.serif,
+                  fontFamily: f.titre,
                   fontWeight: 500,
                   fontSize: 23,
                 }}

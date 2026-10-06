@@ -9,7 +9,7 @@ import { c, f, line } from "@/lib/theme";
 const field = {
   padding: "9px 12px",
   background: c.paper,
-  border: `1.5px solid ${c.ink}`,
+  border: `1px solid ${c.edge}`,
   borderRadius: 9,
   fontSize: 14,
   color: c.ink,
@@ -173,7 +173,7 @@ export function EmailsPanel({
           style={{
             padding: "12px 16px",
             background: c.amberBg,
-            border: `2px solid ${c.ink}`,
+            border: `1px solid ${c.edge}`,
             borderRadius: 12,
             fontSize: 14,
           }}
@@ -190,7 +190,7 @@ export function EmailsPanel({
           gap: 16,
           padding: "22px 24px",
           background: c.card,
-          border: `2px solid ${c.ink}`,
+          border: `1px solid ${c.edge}`,
           borderRadius: 16,
         }}
       >
@@ -206,7 +206,7 @@ export function EmailsPanel({
                   fontSize: 13.5,
                   fontWeight: 600,
                   background: audience === a ? c.blush : c.paper,
-                  border: `1.5px solid ${c.ink}`,
+                  border: `1px solid ${c.edge}`,
                   borderRadius: 9,
                   cursor: "pointer",
                   color: c.ink,
@@ -239,7 +239,7 @@ export function EmailsPanel({
           style={{
             padding: "10px 14px",
             background: c.sand,
-            border: `1.5px solid ${line(0.2)}`,
+            border: `1px solid ${line(0.2)}`,
             borderRadius: 10,
             fontSize: 14,
           }}
@@ -306,7 +306,7 @@ export function EmailsPanel({
               fontWeight: 600,
               background: pret && !busy ? c.accentDeep : c.clay,
               color: pret && !busy ? c.card : c.faint,
-              border: `2px solid ${c.ink}`,
+              border: `1px solid ${c.edge}`,
               borderRadius: 10,
               cursor: pret && !busy ? "pointer" : "not-allowed",
             }}
@@ -332,7 +332,7 @@ export function EmailsPanel({
                 gap: 14,
                 padding: "12px 16px",
                 background: c.card,
-                border: `1.5px solid ${line(0.25)}`,
+                border: `1px solid ${line(0.25)}`,
                 borderRadius: 12,
                 fontSize: 14,
               }}

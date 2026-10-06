@@ -40,7 +40,7 @@ export function AlerteQuota({
         alignItems: "center",
         justifyContent: "center",
         padding: 20,
-        background: "rgba(28, 25, 23, 0.42)",
+        background: "rgba(0, 0, 0, 0.6)",
       }}
     >
       <div
@@ -53,9 +53,9 @@ export function AlerteQuota({
           gap: 14,
           padding: "24px 26px",
           background: c.card,
-          border: `2px solid ${c.ink}`,
+          border: `1px solid ${c.edge}`,
           borderRadius: 18,
-          boxShadow: `5px 5px 0 ${c.ink}`,
+          boxShadow: c.ombre,
           fontFamily: f.sans,
           color: c.ink,
         }}
@@ -64,7 +64,7 @@ export function AlerteQuota({
           id="alerte-quota-titre"
           style={{
             margin: 0,
-            fontFamily: f.serif,
+            fontFamily: f.titre,
             fontWeight: 500,
             fontSize: 22,
             lineHeight: 1.2,
@@ -79,7 +79,7 @@ export function AlerteQuota({
           style={{
             height: 8,
             background: c.clay,
-            border: `1.5px solid ${c.ink}`,
+            border: `1px solid ${c.edge}`,
             borderRadius: 999,
             overflow: "hidden",
           }}
@@ -109,7 +109,7 @@ export function AlerteQuota({
               padding: "9px 14px",
               background: c.accentDeep,
               color: c.card,
-              border: `2px solid ${c.ink}`,
+              border: `1px solid ${c.edge}`,
               borderRadius: 10,
               fontSize: 13.5,
               fontWeight: 600,
@@ -125,7 +125,7 @@ export function AlerteQuota({
               padding: "9px 16px",
               background: c.card,
               color: c.ink,
-              border: `2px solid ${c.ink}`,
+              border: `1px solid ${c.edge}`,
               borderRadius: 10,
               fontSize: 13.5,
               fontWeight: 600,

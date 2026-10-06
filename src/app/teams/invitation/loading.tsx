@@ -25,9 +25,9 @@ export default function LoadingInvitation() {
           maxWidth: 470,
           padding: 28,
           background: c.card,
-          border: `2px solid ${c.ink}`,
+          border: `1px solid ${c.edge}`,
           borderRadius: 16,
-          boxShadow: `5px 5px 0 ${c.ink}`,
+          boxShadow: c.ombre,
         }}
       >
         Préparation de l&apos;invitation…

@@ -492,7 +492,7 @@ export function ParametresView(props: Props) {
           gap: 20,
           padding: "20px 16px",
           background: c.sand,
-          borderRight: `2px solid ${c.ink}`,
+          borderRight: `1px solid ${c.edge}`,
         }}
       >
         <Link
@@ -505,7 +505,7 @@ export function ParametresView(props: Props) {
           }}
         >
           <LogoMark size={32} />
-          <span style={{ fontFamily: f.serif, fontSize: 20 }}>PinAI</span>
+          <span style={{ fontFamily: f.titre, fontSize: 20 }}>PinAI</span>
         </Link>
         <Link
           href="/chat"
@@ -522,7 +522,7 @@ export function ParametresView(props: Props) {
             gap: 8,
             padding: "8px 12px",
             background: c.card,
-            border: `1.5px solid ${c.ink}`,
+            border: `1px solid ${c.edge}`,
             borderRadius: 10,
             fontSize: 13.5,
             fontWeight: 600,
@@ -541,7 +541,7 @@ export function ParametresView(props: Props) {
             gap: 8,
             padding: "8px 12px",
             background: c.card,
-            border: `1.5px solid ${c.ink}`,
+            border: `1px solid ${c.edge}`,
             borderRadius: 10,
             fontSize: 13.5,
             fontWeight: 600,
@@ -560,7 +560,7 @@ export function ParametresView(props: Props) {
             gap: 8,
             padding: "8px 12px",
             background: c.card,
-            border: `1.5px solid ${c.ink}`,
+            border: `1px solid ${c.edge}`,
             borderRadius: 10,
             fontSize: 13.5,
             fontWeight: 600,
@@ -580,7 +580,7 @@ export function ParametresView(props: Props) {
               gap: 8,
               padding: "8px 12px",
               background: c.blush,
-              border: `1.5px solid ${c.ink}`,
+              border: `1px solid ${c.edge}`,
               borderRadius: 10,
               fontSize: 13.5,
               fontWeight: 600,
@@ -642,7 +642,7 @@ export function ParametresView(props: Props) {
             alignItems: "center",
             gap: 10,
             paddingTop: 14,
-            borderTop: `1.5px solid ${line(0.18)}`,
+            borderTop: `1px solid ${line(0.18)}`,
           }}
         >
           <div
@@ -654,7 +654,7 @@ export function ParametresView(props: Props) {
               alignItems: "center",
               justifyContent: "center",
               background: c.clay,
-              border: `1.5px solid ${c.ink}`,
+              border: `1px solid ${c.edge}`,
               borderRadius: "50%",
               fontSize: 12,
               fontWeight: 600,
@@ -718,7 +718,7 @@ export function ParametresView(props: Props) {
             justifyContent: "space-between",
             gap: 16,
             padding: "16px 30px",
-            borderBottom: `2px solid ${c.ink}`,
+            borderBottom: `1px solid ${c.edge}`,
             flex: "none",
           }}
         >
@@ -732,7 +732,7 @@ export function ParametresView(props: Props) {
             <h2
               style={{
                 margin: 0,
-                fontFamily: f.serif,
+                fontFamily: f.titre,
                 fontSize: 22,
                 fontWeight: 500,
               }}
@@ -750,9 +750,9 @@ export function ParametresView(props: Props) {
               padding: "9px 18px",
               background: c.accentDeep,
               color: c.card,
-              border: `2px solid ${c.ink}`,
+              border: `1px solid ${c.edge}`,
               borderRadius: 10,
-              boxShadow: `3px 3px 0 ${c.ink}`,
+              boxShadow: c.ombre,
               fontSize: 14,
               fontWeight: 600,
               cursor: saveBusy ? "wait" : "pointer",
@@ -807,9 +807,9 @@ export function ParametresView(props: Props) {
                     gap: 18,
                     padding: "20px 22px",
                     background: c.blush,
-                    border: `2px solid ${c.ink}`,
+                    border: `1px solid ${c.edge}`,
                     borderRadius: 16,
-                    boxShadow: `4px 4px 0 ${c.ink}`,
+                    boxShadow: c.ombre,
                   }}
                 >
                   <div
@@ -848,7 +848,7 @@ export function ParametresView(props: Props) {
                       height: 25,
                       flex: "none",
                       borderRadius: 99,
-                      border: `2px solid ${c.ink}`,
+                      border: `1px solid ${c.edge}`,
                       cursor: "pointer",
                       padding: 2,
                       display: "flex",
@@ -881,7 +881,7 @@ export function ParametresView(props: Props) {
                     display: "flex",
                     flexDirection: "column",
                     background: c.card,
-                    border: `2px solid ${c.ink}`,
+                    border: `1px solid ${c.edge}`,
                     borderRadius: 16,
                     overflow: "hidden",
                   }}
@@ -893,11 +893,11 @@ export function ParametresView(props: Props) {
                       justifyContent: "space-between",
                       gap: 12,
                       padding: "14px 20px",
-                      borderBottom: `2px solid ${c.ink}`,
+                      borderBottom: `1px solid ${c.edge}`,
                       background: c.sand,
                     }}
                   >
-                    <span style={{ fontFamily: f.serif, fontSize: 19 }}>
+                    <span style={{ fontFamily: f.titre, fontSize: 19 }}>
                       Notes mémorisées
                     </span>
                     <span
@@ -935,7 +935,7 @@ export function ParametresView(props: Props) {
                         alignItems: "center",
                         gap: 20,
                         padding: "15px 22px",
-                        borderBottom: `1.5px solid ${line(0.14)}`,
+                        borderBottom: `1px solid ${line(0.14)}`,
                       }}
                     >
                       <div
@@ -961,7 +961,7 @@ export function ParametresView(props: Props) {
                           padding: "6px 12px",
                           fontSize: 13,
                           background: c.card,
-                          border: `1.5px solid ${line(0.4)}`,
+                          border: `1px solid ${line(0.4)}`,
                           borderRadius: 9,
                           cursor: "pointer",
                           color: c.muted,
@@ -1020,7 +1020,7 @@ export function ParametresView(props: Props) {
                         cursor: "pointer",
                         color: c.ink,
                       }}
-                      hover={{ background: "#E9BCB0" }}
+                      hover={{ background: c.redBg, borderColor: c.red }}
                     >
                       Effacer
                     </HButton>
@@ -1040,7 +1040,7 @@ export function ParametresView(props: Props) {
                     gap: 16,
                     padding: "16px 20px",
                     background: c.amberBg,
-                    border: `2px solid ${c.ink}`,
+                    border: `1px solid ${c.edge}`,
                     borderRadius: 14,
                   }}
                 >
@@ -1074,7 +1074,7 @@ export function ParametresView(props: Props) {
                       fontSize: 13.5,
                       fontWeight: 600,
                       background: c.card,
-                      border: `1.5px solid ${c.ink}`,
+                      border: `1px solid ${c.edge}`,
                       borderRadius: 9,
                       cursor: verifyBusy ? "wait" : "pointer",
                       opacity: verifyBusy ? 0.6 : 1,
@@ -1142,9 +1142,9 @@ export function ParametresView(props: Props) {
                     gap: 16,
                     padding: "24px 26px",
                     background: c.blush,
-                    border: `2px solid ${c.ink}`,
+                    border: `1px solid ${c.edge}`,
                     borderRadius: 16,
-                    boxShadow: `4px 4px 0 ${c.ink}`,
+                    boxShadow: c.ombre,
                   }}
                 >
                   <div
@@ -1168,7 +1168,7 @@ export function ParametresView(props: Props) {
                       </span>
                       <span
                         style={{
-                          fontFamily: f.serif,
+                          fontFamily: f.titre,
                           fontSize: 30,
                           lineHeight: 1.1,
                         }}
@@ -1188,7 +1188,7 @@ export function ParametresView(props: Props) {
                         style={{
                           padding: "9px 16px",
                           background: c.card,
-                          border: `2px solid ${c.ink}`,
+                          border: `1px solid ${c.edge}`,
                           borderRadius: 10,
                           fontSize: 14,
                           fontWeight: 600,
@@ -1205,7 +1205,7 @@ export function ParametresView(props: Props) {
                             padding: "9px 16px",
                             background: c.accentDeep,
                             color: c.card,
-                            border: `2px solid ${c.ink}`,
+                            border: `1px solid ${c.edge}`,
                             borderRadius: 10,
                             fontSize: 14,
                             fontWeight: 600,
@@ -1225,7 +1225,7 @@ export function ParametresView(props: Props) {
                       flexDirection: "column",
                       gap: 7,
                       paddingTop: 14,
-                      borderTop: `1.5px solid ${line(0.25)}`,
+                      borderTop: `1px solid ${line(0.25)}`,
                     }}
                   >
                     <div
@@ -1246,7 +1246,7 @@ export function ParametresView(props: Props) {
                       <div
                         style={{
                           height: 10,
-                          border: `2px solid ${c.ink}`,
+                          border: `1px solid ${c.edge}`,
                           borderRadius: 99,
                           background: c.card,
                           overflow: "hidden",
@@ -1296,7 +1296,7 @@ export function ParametresView(props: Props) {
                   display: "flex",
                   flexDirection: "column",
                   background: c.card,
-                  border: `2px solid ${c.ink}`,
+                  border: `1px solid ${c.edge}`,
                   borderRadius: 16,
                   overflow: "hidden",
                 }}
@@ -1307,11 +1307,11 @@ export function ParametresView(props: Props) {
                     flexDirection: "column",
                     gap: 2,
                     padding: "16px 22px",
-                    borderBottom: `2px solid ${c.ink}`,
+                    borderBottom: `1px solid ${c.edge}`,
                     background: c.sand,
                   }}
                 >
-                  <span style={{ fontFamily: f.serif, fontSize: 20 }}>
+                  <span style={{ fontFamily: f.titre, fontSize: 20 }}>
                     {b.title}
                   </span>
                   {b.note ? (
@@ -1329,7 +1329,7 @@ export function ParametresView(props: Props) {
                       alignItems: "center",
                       gap: 20,
                       padding: "15px 22px",
-                      borderBottom: `1.5px solid ${line(0.14)}`,
+                      borderBottom: `1px solid ${line(0.14)}`,
                     }}
                   >
                     <div
@@ -1389,7 +1389,7 @@ export function ParametresView(props: Props) {
                           fontSize: 13.5,
                           fontWeight: 600,
                           background: c.card,
-                          border: `1.5px solid ${c.ink}`,
+                          border: `1px solid ${c.edge}`,
                           borderRadius: 9,
                           color: c.ink,
                         }}
@@ -1408,7 +1408,7 @@ export function ParametresView(props: Props) {
                           fontSize: 13.5,
                           fontWeight: 600,
                           background: c.card,
-                          border: `1.5px solid ${c.ink}`,
+                          border: `1px solid ${c.edge}`,
                           borderRadius: 9,
                           cursor: "pointer",
                           color: c.ink,
@@ -1435,7 +1435,7 @@ export function ParametresView(props: Props) {
                           height: 25,
                           flex: "none",
                           borderRadius: 99,
-                          border: `2px solid ${c.ink}`,
+                          border: `1px solid ${c.edge}`,
                           cursor: "pointer",
                           padding: 2,
                           display: "flex",
@@ -1466,7 +1466,7 @@ export function ParametresView(props: Props) {
                           fontSize: 13.5,
                           fontWeight: 600,
                           background: r.primary ? c.blush : c.card,
-                          border: `1.5px solid ${c.ink}`,
+                          border: `1px solid ${c.edge}`,
                           borderRadius: 9,
                           cursor: "pointer",
                           color: c.ink,
@@ -1533,7 +1533,7 @@ export function ParametresView(props: Props) {
                       color: c.ink,
                       opacity: deleteBusy ? 0.6 : 1,
                     }}
-                    hover={{ background: "#E9BCB0" }}
+                    hover={{ background: c.redBg, borderColor: c.red }}
                   >
                     {deleteBusy ? "Suppression…" : "Supprimer"}
                   </HButton>
@@ -1561,7 +1561,7 @@ export function ParametresView(props: Props) {
                       style={{
                         maxWidth: 320,
                         padding: "9px 11px",
-                        border: `1.5px solid ${c.ink}`,
+                        border: `1px solid ${c.edge}`,
                         borderRadius: 8,
                         background: c.paper,
                         font: "inherit",

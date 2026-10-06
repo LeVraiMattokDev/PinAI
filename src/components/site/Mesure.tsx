@@ -9,7 +9,7 @@ import {
   cookieEfface,
   type Consentement,
 } from "@/lib/consentement";
-import { c, f, line } from "@/lib/theme";
+import { c, f } from "@/lib/theme";
 
 /**
  * Mesure d'audience, et le consentement qui la conditionne.
@@ -126,13 +126,13 @@ function Bandeau({
         gap: 12,
         padding: "18px 20px",
         background: c.card,
-        border: `2px solid ${c.ink}`,
+        border: `1px solid ${c.edge}`,
         borderRadius: 16,
-        boxShadow: `5px 5px 0 ${line(0.5)}`,
+        boxShadow: c.ombre,
       }}
     >
       <p style={{ margin: 0, fontSize: 16.5, lineHeight: 1.55 }}>
-        <strong style={{ fontFamily: f.serif, fontSize: 19, fontWeight: 500 }}>
+        <strong style={{ fontFamily: f.titre, fontSize: 19, fontWeight: 500 }}>
           Un cookie pour compter les visites ?
         </strong>
         <br />
@@ -155,7 +155,7 @@ function Bandeau({
             minHeight: 44,
             background: c.accentDeep,
             color: c.card,
-            border: `2px solid ${c.ink}`,
+            border: `1px solid ${c.edge}`,
             borderRadius: 11,
             fontSize: 16,
             fontWeight: 600,
@@ -172,7 +172,7 @@ function Bandeau({
             minHeight: 44,
             background: "transparent",
             color: c.ink,
-            border: `2px solid ${c.ink}`,
+            border: `1px solid ${c.edge}`,
             borderRadius: 11,
             fontSize: 16,
             fontWeight: 600,

@@ -20,7 +20,7 @@ import type {
 const field = {
   padding: "9px 12px",
   background: c.paper,
-  border: `1.5px solid ${c.ink}`,
+  border: `1px solid ${c.edge}`,
   borderRadius: 9,
   fontSize: 14,
   color: c.ink,
@@ -117,7 +117,7 @@ export function StatusPanel({
           display: "flex",
           flexDirection: "column",
           background: c.card,
-          border: `2px solid ${c.ink}`,
+          border: `1px solid ${c.edge}`,
           borderRadius: 16,
           overflow: "hidden",
         }}
@@ -125,9 +125,9 @@ export function StatusPanel({
         <div
           style={{
             padding: "14px 20px",
-            borderBottom: `2px solid ${c.ink}`,
+            borderBottom: `1px solid ${c.edge}`,
             background: c.sand,
-            fontFamily: f.serif,
+            fontFamily: f.titre,
             fontSize: 19,
           }}
         >
@@ -150,7 +150,7 @@ export function StatusPanel({
               alignItems: "center",
               gap: 12,
               padding: "12px 20px",
-              borderBottom: `1.5px solid ${line(0.14)}`,
+              borderBottom: `1px solid ${line(0.14)}`,
             }}
           >
             <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
@@ -161,7 +161,7 @@ export function StatusPanel({
                   flex: "none",
                   borderRadius: "50%",
                   background: SERVICE_STATES[s.state].dot,
-                  border: `1.5px solid ${c.ink}`,
+                  border: `1px solid ${c.edge}`,
                 }}
               />
               <div style={{ display: "flex", flexDirection: "column", minWidth: 0 }}>
@@ -217,7 +217,7 @@ export function StatusPanel({
                 padding: "5px 11px",
                 fontSize: 12.5,
                 background: "transparent",
-                border: `1.5px solid ${line(0.4)}`,
+                border: `1px solid ${line(0.4)}`,
                 borderRadius: 8,
                 cursor: "pointer",
                 color: c.muted,
@@ -253,7 +253,7 @@ export function StatusPanel({
               padding: "9px 16px",
               background: c.accentDeep,
               color: c.card,
-              border: `2px solid ${c.ink}`,
+              border: `1px solid ${c.edge}`,
               borderRadius: 10,
               fontSize: 14,
               fontWeight: 600,
@@ -274,12 +274,12 @@ export function StatusPanel({
           gap: 12,
           padding: "20px 22px",
           background: c.blush,
-          border: `2px solid ${c.ink}`,
+          border: `1px solid ${c.edge}`,
           borderRadius: 16,
-          boxShadow: `4px 4px 0 ${c.ink}`,
+          boxShadow: c.ombre,
         }}
       >
-        <span style={{ fontFamily: f.serif, fontSize: 20 }}>
+        <span style={{ fontFamily: f.titre, fontSize: 20 }}>
           Déclarer un incident
         </span>
         <div style={{ display: "flex", gap: 10 }}>
@@ -328,7 +328,7 @@ export function StatusPanel({
             padding: "9px 18px",
             background: c.accentDeep,
             color: c.card,
-            border: `2px solid ${c.ink}`,
+            border: `1px solid ${c.edge}`,
             borderRadius: 10,
             fontSize: 14,
             fontWeight: 600,
@@ -356,7 +356,7 @@ export function StatusPanel({
             gap: 12,
             padding: "20px 22px",
             background: c.card,
-            border: `2px solid ${c.ink}`,
+            border: `1px solid ${c.edge}`,
             borderRadius: 16,
             opacity: i.isPublic ? 1 : 0.6,
           }}
@@ -376,14 +376,14 @@ export function StatusPanel({
                 letterSpacing: "0.08em",
                 textTransform: "uppercase",
                 padding: "3px 10px",
-                border: `1.5px solid ${c.ink}`,
+                border: `1px solid ${c.edge}`,
                 borderRadius: 99,
                 background: INCIDENT_SEVERITIES[i.severity].bg,
               }}
             >
               {INCIDENT_SEVERITIES[i.severity].label}
             </span>
-            <span style={{ fontFamily: f.serif, fontSize: 20, flex: 1 }}>
+            <span style={{ fontFamily: f.titre, fontSize: 20, flex: 1 }}>
               {i.title}
             </span>
             <span style={{ fontFamily: f.mono, fontSize: 12, color: c.faint }}>
@@ -428,7 +428,7 @@ export function StatusPanel({
                 padding: "6px 12px",
                 fontSize: 13,
                 background: i.isPublic ? c.card : c.clay,
-                border: `1.5px solid ${c.ink}`,
+                border: `1px solid ${c.edge}`,
                 borderRadius: 9,
                 cursor: "pointer",
                 color: c.ink,
@@ -449,7 +449,7 @@ export function StatusPanel({
                 padding: "6px 12px",
                 fontSize: 13,
                 background: "transparent",
-                border: `1.5px solid ${line(0.4)}`,
+                border: `1px solid ${line(0.4)}`,
                 borderRadius: 9,
                 cursor: "pointer",
                 color: c.muted,
@@ -466,7 +466,7 @@ export function StatusPanel({
               flexDirection: "column",
               gap: 8,
               paddingTop: 8,
-              borderTop: `1.5px solid ${line(0.18)}`,
+              borderTop: `1px solid ${line(0.18)}`,
             }}
           >
             {i.updates.map((u) => (
@@ -514,7 +514,7 @@ export function StatusPanel({
                 flex: "none",
                 padding: "9px 15px",
                 background: c.card,
-                border: `1.5px solid ${c.ink}`,
+                border: `1px solid ${c.edge}`,
                 borderRadius: 10,
                 fontSize: 14,
                 fontWeight: 600,

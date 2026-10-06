@@ -41,7 +41,7 @@ export function BlogView({ posts: all }: { posts: BlogEntry[] }) {
         <h1
           style={{
             margin: 0,
-            fontFamily: f.serif,
+            fontFamily: f.titre,
             fontWeight: 500,
             fontSize: 55,
             lineHeight: 1.1,
@@ -75,7 +75,7 @@ export function BlogView({ posts: all }: { posts: BlogEntry[] }) {
                 padding: "6px 14px",
                 fontSize: 15,
                 fontWeight: 500,
-                border: `1.5px solid ${c.ink}`,
+                border: `1px solid ${c.edge}`,
                 borderRadius: 99,
                 cursor: "pointer",
                 background: t === tag ? c.blush : "transparent",
@@ -98,9 +98,9 @@ export function BlogView({ posts: all }: { posts: BlogEntry[] }) {
             display: "grid",
             gridTemplateColumns: "1.05fr 1fr",
             gap: 0,
-            border: `2px solid ${c.ink}`,
+            border: `1px solid ${c.edge}`,
             borderRadius: 18,
-            boxShadow: `5px 5px 0 ${c.ink}`,
+            boxShadow: c.ombre,
             overflow: "hidden",
             background: c.card,
             color: c.ink,
@@ -122,7 +122,7 @@ export function BlogView({ posts: all }: { posts: BlogEntry[] }) {
             <h2
               style={{
                 margin: 0,
-                fontFamily: f.serif,
+                fontFamily: f.titre,
                 fontWeight: 500,
                 fontSize: 37,
                 lineHeight: 1.2,
@@ -141,7 +141,7 @@ export function BlogView({ posts: all }: { posts: BlogEntry[] }) {
           <div
             style={{
               minHeight: 280,
-              borderLeft: `2px solid ${c.ink}`,
+              borderLeft: `1px solid ${c.edge}`,
               display: "flex",
               alignItems: "center",
               overflow: "hidden",
@@ -173,19 +173,19 @@ export function BlogView({ posts: all }: { posts: BlogEntry[] }) {
               gap: 12,
               padding: 22,
               background: c.card,
-              border: `2px solid ${c.ink}`,
+              border: `1px solid ${c.edge}`,
               borderRadius: 14,
               color: c.ink,
             }}
             hover={{
-              boxShadow: `4px 4px 0 ${c.ink}`,
+              boxShadow: c.ombre,
               transform: "translate(-1px,-1px)",
               color: c.ink,
             }}
           >
             <div
               style={{
-                border: `1.5px solid ${c.ink}`,
+                border: `1px solid ${c.edge}`,
                 borderRadius: 10,
                 overflow: "hidden",
               }}
@@ -200,7 +200,7 @@ export function BlogView({ posts: all }: { posts: BlogEntry[] }) {
             <h3
               style={{
                 margin: 0,
-                fontFamily: f.serif,
+                fontFamily: f.titre,
                 fontWeight: 500,
                 fontSize: 24,
                 lineHeight: 1.25,
@@ -227,7 +227,7 @@ export function BlogView({ posts: all }: { posts: BlogEntry[] }) {
         ))}
       </section>
 
-      <section style={{ borderTop: `2px solid ${c.ink}`, background: c.sand }}>
+      <section style={{ borderTop: `1px solid ${c.edge}`, background: c.sand }}>
         <div
           style={{
             maxWidth: 820,
@@ -251,7 +251,7 @@ export function BlogView({ posts: all }: { posts: BlogEntry[] }) {
             <h2
               style={{
                 margin: 0,
-                fontFamily: f.serif,
+                fontFamily: f.titre,
                 fontWeight: 500,
                 fontSize: 30,
               }}
@@ -269,9 +269,9 @@ export function BlogView({ posts: all }: { posts: BlogEntry[] }) {
               padding: "11px 20px",
               background: c.accentDeep,
               color: c.card,
-              border: `2px solid ${c.ink}`,
+              border: `1px solid ${c.edge}`,
               borderRadius: 11,
-              boxShadow: `3px 3px 0 ${c.ink}`,
+              boxShadow: c.ombre,
               fontWeight: 600,
             }}
             hover={{ background: c.accentHover, color: c.card }}

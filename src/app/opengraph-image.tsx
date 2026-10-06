@@ -90,7 +90,7 @@ export default async function Image() {
           <Mark src={logoSrc} size={304} />
         </div>
 
-        <div style={{ display: "flex", position: "absolute", left: 734, top: 414, width: 386, height: 101, padding: "19px 23px", alignItems: "center", gap: 17, border: `2px solid ${c.ink}`, borderRadius: 18, background: c.card, boxShadow: `6px 6px 0 ${c.ink}`, transform: "rotate(-3deg)" }}>
+        <div style={{ display: "flex", position: "absolute", left: 734, top: 414, width: 386, height: 101, padding: "19px 23px", alignItems: "center", gap: 17, border: `1px solid ${c.edge}`, borderRadius: 18, background: c.card, boxShadow: c.ombre, transform: "rotate(-3deg)" }}>
           <div style={{ display: "flex", width: 43, height: 43, borderRadius: "50%", background: c.greenBg, alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
             <svg width="25" height="25" viewBox="0 0 24 24">
               <path d="m5 12 4 4L19 6" fill="none" stroke={c.greenText} strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />

@@ -11,7 +11,7 @@ import { emptyPlan, type AdminPlan, type PlanDraft } from "@/components/admin/ty
 const field = {
   padding: "9px 12px",
   background: c.paper,
-  border: `1.5px solid ${c.ink}`,
+  border: `1px solid ${c.edge}`,
   borderRadius: 9,
   fontSize: 14,
   color: c.ink,
@@ -144,7 +144,7 @@ function PlanForm({
         gap: 16,
         padding: "20px 22px",
         background: c.card,
-        border: `2px solid ${c.ink}`,
+        border: `1px solid ${c.edge}`,
         borderRadius: 16,
       }}
     >
@@ -289,7 +289,7 @@ function PlanForm({
           gap: 8,
           padding: "14px 16px",
           background: c.sand,
-          border: `1.5px solid ${line(0.2)}`,
+          border: `1px solid ${line(0.2)}`,
           borderRadius: 12,
         }}
       >
@@ -396,7 +396,7 @@ function PlanForm({
           style={{
             padding: "9px 16px",
             background: "transparent",
-            border: `1.5px solid ${line(0.4)}`,
+            border: `1px solid ${line(0.4)}`,
             borderRadius: 10,
             fontSize: 14,
             cursor: "pointer",
@@ -412,9 +412,9 @@ function PlanForm({
             padding: "9px 18px",
             background: c.accentDeep,
             color: c.card,
-            border: `2px solid ${c.ink}`,
+            border: `1px solid ${c.edge}`,
             borderRadius: 10,
-            boxShadow: `3px 3px 0 ${c.ink}`,
+            boxShadow: c.ombre,
             fontSize: 14,
             fontWeight: 600,
             cursor: busy ? "wait" : "pointer",
@@ -558,9 +558,9 @@ export function PlansPanel({
             padding: "9px 16px",
             background: c.accentDeep,
             color: c.card,
-            border: `2px solid ${c.ink}`,
+            border: `1px solid ${c.edge}`,
             borderRadius: 10,
-            boxShadow: `3px 3px 0 ${c.ink}`,
+            boxShadow: c.ombre,
             fontSize: 14,
             fontWeight: 600,
             cursor: "pointer",
@@ -607,9 +607,9 @@ export function PlansPanel({
               gap: 20,
               padding: "18px 22px",
               background: c.card,
-              border: `2px solid ${c.ink}`,
+              border: `1px solid ${c.edge}`,
               borderRadius: 16,
-              boxShadow: plan.highlighted ? `4px 4px 0 ${c.ink}` : undefined,
+              boxShadow: plan.highlighted ? c.ombre : undefined,
               opacity: plan.isPublic ? 1 : 0.6,
             }}
           >
@@ -626,7 +626,7 @@ export function PlansPanel({
               <div
                 style={{ display: "flex", alignItems: "center", gap: 10 }}
               >
-                <span style={{ fontFamily: f.serif, fontSize: 21 }}>
+                <span style={{ fontFamily: f.titre, fontSize: 21 }}>
                   {plan.name}
                 </span>
                 <span
@@ -646,7 +646,7 @@ export function PlansPanel({
                       fontWeight: 600,
                       background: c.accentDeep,
                       color: c.card,
-                      border: `1.5px solid ${c.ink}`,
+                      border: `1px solid ${c.edge}`,
                       borderRadius: 99,
                     }}
                   >
@@ -660,7 +660,7 @@ export function PlansPanel({
                       fontSize: 11,
                       fontWeight: 600,
                       background: c.clay,
-                      border: `1.5px solid ${c.ink}`,
+                      border: `1px solid ${c.edge}`,
                       borderRadius: 99,
                     }}
                   >
@@ -707,7 +707,7 @@ export function PlansPanel({
                   fontSize: 13.5,
                   fontWeight: 600,
                   background: c.card,
-                  border: `1.5px solid ${c.ink}`,
+                  border: `1px solid ${c.edge}`,
                   borderRadius: 9,
                   cursor: "pointer",
                   color: c.ink,
@@ -722,7 +722,7 @@ export function PlansPanel({
                   padding: "7px 14px",
                   fontSize: 13.5,
                   background: "transparent",
-                  border: `1.5px solid ${line(0.4)}`,
+                  border: `1px solid ${line(0.4)}`,
                   borderRadius: 9,
                   cursor: "pointer",
                   color: c.muted,

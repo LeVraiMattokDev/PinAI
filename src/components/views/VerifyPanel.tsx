@@ -67,9 +67,9 @@ export function VerifyPanel({ token }: { token: string }) {
             padding: "12px 18px",
             background: c.accentDeep,
             color: c.card,
-            border: `2px solid ${c.ink}`,
+            border: `1px solid ${c.edge}`,
             borderRadius: 11,
-            boxShadow: `3px 3px 0 ${c.ink}`,
+            boxShadow: c.ombre,
             fontWeight: 600,
           }}
         >

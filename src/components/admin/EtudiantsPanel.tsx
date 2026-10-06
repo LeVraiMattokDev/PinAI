@@ -32,13 +32,13 @@ export type AdminDemande = {
 };
 
 const ETIQUETTES = {
-  EN_ATTENTE: { texte: "En attente", fond: "#F6E4C4" },
-  ACCEPTEE: { texte: "Accordé", fond: "#EDF0E4" },
-  REFUSEE: { texte: "Refusé", fond: "#F0CFC5" },
+  EN_ATTENTE: { texte: "En attente", fond: c.amberBg },
+  ACCEPTEE: { texte: "Accordé", fond: c.greenBg },
+  REFUSEE: { texte: "Refusé", fond: c.redBg },
 } as const;
 
 /** Un droit éteint ne se lit pas comme un droit en cours. */
-const EXPIREE = { texte: "Échu", fond: "#E6E1D8" } as const;
+const EXPIREE = { texte: "Échu", fond: c.clay } as const;
 
 export function EtudiantsPanel({
   demandes,
@@ -104,7 +104,7 @@ export function EtudiantsPanel({
           display: "flex",
           flexDirection: "column",
           background: c.card,
-          border: `2px solid ${c.ink}`,
+          border: `1px solid ${c.edge}`,
           borderRadius: 16,
           overflow: "hidden",
         }}
@@ -119,7 +119,7 @@ export function EtudiantsPanel({
                 alignItems: "flex-start",
                 gap: 16,
                 padding: "16px 20px",
-                borderBottom: `1.5px solid ${line(0.14)}`,
+                borderBottom: `1px solid ${line(0.14)}`,
                 opacity: busy === d.id ? 0.5 : 1,
               }}
             >
@@ -151,7 +151,7 @@ export function EtudiantsPanel({
                       fontSize: 11,
                       fontWeight: 600,
                       background: etiquette.fond,
-                      border: `1.5px solid ${c.ink}`,
+                      border: `1px solid ${c.edge}`,
                       borderRadius: 99,
                     }}
                   >
@@ -198,7 +198,7 @@ export function EtudiantsPanel({
                       width: 120,
                       height: 76,
                       objectFit: "cover",
-                      border: `1.5px solid ${c.ink}`,
+                      border: `1px solid ${c.edge}`,
                       borderRadius: 9,
                       background: c.sand,
                     }}
@@ -224,7 +224,7 @@ export function EtudiantsPanel({
                       fontWeight: 600,
                       background: c.accentDeep,
                       color: c.card,
-                      border: `1.5px solid ${c.ink}`,
+                      border: `1px solid ${c.edge}`,
                       borderRadius: 9,
                       cursor: "pointer",
                     }}
@@ -241,7 +241,7 @@ export function EtudiantsPanel({
                       padding: "6px 12px",
                       fontSize: 13,
                       background: "transparent",
-                      border: `1.5px solid ${line(0.4)}`,
+                      border: `1px solid ${line(0.4)}`,
                       borderRadius: 9,
                       cursor: "pointer",
                       color: c.muted,

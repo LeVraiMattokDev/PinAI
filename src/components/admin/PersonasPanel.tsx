@@ -37,7 +37,7 @@ type Draft = Omit<AdminPersona, "id">;
 const field = {
   padding: "9px 12px",
   background: c.paper,
-  border: `1.5px solid ${c.ink}`,
+  border: `1px solid ${c.edge}`,
   borderRadius: 9,
   fontSize: 14,
   color: c.ink,
@@ -125,7 +125,7 @@ function PersonaForm({
         gap: 16,
         padding: "22px 24px",
         background: c.card,
-        border: `2px solid ${c.ink}`,
+        border: `1px solid ${c.edge}`,
         borderRadius: 16,
       }}
     >
@@ -352,7 +352,7 @@ function PersonaForm({
               alignSelf: "flex-start",
               padding: "6px 12px",
               background: c.card,
-              border: `1.5px solid ${c.ink}`,
+              border: `1px solid ${c.edge}`,
               borderRadius: 9,
               fontSize: 13,
               cursor: "pointer",
@@ -451,7 +451,7 @@ function PersonaForm({
           style={{
             padding: "9px 16px",
             background: "transparent",
-            border: `1.5px solid ${line(0.4)}`,
+            border: `1px solid ${line(0.4)}`,
             borderRadius: 10,
             fontSize: 14,
             cursor: "pointer",
@@ -467,9 +467,9 @@ function PersonaForm({
             padding: "9px 18px",
             background: c.accentDeep,
             color: c.card,
-            border: `2px solid ${c.ink}`,
+            border: `1px solid ${c.edge}`,
             borderRadius: 10,
-            boxShadow: `3px 3px 0 ${c.ink}`,
+            boxShadow: c.ombre,
             fontSize: 14,
             fontWeight: 600,
             cursor: busy ? "wait" : "pointer",
@@ -576,9 +576,9 @@ export function PersonasPanel({
             padding: "9px 16px",
             background: c.accentDeep,
             color: c.card,
-            border: `2px solid ${c.ink}`,
+            border: `1px solid ${c.edge}`,
             borderRadius: 10,
-            boxShadow: `3px 3px 0 ${c.ink}`,
+            boxShadow: c.ombre,
             fontSize: 14,
             fontWeight: 600,
             cursor: "pointer",
@@ -625,7 +625,7 @@ export function PersonasPanel({
               gap: 20,
               padding: "16px 20px",
               background: c.card,
-              border: `2px solid ${c.ink}`,
+              border: `1px solid ${c.edge}`,
               borderRadius: 14,
               opacity: persona.isPublic ? 1 : 0.6,
             }}
@@ -641,7 +641,7 @@ export function PersonasPanel({
               }}
             >
               <div style={{ display: "flex", alignItems: "center", gap: 9 }}>
-                <span style={{ fontFamily: f.serif, fontSize: 20 }}>
+                <span style={{ fontFamily: f.titre, fontSize: 20 }}>
                   {persona.name}
                 </span>
                 {persona.isDefault ? (
@@ -652,7 +652,7 @@ export function PersonasPanel({
                       fontWeight: 600,
                       background: c.accentDeep,
                       color: c.card,
-                      border: `1.5px solid ${c.ink}`,
+                      border: `1px solid ${c.edge}`,
                       borderRadius: 99,
                     }}
                   >
@@ -666,7 +666,7 @@ export function PersonasPanel({
                       fontSize: 11,
                       fontWeight: 600,
                       background: c.clay,
-                      border: `1.5px solid ${c.ink}`,
+                      border: `1px solid ${c.edge}`,
                       borderRadius: 99,
                     }}
                   >
@@ -723,7 +723,7 @@ export function PersonasPanel({
                   fontSize: 13.5,
                   fontWeight: 600,
                   background: c.card,
-                  border: `1.5px solid ${c.ink}`,
+                  border: `1px solid ${c.edge}`,
                   borderRadius: 9,
                   cursor: "pointer",
                   color: c.ink,
@@ -738,7 +738,7 @@ export function PersonasPanel({
                   padding: "7px 14px",
                   fontSize: 13.5,
                   background: "transparent",
-                  border: `1.5px solid ${line(0.4)}`,
+                  border: `1px solid ${line(0.4)}`,
                   borderRadius: 9,
                   cursor: "pointer",
                   color: c.muted,

@@ -78,7 +78,7 @@ export default async function AssistantsPage() {
         <h1
           style={{
             margin: 0,
-            fontFamily: f.serif,
+            fontFamily: f.titre,
             fontWeight: 500,
             fontSize: 47,
             lineHeight: 1.1,
@@ -107,7 +107,7 @@ export default async function AssistantsPage() {
         <h2
           style={{
             margin: "0 0 20px",
-            fontFamily: f.serif,
+            fontFamily: f.titre,
             fontWeight: 500,
             fontSize: 28,
           }}
@@ -142,11 +142,11 @@ export default async function AssistantsPage() {
                   gap: 12,
                   padding: "24px 24px 20px",
                   background: c.card,
-                  border: `2px solid ${c.ink}`,
+                  border: `1px solid ${c.edge}`,
                   borderRadius: 16,
                   // L'assistant par défaut se distingue par le relief, pas par
                   // une couleur de plus.
-                  boxShadow: a.parDefaut ? `5px 5px 0 ${c.ink}` : "none",
+                  boxShadow: a.parDefaut ? c.ombre : "none",
                 }}
               >
                 <div
@@ -160,7 +160,7 @@ export default async function AssistantsPage() {
                   <h3
                     style={{
                       margin: 0,
-                      fontFamily: f.serif,
+                      fontFamily: f.titre,
                       fontWeight: 500,
                       fontSize: 26,
                       lineHeight: 1.2,
@@ -175,7 +175,7 @@ export default async function AssistantsPage() {
                         padding: "4px 10px",
                         background: c.accentDeep,
                         color: c.card,
-                        border: `1.5px solid ${c.ink}`,
+                        border: `1px solid ${c.edge}`,
                         borderRadius: 999,
                         fontSize: 13,
                         fontWeight: 600,
@@ -194,7 +194,7 @@ export default async function AssistantsPage() {
                     className="pinai-assistant-accroche"
                     style={{
                       margin: 0,
-                      fontFamily: f.serif,
+                      fontFamily: f.titre,
                       fontSize: 19,
                       lineHeight: 1.35,
                       textWrap: "pretty",
@@ -222,7 +222,7 @@ export default async function AssistantsPage() {
                       alignSelf: "flex-start",
                       padding: "5px 10px",
                       background: c.blush,
-                      border: `1.5px solid ${c.ink}`,
+                      border: `1px solid ${c.edge}`,
                       borderRadius: 999,
                       fontSize: 14,
                       textWrap: "pretty",
@@ -238,7 +238,7 @@ export default async function AssistantsPage() {
                   style={{
                     marginTop: "auto",
                     paddingTop: 16,
-                    borderTop: `1.5px solid ${line(0.18)}`,
+                    borderTop: `1px solid ${line(0.18)}`,
                     display: "flex",
                     alignItems: "center",
                     gap: 10,
@@ -255,7 +255,7 @@ export default async function AssistantsPage() {
                           width: 16,
                           height: 8,
                           borderRadius: 2,
-                          border: `1.5px solid ${c.ink}`,
+                          border: `1px solid ${c.edge}`,
                           background:
                             cran <= niveauDeConsommation(a.coefficient)
                               ? c.accentDeep
@@ -285,7 +285,7 @@ export default async function AssistantsPage() {
             margin: "24px 0 0",
             padding: "14px 16px",
             background: c.sand,
-            border: `1.5px solid ${line(0.2)}`,
+            border: `1px solid ${line(0.2)}`,
             borderRadius: 12,
             fontSize: 16.5,
             color: c.muted,
@@ -299,7 +299,7 @@ export default async function AssistantsPage() {
 
       <section
         style={{
-          borderTop: `2px solid ${c.ink}`,
+          borderTop: `1px solid ${c.edge}`,
           background: c.sand,
         }}
       >
@@ -318,7 +318,7 @@ export default async function AssistantsPage() {
             <h2
               style={{
                 margin: 0,
-                fontFamily: f.serif,
+                fontFamily: f.titre,
                 fontWeight: 500,
                 fontSize: 35,
                 lineHeight: 1.15,
@@ -345,9 +345,9 @@ export default async function AssistantsPage() {
                 padding: "13px 24px",
                 background: c.accentDeep,
                 color: c.card,
-                border: `2px solid ${c.ink}`,
+                border: `1px solid ${c.edge}`,
                 borderRadius: 12,
-                boxShadow: `4px 4px 0 ${c.ink}`,
+                boxShadow: c.ombre,
                 fontWeight: 600,
               }}
               hover={{ background: c.accentHover, color: c.card }}
@@ -357,7 +357,7 @@ export default async function AssistantsPage() {
           </div>
           <div
             style={{
-              border: `2px solid ${c.ink}`,
+              border: `1px solid ${c.edge}`,
               borderRadius: 16,
               background: c.card,
               padding: 18,

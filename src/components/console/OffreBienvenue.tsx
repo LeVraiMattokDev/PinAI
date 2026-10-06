@@ -67,7 +67,7 @@ export function OffreBienvenue({
         alignItems: "center",
         justifyContent: "center",
         padding: 20,
-        background: "rgba(58,40,30,0.4)",
+        background: "rgba(0,0,0,0.6)",
       }}
     >
       <div
@@ -76,14 +76,14 @@ export function OffreBienvenue({
           maxWidth: 440,
           padding: "26px 28px",
           background: c.card,
-          border: `2px solid ${c.ink}`,
+          border: `1px solid ${c.edge}`,
           borderRadius: 18,
-          boxShadow: `6px 6px 0 ${c.ink}`,
+          boxShadow: c.ombre,
         }}
       >
         <h2
           id="offre-titre"
-          style={{ margin: 0, fontFamily: f.serif, fontWeight: 500, fontSize: 28, lineHeight: 1.2 }}
+          style={{ margin: 0, fontFamily: f.titre, fontWeight: 500, fontSize: 28, lineHeight: 1.2 }}
         >
           {titre}
         </h2>
@@ -108,9 +108,9 @@ export function OffreBienvenue({
               padding: "12px 22px",
               background: c.accentDeep,
               color: c.card,
-              border: `2px solid ${c.ink}`,
+              border: `1px solid ${c.edge}`,
               borderRadius: 12,
-              boxShadow: `3px 3px 0 ${c.ink}`,
+              boxShadow: c.ombre,
               fontWeight: 600,
               cursor: envoi ? "wait" : "pointer",
             }}
@@ -124,7 +124,7 @@ export function OffreBienvenue({
             style={{
               padding: "12px 18px",
               background: "transparent",
-              border: `1.5px solid ${line(0.35)}`,
+              border: `1px solid ${line(0.35)}`,
               borderRadius: 12,
               color: c.muted,
             }}

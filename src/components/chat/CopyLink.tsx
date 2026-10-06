@@ -21,7 +21,7 @@ export function CopyLink() {
         padding: "6px 13px",
         fontSize: 13.5,
         background: c.card,
-        border: `1.5px solid ${c.ink}`,
+        border: `1px solid ${c.edge}`,
         borderRadius: 8,
         cursor: "pointer",
         color: c.ink,

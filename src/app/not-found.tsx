@@ -45,7 +45,7 @@ export default function NotFound() {
         <h1
           style={{
             margin: "12px 0 0",
-            fontFamily: f.serif,
+            fontFamily: f.titre,
             fontSize: 50,
             fontWeight: 500,
             lineHeight: 1.1,
@@ -75,7 +75,7 @@ export default function NotFound() {
                   display: "block",
                   padding: "14px 16px",
                   background: c.card,
-                  border: `1.5px solid ${line(0.35)}`,
+                  border: `1px solid ${line(0.35)}`,
                   borderRadius: 11,
                 }}
               >

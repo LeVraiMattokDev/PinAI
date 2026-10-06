@@ -65,12 +65,12 @@ function Carte({
         gap: 5,
         padding: "16px 18px",
         background: c.card,
-        border: `2px solid ${c.ink}`,
+        border: `1px solid ${c.edge}`,
         borderRadius: 14,
       }}
     >
       <span style={{ fontSize: 12.5, color: c.faint }}>{label}</span>
-      <span style={{ fontFamily: f.serif, fontSize: 29, lineHeight: 1.05 }}>
+      <span style={{ fontFamily: f.titre, fontSize: 29, lineHeight: 1.05 }}>
         {valeur}
       </span>
       {note ? (
@@ -94,7 +94,7 @@ function Bloc({
   return (
     <section style={{ display: "flex", flexDirection: "column", gap: 12 }}>
       <div style={{ display: "flex", alignItems: "baseline", gap: 12 }}>
-        <h2 style={{ margin: 0, fontFamily: f.serif, fontWeight: 500, fontSize: 21 }}>
+        <h2 style={{ margin: 0, fontFamily: f.titre, fontWeight: 500, fontSize: 21 }}>
           {titre}
         </h2>
         <span style={{ fontSize: 13, color: c.faint }}>{sous}</span>
@@ -154,7 +154,7 @@ function Serie({
               flex: 1,
               height: `${Math.max(p.valeur === 0 ? 0 : 4, (p.valeur / max) * 100)}%`,
               background: couleur,
-              border: p.valeur > 0 ? `1.5px solid ${c.ink}` : "none",
+              border: p.valeur > 0 ? `1px solid ${c.edge}` : "none",
               borderBottom: "none",
               borderRadius: "4px 4px 0 0",
             }}
@@ -212,7 +212,7 @@ function Ligne({
           height: 14,
           minWidth: 40,
           background: c.sand,
-          border: `1.5px solid ${line(0.25)}`,
+          border: `1px solid ${line(0.25)}`,
           borderRadius: 99,
           overflow: "hidden",
         }}
@@ -260,12 +260,12 @@ function Tableau({
         gap: 14,
         padding: "20px 22px",
         background: c.card,
-        border: `2px solid ${c.ink}`,
+        border: `1px solid ${c.edge}`,
         borderRadius: 16,
       }}
     >
       <div style={{ display: "flex", alignItems: "baseline", gap: 12 }}>
-        <span style={{ fontFamily: f.serif, fontSize: 20 }}>{titre}</span>
+        <span style={{ fontFamily: f.titre, fontSize: 20 }}>{titre}</span>
         {sous ? (
           <span style={{ fontSize: 12.5, color: c.faint }}>{sous}</span>
         ) : null}
@@ -542,7 +542,7 @@ export function StatsPanel({ stats }: { stats: SiteStats }) {
           gap: 22,
           padding: "20px 22px",
           background: c.card,
-          border: `2px solid ${c.ink}`,
+          border: `1px solid ${c.edge}`,
           borderRadius: 16,
         }}
       >
@@ -553,7 +553,7 @@ export function StatsPanel({ stats }: { stats: SiteStats }) {
             justifyContent: "space-between",
           }}
         >
-          <span style={{ fontFamily: f.serif, fontSize: 20 }}>
+          <span style={{ fontFamily: f.titre, fontSize: 20 }}>
             Trente jours d&apos;activité
           </span>
           <span style={{ fontSize: 12.5, color: c.faint, fontFamily: f.mono }}>
@@ -587,11 +587,11 @@ export function StatsPanel({ stats }: { stats: SiteStats }) {
           gap: 14,
           padding: "20px 22px",
           background: c.card,
-          border: `2px solid ${c.ink}`,
+          border: `1px solid ${c.edge}`,
           borderRadius: 16,
         }}
       >
-        <span style={{ fontFamily: f.serif, fontSize: 20 }}>
+        <span style={{ fontFamily: f.titre, fontSize: 20 }}>
           Conversations par assistant
         </span>
         {assistants.length === 0 ? (
@@ -614,7 +614,7 @@ export function StatsPanel({ stats }: { stats: SiteStats }) {
                     flex: 1,
                     height: 16,
                     background: c.sand,
-                    border: `1.5px solid ${line(0.25)}`,
+                    border: `1px solid ${line(0.25)}`,
                     borderRadius: 99,
                     overflow: "hidden",
                   }}

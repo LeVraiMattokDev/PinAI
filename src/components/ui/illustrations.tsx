@@ -1,13 +1,13 @@
 import { c } from "@/lib/theme";
 
 /**
- * Illustrations dessinées en SVG, dans le langage visuel des maquettes :
- * traits épais couleur encre, aplats papier et rose pâle, accent orange,
- * ombre portée dure. Elles remplacent les aplats rayés qui tenaient lieu de
+ * Illustrations dessinées en SVG. Dans Graphite, le trait n’est plus de la
+ * couleur du texte : un filet clair sur fond sombre prendrait toute la place.
+ * Il est gris, l’ombre portée est une ombre, et seul l’accent reste clair. Elles remplacent les aplats rayés qui tenaient lieu de
  * captures d'écran, et n'ajoutent aucun fichier à charger.
  */
 
-const INK = c.ink;
+const INK = "#4A4945";
 const ACCENT = c.accent;
 const CARD = c.card;
 const SAND = c.sand;
@@ -16,7 +16,7 @@ const CLAY = c.clay;
 
 type Props = { className?: string; ariaLabel?: string };
 
-/** Ombre portée dure, à la manière des cartes du site. */
+/** Ombre portée décalée, qui détache la carte du fond. */
 function Shadow({
   x,
   y,
@@ -37,7 +37,7 @@ function Shadow({
       width={width}
       height={height}
       rx={radius}
-      fill={INK}
+      fill="rgba(0,0,0,0.35)"
     />
   );
 }
@@ -170,7 +170,7 @@ export function ChatIllustration({ className, ariaLabel }: Props) {
           width={330}
           height={92}
           rx={11}
-          fill="#FBF8EE"
+          fill={CARD}
           stroke={INK}
           strokeWidth={2.5}
         />
@@ -190,9 +190,9 @@ export function ChatIllustration({ className, ariaLabel }: Props) {
           stroke={INK}
           strokeWidth={1.5}
         />
-        <Line x={266} y={228} width={62} color="#A8452B" height={7} />
+        <Line x={266} y={228} width={62} color="#E8957C" height={7} />
         <Line x={334} y={228} width={104} color={CLAY} height={7} />
-        <Line x={280} y={246} width={150} color="#5F7A47" height={7} />
+        <Line x={280} y={246} width={150} color="#7FA35A" height={7} />
         <Line x={280} y={264} width={92} color={CLAY} height={7} />
       </g>
 
@@ -428,7 +428,7 @@ export function ArticleCover({
     hash = (hash * 31 + seed.charCodeAt(i)) % 100000;
   }
 
-  const palette = [ACCENT, "#B9772F", "#7E9A5E", "#A8452B", "#7B6A4E"];
+  const palette = [ACCENT, c.amber, c.green, "#E8957C", c.faint];
   const tone = palette[hash % palette.length];
   const variant = Math.floor(hash / 7) % 3;
   const cols = 4 + (hash % 3);

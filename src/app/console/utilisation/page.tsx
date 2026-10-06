@@ -55,7 +55,7 @@ export default async function UtilisationPage() {
       </div>
 
       <section style={{ marginTop: 34 }}>
-        <h2 style={{ margin: "0 0 14px", fontFamily: f.serif, fontWeight: 500, fontSize: 25 }}>
+        <h2 style={{ margin: "0 0 14px", fontFamily: f.titre, fontWeight: 500, fontSize: 25 }}>
           Détail par assistant
         </h2>
         {assistants.length === 0 ? (
@@ -64,7 +64,7 @@ export default async function UtilisationPage() {
               margin: 0,
               padding: "18px 20px",
               background: c.sand,
-              border: `1.5px solid ${line(0.25)}`,
+              border: `1px solid ${line(0.25)}`,
               borderRadius: 12,
               color: c.muted,
             }}
@@ -83,7 +83,7 @@ export default async function UtilisationPage() {
                   alignItems: "center",
                   padding: "14px 18px",
                   background: c.card,
-                  border: `1.5px solid ${line(0.35)}`,
+                  border: `1px solid ${line(0.35)}`,
                   borderRadius: 11,
                   fontSize: 14.5,
                 }}
@@ -106,7 +106,7 @@ export default async function UtilisationPage() {
 
       {jours.length > 0 ? (
         <section style={{ marginTop: 34 }}>
-          <h2 style={{ margin: "0 0 14px", fontFamily: f.serif, fontWeight: 500, fontSize: 25 }}>
+          <h2 style={{ margin: "0 0 14px", fontFamily: f.titre, fontWeight: 500, fontSize: 25 }}>
             Jour par jour
           </h2>
           <div style={{ display: "grid", gap: 4 }}>
@@ -119,7 +119,7 @@ export default async function UtilisationPage() {
                   gap: 12,
                   padding: "8px 14px",
                   background: c.card,
-                  border: `1.5px solid ${line(0.25)}`,
+                  border: `1px solid ${line(0.25)}`,
                   borderRadius: 9,
                   fontSize: 14,
                 }}

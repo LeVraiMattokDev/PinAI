@@ -10,7 +10,7 @@ import type { AdminPlan, AdminUser } from "@/components/admin/types";
 const inputStyle = {
   padding: "8px 12px",
   background: c.card,
-  border: `1.5px solid ${c.ink}`,
+  border: `1px solid ${c.edge}`,
   borderRadius: 9,
   fontSize: 14,
   color: c.ink,
@@ -26,7 +26,7 @@ const selectStyle = {
 const actionGroupee = {
   padding: "7px 14px",
   background: "transparent",
-  border: `1.5px solid ${c.ink}`,
+  border: `1px solid ${c.edge}`,
   borderRadius: 9,
   fontSize: 13.5,
   cursor: "pointer",
@@ -325,7 +325,7 @@ export function UsersPanel({
             gap: 3,
             padding: 3,
             background: c.sand,
-            border: `1.5px solid ${c.ink}`,
+            border: `1px solid ${c.edge}`,
             borderRadius: 99,
           }}
         >
@@ -368,7 +368,7 @@ export function UsersPanel({
                 padding: "6px 12px",
                 fontSize: 13,
                 background: c.card,
-                border: `1.5px solid ${c.ink}`,
+                border: `1px solid ${c.edge}`,
                 borderRadius: 8,
                 cursor: page <= 1 ? "not-allowed" : "pointer",
                 opacity: page <= 1 ? 0.45 : 1,
@@ -390,7 +390,7 @@ export function UsersPanel({
                 padding: "6px 12px",
                 fontSize: 13,
                 background: c.card,
-                border: `1.5px solid ${c.ink}`,
+                border: `1px solid ${c.edge}`,
                 borderRadius: 8,
                 cursor: page >= pages ? "not-allowed" : "pointer",
                 opacity: page >= pages ? 0.45 : 1,
@@ -417,7 +417,7 @@ export function UsersPanel({
             flexWrap: "wrap",
             padding: "12px 18px",
             background: c.sand,
-            border: `2px solid ${c.ink}`,
+            border: `1px solid ${c.edge}`,
             borderRadius: 14,
           }}
         >
@@ -499,7 +499,7 @@ export function UsersPanel({
           display: "flex",
           flexDirection: "column",
           background: c.card,
-          border: `2px solid ${c.ink}`,
+          border: `1px solid ${c.edge}`,
           borderRadius: 16,
           // Les colonnes ont une largeur minimale : sur un écran étroit, le
           // tableau défile dans son cadre plutôt que d'écraser son contenu.
@@ -519,7 +519,7 @@ export function UsersPanel({
             color: c.faint,
             padding: "12px 20px",
             background: c.sand,
-            borderBottom: `2px solid ${c.ink}`,
+            borderBottom: `1px solid ${c.edge}`,
           }}
         >
           <input
@@ -561,7 +561,7 @@ export function UsersPanel({
               alignItems: "center",
               gap: 12,
               padding: "12px 20px",
-              borderBottom: `1.5px solid ${line(0.14)}`,
+              borderBottom: `1px solid ${line(0.14)}`,
               opacity: busy === u.id ? 0.5 : 1,
               background: selection.has(u.id)
                 ? c.sand
@@ -601,7 +601,7 @@ export function UsersPanel({
                   alignItems: "center",
                   justifyContent: "center",
                   background: c.clay,
-                  border: `1.5px solid ${c.ink}`,
+                  border: `1px solid ${c.edge}`,
                   borderRadius: "50%",
                   fontSize: 11.5,
                   fontWeight: 600,
@@ -736,7 +736,7 @@ export function UsersPanel({
                   padding: "5px 10px",
                   fontSize: 12.5,
                   background: c.card,
-                  border: `1.5px solid ${c.ink}`,
+                  border: `1px solid ${c.edge}`,
                   borderRadius: 8,
                   cursor: "pointer",
                   color: c.ink,
@@ -752,7 +752,7 @@ export function UsersPanel({
                   padding: "5px 10px",
                   fontSize: 12.5,
                   background: c.card,
-                  border: `1.5px solid ${c.ink}`,
+                  border: `1px solid ${c.edge}`,
                   borderRadius: 8,
                   cursor: "pointer",
                   color: c.ink,
@@ -768,7 +768,7 @@ export function UsersPanel({
                   padding: "5px 10px",
                   fontSize: 12.5,
                   background: c.card,
-                  border: `1.5px solid ${c.ink}`,
+                  border: `1px solid ${c.edge}`,
                   borderRadius: 8,
                   cursor: "pointer",
                   color: c.ink,
@@ -783,7 +783,7 @@ export function UsersPanel({
                   padding: "5px 10px",
                   fontSize: 12.5,
                   background: c.card,
-                  border: `1.5px solid ${c.ink}`,
+                  border: `1px solid ${c.edge}`,
                   borderRadius: 8,
                   cursor: "pointer",
                   color: c.ink,
@@ -798,7 +798,7 @@ export function UsersPanel({
                   padding: "5px 10px",
                   fontSize: 12.5,
                   background: u.blocked ? c.amberBg : c.card,
-                  border: `1.5px solid ${c.ink}`,
+                  border: `1px solid ${c.edge}`,
                   borderRadius: 8,
                   cursor: "pointer",
                   color: c.ink,
@@ -813,7 +813,7 @@ export function UsersPanel({
                   padding: "5px 10px",
                   fontSize: 12.5,
                   background: "transparent",
-                  border: `1.5px solid ${line(0.4)}`,
+                  border: `1px solid ${line(0.4)}`,
                   borderRadius: 8,
                   cursor: "pointer",
                   color: c.muted,
@@ -870,7 +870,7 @@ function JaugeImages({
         style={{
           height: 7,
           background: c.sand,
-          border: `1.5px solid ${line(0.25)}`,
+          border: `1px solid ${line(0.25)}`,
           borderRadius: 99,
           overflow: "hidden",
         }}
@@ -932,7 +932,7 @@ function JaugeQuota({
         style={{
           height: 7,
           background: c.sand,
-          border: `1.5px solid ${line(0.25)}`,
+          border: `1px solid ${line(0.25)}`,
           borderRadius: 99,
           overflow: "hidden",
         }}

@@ -37,7 +37,7 @@ export function SeatBundlePicker({
     <div style={{ display: "grid", gap: 8 }}>
       {plans.map((plan) => {
         const quantity = quantities[plan.id] ?? 0;
-        return <label key={plan.id} style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr) 82px", gap: 10, alignItems: "center", padding: "9px 10px", background: c.sand, border: `1.5px solid ${line(.28)}`, borderRadius: 9 }}>
+        return <label key={plan.id} style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr) 82px", gap: 10, alignItems: "center", padding: "9px 10px", background: c.sand, border: `1px solid ${line(.28)}`, borderRadius: 9 }}>
           <span><strong style={{ display: "block" }}>{plan.name}</strong><small style={{ color: c.muted }}>{money(plan.priceMonthlyCents, plan.currency)} / siège / mois</small></span>
           <input
             aria-label={`Nombre de sièges ${plan.name}`}
@@ -46,12 +46,12 @@ export function SeatBundlePicker({
             max={100}
             value={quantity}
             onChange={(event) => onChange({ ...quantities, [plan.id]: Math.max(0, Math.min(100, Number(event.target.value) || 0)) })}
-            style={{ width: "100%", boxSizing: "border-box", padding: "8px 9px", background: c.paper, color: c.ink, border: `1.5px solid ${c.ink}`, borderRadius: 7, font: "inherit", textAlign: "center" }}
+            style={{ width: "100%", boxSizing: "border-box", padding: "8px 9px", background: c.paper, color: c.ink, border: `1px solid ${c.edge}`, borderRadius: 7, font: "inherit", textAlign: "center" }}
           />
         </label>;
       })}
     </div>
-    <div aria-live="polite" style={{ display: "flex", justifyContent: "space-between", gap: 12, marginTop: 10, paddingTop: 10, borderTop: `1.5px solid ${line(.24)}` }}>
+    <div aria-live="polite" style={{ display: "flex", justifyContent: "space-between", gap: 12, marginTop: 10, paddingTop: 10, borderTop: `1px solid ${line(.24)}` }}>
       <span style={{ color: c.muted, fontSize: 13 }}>{selectedSeatBundle(quantities).reduce((sum, item) => sum + item.quantity, 0)} siège(s)</span>
       <strong style={{ fontFamily: f.mono }}>{money(total, currency)} / mois</strong>
     </div>

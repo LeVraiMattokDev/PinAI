@@ -74,7 +74,7 @@ export default async function CreditsPage({
             margin: "0 0 20px",
             padding: "13px 17px",
             background: c.sand,
-            border: `1.5px solid ${line(0.3)}`,
+            border: `1px solid ${line(0.3)}`,
             borderRadius: 11,
             color: c.muted,
           }}
@@ -104,14 +104,14 @@ export default async function CreditsPage({
       </div>
 
       <section style={{ marginTop: 34 }}>
-        <h2 style={{ margin: "0 0 14px", fontFamily: f.serif, fontWeight: 500, fontSize: 25 }}>
+        <h2 style={{ margin: "0 0 14px", fontFamily: f.titre, fontWeight: 500, fontSize: 25 }}>
           Recharger
         </h2>
         <Recharge montants={RECHARGES} />
       </section>
 
       <section style={{ marginTop: 38 }}>
-        <h2 style={{ margin: "0 0 14px", fontFamily: f.serif, fontWeight: 500, fontSize: 25 }}>
+        <h2 style={{ margin: "0 0 14px", fontFamily: f.titre, fontWeight: 500, fontSize: 25 }}>
           Mouvements
         </h2>
         {mouvements.length === 0 ? (
@@ -120,7 +120,7 @@ export default async function CreditsPage({
               margin: 0,
               padding: "18px 20px",
               background: c.sand,
-              border: `1.5px solid ${line(0.25)}`,
+              border: `1px solid ${line(0.25)}`,
               borderRadius: 12,
               color: c.muted,
             }}
@@ -139,7 +139,7 @@ export default async function CreditsPage({
                   gap: 12,
                   padding: "11px 16px",
                   background: c.card,
-                  border: `1.5px solid ${line(0.28)}`,
+                  border: `1px solid ${line(0.28)}`,
                   borderRadius: 10,
                   fontSize: 14.5,
                 }}

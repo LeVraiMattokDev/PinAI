@@ -27,7 +27,7 @@ const mono = { fontFamily: f.mono, fontSize: 14 };
 function Section({ id, titre, sous, children }: { id: string; titre: string; sous?: string; children: ReactNode }) {
   return (
     <section id={id} style={{ marginTop: 44, scrollMarginTop: 24 }}>
-      <h2 style={{ margin: 0, fontFamily: f.serif, fontSize: 32, fontWeight: 500 }}>{titre}</h2>
+      <h2 style={{ margin: 0, fontFamily: f.titre, fontSize: 32, fontWeight: 500 }}>{titre}</h2>
       {sous ? <p style={{ margin: "8px 0 0", color: c.muted, maxWidth: "68ch", textWrap: "pretty" }}>{sous}</p> : null}
       <div style={{ marginTop: 18, display: "grid", gap: 16 }}>{children}</div>
     </section>
@@ -66,7 +66,7 @@ type Ligne = { nom: string; type: string; detail: string };
 
 function Table({ colonnes, lignes }: { colonnes: [string, string, string]; lignes: Ligne[] }) {
   return (
-    <div style={{ overflowX: "auto", border: `1.5px solid ${line(0.3)}`, borderRadius: 11 }}>
+    <div style={{ overflowX: "auto", border: `1px solid ${line(0.3)}`, borderRadius: 11 }}>
       <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 15 }}>
         <thead>
           <tr style={{ background: c.sand }}>
@@ -97,7 +97,7 @@ function Table({ colonnes, lignes }: { colonnes: [string, string, string]; ligne
 
 function Encadre({ titre, children }: { titre: string; children: ReactNode }) {
   return (
-    <aside style={{ padding: "16px 18px", background: c.sand, border: `1.5px solid ${line(0.25)}`, borderRadius: 11 }}>
+    <aside style={{ padding: "16px 18px", background: c.sand, border: `1px solid ${line(0.25)}`, borderRadius: 11 }}>
       <strong style={{ display: "block", marginBottom: 5 }}>{titre}</strong>
       <div style={{ color: c.muted, textWrap: "pretty" }}>{children}</div>
     </aside>
@@ -128,7 +128,7 @@ export default function DocumentationApiPage() {
           <a
             key={ancre}
             href={`#${ancre}`}
-            style={{ padding: "6px 11px", background: c.card, border: `1.5px solid ${line(0.3)}`, borderRadius: 99, fontSize: 14.5, color: c.ink, textDecoration: "none" }}
+            style={{ padding: "6px 11px", background: c.card, border: `1px solid ${line(0.3)}`, borderRadius: 99, fontSize: 14.5, color: c.ink, textDecoration: "none" }}
           >
             {libelle}
           </a>

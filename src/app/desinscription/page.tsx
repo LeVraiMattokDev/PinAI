@@ -49,7 +49,7 @@ export default async function DesinscriptionPage({
           padding: "11px 18px",
           background: c.accentDeep,
           color: c.card,
-          border: `2px solid ${c.ink}`,
+          border: `1px solid ${c.edge}`,
           borderRadius: 10,
           fontSize: 14,
           fontWeight: 600,

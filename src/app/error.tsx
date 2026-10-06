@@ -54,7 +54,7 @@ export default function Error({
         <h1
           style={{
             margin: "12px 0 0",
-            fontFamily: f.serif,
+            fontFamily: f.titre,
             fontSize: 42,
             fontWeight: 500,
             lineHeight: 1.15,
@@ -82,7 +82,7 @@ export default function Error({
               padding: "11px 16px",
               background: c.accentDeep,
               color: c.card,
-              border: `2px solid ${c.ink}`,
+              border: `1px solid ${c.edge}`,
               borderRadius: 10,
               font: "inherit",
               fontWeight: 600,
@@ -97,7 +97,7 @@ export default function Error({
               padding: "11px 16px",
               background: c.card,
               color: c.ink,
-              border: `2px solid ${c.ink}`,
+              border: `1px solid ${c.edge}`,
               borderRadius: 10,
               fontWeight: 600,
             }}

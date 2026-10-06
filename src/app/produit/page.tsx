@@ -57,7 +57,7 @@ export default async function ProduitPage() {
         <h1
           style={{
             margin: 0,
-            fontFamily: f.serif,
+            fontFamily: f.titre,
             fontWeight: 500,
             fontSize: 59,
             lineHeight: 1.1,
@@ -117,7 +117,7 @@ export default async function ProduitPage() {
               <h2
                 style={{
                   margin: 0,
-                  fontFamily: f.serif,
+                  fontFamily: f.titre,
                   fontWeight: 500,
                   fontSize: 37,
                   lineHeight: 1.2,
@@ -151,9 +151,9 @@ export default async function ProduitPage() {
                 <div
                   style={{
                     order: bi % 2 === 0 ? 2 : 1,
-                    border: `2px solid ${c.ink}`,
+                    border: `1px solid ${c.edge}`,
                     borderRadius: 16,
-                    boxShadow: `5px 5px 0 ${c.ink}`,
+                    boxShadow: c.ombre,
                     background: c.sand,
                     padding: 16,
                   }}
@@ -168,8 +168,8 @@ export default async function ProduitPage() {
 
       <section
         style={{
-          borderTop: `2px solid ${c.ink}`,
-          borderBottom: `2px solid ${c.ink}`,
+          borderTop: `1px solid ${c.edge}`,
+          borderBottom: `1px solid ${c.edge}`,
           background: c.sand,
           marginTop: 40,
         }}
@@ -189,7 +189,7 @@ export default async function ProduitPage() {
             <h2
               style={{
                 margin: 0,
-                fontFamily: f.serif,
+                fontFamily: f.titre,
                 fontWeight: 500,
                 fontSize: 41,
                 letterSpacing: "-0.015em",
@@ -210,7 +210,7 @@ export default async function ProduitPage() {
                   display: "flex",
                   gap: 22,
                   padding: "24px 0",
-                  borderTop: `1.5px solid ${line(0.25)}`,
+                  borderTop: `1px solid ${line(0.25)}`,
                 }}
               >
                 <span
@@ -230,7 +230,7 @@ export default async function ProduitPage() {
                   <h3
                     style={{
                       margin: 0,
-                      fontFamily: f.serif,
+                      fontFamily: f.titre,
                       fontWeight: 500,
                       fontSize: 26,
                     }}
@@ -269,7 +269,7 @@ export default async function ProduitPage() {
         <h2
           style={{
             margin: 0,
-            fontFamily: f.serif,
+            fontFamily: f.titre,
             fontWeight: 500,
             fontSize: 43,
             letterSpacing: "-0.015em",
@@ -286,9 +286,9 @@ export default async function ProduitPage() {
               padding: "13px 24px",
               background: c.accentDeep,
               color: c.card,
-              border: `2px solid ${c.ink}`,
+              border: `1px solid ${c.edge}`,
               borderRadius: 12,
-              boxShadow: `4px 4px 0 ${c.ink}`,
+              boxShadow: c.ombre,
               fontWeight: 600,
             }}
             hover={{ background: c.accentHover, color: c.card }}
@@ -300,7 +300,7 @@ export default async function ProduitPage() {
             style={{
               padding: "13px 24px",
               background: c.card,
-              border: `2px solid ${c.ink}`,
+              border: `1px solid ${c.edge}`,
               borderRadius: 12,
               fontWeight: 600,
             }}

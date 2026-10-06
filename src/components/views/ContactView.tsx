@@ -43,7 +43,7 @@ export function ContactView({ content }: { content: ContactContent }) {
           <h1
             style={{
               margin: 0,
-              fontFamily: f.serif,
+              fontFamily: f.titre,
               fontWeight: 500,
               fontSize: 49,
               lineHeight: 1.1,
@@ -72,9 +72,9 @@ export function ContactView({ content }: { content: ContactContent }) {
             gap: 18,
             padding: "28px 30px",
             background: c.card,
-            border: `2px solid ${c.ink}`,
+            border: `1px solid ${c.edge}`,
             borderRadius: 18,
-            boxShadow: `5px 5px 0 ${c.ink}`,
+            boxShadow: c.ombre,
           }}
         >
           <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
@@ -84,7 +84,7 @@ export function ContactView({ content }: { content: ContactContent }) {
             <a
               href={`mailto:${content.email}`}
               style={{
-                fontFamily: f.serif,
+                fontFamily: f.titre,
                 fontSize: 33,
                 lineHeight: 1.2,
                 color: c.ink,
@@ -103,7 +103,7 @@ export function ContactView({ content }: { content: ContactContent }) {
                 flexDirection: "column",
                 gap: 9,
                 paddingTop: 16,
-                borderTop: `1.5px solid ${line(0.2)}`,
+                borderTop: `1px solid ${line(0.2)}`,
               }}
             >
               <span style={{ fontSize: 14.5, color: c.faint }}>
@@ -119,7 +119,7 @@ export function ContactView({ content }: { content: ContactContent }) {
                     style={{
                       padding: "7px 14px",
                       fontSize: 15,
-                      border: `1.5px solid ${c.ink}`,
+                      border: `1px solid ${c.edge}`,
                       borderRadius: 99,
                       background: c.paper,
                       color: c.ink,
@@ -144,11 +144,11 @@ export function ContactView({ content }: { content: ContactContent }) {
               gap: 6,
               padding: "20px 22px",
               background: c.sand,
-              border: `1.5px solid ${line(0.35)}`,
+              border: `1px solid ${line(0.35)}`,
               borderRadius: 14,
             }}
           >
-            <span style={{ fontFamily: f.serif, fontSize: 22 }}>
+            <span style={{ fontFamily: f.titre, fontSize: 22 }}>
               {card.title}
             </span>
             <p
@@ -181,13 +181,13 @@ export function ContactView({ content }: { content: ContactContent }) {
             gap: 4,
             padding: "20px 22px",
             background: c.card,
-            border: `1.5px solid ${line(0.35)}`,
+            border: `1px solid ${line(0.35)}`,
             borderRadius: 14,
             fontSize: 16.5,
             color: c.muted,
           }}
         >
-          <span style={{ fontFamily: f.serif, fontSize: 22, color: c.ink }}>
+          <span style={{ fontFamily: f.titre, fontSize: 22, color: c.ink }}>
             Adresse
           </span>
           {content.address.map((l) => (

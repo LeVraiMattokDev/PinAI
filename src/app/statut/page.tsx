@@ -106,9 +106,9 @@ export default async function StatutPage() {
             gap: 16,
             padding: "22px 26px",
             background: overallBackground(overall),
-            border: `2px solid ${c.ink}`,
+            border: `1px solid ${c.edge}`,
             borderRadius: 16,
-            boxShadow: `4px 4px 0 ${c.ink}`,
+            boxShadow: c.ombre,
           }}
         >
           <span
@@ -118,12 +118,12 @@ export default async function StatutPage() {
               flex: "none",
               borderRadius: "50%",
               background: SERVICE_STATES[overall].dot,
-              border: `1.5px solid ${c.ink}`,
+              border: `1px solid ${c.edge}`,
               display: "block",
             }}
           />
           <div style={{ display: "flex", flexDirection: "column" }}>
-            <span style={{ fontFamily: f.serif, fontSize: 30, lineHeight: 1.2 }}>
+            <span style={{ fontFamily: f.titre, fontSize: 30, lineHeight: 1.2 }}>
               {overallLabel(overall)}
             </span>
             <span style={{ fontSize: 15, color: c.muted, fontFamily: f.mono }}>
@@ -146,7 +146,7 @@ export default async function StatutPage() {
         <h2
           style={{
             margin: 0,
-            fontFamily: f.serif,
+            fontFamily: f.titre,
             fontWeight: 500,
             fontSize: 28,
           }}
@@ -157,7 +157,7 @@ export default async function StatutPage() {
           style={{
             display: "flex",
             flexDirection: "column",
-            border: `2px solid ${c.ink}`,
+            border: `1px solid ${c.edge}`,
             borderRadius: 14,
             overflow: "hidden",
             background: c.card,
@@ -184,7 +184,7 @@ export default async function StatutPage() {
                 alignItems: "center",
                 gap: 18,
                 padding: "16px 20px",
-                borderTop: i === 0 ? "none" : `1.5px solid ${line(0.2)}`,
+                borderTop: i === 0 ? "none" : `1px solid ${line(0.2)}`,
               }}
             >
               <span
@@ -194,7 +194,7 @@ export default async function StatutPage() {
                   flex: "none",
                   borderRadius: "50%",
                   background: SERVICE_STATES[s.state].dot,
-                  border: `1.5px solid ${c.ink}`,
+                  border: `1px solid ${c.edge}`,
                   display: "block",
                 }}
               />
@@ -248,12 +248,12 @@ export default async function StatutPage() {
               gap: 4,
               padding: 20,
               background: c.card,
-              border: `1.5px solid ${line(0.35)}`,
+              border: `1px solid ${line(0.35)}`,
               borderRadius: 13,
             }}
           >
             <span style={{ fontSize: 14, color: c.faint }}>{m.label}</span>
-            <span style={{ fontFamily: f.serif, fontSize: 35, lineHeight: 1.1 }}>
+            <span style={{ fontFamily: f.titre, fontSize: 35, lineHeight: 1.1 }}>
               {m.value}
             </span>
             <span style={{ fontSize: 14, color: c.muted }}>{m.note}</span>
@@ -274,7 +274,7 @@ export default async function StatutPage() {
         <h2
           style={{
             margin: 0,
-            fontFamily: f.serif,
+            fontFamily: f.titre,
             fontWeight: 500,
             fontSize: 28,
           }}
@@ -297,7 +297,7 @@ export default async function StatutPage() {
               gap: 10,
               padding: "22px 24px",
               background: c.card,
-              border: `1.5px solid ${line(0.35)}`,
+              border: `1px solid ${line(0.35)}`,
               borderRadius: 14,
             }}
           >
@@ -316,7 +316,7 @@ export default async function StatutPage() {
                   letterSpacing: "0.08em",
                   textTransform: "uppercase",
                   padding: "3px 10px",
-                  border: `1.5px solid ${c.ink}`,
+                  border: `1px solid ${c.edge}`,
                   borderRadius: 99,
                   background: INCIDENT_SEVERITIES[i.severity].bg,
                   color: c.ink,
@@ -324,14 +324,14 @@ export default async function StatutPage() {
               >
                 {INCIDENT_SEVERITIES[i.severity].label}
               </span>
-              <span style={{ fontFamily: f.serif, fontSize: 23 }}>
+              <span style={{ fontFamily: f.titre, fontSize: 23 }}>
                 {i.title}
               </span>
               <span
                 style={{
                   padding: "2px 9px",
                   fontSize: 13,
-                  border: `1.5px solid ${line(0.35)}`,
+                  border: `1px solid ${line(0.35)}`,
                   borderRadius: 99,
                   color: c.muted,
                 }}
@@ -358,7 +358,7 @@ export default async function StatutPage() {
                   gap: 14,
                   fontSize: 16.5,
                   paddingTop: 8,
-                  borderTop: `1.5px solid ${line(0.15)}`,
+                  borderTop: `1px solid ${line(0.15)}`,
                 }}
               >
                 <span

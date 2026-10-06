@@ -17,7 +17,7 @@ import { emptyItem, type FieldSpec } from "@/lib/cms/types";
 const field = {
   padding: "9px 12px",
   background: c.paper,
-  border: `1.5px solid ${c.ink}`,
+  border: `1px solid ${c.edge}`,
   borderRadius: 9,
   fontSize: 14,
   color: c.ink,
@@ -141,7 +141,7 @@ function FieldEditor({
             height: 25,
             flex: "none",
             borderRadius: 99,
-            border: `2px solid ${c.ink}`,
+            border: `1px solid ${c.edge}`,
             cursor: "pointer",
             padding: 2,
             display: "flex",
@@ -196,7 +196,7 @@ function FieldEditor({
             gap: 12,
             padding: "16px 18px",
             background: depth % 2 === 0 ? c.paper : c.card,
-            border: `1.5px solid ${line(0.3)}`,
+            border: `1px solid ${line(0.3)}`,
             borderRadius: 12,
           }}
         >
@@ -225,7 +225,7 @@ function FieldEditor({
                   padding: "2px 8px",
                   fontSize: 12,
                   background: "transparent",
-                  border: `1.5px solid ${line(0.3)}`,
+                  border: `1px solid ${line(0.3)}`,
                   borderRadius: 7,
                   cursor: "pointer",
                   color: c.muted,
@@ -247,7 +247,7 @@ function FieldEditor({
                   padding: "2px 8px",
                   fontSize: 12,
                   background: "transparent",
-                  border: `1.5px solid ${line(0.3)}`,
+                  border: `1px solid ${line(0.3)}`,
                   borderRadius: 7,
                   cursor: "pointer",
                   color: c.muted,
@@ -263,7 +263,7 @@ function FieldEditor({
                 padding: "2px 9px",
                 fontSize: 12,
                 background: "transparent",
-                border: `1.5px solid ${line(0.3)}`,
+                border: `1px solid ${line(0.3)}`,
                 borderRadius: 7,
                 cursor: "pointer",
                 color: c.muted,
@@ -300,7 +300,7 @@ function FieldEditor({
           fontSize: 13.5,
           fontWeight: 600,
           background: c.card,
-          border: `1.5px solid ${c.ink}`,
+          border: `1px solid ${c.edge}`,
           borderRadius: 9,
           cursor: "pointer",
           color: c.ink,
@@ -441,7 +441,7 @@ export function ContentPanel({
             gap: 16,
             padding: "16px 20px",
             background: c.sand,
-            border: `2px solid ${c.ink}`,
+            border: `1px solid ${c.edge}`,
             borderRadius: 14,
           }}
         >
@@ -449,7 +449,7 @@ export function ContentPanel({
             className="admin-colonne"
             style={{ display: "flex", flexDirection: "column", flex: 1 }}
           >
-            <span style={{ fontFamily: f.serif, fontSize: 20 }}>
+            <span style={{ fontFamily: f.titre, fontSize: 20 }}>
               {spec.title}
             </span>
             <span style={{ fontSize: 13, color: c.muted, textWrap: "pretty" }}>
@@ -463,7 +463,7 @@ export function ContentPanel({
               padding: "8px 14px",
               fontSize: 13.5,
               background: "transparent",
-              border: `1.5px solid ${line(0.4)}`,
+              border: `1px solid ${line(0.4)}`,
               borderRadius: 9,
               cursor: "pointer",
               color: c.muted,
@@ -479,9 +479,9 @@ export function ContentPanel({
               padding: "8px 18px",
               background: c.accentDeep,
               color: c.card,
-              border: `2px solid ${c.ink}`,
+              border: `1px solid ${c.edge}`,
               borderRadius: 10,
-              boxShadow: `3px 3px 0 ${c.ink}`,
+              boxShadow: c.ombre,
               fontSize: 14,
               fontWeight: 600,
               cursor: busy ? "wait" : "pointer",
@@ -499,7 +499,7 @@ export function ContentPanel({
             gap: 18,
             padding: "22px 24px",
             background: c.card,
-            border: `2px solid ${c.ink}`,
+            border: `1px solid ${c.edge}`,
             borderRadius: 16,
           }}
         >
@@ -583,7 +583,7 @@ export function ChampImage({
             gap: 12,
             padding: 8,
             background: c.sand,
-            border: `1.5px solid ${line(0.25)}`,
+            border: `1px solid ${line(0.25)}`,
             borderRadius: 10,
           }}
         >
@@ -597,7 +597,7 @@ export function ChampImage({
               width: 96,
               height: 64,
               objectFit: "cover",
-              border: `1.5px solid ${c.ink}`,
+              border: `1px solid ${c.edge}`,
               borderRadius: 7,
               flex: "none",
               background: c.card,
@@ -642,7 +642,7 @@ export function ChampImage({
           padding: "7px 14px",
           fontSize: 13.5,
           background: c.card,
-          border: `1.5px solid ${c.ink}`,
+          border: `1px solid ${c.edge}`,
           borderRadius: 9,
           cursor: envoi ? "wait" : "pointer",
           color: c.ink,
