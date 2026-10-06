@@ -5,7 +5,12 @@ routines, mémoire et recherche web. Elles ajoutent le navigateur, le terminal,
 les fichiers et l'écran en direct.
 
 Toutes les commandes se lancent **sur la CT126**, sauf l'étape 1 (sur l'hôte
-Proxmox). Remplacez `/opt/pinai` par le dossier du site si besoin.
+Proxmox). Le site est dans `~/PinAI` : les commandes qui doivent tourner en
+root emploient `$SITE`, à définir d'abord **depuis votre compte** :
+
+```bash
+echo "export SITE=$HOME/PinAI NODE=$(command -v node)"   # copier la ligne affichée dans le shell root
+```
 
 > Rappel de la décision : Docker tourne dans la même CT que le site et la base.
 > Le conteneur est la seule barrière entre un bot détourné par une page web et
@@ -58,7 +63,7 @@ docker info | grep -i "userns"
 ## 4. Couper le réseau local aux ordinateurs
 
 ```bash
-cd /opt/pinai
+cd $SITE
 bash pinbot/reseau/restreindre-reseau.sh --afficher   # relire les règles
 bash pinbot/reseau/restreindre-reseau.sh              # appliquer et rendre permanent
 ```
@@ -69,7 +74,7 @@ site, Proxmox, le routeur ni aucune adresse privée.
 ## 5. Construire l'image de l'ordinateur
 
 ```bash
-docker build -t pinai/pinbot-ordinateur:1 /opt/pinai/pinbot/ordinateur
+docker build -t pinai/pinbot-ordinateur:1 $SITE/pinbot/ordinateur
 ```
 
 ## 6. Le superviseur, sous son propre utilisateur
@@ -84,11 +89,15 @@ JETON=$(openssl rand -hex 32)
 echo "PINBOT_SUPERVISEUR_JETON=$JETON" > /etc/pinbot/superviseur.env
 chown root:pinbot /etc/pinbot/superviseur.env && chmod 640 /etc/pinbot/superviseur.env
 # Le .env du site ne doit pas être lisible par pinbot :
-chmod 600 /opt/pinai/.env
-cp /opt/pinai/pinbot/superviseur/pinbot-superviseur.service /etc/systemd/system/
+chmod 600 $SITE/.env
+# pinbot doit pouvoir traverser votre dossier personnel pour lire le site :
+setfacl -m u:pinbot:x "$(dirname "$SITE")"
+# Le chemin du site et de Node dans l'unité (Node installé par nvm ? `which node`) :
+sed -e "s#/home/UTILISATEUR/PinAI#$SITE#g" -e "s#/usr/bin/node#$NODE#" \
+  $SITE/pinbot/superviseur/pinbot-superviseur.service > /etc/systemd/system/pinbot-superviseur.service
 systemctl daemon-reload && systemctl enable --now pinbot-superviseur
 curl -s http://127.0.0.1:7091/sante
-echo "Jeton à reporter dans /opt/pinai/.env : $JETON"
+echo "Jeton à reporter dans $SITE/.env : $JETON"
 ```
 
 ## 7. Le `.env` du site

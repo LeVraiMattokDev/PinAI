@@ -4,8 +4,8 @@
 # secret, PINBOT_SUPERVISEUR_JETON, vit dans /etc/pinbot/superviseur.env
 # (propriétaire root, lisible par pinbot) : il ne lit pas le `.env` du site,
 # qui doit rester en 600 et appartenir à l'utilisateur du site. Le site, lui,
-# n'est pas dans le groupe `docker`. Remplacez /opt/pinai par le dossier du
-# site, puis :
+# n'est pas dans le groupe `docker`. Remplacez /home/UTILISATEUR/PinAI par le
+# dossier du site (pwd dans ~/PinAI), puis :
 #
 #   sudo cp pinbot/superviseur/pinbot-superviseur.service /etc/systemd/system/
 #   sudo systemctl daemon-reload && sudo systemctl enable --now pinbot-superviseur
@@ -17,16 +17,19 @@ Requires=docker.service
 [Service]
 User=pinbot
 Group=pinbot
-WorkingDirectory=/opt/pinai
+WorkingDirectory=/home/UTILISATEUR/PinAI
 EnvironmentFile=/etc/pinbot/superviseur.env
 ExecStart=/usr/bin/node --import tsx src/superviseur/index.ts
 Restart=always
 RestartSec=3
 NoNewPrivileges=true
 ProtectSystem=strict
-ProtectHome=true
+# Pas de ProtectHome : le site vit dans un dossier personnel, que le
+# superviseur doit pouvoir lire. Il n'y écrit rien.
 PrivateTmp=true
-ReadOnlyPaths=/opt/pinai
+ReadOnlyPaths=/home/UTILISATEUR/PinAI
+# La commande docker range sa configuration dans le dossier de pinbot.
+ReadWritePaths=/home/pinbot
 
 [Install]
 WantedBy=multi-user.target
