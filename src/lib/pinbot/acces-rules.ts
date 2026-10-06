@@ -34,6 +34,19 @@ export function minutesDuCycle(heuresMois: number): number {
   return Math.floor((heuresMois * 60) / SEMAINES_PAR_MOIS);
 }
 
+/**
+ * Un ordinateur de plus peut-il s'allumer ?
+ *
+ * Tous les forfaits en ont un, gratuit compris, mais la machine n'en fait
+ * tourner que quelques-uns à la fois : sans place gardée, deux comptes
+ * gratuits suffiraient à répondre « tout est occupé » à un abonné. Avec une
+ * seule place en tout, rien n'est réservé, sinon le gratuit n'en aurait aucune.
+ */
+export function peutAllumer(allumes: number, maximum: number, payant: boolean): boolean {
+  const reservees = payant || maximum < 2 ? 0 : 1;
+  return allumes < maximum - reservees;
+}
+
 /** Minutes consommées entre deux dates, sessions encore ouvertes comprises. */
 export function minutesUtilisees(
   sessions: { debut: Date; fin: Date | null }[],

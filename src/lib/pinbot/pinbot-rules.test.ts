@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { aAccesPinBot, aUnOrdinateur, minutesDuCycle, minutesUtilisees } from "./acces-rules";
+import { aAccesPinBot, aUnOrdinateur, minutesDuCycle, minutesUtilisees, peutAllumer } from "./acces-rules";
 import { decider } from "./accord-rules";
 import { planifier, prochaineExecution, tropFrequent } from "./routines-rules";
 import { estActif, estTerminal, peutPasser } from "./taches-rules";
@@ -34,6 +34,15 @@ test("une session ouverte compte jusqu'à maintenant, une ancienne seulement dep
     ),
     90
   );
+});
+
+test("la dernière place d'ordinateur reste aux forfaits payants", () => {
+  assert.equal(peutAllumer(0, 2, false), true);
+  assert.equal(peutAllumer(1, 2, false), false);
+  assert.equal(peutAllumer(1, 2, true), true);
+  assert.equal(peutAllumer(2, 2, true), false);
+  // Une seule place : le gratuit la partage plutôt que de n'en avoir jamais.
+  assert.equal(peutAllumer(0, 1, false), true);
 });
 
 test("une tâche terminée ne repart pas", () => {

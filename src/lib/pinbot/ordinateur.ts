@@ -2,7 +2,8 @@ import "server-only";
 
 import type { OutilDeclare } from "@/lib/llm";
 import { prisma } from "@/lib/prisma";
-import { aUnOrdinateur, minutesDuCycle, minutesUtilisees, type DroitsPinBot } from "@/lib/pinbot/acces-rules";
+import { aUnOrdinateur, minutesDuCycle, minutesUtilisees, peutAllumer, type DroitsPinBot } from "@/lib/pinbot/acces-rules";
+import { resolveUserEntitlement } from "@/lib/entitlement";
 import type { ElementDePage } from "@/lib/pinbot/accord-rules";
 import type { ContexteOutil, ResultatOutil } from "@/lib/pinbot/outils";
 import { superviseur, superviseurConfigure } from "@/lib/pinbot/superviseur";
@@ -56,7 +57,10 @@ async function assurerAllume(userId: string) {
     return;
   }
   const allumes = await prisma.ordinateur.count({ where: { etat: { in: ["allume", "demarrage"] } } });
-  if (allumes >= MAX_ALLUMES) {
+  // Le forfait n'est relu que lorsque la place réservée est en jeu.
+  const payant = peutAllumer(allumes, MAX_ALLUMES, false)
+    || ((await resolveUserEntitlement(userId)).plan?.priceMonthlyCents ?? 0) > 0;
+  if (!peutAllumer(allumes, MAX_ALLUMES, payant)) {
     throw new ErreurOrdinateur("Tous les ordinateurs sont occupés en ce moment. Réessayez dans quelques minutes, ou continuez sans.");
   }
   // Réservé avant l'appel au superviseur : deux tâches simultanées ne
