@@ -176,7 +176,12 @@ const BLOCKS: Record<TabKey, Block[]> = {
 };
 
 export type BillingState = {
+  /** Le forfait qui s'applique : le meilleur entre le personnel et l'équipe. */
   planName: string | null;
+  /** L'équipe qui le fournit, quand il vient d'un siège. */
+  viaEquipe: string | null;
+  /** L'abonnement personnel encore facturé à côté d'un siège meilleur. */
+  personnel: string | null;
   priceLabel: string | null;
   statusLabel: string;
   hasCustomer: boolean;
@@ -1190,9 +1195,21 @@ export function ParametresView(props: Props) {
                           ? ` · ${props.billing.priceLabel}`
                           : ""}
                       </span>
-                      <span style={{ fontSize: 13.5, color: c.muted }}>
-                        {props.billing.statusLabel}
-                      </span>
+                      {props.billing.viaEquipe ? (
+                        <span style={{ fontSize: 13.5, color: c.muted }}>
+                          Fourni par l&apos;équipe {props.billing.viaEquipe}
+                        </span>
+                      ) : null}
+                      {props.billing.personnel ? (
+                        <span style={{ fontSize: 13.5, color: c.muted, maxWidth: "52ch" }}>
+                          Votre abonnement personnel ({props.billing.personnel}) reste facturé : il ne
+                          s&apos;applique pas tant que l&apos;équipe vous donne mieux. {props.billing.statusLabel}
+                        </span>
+                      ) : props.billing.viaEquipe ? null : (
+                        <span style={{ fontSize: 13.5, color: c.muted }}>
+                          {props.billing.statusLabel}
+                        </span>
+                      )}
                     </div>
                     <div style={{ display: "flex", gap: 9 }}>
                       <HLink

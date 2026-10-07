@@ -7,6 +7,7 @@ import { listMemories } from "@/lib/memory";
 import { modelSettings } from "@/lib/cms/model";
 import { prisma } from "@/lib/prisma";
 import { quotaFor } from "@/lib/usage";
+import { resolveUserEntitlement } from "@/lib/entitlement";
 import { ParametresView } from "@/components/views/ParametresView";
 import { FUSEAU } from "@/lib/dates";
 
@@ -78,7 +79,7 @@ export default async function ParametresPage() {
   if (!session?.user?.id) redirect("/connexion?next=/parametres");
   const userId = session.user.id;
 
-  const [memories, settings, quota, account, model, appareils] =
+  const [memories, settings, quota, account, model, appareils, droits] =
     await Promise.all([
       listMemories(userId),
       prisma.userSettings.upsert({
@@ -115,9 +116,14 @@ export default async function ParametresPage() {
       }),
       modelSettings(),
       listerAppareils(userId),
+      resolveUserEntitlement(userId),
     ]);
 
   const plan = account?.plan ?? null;
+  // Le forfait qui s'applique est le meilleur entre l'abonnement personnel et
+  // les sièges d'équipe. Afficher le personnel faisait lire « Lite » à qui
+  // reçoit Pro par son équipe : l'inverse de ce que l'app lui accorde.
+  const parEquipe = droits.source === "organization" ? droits : null;
 
   return (
     <ParametresView
@@ -160,9 +166,19 @@ export default async function ParametresPage() {
           : null
       }
       billing={{
-        planName: plan?.name ?? null,
+        planName: droits.plan?.name ?? plan?.name ?? null,
+        viaEquipe: parEquipe?.organizationName ?? null,
+        // Ce qui reste facturé à titre personnel quand l'équipe fournit mieux.
+        personnel:
+          parEquipe &&
+          plan &&
+          plan.priceMonthlyCents > 0 &&
+          ["active", "trialing", "past_due"].includes(account?.subscription?.status ?? "") &&
+          !account?.subscription?.cancelAtPeriodEnd
+            ? `${plan.name} · ${formatPrice(plan.priceMonthlyCents, plan.currency)} ${plan.perLabel}`
+            : null,
         priceLabel:
-          plan && plan.priceMonthlyCents > 0
+          !parEquipe && plan && plan.priceMonthlyCents > 0
             ? `${formatPrice(plan.priceMonthlyCents, plan.currency)} ${plan.perLabel}`
             : null,
         statusLabel: statusLabel(
