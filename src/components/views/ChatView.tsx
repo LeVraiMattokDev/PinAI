@@ -543,13 +543,16 @@ export function ChatView(props: Props) {
                 p ? { ...p, text: p.text + event.value } : p
               );
               break;
-            case "saved":
+            case "saved": {
+              // Lu maintenant : React n'exécute la fonction de mise à jour
+              // qu'au rendu suivant, quand `recu` a déjà été vidé.
+              const contenu = recu.current;
               setMessages((prev) => [
                 ...prev,
                 {
                   id: event.messageId,
                   role: "ASSISTANT",
-                  content: recu.current,
+                  content: contenu,
                   images: event.images ?? [],
                   sources: event.sources ?? [],
                 },
@@ -557,6 +560,7 @@ export function ChatView(props: Props) {
               recu.current = "";
               setPending(null);
               break;
+            }
             case "done":
               verifierSeuil(event.quotaPercent);
               // Remet la barre latérale, le titre et le quota à jour.
