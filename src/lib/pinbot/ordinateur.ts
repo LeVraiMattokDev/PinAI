@@ -34,14 +34,19 @@ class ErreurOrdinateur extends Error {}
 /** Le dernier relevé de page de chaque compte, pour juger un clic. */
 const releves = new Map<string, Record<string, ElementDePage>>();
 
-async function minutesRestantes(userId: string, heuresMois: number) {
+export async function minutesRestantes(userId: string, heuresMois: number) {
   const maintenant = new Date();
   const debut = debutDuMois(await ancreDuCycle(userId), maintenant);
   const sessions = await prisma.sessionOrdinateur.findMany({
     where: { userId, OR: [{ fin: null }, { fin: { gt: debut } }] },
     select: { debut: true, fin: true },
   });
-  return minutesDuMois(heuresMois) - minutesUtilisees(sessions, debut, maintenant);
+  // Les heures données ou retirées depuis la console ce mois-ci.
+  const ajuste = await prisma.ordinateurAjustement.aggregate({
+    where: { userId, createdAt: { gte: debut } },
+    _sum: { minutes: true },
+  });
+  return minutesDuMois(heuresMois) + (ajuste._sum.minutes ?? 0) - minutesUtilisees(sessions, debut, maintenant);
 }
 
 export async function modeOrdinateur(userId: string, droits: DroitsPinBot, vision: boolean): Promise<ModeOrdinateur> {

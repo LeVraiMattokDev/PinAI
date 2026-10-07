@@ -9,3 +9,11 @@ export function betterPlan<T extends { budgetMensuelCents: number; priceMonthlyC
   if (candidateQuota !== currentQuota) return candidateQuota > currentQuota ? candidate : current;
   return candidate.priceMonthlyCents > current.priceMonthlyCents ? candidate : current;
 }
+
+/**
+ * Un forfait attribué à la main pour une durée est-il échu ? L'échéance
+ * vaut à l'instant même : un « Pro jusqu'au 1er novembre » s'arrête le 1er.
+ */
+export function echeancePassee(jusqua: Date | null | undefined, maintenant: Date): boolean {
+  return Boolean(jusqua) && (jusqua as Date).getTime() <= maintenant.getTime();
+}

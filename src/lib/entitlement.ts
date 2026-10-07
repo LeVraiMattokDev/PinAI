@@ -2,7 +2,7 @@ import "server-only";
 
 import type { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
-import { betterPlan } from "@/lib/entitlement-rules";
+import { betterPlan, echeancePassee } from "@/lib/entitlement-rules";
 import { organizationSeatGrantsAccess } from "@/lib/organization-billing-rules";
 export { betterPlan } from "@/lib/entitlement-rules";
 
@@ -32,6 +32,7 @@ export type UserEntitlement = {
 
 const entitlementSelect = {
   id: true,
+  planJusqua: true,
   plan: {
     select: { id: true, name: true, budgetMensuelCents: true, imageQuota: true, priceMonthlyCents: true, pinbotInclus: true, pinbotHeuresMois: true },
   },
@@ -92,21 +93,37 @@ function entitlementFromAccount(user: EntitlementAccount): UserEntitlement {
  * Variante groupée pour les écrans d'administration. Elle applique exactement
  * les mêmes règles que le chat, sans lancer une requête Prisma par ligne.
  */
+/**
+ * Les forfaits attribués à la main dont l'échéance est passée retombent
+ * sur le forfait gratuit, au moment où on les lit : pas de tâche planifiée
+ * à faire tourner, et un compte inactif n'a besoin de rien tant qu'il ne
+ * revient pas. Rend vrai s'il a fallu écrire, pour relire ensuite.
+ */
+async function appliquerEcheances(users: { id: string; planJusqua: Date | null }[]): Promise<boolean> {
+  const maintenant = new Date();
+  const echus = users.filter((u) => echeancePassee(u.planJusqua, maintenant)).map((u) => u.id);
+  if (echus.length === 0) return false;
+  const gratuit = await prisma.plan.findFirst({ where: { isFree: true }, orderBy: { position: "asc" }, select: { id: true } });
+  await prisma.user.updateMany({
+    where: { id: { in: echus }, planJusqua: { lte: maintenant } },
+    data: { planId: gratuit?.id ?? null, planJusqua: null },
+  });
+  return true;
+}
+
 export async function resolveUserEntitlements(userIds: string[]) {
   const ids = [...new Set(userIds)];
   if (ids.length === 0) return new Map<string, UserEntitlement>();
 
-  const users = await prisma.user.findMany({
-    where: { id: { in: ids } },
-    select: entitlementSelect,
-  });
+  const lire = () => prisma.user.findMany({ where: { id: { in: ids } }, select: entitlementSelect });
+  let users = await lire();
+  if (await appliquerEcheances(users)) users = await lire();
   return new Map(users.map((user) => [user.id, entitlementFromAccount(user)]));
 }
 
 export async function resolveUserEntitlement(userId: string): Promise<UserEntitlement> {
-  const user = await prisma.user.findUnique({
-    where: { id: userId },
-    select: entitlementSelect,
-  });
+  const lire = () => prisma.user.findUnique({ where: { id: userId }, select: entitlementSelect });
+  let user = await lire();
+  if (user && (await appliquerEcheances([user]))) user = await lire();
   return user ? entitlementFromAccount(user) : noEntitlement();
 }

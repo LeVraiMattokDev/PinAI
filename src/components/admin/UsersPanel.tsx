@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { GestionCompte } from "@/components/admin/GestionCompte";
 import { useRouter } from "next/navigation";
 import { HButton } from "@/components/ui/interactive";
 import { c, f, line } from "@/lib/theme";
@@ -73,6 +74,8 @@ export function UsersPanel({
   const [pageSize, setPageSize] = useState(50);
   const [loading, setLoading] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
+  /** Le compte ouvert dans le panneau « Gérer ». */
+  const [gere, setGere] = useState<string | null>(null);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -302,6 +305,7 @@ export function UsersPanel({
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+      {gere ? <GestionCompte userId={gere} onFermer={() => setGere(null)} onModifie={() => setReloadKey((k) => k + 1)} /> : null}
       <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
         <input
           value={query}
@@ -729,6 +733,14 @@ export function UsersPanel({
             </select>
 
             <div style={{ display: "flex", gap: 7, flexWrap: "wrap" }}>
+              <HButton
+                onClick={() => setGere(u.id)}
+                title="Forfait et échéance, heures d'ordinateur, PinBot, sécurité"
+                style={{ padding: "5px 10px", fontSize: 12.5, background: c.signature, border: "none", borderRadius: 8, cursor: "pointer", color: c.card, fontWeight: 600 }}
+                hover={{ background: c.accentHover }}
+              >
+                Gérer
+              </HButton>
               <HButton
                 onClick={() => ajusterUsage(u)}
                 title="Remettre le compteur du mois à zéro, ou le corriger"

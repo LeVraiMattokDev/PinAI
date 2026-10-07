@@ -166,7 +166,9 @@ export async function applySubscription(subscription: Stripe.Subscription) {
     });
     await tx.user.update({
       where: { id: user.id },
-      data: { planId: decision.planId },
+      // Un abonnement payé remplace un forfait attribué pour une durée :
+      // l'échéance ne doit pas le faire retomber au gratuit.
+      data: { planId: decision.planId, planJusqua: null },
     });
     applique = true;
   });
