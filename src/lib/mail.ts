@@ -55,6 +55,21 @@ type Mail = {
   pied?: string;
 };
 
+/**
+ * Les couleurs de Graphite, recopiées et non importées de `theme.ts` : un
+ * e-mail ne lit ni variables CSS ni fichier, et ces valeurs doivent rester
+ * celles qui ont été envoyées. Le gabarit gardait la palette beige d'avant
+ * le passage à Graphite.
+ */
+const E = {
+  fond: "#131312",
+  carte: "#1C1C1B",
+  filet: "#2E2E2C",
+  encre: "#ECEBE8",
+  attenue: "#A3A19C",
+  discret: "#8F8D88",
+} as const;
+
 /** Gabarit sobre, assorti à l'identité PinAI, lisible même sans styles. */
 function render({
   heading,
@@ -66,26 +81,30 @@ function render({
   const paragraphs = body
     .map(
       (p) =>
-        `<p style="margin:0 0 14px;font-size:15px;line-height:1.6;color:#3A281E">${p}</p>`,
+        `<p style="margin:0 0 14px;font-size:15px;line-height:1.6;color:${E.encre}">${p}</p>`,
     )
     .join("");
 
   const button = cta
-    ? `<p style="margin:24px 0 0"><a href="${cta.href}" style="display:inline-block;padding:12px 20px;background:#D96845;color:#FDFBF4;border:2px solid #3A281E;border-radius:10px;font-weight:600;text-decoration:none">${cta.label}</a></p>
-       <p style="margin:18px 0 0;font-size:12.5px;color:#8A7A6D">Si le bouton ne fonctionne pas, copiez ce lien&nbsp;:<br>${cta.href}</p>`
+    ? `<p style="margin:24px 0 0"><a href="${cta.href}" style="display:inline-block;padding:12px 22px;background:${E.encre};color:${E.carte};border-radius:999px;font-weight:600;text-decoration:none">${cta.label}</a></p>
+       <p style="margin:18px 0 0;font-size:12.5px;color:${E.discret};word-break:break-all">Si le bouton ne fonctionne pas, copiez ce lien&nbsp;:<br><a href="${cta.href}" style="color:${E.attenue}">${cta.href}</a></p>`
     : "";
 
-  return `<!doctype html><html lang="fr"><body style="margin:0;padding:24px;background:#F5F4ED;font-family:system-ui,-apple-system,'Segoe UI',sans-serif">
-  <table role="presentation" style="max-width:520px;margin:0 auto;background:#FDFBF4;border:2px solid #3A281E;border-radius:16px">
+  // `color-scheme` : sans lui, certains clients en mode clair « corrigent »
+  // un fond sombre en l'éclaircissant, et le texte clair devient illisible.
+  // Les couleurs sont aussi posées en attributs `bgcolor`, que lisent les
+  // clients qui ignorent le CSS.
+  return `<!doctype html><html lang="fr"><head><meta name="color-scheme" content="dark"><meta name="supported-color-schemes" content="dark"></head><body bgcolor="${E.fond}" style="margin:0;padding:24px;background:${E.fond};color:${E.encre};font-family:system-ui,-apple-system,'Segoe UI',sans-serif">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="${E.carte}" style="max-width:520px;margin:0 auto;background:${E.carte};border:1px solid ${E.filet};border-radius:16px">
     <tr><td style="padding:28px 30px">
-      <p style="margin:0 0 18px;font-size:20px;color:#3A281E">PinAI</p>
-      <h1 style="margin:0 0 16px;font-size:22px;font-weight:500;color:#3A281E">${heading}</h1>
+      <p style="margin:0 0 22px"><img src="${appUrl()}/icone-192.png" width="28" height="28" alt="" style="vertical-align:middle;border-radius:7px"> <span style="vertical-align:middle;font-size:18px;font-weight:600;color:${E.encre}">PinAI</span></p>
+      <h1 style="margin:0 0 16px;font-size:22px;font-weight:600;line-height:1.3;color:${E.encre}">${heading}</h1>
       ${paragraphs}${button}
     </td></tr>
   </table>
-  <p style="max-width:520px;margin:16px auto 0;font-size:12px;color:#8A7A6D;text-align:center">${pied ?? EMAIL_PIED}${
+  <p style="max-width:520px;margin:16px auto 0;font-size:12px;color:${E.discret};text-align:center">${pied ?? EMAIL_PIED}${
     desinscription
-      ? `<br><a href="${desinscription}" style="color:#8A7A6D">Ne plus recevoir ces annonces</a>`
+      ? `<br><a href="${desinscription}" style="color:${E.discret}">Ne plus recevoir ces annonces</a>`
       : ""
   }</p>
 </body></html>`;
