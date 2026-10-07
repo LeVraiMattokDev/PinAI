@@ -33,6 +33,8 @@ async function main() {
     ...(["OPENROUTER_MODEL", "OPENROUTER_UTILITY_MODEL"] as const)
       .filter((cle) => process.env[cle]?.trim())
       .map((cle) => ({ quoi: cle, modele: process.env[cle]!.trim(), impose: null })),
+    // Même valeur par défaut que `transcrire` dans src/lib/llm.ts.
+    { quoi: "dictée", modele: process.env.OPENROUTER_STT_MODEL?.trim() || "openai/whisper-large-v3-turbo", impose: null },
   ];
 
   let enPanne = 0;

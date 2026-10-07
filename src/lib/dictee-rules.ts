@@ -15,6 +15,26 @@ export const BASE64_MAX = Math.ceil(((DUREE_MAX_S + 2) * OCTETS_PAR_SECONDE + 44
 
 export type Dictee = { audio: string; format: "wav" };
 
+/**
+ * Les phrases que Whisper invente sur du silence.
+ *
+ * Il a appris sur des sous-titres de télévision : sans parole, il complète
+ * par leurs génériques. Essayé sur la CT126, une seconde de silence est
+ * revenue en « Sous-titrage Société Radio-Canada ». Une transcription qui
+ * n'est que cela n'est pas une dictée.
+ */
+const FANTOMES = [
+  /^sous-titr(age|es)\b.*(radio-canada|amara|st'? ?501|communaut)/i,
+  /^merci d'avoir regardé/i,
+  /^abonnez-vous/i,
+];
+
+export function nettoyerTranscription(texte: string): string {
+  const t = texte.trim();
+  const sansPoint = t.replace(/[.!…\s]+$/u, "");
+  return FANTOMES.some((motif) => motif.test(sansPoint)) ? "" : t;
+}
+
 export function lireDictee(corps: unknown): Dictee | { erreur: string } {
   const c = corps as { audio?: unknown; format?: unknown } | null;
   if (!c || typeof c.audio !== "string" || c.audio.length === 0) return { erreur: "Aucun son reçu." };

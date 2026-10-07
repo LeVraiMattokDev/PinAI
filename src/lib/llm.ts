@@ -3,6 +3,7 @@ import "server-only";
 import { appUrl } from "@/lib/app-url";
 import { microsDepuisDollars } from "@/lib/budget-rules";
 import { preferencesFournisseur } from "@/lib/openrouter-rules";
+import { nettoyerTranscription } from "@/lib/dictee-rules";
 import { effortDemande, type Effort } from "@/lib/effort";
 import { nombreEnv, texteEnv } from "@/lib/env";
 import {
@@ -298,7 +299,10 @@ export async function generateImage(prompt: string): Promise<GeneratedImage> {
  */
 export async function transcrire(audioBase64: string, format: string): Promise<{ texte: string; model: string; usage: Usage }> {
   const baseUrl = texteEnv("OPENROUTER_BASE_URL") ?? "https://openrouter.ai/api/v1";
-  const model = texteEnv("OPENROUTER_STT_MODEL") ?? "mistralai/voxtral-mini-transcribe";
+  // Whisper Turbo : deux fournisseurs « zéro conservation », facturé à la
+  // seconde réelle. Voxtral Mini, essayé d'abord, n'en avait aucun qui
+  // passe le filtre, et chaque dictée échouait en 404.
+  const model = texteEnv("OPENROUTER_STT_MODEL") ?? "openai/whisper-large-v3-turbo";
   const res = await fetch(`${baseUrl.replace(/\/$/, "")}/audio/transcriptions`, {
     method: "POST",
     headers: openRouterConfig().headers(),
@@ -320,7 +324,7 @@ export async function transcrire(audioBase64: string, format: string): Promise<{
   const entree = u?.input_tokens ?? 0;
   const sortie = u?.output_tokens ?? 0;
   return {
-    texte: (json.text ?? "").trim(),
+    texte: nettoyerTranscription(json.text ?? ""),
     model,
     usage: {
       promptTokens: entree,

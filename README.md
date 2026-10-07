@@ -30,7 +30,7 @@ L'application écoute sur http://localhost:3000.
 | `OPENROUTER_API_KEY`       | si OpenRouter | https://openrouter.ai/keys                              |
 | `OPENROUTER_MODEL`         | non         | Défaut : `z-ai/glm-5.3-flash` (texte + images).           |
 | `OPENROUTER_UTILITY_MODEL` | non         | Modèle des tâches internes. Défaut : le modèle principal. |
-| `OPENROUTER_STT_MODEL`     | non         | Dictée. Défaut : `mistralai/voxtral-mini-transcribe`.     |
+| `OPENROUTER_STT_MODEL`     | non         | Dictée. Défaut : `openai/whisper-large-v3-turbo`.         |
 | `OPENROUTER_BASE_URL`      | non         | Pour passer par un proxy.                                 |
 | `SALAD_BASE_URL`           | si SaladCloud | Access Domain du Container Gateway, avec ou sans `/v1`. |
 | `SALAD_API_KEY`            | si SaladCloud | Clé du Container Gateway ; exclusivement côté serveur.   |
