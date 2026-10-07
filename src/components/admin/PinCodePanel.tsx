@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { Segment } from "@/components/ui/Segment";
 import { c } from "@/lib/theme";
 
 type DisplayStatus = "RUNNING" | "WARNING" | "BLOCKED" | "WAITING" | "COMPLETED" | "COMPLETED_WITH_WARNINGS" | "FAILED" | "CANCELLED" | "STALE";
@@ -202,12 +203,16 @@ export function PinCodePanel({ onError }: { onError: (message: string) => void }
             <option value="FAILED">Échecs</option><option value="STALE">Sans nouvelles</option><option value="CANCELLED">Annulées</option>
           </select>
         </label>
-        <label>
+        <div className="pincode-admin-periode">
           <span>Période</span>
-          <select value={days} onChange={(event) => { setDays(event.target.value); setPage(1); }}>
-            <option value="1">24 heures</option><option value="7">7 jours</option><option value="30">30 jours</option><option value="90">90 jours</option>
-          </select>
-        </label>
+          <Segment
+            aria-label="Période"
+            size="sm"
+            value={days}
+            onChange={(v) => { setDays(v); setPage(1); }}
+            items={[{ value: "1", label: "24 h" }, { value: "7", label: "7 j" }, { value: "30", label: "30 j" }, { value: "90", label: "90 j" }]}
+          />
+        </div>
         <label><span>Origine des erreurs</span><select value={errorKind} onChange={(event) => { setErrorKind(event.target.value); setPage(1); }}><option value="ALL">Toutes</option><option value="TOOL">Outil</option><option value="PROVIDER">Fournisseur IA</option></select></label>
         <button type="button" onClick={() => void load()} disabled={loading}>{loading ? "Actualisation…" : "Actualiser"}</button>
       </section>

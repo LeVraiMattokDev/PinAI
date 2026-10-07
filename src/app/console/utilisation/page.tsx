@@ -5,6 +5,7 @@ import { Carte, ConsoleShell } from "@/components/console/ConsoleShell";
 import { depenseParJour, usageParAssistant } from "@/lib/console";
 import { c, f, line } from "@/lib/theme";
 import { euros, nombre } from "@/lib/format";
+import { ChoixPeriode } from "@/components/console/ChoixPeriode";
 
 export const dynamic = "force-dynamic";
 
@@ -13,13 +14,18 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 
-export default async function UtilisationPage() {
+/** Les fenêtres proposées ; toute autre valeur de l'adresse retombe sur 30. */
+const FENETRES = [7, 30, 90];
+
+export default async function UtilisationPage({ searchParams }: { searchParams: Promise<{ jours?: string }> }) {
+  const demande = Number((await searchParams).jours);
+  const jours = FENETRES.includes(demande) ? demande : 30;
   const session = await auth();
   if (!session?.user?.id) redirect("/connexion?next=/console/utilisation");
 
-  const [assistants, jours] = await Promise.all([
-    usageParAssistant(session.user.id, 30),
-    depenseParJour(session.user.id, 30),
+  const [assistants, parJour] = await Promise.all([
+    usageParAssistant(session.user.id, jours),
+    depenseParJour(session.user.id, jours),
   ]);
 
   const total = assistants.reduce((somme, a) => somme + a.prixMicros, 0);
@@ -31,8 +37,11 @@ export default async function UtilisationPage() {
     <ConsoleShell
       active="utilisation"
       titre="Utilisation"
-      sous="Trente jours glissants. Les crédits ne se renouvellent pas, ils se dépensent : une fenêtre fixe se compare d'un mois sur l'autre, ce qu'une période anniversaire ne permettrait pas."
+      sous="Une fenêtre glissante de 7, 30 ou 90 jours. Les crédits ne se renouvellent pas, ils se dépensent : une fenêtre fixe se compare d'un mois sur l'autre, ce qu'une période anniversaire ne permettrait pas."
     >
+      <div style={{ marginBottom: 16 }}>
+        <ChoixPeriode jours={jours} />
+      </div>
       <div
         style={{
           display: "grid",
@@ -40,7 +49,7 @@ export default async function UtilisationPage() {
           gap: 14,
         }}
       >
-        <Carte label="Dépensé" valeur={euros(total)} note="sur 30 jours" />
+        <Carte label="Dépensé" valeur={euros(total)} note={`sur ${jours} jours`} />
         <Carte label="Appels" valeur={nombre(appels)} />
         <Carte
           label="Jetons lus"
@@ -69,7 +78,7 @@ export default async function UtilisationPage() {
               color: c.muted,
             }}
           >
-            Aucun appel sur les trente derniers jours.
+            Aucun appel sur les {jours} derniers jours.
           </p>
         ) : (
           <div style={{ display: "grid", gap: 8 }}>
@@ -104,13 +113,13 @@ export default async function UtilisationPage() {
         )}
       </section>
 
-      {jours.length > 0 ? (
+      {parJour.length > 0 ? (
         <section style={{ marginTop: 34 }}>
           <h2 style={{ margin: "0 0 14px", fontFamily: f.titre, fontWeight: 500, fontSize: 25 }}>
             Jour par jour
           </h2>
           <div style={{ display: "grid", gap: 4 }}>
-            {[...jours].reverse().map((j) => (
+            {[...parJour].reverse().map((j) => (
               <div
                 key={j.jour}
                 style={{

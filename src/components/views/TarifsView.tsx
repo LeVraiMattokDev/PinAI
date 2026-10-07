@@ -10,6 +10,7 @@ import {
 } from "@/components/tarifs/EncadreEtudiant";
 import { HButton, HLink } from "@/components/ui/interactive";
 import { Halo } from "@/components/ui/effets";
+import { Segment } from "@/components/ui/Segment";
 import { formatPrice } from "@/lib/format";
 import { prixRemise, remiseEtudianteApplicable } from "@/lib/remise";
 import { remiseAnnuelle } from "@/lib/tarifs-rules";
@@ -568,73 +569,33 @@ function Periode({
   onChange: (annuel: boolean) => void;
   remise: number;
 }) {
-  const sobre = useReducedMotion();
-  const options: [string, boolean][] = [
-    ["Mensuel", false],
-    ["Annuel", true],
-  ];
   return (
-    <div
-      role="group"
-      aria-label="Périodicité"
-      style={{
-        display: "flex",
-        gap: 4,
-        marginTop: 8,
-        padding: 4,
-        background: c.sand,
-        border: `1px solid ${c.edge}`,
-        borderRadius: 99,
-      }}
-    >
-      {options.map(([libelle, valeur]) => {
-        const actif = annuel === valeur;
-        return (
-          <button
-            key={libelle}
-            type="button"
-            aria-pressed={actif}
-            onClick={() => onChange(valeur)}
-            style={{
-              position: "relative",
-              display: "flex",
-              alignItems: "center",
-              gap: 8,
-              padding: "8px 18px",
-              borderRadius: 99,
-              border: "none",
-              cursor: "pointer",
-              fontSize: 16,
-              fontWeight: 600,
-              background: actif && sobre ? c.blush : "transparent",
-              color: actif ? c.ink : c.muted,
-            }}
-          >
-            {actif && !sobre ? (
-              <motion.span
-                layoutId="tarifs-periode"
-                transition={{ duration: 0.28, ease: DOUX }}
-                style={{ position: "absolute", inset: 0, borderRadius: 99, background: c.blush, border: `1px solid ${line(0.14)}` }}
-              />
-            ) : null}
-            <span style={{ position: "relative" }}>{libelle}</span>
-            {valeur && remise > 0 ? (
-              <span
-                style={{
-                  position: "relative",
-                  padding: "2px 8px",
-                  fontSize: 12.5,
-                  borderRadius: 99,
-                  background: c.greenBg,
-                  color: c.greenText,
-                }}
-              >
-                −{remise} %
-              </span>
-            ) : null}
-          </button>
-        );
-      })}
+    <div style={{ marginTop: 8 }}>
+      <Segment
+        aria-label="Périodicité"
+        size="lg"
+        radius={999}
+        inset={4}
+        equalSlots={false}
+        value={annuel ? "annuel" : "mensuel"}
+        onChange={(v) => onChange(v === "annuel")}
+        items={[
+          { value: "mensuel", label: "Mensuel" },
+          {
+            value: "annuel",
+            label: (
+              <>
+                Annuel
+                {remise > 0 ? (
+                  <span style={{ padding: "2px 8px", fontSize: 12.5, borderRadius: 99, background: c.greenBg, color: c.greenText }}>
+                    −{remise} %
+                  </span>
+                ) : null}
+              </>
+            ),
+          },
+        ]}
+      />
     </div>
   );
 }
