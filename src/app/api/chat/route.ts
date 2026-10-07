@@ -24,6 +24,7 @@ import { mailEnabled } from "@/lib/mail";
 import { prisma } from "@/lib/prisma";
 import { buildSystemPrompt } from "@/lib/prompt";
 import { imageQuotaFor, quotaFor, recordUsage } from "@/lib/usage";
+import { preparerImage } from "@/lib/images-references";
 import { clientIp, rateLimit, tooManyRequests } from "@/lib/ratelimit";
 import { resolvePersona } from "@/lib/personas";
 import { journal } from "@/lib/journal";
@@ -324,7 +325,12 @@ export async function POST(request: Request) {
         const send = (event: Record<string, unknown>) => controller.enqueue(encoder.encode(`${JSON.stringify(event)}\n`));
         try {
           send({ type: "meta", conversationId, questionId: idQuestion });
-          const image = await generateImage(content);
+          // L'assistant choisi cherche d'abord à quoi ressemble le sujet, et
+          // ces appels se décomptent comme une conversation.
+          const { prompt, references } = await preparerImage(content, persona, (usage) =>
+            recordUsage(userId, "CHAT", persona.model, usage, persona.coefficient),
+          );
+          const image = await generateImage(prompt, references);
           await recordUsage(userId, "IMAGE", image.model, image.usage, persona.coefficient);
           const saved = await prisma.message.create({ data: { conversationId, role: "ASSISTANT", content: "", images: [image.dataUrl], personaId: persona.id }, select: { id: true } });
           send({ type: "saved", messageId: saved.id, images: [image.dataUrl] });

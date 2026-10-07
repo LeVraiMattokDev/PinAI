@@ -130,6 +130,7 @@ export const DOCS: Record<string, LegalDoc> = {
           "Vous êtes responsable de ce que vous transmettez à l'assistant, textes comme images, et devez disposer des droits nécessaires.",
           "Le contournement des limites d'usage par des moyens automatisés entraîne la suspension du compte.",
           "Le service ne doit pas être utilisé pour produire des contenus illicites ou portant atteinte aux droits de tiers.",
+          "Pour dessiner un sujet précis — un personnage, une personne, un lieu, une marque —, l'assistant peut chercher des images de référence sur le web et s'en inspirer. Les images obtenues restent sous votre responsabilité : vous veillez à respecter le droit à l'image des personnes représentées, les droits d'auteur et les marques, en particulier avant toute diffusion.",
         ],
       },
       {
@@ -243,6 +244,7 @@ export const DOCS: Record<string, LegalDoc> = {
         h: "Traitement des messages",
         paras: [
           "Vos messages et les images que vous joignez sont transmis au prestataire qui rédige les réponses. Selon l'assistant choisi, il s'agit d'OpenRouter, de RunPod ou de SaladCloud. Ce traitement peut avoir lieu hors de Suisse, notamment aux États-Unis.",
+          "Quand vous demandez une image d'un sujet précis, la demande sert aussi à une recherche web, faite par OpenRouter, pour trouver des images de référence ; celles-ci sont transmises avec la demande au modèle qui dessine.",
           "Pour PinBot s'y ajoutent ce que le bot lit en travaillant : le texte des pages consultées, le résultat de ses commandes et, avec un assistant qui lit les images, des captures de l'écran de son ordinateur.",
           "Nous ne transmettons ni votre nom ni votre adresse e-mail avec vos messages : seuls le contenu de la conversation et les notes de mémoire nécessaires à la réponse sont envoyés.",
         ],

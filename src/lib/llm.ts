@@ -255,7 +255,7 @@ export function defaultMaxTokensForProvider(provider = llmProvider()) {
 }
 
 /** Génération d'image dédiée OpenRouter, distincte du chat textuel. */
-export async function generateImage(prompt: string): Promise<GeneratedImage> {
+export async function generateImage(prompt: string, references: string[] = []): Promise<GeneratedImage> {
   const baseUrl = texteEnv("OPENROUTER_BASE_URL") ?? "https://openrouter.ai/api/v1";
   const model = requireEnv(
     "OPENROUTER_IMAGE_MODEL",
@@ -268,8 +268,17 @@ export async function generateImage(prompt: string): Promise<GeneratedImage> {
     // Images. Les autres (y compris `output_format`) varient selon le modèle
     // et peuvent provoquer un 400 sur un endpoint pourtant parfaitement
     // capable de générer une image.
-    body: JSON.stringify({ model, prompt }),
+    body: JSON.stringify({
+      model,
+      prompt,
+      ...(references.length
+        ? { input_references: references.map((url) => ({ type: "image_url", image_url: { url } })) }
+        : {}),
+    }),
   });
+  // Tous les modèles d'image n'acceptent pas de références : plutôt que de
+  // priver la personne de son image, on la refait sans elles.
+  if (res.status === 400 && references.length) return generateImage(prompt);
   await assertOk(res);
   const json = await res.json();
   const image = json?.data?.[0] as
