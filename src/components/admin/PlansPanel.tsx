@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { HButton } from "@/components/ui/interactive";
+import { Interrupteur } from "@/components/ui/Interrupteur";
 import { ChampLignes, ChampNombre } from "@/components/admin/champs";
 import { c, f, line } from "@/lib/theme";
 import { dollars, nombre } from "@/lib/format";
@@ -389,12 +390,7 @@ function PlanForm({
               cursor: "pointer",
             }}
           >
-            <input
-              type="checkbox"
-              checked={draft[key]}
-              onChange={(e) => set(key, e.target.checked)}
-              style={{ width: 16, height: 16, accentColor: c.accent }}
-            />
+            <Interrupteur actif={draft[key]} onChange={(v) => set(key, v)} libelle={text} largeur={36} hauteur={21} />
             {text}
           </label>
         ))}

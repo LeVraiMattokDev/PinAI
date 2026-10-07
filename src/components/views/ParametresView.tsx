@@ -11,6 +11,7 @@ import {
 } from "@/components/parametres/AppareilsConnectes";
 import { ImportMemoire } from "@/components/parametres/ImportMemoire";
 import { HButton, HLink } from "@/components/ui/interactive";
+import { Interrupteur } from "@/components/ui/Interrupteur";
 import { LogoMark } from "@/components/ui/Logo";
 import { c, f, line } from "@/lib/theme";
 
@@ -855,35 +856,7 @@ export function ParametresView(props: Props) {
                       existantes.
                     </span>
                   </div>
-                  <button
-                    type="button"
-                    onClick={toggleMemory}
-                    aria-pressed={memoryOn}
-                    aria-label="Mémoire active"
-                    style={{
-                      width: 44,
-                      height: 25,
-                      flex: "none",
-                      borderRadius: 99,
-                      border: `1px solid ${c.edge}`,
-                      cursor: "pointer",
-                      padding: 2,
-                      display: "flex",
-                      alignItems: "center",
-                      justifyContent: memoryOn ? "flex-end" : "flex-start",
-                      background: memoryOn ? c.accent : c.clay,
-                    }}
-                  >
-                    <span
-                      style={{
-                        width: 17,
-                        height: 17,
-                        borderRadius: "50%",
-                        background: c.ink,
-                        display: "block",
-                      }}
-                    />
-                  </button>
+                  <Interrupteur actif={memoryOn} onChange={() => toggleMemory()} libelle="Mémoire active" />
                 </div>
 
                 {memoryOn ? (
@@ -1449,42 +1422,11 @@ export function ParametresView(props: Props) {
                     ) : null}
 
                     {r.kind === "toggle" ? (
-                      <button
-                        type="button"
-                        aria-label={r.label}
-                        aria-pressed={toggles[r.toggle]}
-                        onClick={() =>
-                          setToggles((prev) => ({
-                            ...prev,
-                            [r.toggle]: !prev[r.toggle],
-                          }))
-                        }
-                        style={{
-                          width: 44,
-                          height: 25,
-                          flex: "none",
-                          borderRadius: 99,
-                          border: `1px solid ${c.edge}`,
-                          cursor: "pointer",
-                          padding: 2,
-                          display: "flex",
-                          alignItems: "center",
-                          justifyContent: toggles[r.toggle]
-                            ? "flex-end"
-                            : "flex-start",
-                          background: toggles[r.toggle] ? c.accent : c.clay,
-                        }}
-                      >
-                        <span
-                          style={{
-                            width: 17,
-                            height: 17,
-                            borderRadius: "50%",
-                            background: c.ink,
-                            display: "block",
-                          }}
-                        />
-                      </button>
+                      <Interrupteur
+                        actif={toggles[r.toggle]}
+                        libelle={r.label}
+                        onChange={(v) => setToggles((prev) => ({ ...prev, [r.toggle]: v }))}
+                      />
                     ) : null}
 
                     {r.kind === "action" ? (

@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { HButton } from "@/components/ui/interactive";
 import { ChampLignes } from "@/components/admin/champs";
 import { c, f, line } from "@/lib/theme";
+import { Interrupteur } from "@/components/ui/Interrupteur";
 import { DOCUMENTS_EDITABLES as DOCUMENTS } from "@/lib/cms/documents";
 import { emptyItem, type FieldSpec } from "@/lib/cms/types";
 
@@ -131,35 +132,7 @@ function FieldEditor({
         }}
       >
         <div style={{ flex: 1, minWidth: 0 }}>{labelBlock}</div>
-        <button
-          type="button"
-          onClick={() => onChange(!actif)}
-          aria-pressed={actif}
-          aria-label={spec.label}
-          style={{
-            width: 44,
-            height: 25,
-            flex: "none",
-            borderRadius: 99,
-            border: `1px solid ${c.edge}`,
-            cursor: "pointer",
-            padding: 2,
-            display: "flex",
-            alignItems: "center",
-            justifyContent: actif ? "flex-end" : "flex-start",
-            background: actif ? c.accent : c.clay,
-          }}
-        >
-          <span
-            style={{
-              width: 17,
-              height: 17,
-              borderRadius: "50%",
-              background: c.ink,
-              display: "block",
-            }}
-          />
-        </button>
+        <Interrupteur actif={actif} onChange={(v) => onChange(v)} libelle={spec.label} />
       </div>
     );
   }

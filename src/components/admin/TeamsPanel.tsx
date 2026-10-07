@@ -3,6 +3,7 @@
 import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { HButton } from "@/components/ui/interactive";
+import { Interrupteur } from "@/components/ui/Interrupteur";
 import { SeatBundlePicker, selectedSeatBundle } from "@/components/teams/SeatBundlePicker";
 import { SeatPurchaseForm } from "@/components/teams/SeatPurchaseForm";
 import type { AdminPlan } from "@/components/admin/types";
@@ -305,7 +306,7 @@ export function TeamsPanel({ plans, onError }: { plans: AdminPlan[]; onError: (m
             <label style={label}>E-mail du propriétaire<input required type="email" value={ownerEmail} onChange={(event) => setOwnerEmail(event.target.value)} placeholder="personne@entreprise.ch" style={input} /></label>
             {selectedCreationPlan ? <div aria-live="polite" style={{ padding: 11, background: c.sand, border: `1px solid ${line(.24)}`, borderRadius: 9 }}><strong style={{ display: "block" }}>{creationSeatCount} siège{creationSeatCount > 1 ? "s" : ""} sélectionné{creationSeatCount > 1 ? "s" : ""}</strong><small style={{ ...small, marginTop: 3 }}>{complimentary ? "Accès immédiat, sans paiement." : creationRequiresPayment ? `${creationTotal} par mois au total. L'équipe sera créée après paiement.` : "Accès immédiat, sans paiement."}</small></div> : null}
             <label style={{ display: "flex", alignItems: "flex-start", gap: 8, color: c.ink, fontSize: 13, cursor: "pointer" }}>
-              <input type="checkbox" checked={complimentary} onChange={(event) => setComplimentary(event.target.checked)} style={{ marginTop: 2 }} />
+              <Interrupteur actif={complimentary} onChange={setComplimentary} libelle="Offre administrateur" largeur={36} hauteur={21} />
               <span><strong>Offre administrateur</strong><small style={{ ...small, marginTop: 1 }}>Active les sièges sans paiement Stripe.</small></span>
             </label>
             <HButton type="submit" disabled={busy || creationSeatCount === 0 || !teamName.trim() || !ownerEmail.trim()} style={{ ...button, background: c.accentDeep, color: c.card, opacity: busy || creationSeatCount === 0 || !teamName.trim() || !ownerEmail.trim() ? .55 : 1 }}>{busy ? "Préparation…" : complimentary ? "Créer et offrir l'équipe" : creationRequiresPayment ? "Préparer le paiement" : "Créer l'équipe"}</HButton>

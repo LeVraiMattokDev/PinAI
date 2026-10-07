@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { HButton } from "@/components/ui/interactive";
+import { Interrupteur } from "@/components/ui/Interrupteur";
 import { ChampLignes } from "@/components/admin/champs";
 import { ChampImage } from "@/components/admin/ContentPanel";
 import { c, f, line } from "@/lib/theme";
@@ -407,12 +408,7 @@ function PostForm({
               cursor: "pointer",
             }}
           >
-            <input
-              type="checkbox"
-              checked={draft[key]}
-              onChange={(e) => set(key, e.target.checked)}
-              style={{ width: 16, height: 16, accentColor: c.accent }}
-            />
+            <Interrupteur actif={draft[key]} onChange={(v) => set(key, v)} libelle={text} largeur={36} hauteur={21} />
             {text}
           </label>
         ))}

@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { HButton } from "@/components/ui/interactive";
+import { Interrupteur } from "@/components/ui/Interrupteur";
 import { ChampDecimal, ChampNombre } from "@/components/admin/champs";
 import { EFFORTS, LIBELLES_EFFORT, type Effort } from "@/lib/effort";
 import { c, f, line } from "@/lib/theme";
@@ -439,12 +440,7 @@ function PersonaForm({
               cursor: "pointer",
             }}
           >
-            <input
-              type="checkbox"
-              checked={draft[key]}
-              onChange={(e) => set(key, e.target.checked)}
-              style={{ width: 16, height: 16, accentColor: c.accent }}
-            />
+            <Interrupteur actif={draft[key]} onChange={(v) => set(key, v)} libelle={text} largeur={36} hauteur={21} />
             {text}
           </label>
         ))}

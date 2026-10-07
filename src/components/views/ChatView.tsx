@@ -11,6 +11,7 @@ import { LogoMark } from "@/components/ui/Logo";
 import { PointsDeSaisie, TexteBrillant } from "@/components/ui/effets";
 import { Chevron, Menu, Volet } from "@/components/ui/Menu";
 import { BoutonDictee, ajouterDictee } from "@/components/ui/Dictee";
+import { Interrupteur } from "@/components/ui/Interrupteur";
 import {
   BoutonEnvoi,
   CurseurEffort,
@@ -2370,38 +2371,7 @@ function MemoryDrawer({
               PinAI ne garde que les informations durables et utiles.
             </span>
           </div>
-          <button
-            type="button"
-            onClick={onToggle}
-            aria-pressed={memoryOn}
-            // Le nom accessible doit suivre l'action disponible : figé sur
-            // « Activer », il contredisait `aria-pressed` une fois la mémoire
-            // active.
-            aria-label={memoryOn ? "Désactiver la mémoire" : "Activer la mémoire"}
-            style={{
-              width: 44,
-              height: 25,
-              flex: "none",
-              borderRadius: 99,
-              border: `1px solid ${c.edge}`,
-              cursor: "pointer",
-              padding: 2,
-              display: "flex",
-              alignItems: "center",
-              justifyContent: memoryOn ? "flex-end" : "flex-start",
-              background: memoryOn ? c.accent : c.clay,
-            }}
-          >
-            <span
-              style={{
-                width: 17,
-                height: 17,
-                borderRadius: "50%",
-                background: c.ink,
-                display: "block",
-              }}
-            />
-          </button>
+          <Interrupteur actif={memoryOn} onChange={() => onToggle()} libelle="Mémoire active" />
         </div>
 
         <div
