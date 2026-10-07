@@ -47,7 +47,7 @@ const VIDE: ReadonlySet<string> = new Set();
  * la largeur de ce qu'elles portent.
  */
 const COLONNES =
-  "28px minmax(240px, 2.2fr) minmax(130px, 0.9fr) minmax(110px, 0.8fr) minmax(175px, 1.15fr) minmax(110px, 0.8fr) minmax(220px, 1.55fr)";
+  "28px minmax(240px, 2.2fr) minmax(130px, 0.9fr) minmax(175px, 1.15fr) minmax(110px, 0.8fr) minmax(220px, 1.55fr)";
 
 export function UsersPanel({
   users,
@@ -259,40 +259,6 @@ export function UsersPanel({
       return;
     }
     await call(user.id, { method: "POST", body: JSON.stringify({ centimes: n }) }, "/credits");
-  }
-
-  /**
-   * Les images se règlent séparément des tokens : un crédit de trois images
-   * ne doit ni gonfler ni réduire le quota conversationnel du compte.
-   */
-  async function ajusterImages(user: AdminUser) {
-    const reponse = window.prompt(
-      `Images de ${user.email} : ${user.imagesUsed} utilisée(s) sur ${user.imageQuota}.\n\n` +
-        "Laissez vide pour remettre le compteur à zéro, ou entrez un nombre " +
-        "d'images à rendre (par exemple 2) ou à déduire (-2).",
-      ""
-    );
-    if (reponse === null) return;
-
-    const brut = reponse.trim();
-    if (brut === "") {
-      await call(
-        user.id,
-        { method: "POST", body: JSON.stringify({ scope: "images", action: "zero" }) },
-        "/usage"
-      );
-      return;
-    }
-    const n = Number(brut);
-    if (!Number.isFinite(n) || !Number.isInteger(n)) {
-      onError("Entrez un nombre entier d'images, ou rien pour remettre à zéro.");
-      return;
-    }
-    await call(
-      user.id,
-      { method: "POST", body: JSON.stringify({ scope: "images", images: -n }) },
-      "/usage"
-    );
   }
 
   async function remove(user: AdminUser) {
@@ -544,7 +510,6 @@ export function UsersPanel({
           />
           <span>Compte</span>
           <span>Consommation</span>
-          <span>Images</span>
           <span>Forfait</span>
           <span>Rôle</span>
           <span>Actions</span>
@@ -663,12 +628,6 @@ export function UsersPanel({
               percent={u.quotaPercent}
             />
 
-            <JaugeImages
-              used={u.imagesUsed}
-              quota={u.imageQuota}
-              remaining={u.imagesRemaining}
-            />
-
             <div style={{ display: "flex", flexDirection: "column", gap: 5, minWidth: 0 }}>
               <div
                 title={
@@ -774,22 +733,6 @@ export function UsersPanel({
                 Crédits
               </HButton>
               <HButton
-                onClick={() => ajusterImages(u)}
-                title="Remettre le compteur d'images à zéro, créditer ou déduire"
-                style={{
-                  padding: "5px 10px",
-                  fontSize: 12.5,
-                  background: c.card,
-                  border: `1px solid ${c.edge}`,
-                  borderRadius: 8,
-                  cursor: "pointer",
-                  color: c.ink,
-                }}
-                hover={{ background: c.blush }}
-              >
-                Images
-              </HButton>
-              <HButton
                 onClick={() => setPassword(u)}
                 style={{
                   padding: "5px 10px",
@@ -849,49 +792,6 @@ export function UsersPanel({
   );
 }
 
-function JaugeImages({
-  used,
-  quota,
-  remaining,
-}: {
-  used: number;
-  quota: number;
-  remaining: number;
-}) {
-  const percent = quota === 0 ? 100 : Math.min(100, Math.round((used / quota) * 100));
-  const tone = quota === 0 || remaining === 0 ? c.red : percent >= 70 ? c.amber : c.accent;
-  return (
-    <div
-      style={{ minWidth: 0, display: "flex", flexDirection: "column", gap: 4 }}
-      title={quota === 0 ? "Aucune image incluse" : `${used} sur ${quota} images`}
-    >
-      <div
-        style={{
-          display: "flex",
-          justifyContent: "space-between",
-          gap: 6,
-          fontSize: 11.5,
-          color: c.faint,
-          fontFamily: f.mono,
-        }}
-      >
-        <span>{quota === 0 ? "désactivé" : `${used} / ${quota}`}</span>
-        <span>{quota === 0 ? "" : `${remaining} restantes`}</span>
-      </div>
-      <div
-        style={{
-          height: 7,
-          background: c.sand,
-          border: `1px solid ${line(0.25)}`,
-          borderRadius: 99,
-          overflow: "hidden",
-        }}
-      >
-        <div style={{ width: `${percent}%`, height: "100%", background: tone }} />
-      </div>
-    </div>
-  );
-}
 
 /**
  * Où en est un compte de son quota du mois.

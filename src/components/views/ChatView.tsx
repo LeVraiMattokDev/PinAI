@@ -91,13 +91,6 @@ type Props = {
     planName: string | null;
     renewal: string;
   };
-  /** Images incluses dans le cycle courant. Zéro signifie qu'aucune image n'est incluse. */
-  imageQuota: {
-    limit: number;
-    used: number;
-    remaining: number;
-    exceeded: boolean;
-  };
   /** Seuils dont l'utilisateur veut être averti, réglés dans ses paramètres. */
   quotaAlerts: { at80: boolean; at95: boolean };
   isAdmin: boolean;
@@ -440,10 +433,9 @@ export function ChatView(props: Props) {
   const busy = pending !== null;
   const supportsWebSearch = props.personas.find((persona) => persona.id === personaId)?.supportsWebSearch ?? true;
   const listeConversations = resultats ?? props.conversations;
-  // Le serveur est l'autorité. Pendant une génération le composeur est
-  // verrouillé, puis l'événement « done » rafraîchit ce nombre depuis la base.
-  const imagesRemaining = props.imageQuota.remaining;
-  const imageQuotaExceeded = props.imageQuota.exceeded;
+  // Une image se paie sur le budget du forfait, comme un message : plus de
+  // compteur à part, elle n'est fermée que lorsque le budget l'est.
+  const imageQuotaExceeded = props.quota.exceeded;
 
   // ─── Barre de saisie ───────────────────────────────────────────────────
   // Le champ grandit avec le texte, l'effort maximal fait monter des
@@ -456,7 +448,7 @@ export function ChatView(props: Props) {
   const mentions: EntreeJeton[] = [
     ...(supportsWebSearch ? [{ cle: "web", nom: "@web", description: "Chercher sur le Web", icone: "◎" }] : []),
     ...(!imageQuotaExceeded
-      ? [{ cle: "image", nom: "@image", description: `Générer une image · ${imagesRemaining} restante${imagesRemaining > 1 ? "s" : ""}`, icone: "▣" }]
+      ? [{ cle: "image", nom: "@image", description: "Générer une image", icone: "▣" }]
       : []),
     { cle: "fichier", nom: "@fichier", description: "Joindre une image ou un document", icone: "＋" },
     ...(props.personas.length > 1
@@ -607,11 +599,6 @@ export function ChatView(props: Props) {
   async function send() {
     const text = draft.trim();
     if (!text || busy || props.quota.exceeded) return;
-    if (imageGeneration && imageQuotaExceeded) {
-      setError("Votre forfait ne comprend plus d'images pour ce cycle.");
-      setImageGeneration(false);
-      return;
-    }
 
     const images = attachments.map((a) => a.dataUrl);
     const joints = documents.map((d) => ({
@@ -2176,13 +2163,13 @@ export function ChatView(props: Props) {
                       setWebSearch(false);
                     }}
                     aria-pressed={imageGeneration}
-                    aria-label={`Générer une image, ${imagesRemaining} restante${imagesRemaining > 1 ? "s" : ""}`}
-                    title={imageQuotaExceeded ? "Quota d'images atteint pour ce cycle" : `${imagesRemaining} image${imagesRemaining > 1 ? "s" : ""} restante${imagesRemaining > 1 ? "s" : ""} pour ce cycle`}
+                    aria-label="Générer une image"
+                    title={imageQuotaExceeded ? "Budget du forfait atteint pour ce cycle" : "Générer une image"}
                     disabled={imageQuotaExceeded}
                     style={{ height: 34, padding: "0 11px", background: imageGeneration ? c.blush : c.sand, border: `1px solid ${c.edge}`, borderRadius: 9, cursor: imageQuotaExceeded ? "not-allowed" : "pointer", opacity: imageQuotaExceeded ? 0.5 : 1, fontSize: 13, color: c.ink }}
                     hover={imageQuotaExceeded ? {} : { background: c.blush }}
                   >
-                    Image · {imagesRemaining}
+                    Image
                   </HButton>
                 </div>
 
@@ -2193,7 +2180,6 @@ export function ChatView(props: Props) {
                   webSearch={webSearch && supportsWebSearch}
                   supportsWebSearch={supportsWebSearch}
                   imageGeneration={imageGeneration}
-                  imagesRemaining={imagesRemaining}
                   imageQuotaExceeded={imageQuotaExceeded}
                   ouvert={optionsComposeurOuvertes}
                   setOuvert={setOptionsComposeurOuvertes}
@@ -2572,7 +2558,6 @@ function OptionsComposeurMobile({
   webSearch,
   supportsWebSearch,
   imageGeneration,
-  imagesRemaining,
   imageQuotaExceeded,
   ouvert,
   setOuvert,
@@ -2587,7 +2572,6 @@ function OptionsComposeurMobile({
   webSearch: boolean;
   supportsWebSearch: boolean;
   imageGeneration: boolean;
-  imagesRemaining: number;
   imageQuotaExceeded: boolean;
   ouvert: boolean;
   setOuvert: (value: boolean) => void;
@@ -2766,7 +2750,7 @@ function OptionsComposeurMobile({
             }}
             hover={imageQuotaExceeded ? {} : { background: c.blush }}
           >
-            Image · {imagesRemaining}
+            Image
           </HButton>
         </div>
       </Volet>

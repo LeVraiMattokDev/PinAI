@@ -93,7 +93,6 @@ export default async function TarifsPage() {
           purchasable: Boolean(p.stripePriceMonthly || p.stripePriceYearly),
           etudiantEligible: p.etudiantEligible,
           volume: volumes[i],
-          images: p.imageQuota,
           pinbot: p.pinbotInclus,
           heuresOrdinateur: p.pinbotInclus ? p.pinbotHeuresMois : 0,
         }))}

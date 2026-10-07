@@ -102,7 +102,6 @@ export default function ApercuPage() {
         planName: "Lite",
         renewal: "9 septembre",
       }}
-      imageQuota={{ limit: 20, used: 3, remaining: 17, exceeded: false }}
       quotaAlerts={{ at80: false, at95: false }}
       isAdmin={false}
       personas={[

@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { auth } from "@/lib/auth";
 import { listMemories } from "@/lib/memory";
 import { prisma } from "@/lib/prisma";
-import { imageQuotaFor, quotaFor } from "@/lib/usage";
+import { quotaFor } from "@/lib/usage";
 import { assistantParDefaut, availablePersonas } from "@/lib/personas";
 import { resolveUserEntitlement } from "@/lib/entitlement";
 import { ChatView } from "@/components/views/ChatView";
@@ -84,7 +84,7 @@ export default async function ChatPage({
   }
   const userId = session.user.id;
 
-  const [conversations, active, memories, settings, quota, imageQuota, entitlement] =
+  const [conversations, active, memories, settings, quota, entitlement] =
     await Promise.all([
     prisma.conversation.findMany({
       where: { userId },
@@ -114,7 +114,6 @@ export default async function ChatPage({
       update: {},
     }),
     quotaFor(userId),
-    imageQuotaFor(userId),
     resolveUserEntitlement(userId),
   ]);
 
@@ -207,12 +206,6 @@ export default async function ChatPage({
         exceeded: quota.exceeded,
         planName: quota.planName,
         renewal: dayFormat.format(quota.resetAt),
-      }}
-      imageQuota={{
-        limit: imageQuota.limit,
-        used: imageQuota.used,
-        remaining: imageQuota.remaining,
-        exceeded: imageQuota.exceeded,
       }}
     />
   );

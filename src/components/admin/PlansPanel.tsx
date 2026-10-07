@@ -258,13 +258,6 @@ function PlanForm({
             style={field}
           />
         </Field>
-        <Field title="Images / cycle (0 = aucune)">
-          <ChampNombre
-            value={draft.imageQuota}
-            onChange={(n) => set("imageQuota", n)}
-            style={field}
-          />
-        </Field>
         <Field title="PinBot : heures d'ordinateur / mois (0 = sans ordinateur)">
           <ChampNombre
             value={draft.pinbotHeuresMois}
@@ -719,10 +712,6 @@ export function PlansPanel({
                 {plan.budgetMensuelCents === 0
                   ? "sans limite"
                   : `${dollars(plan.budgetMensuelCents * 10_000)} de modèles / mois`}
-                {" · "}
-                {plan.imageQuota === 0
-                  ? "aucune image"
-                  : `${nombre(plan.imageQuota)} image${plan.imageQuota > 1 ? "s" : ""} / cycle`}
                 {plan.pinbotInclus
                   ? ` · PinBot${plan.pinbotHeuresMois > 0 ? `, ${plan.pinbotHeuresMois} h d'ordinateur / mois` : " sans ordinateur"}`
                   : ""}

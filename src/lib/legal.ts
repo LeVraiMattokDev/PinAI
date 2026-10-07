@@ -136,7 +136,7 @@ export const DOCS: Record<string, LegalDoc> = {
       {
         h: "Limites d'usage",
         paras: [
-          "Chaque forfait inclut un volume hebdomadaire de traitement, exprimé en pourcentage d'usage dans l'application. Le compteur repart chaque semaine à la date anniversaire de votre compte — celle de l'abonnement s'il y en a un, sinon celle de l'inscription : quelqu'un qui s'inscrit un jeudi voit son quota repartir tous les jeudis. La même règle vaut pour le nombre d'images.",
+          "Chaque forfait inclut un volume hebdomadaire de traitement, exprimé en pourcentage d'usage dans l'application. Le compteur repart chaque semaine à la date anniversaire de votre compte — celle de l'abonnement s'il y en a un, sinon celle de l'inscription : quelqu'un qui s'inscrit un jeudi voit son quota repartir tous les jeudis. Les images générées se décomptent de ce même volume, selon leur coût de traitement, comme les messages.",
           "Une fois le volume atteint, l'envoi de nouveaux messages est suspendu jusqu'au cycle suivant. Aucun dépassement n'est facturé sans votre accord.",
         ],
         list: null,

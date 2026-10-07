@@ -44,8 +44,6 @@ export type PublicPlan = {
   etudiantEligible: boolean;
   /** Volume rapporté au plus petit forfait (« ×3,4 »), jamais un montant. */
   volume: string | null;
-  /** Images par cycle hebdomadaire. */
-  images: number;
   pinbot: boolean;
   heuresOrdinateur: number;
 };
@@ -68,7 +66,6 @@ const PIXELS_SIGNATURE = ["#E2734F", "#B65A3C", "#7A3D29"];
 const GOUTTIERE = "clamp(16px, 5vw, 40px)";
 const DOUX = [0.22, 0.61, 0.36, 1] as const;
 
-const images = (n: number) => (n > 0 ? `${n} image${n > 1 ? "s" : ""} / semaine` : null);
 
 export function TarifsView({
   plans,
@@ -210,7 +207,6 @@ export function TarifsView({
   const faitsDe = (p: PublicPlan): { label: string; valeur: string }[] =>
     [
       p.volume ? { label: "Volume", valeur: p.volume === "×1" ? "Référence" : p.volume } : null,
-      images(p.images) ? { label: "Images", valeur: images(p.images)! } : null,
       p.pinbot
         ? p.heuresOrdinateur > 0
           ? { label: "Ordinateur PinBot", valeur: `${p.heuresOrdinateur} h / mois` }
@@ -707,7 +703,8 @@ function Comparatif({
       ),
     },
     { label: "Volume d'usage", valeurs: plans.map((p) => p.volume ?? "–") },
-    { label: "Images par semaine", valeurs: plans.map((p) => (p.images > 0 ? String(p.images) : "–")) },
+    // Une image se paie sur le volume d'usage, comme un message : aucun forfait n'en a un compte à part.
+    { label: "Génération d'images", valeurs: plans.map(() => "Comprise") },
     { label: "PinBot", valeurs: plans.map((p) => (p.pinbot ? "Oui" : "Non")) },
     {
       label: "Ordinateur de PinBot",
