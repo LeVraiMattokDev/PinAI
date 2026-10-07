@@ -171,7 +171,7 @@ export function EcranOrdinateur({
   const cle = `${enMain ? "controle" : "vue"}-${deconnexions}`;
   if (etat.ecran && affiche?.cle !== cle) setAffiche({ cle, url: etat.ecran });
   if (!etat.ecran && affiche) setAffiche(null);
-  const statut = `${etat.etat === "allume" ? (enMain ? `Vous avez la main${reste ? ` · ${reste}` : ""}` : "Allumé") : etat.etat === "demarrage" ? "Démarrage…" : "Éteint"} · ${duree(etat.minutesRestantes)} restantes cette semaine`;
+  const statut = `${etat.etat === "allume" ? (enMain ? `Vous avez la main${reste ? ` · ${reste}` : ""}` : "Allumé") : etat.etat === "demarrage" ? "Démarrage…" : "Éteint"} · ${duree(etat.minutesRestantes)} restantes ce mois-ci`;
 
   const boutonMain =
     etat.etat !== "allume" ? (

@@ -416,7 +416,7 @@ const tarifs: DocSpec = {
         q: "Que se passe-t-il quand j'arrive à 100 % ?",
       },
       {
-        a: "Le temps pendant lequel l'ordinateur de PinBot est allumé : il démarre quand une tâche en a besoin et se met en veille après dix minutes sans activité. Les heures du mois se répartissent sur les semaines, comme le volume, et ne se reportent pas.",
+        a: "Le temps pendant lequel l'ordinateur de PinBot est allumé : il démarre quand une tâche en a besoin et se met en veille après dix minutes sans activité. Elles se comptent au mois, à partir du jour de votre abonnement, et s'utilisent comme vous voulez, d'une traite ou en plusieurs fois. Celles qui restent ne se reportent pas.",
         q: "Qu'est-ce qu'une heure d'ordinateur ?",
       },
       {

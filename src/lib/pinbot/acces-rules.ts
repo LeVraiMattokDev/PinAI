@@ -1,5 +1,3 @@
-import { SEMAINES_PAR_MOIS } from "@/lib/budget-rules";
-
 /**
  * Qui a droit à PinBot, et à combien d'ordinateur.
  *
@@ -22,16 +20,35 @@ export function aUnOrdinateur(plan: DroitsPinBot): boolean {
 }
 
 /**
- * Minutes d'ordinateur d'un cycle.
+ * Minutes d'ordinateur d'un mois.
  *
- * Le forfait parle en heures par mois parce que c'est ce qu'on lit sur une
- * page de tarifs ; l'app découpe tout en cycles hebdomadaires, comme le
- * budget (`budgetDuCycle`), et divise donc par le même nombre de semaines
- * par mois — pas par 4, qui donnerait treize cycles pleins par an.
+ * Les heures se comptent au mois, comme le forfait les vend, et non à la
+ * semaine comme le budget. Découpées en semaines, 3 h par mois devenaient
+ * 41 minutes : un abonné lisait « 0 h 41 restantes » sur un forfait annoncé
+ * à 3 h, et une seule tâche longue ne tenait plus dans la semaine. Le
+ * budget a besoin du découpage pour lisser une dépense ; l'ordinateur, qui
+ * est un temps, se consomme d'une traite.
  */
-export function minutesDuCycle(heuresMois: number): number {
+export function minutesDuMois(heuresMois: number): number {
   if (!Number.isFinite(heuresMois) || heuresMois <= 0) return 0;
-  return Math.floor((heuresMois * 60) / SEMAINES_PAR_MOIS);
+  return Math.floor(heuresMois * 60);
+}
+
+/**
+ * Début du mois d'ordinateur en cours : minuit, le jour anniversaire de
+ * l'abonnement ou du compte, comme le cycle hebdomadaire (`debutDuCycle`).
+ * Un compte né un 31 repart le dernier jour des mois plus courts.
+ */
+export function debutDuMois(ancre: Date, maintenant: Date): Date {
+  const jour = ancre.getDate();
+  const aLaDate = (annee: number, mois: number) => {
+    const dernier = new Date(annee, mois + 1, 0).getDate();
+    return new Date(annee, mois, Math.min(jour, dernier), 0, 0, 0, 0);
+  };
+  let debut = aLaDate(maintenant.getFullYear(), maintenant.getMonth());
+  if (debut > maintenant) debut = aLaDate(maintenant.getFullYear(), maintenant.getMonth() - 1);
+  const jourZero = new Date(ancre.getFullYear(), ancre.getMonth(), jour, 0, 0, 0, 0);
+  return debut < jourZero ? jourZero : debut;
 }
 
 /**

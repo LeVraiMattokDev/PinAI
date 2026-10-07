@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { aAccesPinBot, aUnOrdinateur, minutesDuCycle, minutesUtilisees, peutAllumer } from "./acces-rules";
+import { aAccesPinBot, aUnOrdinateur, debutDuMois, minutesDuMois, minutesUtilisees, peutAllumer } from "./acces-rules";
 import { decider } from "./accord-rules";
 import { planifier, prochaineExecution, tropFrequent } from "./routines-rules";
 import { estActif, estTerminal, peutPasser } from "./taches-rules";
@@ -13,11 +13,27 @@ test("PinBot suit le drapeau du forfait, l'ordinateur ses heures", () => {
   assert.equal(aUnOrdinateur({ pinbotInclus: false, pinbotHeuresMois: 20 }), false);
 });
 
-test("les heures mensuelles se découpent comme le budget, pas par quatre", () => {
-  // 20 h par mois : 1200 minutes / 4,348 semaines.
-  assert.equal(minutesDuCycle(20), 275);
-  assert.equal(minutesDuCycle(0), 0);
-  assert.equal(minutesDuCycle(Number.NaN), 0);
+test("les heures se comptent au mois, comme le forfait les vend", () => {
+  // 3 h vendues, 3 h disponibles : découpées à la semaine, elles devenaient 41 minutes.
+  assert.equal(minutesDuMois(3), 180);
+  assert.equal(minutesDuMois(0), 0);
+  assert.equal(minutesDuMois(Number.NaN), 0);
+});
+
+test("le mois d'ordinateur repart le jour anniversaire, à minuit", () => {
+  const ancre = new Date(2026, 8, 12, 15, 30); // 12 septembre, 15 h 30
+  assert.deepEqual(debutDuMois(ancre, new Date(2026, 9, 7, 7, 0)), new Date(2026, 8, 12));
+  assert.deepEqual(debutDuMois(ancre, new Date(2026, 9, 12, 0, 0)), new Date(2026, 9, 12));
+  assert.deepEqual(debutDuMois(ancre, new Date(2027, 0, 3)), new Date(2026, 11, 12));
+  // Le premier mois ne commence pas avant le compte.
+  assert.deepEqual(debutDuMois(ancre, new Date(2026, 8, 20)), new Date(2026, 8, 12));
+});
+
+test("un compte né un 31 repart le dernier jour des mois courts", () => {
+  const ancre = new Date(2026, 0, 31);
+  assert.deepEqual(debutDuMois(ancre, new Date(2026, 2, 5)), new Date(2026, 1, 28));
+  assert.deepEqual(debutDuMois(ancre, new Date(2026, 2, 31, 9)), new Date(2026, 2, 31));
+  assert.deepEqual(debutDuMois(ancre, new Date(2026, 3, 30, 9)), new Date(2026, 3, 30));
 });
 
 test("une session ouverte compte jusqu'à maintenant, une ancienne seulement depuis le cycle", () => {

@@ -2,14 +2,14 @@ import "server-only";
 
 import type { OutilDeclare } from "@/lib/llm";
 import { prisma } from "@/lib/prisma";
-import { aUnOrdinateur, minutesDuCycle, minutesUtilisees, peutAllumer, type DroitsPinBot } from "@/lib/pinbot/acces-rules";
+import { aUnOrdinateur, debutDuMois, minutesDuMois, minutesUtilisees, peutAllumer, type DroitsPinBot } from "@/lib/pinbot/acces-rules";
 import { resolveUserEntitlement } from "@/lib/entitlement";
 import type { ElementDePage } from "@/lib/pinbot/accord-rules";
 import type { ContexteOutil, ResultatOutil } from "@/lib/pinbot/outils";
 import { superviseur, superviseurConfigure } from "@/lib/pinbot/superviseur";
 import { DUREE_JETON_MS, sceller, type ContenuJeton } from "@/lib/pinbot/jeton-ecran-rules";
 import { randomBytes } from "node:crypto";
-import { ancreDuCycle, debutDuCycle } from "@/lib/usage";
+import { ancreDuCycle } from "@/lib/usage";
 import { journal } from "@/lib/journal";
 
 /**
@@ -35,12 +35,13 @@ class ErreurOrdinateur extends Error {}
 const releves = new Map<string, Record<string, ElementDePage>>();
 
 async function minutesRestantes(userId: string, heuresMois: number) {
-  const debut = debutDuCycle(await ancreDuCycle(userId));
+  const maintenant = new Date();
+  const debut = debutDuMois(await ancreDuCycle(userId), maintenant);
   const sessions = await prisma.sessionOrdinateur.findMany({
     where: { userId, OR: [{ fin: null }, { fin: { gt: debut } }] },
     select: { debut: true, fin: true },
   });
-  return minutesDuCycle(heuresMois) - minutesUtilisees(sessions, debut, new Date());
+  return minutesDuMois(heuresMois) - minutesUtilisees(sessions, debut, maintenant);
 }
 
 export async function modeOrdinateur(userId: string, droits: DroitsPinBot, vision: boolean): Promise<ModeOrdinateur> {
@@ -437,7 +438,7 @@ export async function etatOrdinateur(userId: string, droits: DroitsPinBot): Prom
 export async function allumerOrdinateur(userId: string, droits: DroitsPinBot) {
   if (!aUnOrdinateur(droits)) throw new ErreurOrdinateur("Votre forfait n'inclut pas d'heures d'ordinateur.");
   if ((await minutesRestantes(userId, droits!.pinbotHeuresMois)) <= 0) {
-    throw new ErreurOrdinateur("Vos heures d'ordinateur de la semaine sont épuisées.");
+    throw new ErreurOrdinateur("Vos heures d'ordinateur du mois sont épuisées.");
   }
   await assurerAllume(userId);
 }
