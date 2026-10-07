@@ -74,7 +74,7 @@ site, Proxmox, le routeur ni aucune adresse privée.
 ## 5. Construire l'image de l'ordinateur
 
 ```bash
-docker build -t pinai/pinbot-ordinateur:1 $SITE/pinbot/ordinateur
+docker build -t pinai/pinbot-ordinateur:2 $SITE/pinbot/ordinateur
 ```
 
 ## 6. Le superviseur, sous son propre utilisateur
@@ -88,6 +88,13 @@ mkdir -p /etc/pinbot
 JETON=$(openssl rand -hex 32)
 echo "PINBOT_SUPERVISEUR_JETON=$JETON" > /etc/pinbot/superviseur.env
 chown root:pinbot /etc/pinbot/superviseur.env && chmod 640 /etc/pinbot/superviseur.env
+# Facultatif, dans ce même fichier : les limites de chaque ordinateur.
+# Par défaut 2 cœurs (ramenés à ceux de la machine), 1536 Mo, /dev/shm de 512 Mo.
+#   PINBOT_CPUS=2
+#   PINBOT_MEMOIRE_MO=1536
+#   PINBOT_PARTAGE_MO=512
+# Un ordinateur éteint dont l'image ou les limites ont changé est recréé à
+# son prochain allumage ; son dossier est conservé.
 # Le .env du site ne doit pas être lisible par pinbot :
 chmod 600 $SITE/.env
 # pinbot doit pouvoir traverser votre dossier personnel pour lire le site :

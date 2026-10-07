@@ -1,15 +1,23 @@
 import { execFile, spawn } from "node:child_process";
 import { timingSafeEqual } from "node:crypto";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
+import { availableParallelism } from "node:os";
 import {
   argumentsCreation,
   argumentsReseau,
+  empreinteDe,
+  ETIQUETTE_CONFIG,
+  IMAGE,
   identifiantSur,
+  limitesDepuis,
   nomConteneur,
   nomReseau,
   nomVolume,
   portPublie,
 } from "@/lib/pinbot/conteneur-rules";
+
+/** PINBOT_CPUS, PINBOT_MEMOIRE_MO, PINBOT_PARTAGE_MO, dans superviseur.env. */
+const LIMITES = limitesDepuis(process.env, availableParallelism());
 
 /**
  * Le superviseur des ordinateurs de PinBot.
@@ -57,15 +65,38 @@ async function port(userId: string): Promise<number | null> {
   return r.code === 0 ? portPublie(r.sortie) : null;
 }
 
+/**
+ * Un ordinateur éteint dont la configuration a changé (image, limites) est
+ * recréé plutôt que redémarré. On ne touche pas à un ordinateur allumé : il
+ * sera à jour à sa prochaine mise en veille. Le volume du dossier reste.
+ */
+async function aJour(userId: string): Promise<boolean> {
+  // L'image se compare par identifiant, pas par nom : reconstruire
+  // `pinbot-ordinateur:2` garde le nom et change le contenu.
+  const [conteneur, image] = await Promise.all([
+    docker(["inspect", "--format", `{{.Image}} {{ index .Config.Labels "${ETIQUETTE_CONFIG}" }}`, nomConteneur(userId)]),
+    docker(["image", "inspect", "--format", "{{.Id}}", IMAGE]),
+  ]);
+  if (conteneur.code !== 0) return false;
+  const [imageDuConteneur, empreinte] = conteneur.sortie.trim().split(" ");
+  const imageActuelle = image.code === 0 ? image.sortie.trim() : imageDuConteneur;
+  return imageDuConteneur === imageActuelle && empreinte === empreinteDe(argumentsCreation(userId, LIMITES));
+}
+
 async function allumer(userId: string) {
-  const actuel = await etat(userId);
+  let actuel = await etat(userId);
+  if (actuel === "eteint" && !(await aJour(userId))) {
+    const r = await docker(["rm", "--force", nomConteneur(userId)], 60_000);
+    if (r.code !== 0) throw new Error(`Ancien ordinateur non retiré : ${r.erreur.trim()}`);
+    actuel = "absent";
+  }
   if (actuel === "absent") {
     const reseau = await docker(["network", "inspect", nomReseau(userId)]);
     if (reseau.code !== 0) {
       const cree = await docker(argumentsReseau(userId));
       if (cree.code !== 0) throw new Error(`Réseau non créé : ${cree.erreur.trim()}`);
     }
-    const r = await docker(argumentsCreation(userId), 120_000);
+    const r = await docker(argumentsCreation(userId, LIMITES), 120_000);
     if (r.code !== 0) throw new Error(`Ordinateur non créé : ${r.erreur.trim()}`);
   } else if (actuel === "eteint") {
     const r = await docker(["start", nomConteneur(userId)]);

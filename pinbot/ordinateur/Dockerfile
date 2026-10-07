@@ -2,7 +2,7 @@
 # à travers le superviseur. Adapté de l'image « computer » de Rakazo
 # (Apache-2.0, voir NOTICE), réduite à un seul bureau par ordinateur.
 #
-#   docker build -t pinai/pinbot-ordinateur:1 pinbot/ordinateur
+#   docker build -t pinai/pinbot-ordinateur:2 pinbot/ordinateur
 FROM debian:bookworm-slim
 
 # Les outils de travail du bot. Rien ne s'installe ensuite : le conteneur
@@ -15,6 +15,9 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     curl git jq unzip poppler-utils pandoc \
   && rm -rf /var/lib/apt/lists/* \
   && sed -i 's/^# fr_CH.UTF-8 UTF-8/fr_CH.UTF-8 UTF-8/' /etc/locale.gen && locale-gen \
+  # Debian force la mémoire partagée de Chromium sur le disque dès que
+  # /dev/shm fait moins de 3,8 Go. Le conteneur en a une à sa mesure.
+  && rm -f /etc/chromium.d/dev-shm \
   && groupadd --gid 1000 pinbot \
   && useradd --uid 1000 --gid pinbot --create-home --shell /bin/bash pinbot \
   && mkdir -p /etc/pinbot

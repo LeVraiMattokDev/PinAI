@@ -14,14 +14,59 @@ import { createHash } from "node:crypto";
  * Adapté de computer-spec.ts de Rakazo (Apache-2.0).
  */
 
-export const IMAGE = process.env.PINBOT_IMAGE ?? "pinai/pinbot-ordinateur:1";
+export const IMAGE = process.env.PINBOT_IMAGE ?? "pinai/pinbot-ordinateur:2";
 
 /** Préfixe des ponts réseau, sur lequel portent les règles iptables. */
 export const PREFIXE_PONT = "pbc";
 
-export type Limites = { memoireMo: number; cpus: number; processus: number };
+export type Limites = { memoireMo: number; cpus: number; processus: number; partageMo: number };
 
-export const LIMITES_PAR_DEFAUT: Limites = { memoireMo: 1536, cpus: 1, processus: 512 };
+/**
+ * Un seul cœur ne suffisait pas : Chromium le partageait avec l'écran
+ * virtuel et les serveurs d'affichage, et Gmail ou YouTube se traînaient.
+ * `--cpus` est un plafond, pas une réservation : deux ordinateurs à deux
+ * cœurs ne bloquent rien quand ils sont au repos. La mémoire partagée sert
+ * à Chromium au lieu du disque (voir pinbot-navigateur).
+ */
+export const LIMITES_PAR_DEFAUT: Limites = { memoireMo: 1536, cpus: 2, processus: 512, partageMo: 512 };
+
+/**
+ * Les limites réglées dans l'environnement du superviseur. Docker refuse de
+ * créer un conteneur qui demande plus de cœurs que la machine n'en a : le
+ * plafond est ramené à ce qu'elle possède.
+ */
+export function limitesDepuis(env: Record<string, string | undefined>, coeurs: number): Limites {
+  const nombre = (valeur: string | undefined, defaut: number) => {
+    const n = Number(valeur);
+    return valeur && Number.isFinite(n) && n > 0 ? n : defaut;
+  };
+  return {
+    memoireMo: nombre(env.PINBOT_MEMOIRE_MO, LIMITES_PAR_DEFAUT.memoireMo),
+    cpus: Math.min(nombre(env.PINBOT_CPUS, LIMITES_PAR_DEFAUT.cpus), Math.max(1, coeurs)),
+    processus: LIMITES_PAR_DEFAUT.processus,
+    partageMo: nombre(env.PINBOT_PARTAGE_MO, LIMITES_PAR_DEFAUT.partageMo),
+  };
+}
+
+/**
+ * L'étiquette qui porte l'empreinte de la configuration d'un conteneur.
+ *
+ * Un ordinateur créé ne faisait ensuite que redémarrer : il gardait à vie
+ * l'image et les limites de sa création, et aucune amélioration ne
+ * l'atteignait. Le superviseur compare cette empreinte à la configuration du
+ * moment, et recrée le conteneur quand elles diffèrent — le dossier, sur son
+ * propre volume, reste.
+ */
+export const ETIQUETTE_CONFIG = "pinai.pinbot.config";
+
+export function empreinteDe(args: string[]): string | null {
+  for (let i = 0; i < args.length - 1; i++) {
+    if (args[i] === "--label" && args[i + 1].startsWith(`${ETIQUETTE_CONFIG}=`)) {
+      return args[i + 1].slice(ETIQUETTE_CONFIG.length + 1);
+    }
+  }
+  return null;
+}
 
 /**
  * Résolveurs DNS imposés aux ordinateurs, s'il y en a.
@@ -75,7 +120,7 @@ export function argumentsReseau(userId: string): string[] {
 
 export function argumentsCreation(userId: string, limites: Limites = LIMITES_PAR_DEFAUT): string[] {
   const memoire = `${Math.max(512, Math.floor(limites.memoireMo))}m`;
-  return [
+  const args = [
     "run",
     "--detach",
     "--name",
@@ -102,7 +147,7 @@ export function argumentsCreation(userId: string, limites: Limites = LIMITES_PAR
     "--pids-limit",
     String(Math.max(64, Math.floor(limites.processus))),
     "--shm-size",
-    "256m",
+    `${Math.max(64, Math.floor(limites.partageMo))}m`,
     "--network",
     nomReseau(userId),
     ...DNS.flatMap((serveur) => ["--dns", serveur]),
@@ -116,6 +161,10 @@ export function argumentsCreation(userId: string, limites: Limites = LIMITES_PAR
     "no",
     IMAGE,
   ];
+  // L'empreinte porte sur tout le reste de la commande, image comprise.
+  const empreinte = createHash("sha256").update(args.join("\0")).digest("hex").slice(0, 16);
+  args.splice(2, 0, "--label", `${ETIQUETTE_CONFIG}=${empreinte}`);
+  return args;
 }
 
 /** Ce que `docker port` renvoie, réduit au port de la machine. */

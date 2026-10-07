@@ -144,7 +144,7 @@ test("les vieux résultats d'outils raccourcissent, les récents et la structure
   assert.equal(r[2].tool_call_id, "1");
 });
 
-import { argumentsCreation, identifiantSur, nomPont, portPublie } from "./conteneur-rules";
+import { argumentsCreation, empreinteDe, identifiantSur, LIMITES_PAR_DEFAUT, limitesDepuis, nomPont, portPublie } from "./conteneur-rules";
 
 test("un identifiant forgé ne vise pas le conteneur d'un autre", () => {
   assert.throws(() => identifiantSur("../../etc"));
@@ -164,6 +164,21 @@ test("le conteneur tourne sans privilège, borné, sans autre montage que son do
   assert.match(apres("--mount"), /^type=volume,source=pinbot-dossier-[a-z0-9]+,target=\/home\/pinbot$/);
   assert.equal(args.includes("--privileged"), false);
   assert.equal(args.some((a) => a.includes("docker.sock")), false);
+});
+
+test("les limites viennent de l'environnement, sans dépasser les cœurs de la machine", () => {
+  assert.deepEqual(limitesDepuis({}, 8), LIMITES_PAR_DEFAUT);
+  assert.equal(limitesDepuis({ PINBOT_CPUS: "4" }, 2).cpus, 2);
+  assert.equal(limitesDepuis({ PINBOT_CPUS: "1.5", PINBOT_MEMOIRE_MO: "2048" }, 4).cpus, 1.5);
+  assert.equal(limitesDepuis({ PINBOT_MEMOIRE_MO: "abc" }, 4).memoireMo, LIMITES_PAR_DEFAUT.memoireMo);
+});
+
+test("l'empreinte change avec la configuration, pas d'un appel à l'autre", () => {
+  const id = "cmux6ijx40004r53xq8g589om";
+  const a = empreinteDe(argumentsCreation(id));
+  assert.match(a ?? "", /^[0-9a-f]{16}$/);
+  assert.equal(empreinteDe(argumentsCreation(id)), a);
+  assert.notEqual(empreinteDe(argumentsCreation(id, { ...LIMITES_PAR_DEFAUT, cpus: 1 })), a);
 });
 
 test("le nom du pont tient dans les quinze caractères de Linux", () => {

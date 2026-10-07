@@ -13,11 +13,25 @@ if pgrep -f -- "--user-data-dir=$PROFIL" >/dev/null 2>&1; then
   # Déjà ouvert : un nouvel onglet suffit.
   exec chromium --user-data-dir="$PROFIL" "$@"
 fi
+# Ce qui le rendait lent, et ce qui a changé :
+#  - `--restore-last-session` rouvrait à chaque démarrage tous les onglets
+#    laissés ouverts, YouTube et Gmail compris. Les connexions vivent dans le
+#    profil, pas dans la session : on repart d'une page vide sans les perdre ;
+#  - `--disable-dev-shm-usage` faisait passer la mémoire partagée par le
+#    disque. Le conteneur a désormais une /dev/shm à sa taille ;
+#  - les services de fond (synchronisation, mises à jour de composants,
+#    traduction, rapports) prenaient du processeur pour rien ;
+#  - le défilement animé coûte cher sans carte graphique, et ne se voit pas
+#    à travers l'écran partagé.
 exec chromium \
-  --no-sandbox --test-type --disable-dev-shm-usage --disable-gpu \
+  --no-sandbox --test-type --disable-gpu \
   --no-first-run --no-default-browser-check \
   --disable-session-crashed-bubble --hide-crash-restore-bubble \
-  --password-store=basic --restore-last-session --start-maximized \
+  --password-store=basic --start-maximized \
+  --disable-background-networking --disable-component-update --disable-sync \
+  --disable-default-apps --disable-breakpad --no-pings \
+  --disable-features=Translate,MediaRouter,OptimizationHints,InterestFeedContentSuggestions,AutofillServerCommunication \
+  --disable-smooth-scrolling \
   --lang=fr-CH \
   --remote-debugging-address=127.0.0.1 --remote-debugging-port=9222 \
   --user-data-dir="$PROFIL" "$@"
