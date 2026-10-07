@@ -9,7 +9,7 @@ import {
   type OffrePublique,
 } from "@/components/tarifs/EncadreEtudiant";
 import { HButton, HLink } from "@/components/ui/interactive";
-import { Halo } from "@/components/ui/effets";
+import { FondPixels } from "@/components/ui/FondPixels";
 import { Segment } from "@/components/ui/Segment";
 import { formatPrice } from "@/lib/format";
 import { prixRemise, remiseEtudianteApplicable } from "@/lib/remise";
@@ -60,6 +60,10 @@ export type TarifsContent = {
   faqTitle: string;
   faq: { q: string; a: string }[];
 };
+
+// Hors du composant : un tableau neuf à chaque rendu relancerait le canevas.
+const PIXELS_NEUTRES = ["#2E2E2C", "#3A3A37", "#4A4946"];
+const PIXELS_SIGNATURE = ["#E2734F", "#B65A3C", "#7A3D29"];
 
 const GOUTTIERE = "clamp(16px, 5vw, 40px)";
 const DOUX = [0.22, 0.61, 0.36, 1] as const;
@@ -396,7 +400,7 @@ export function TarifsView({
                     overflow: "hidden",
                   }}
                 >
-                  <Halo />
+                  <FondPixels couleurs={p.highlighted ? PIXELS_SIGNATURE : PIXELS_NEUTRES} />
                   <div style={{ position: "relative", display: "flex", flexDirection: "column", gap: 18, flex: 1 }}>
                     <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10 }}>
                       <h2 style={{ margin: 0, fontFamily: f.titre, fontWeight: 600, fontSize: 22 }}>{p.name}</h2>
