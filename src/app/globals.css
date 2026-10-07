@@ -1965,6 +1965,38 @@ summary:focus-visible,
   .pinai-treillis { animation: none; opacity: 0.6 !important; }
 }
 
+/* Le cadre des images générées (components/chat/CadreImage) : une bande
+   de lumière balaie l'attente, puis l'image sort du flou. */
+.cadre-image__balayage {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(115deg, transparent 38%, rgba(226, 115, 79, 0.12) 50%, transparent 62%);
+  background-size: 260% 100%;
+}
+.cadre-image__media {
+  filter: blur(18px) saturate(0.6);
+  transform: scale(1.04);
+  opacity: 0.6;
+}
+.cadre-image__media[data-nette] {
+  filter: none;
+  transform: none;
+  opacity: 1;
+}
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes cadre-image-balayage {
+    from { background-position: 130% 0; }
+    to { background-position: -130% 0; }
+  }
+  .cadre-image__balayage { animation: cadre-image-balayage 2.2s linear infinite; }
+  .cadre-image__media {
+    transition: filter 900ms cubic-bezier(0.22, 0.61, 0.36, 1), transform 900ms cubic-bezier(0.22, 0.61, 0.36, 1), opacity 500ms ease;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cadre-image__media { filter: none; transform: none; opacity: 1; }
+}
+
 /* Le point orange de PinBot au travail : il bat, sans clignoter. */
 @media (prefers-reduced-motion: no-preference) {
   @keyframes pinbot-pouls {

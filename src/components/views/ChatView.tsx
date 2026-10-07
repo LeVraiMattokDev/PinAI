@@ -13,6 +13,7 @@ import { Chevron, Menu, Volet } from "@/components/ui/Menu";
 import { BoutonDictee, ajouterDictee } from "@/components/ui/Dictee";
 import { Interrupteur } from "@/components/ui/Interrupteur";
 import { Treillis } from "@/components/ui/Treillis";
+import { CadreImage } from "@/components/chat/CadreImage";
 import {
   BoutonEnvoi,
   CurseurEffort,
@@ -1730,8 +1731,7 @@ export function ChatView(props: Props) {
                     }}
                   >
                     {m.images.map((src, i) => (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img key={i} src={src} alt="Image générée par PinAI" style={{ width: "100%", maxHeight: 620, objectFit: "contain", background: c.sand, border: `1px solid ${c.edge}`, borderRadius: 12 }} />
+                      <CadreImage key={i} src={src} />
                     ))}
                     {m.content ? <Answer text={m.content} /> : null}
                     {m.sources?.length ? (
@@ -1793,6 +1793,7 @@ export function ChatView(props: Props) {
             {pending ? (
               <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
                 <SignatureAssistant nom="PinAI" />
+                {activite === "dessine" && !pending.text ? <CadreImage /> : null}
                 {pending.text ? (
                   <Answer text={pending.text} />
                 ) : (
