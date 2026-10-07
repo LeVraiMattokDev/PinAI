@@ -696,7 +696,7 @@ summary:focus-visible,
   border-radius: 17px;
   background: #0e0e0d;
   box-shadow: 0 20px 60px rgba(0, 0, 0, 0.35);
-  color: #1c1c1b;
+  color: #ecebe8;
   transform: rotate(1deg);
 }
 
@@ -738,7 +738,7 @@ summary:focus-visible,
 .pincode-terminal-body p { margin: 0 0 18px; }
 .pincode-terminal-body b { color: #ef8a68; }
 .pincode-terminal-body .pincode-terminal-action { margin: -7px 0 10px 14px; color: #b9c99f; }
-.pincode-cursor { display: inline-block; width: 8px; height: 15px; background: #1c1c1b; animation: pincode-blink 1s steps(1) infinite; }
+.pincode-cursor { display: inline-block; width: 8px; height: 15px; background: #ecebe8; animation: pincode-blink 1s steps(1) infinite; }
 
 @keyframes pincode-blink { 50% { opacity: 0; } }
 
@@ -805,7 +805,9 @@ summary:focus-visible,
   border: 1px solid #2e2e2c;
   border-radius: 14px;
   background: #0e0e0d;
-  color: #1c1c1b;
+  /* Restée à l'encre de l'ancienne palette claire : la commande à copier
+     était du presque noir sur fond noir. */
+  color: #ecebe8;
   box-shadow: 0 20px 60px rgba(0, 0, 0, 0.35);
 }
 
@@ -836,13 +838,15 @@ summary:focus-visible,
 .pincode-command-row button {
   flex: none;
   padding: 7px 11px;
-  border: 1px solid rgba(253, 251, 244, 0.62);
+  border: 1px solid rgba(236, 235, 232, 0.3);
   border-radius: 7px;
   background: transparent;
-  color: #1c1c1b;
+  color: #ecebe8;
   font: 600 12px var(--font-sans), sans-serif;
   cursor: pointer;
 }
+
+.pincode-command-row button:hover { background: #232321; border-color: rgba(236, 235, 232, 0.5); }
 
 .pincode-steps-section { border-top: 1px solid #2e2e2c; }
 .pincode-steps-section .pincode-section-heading { max-width: 600px; }
