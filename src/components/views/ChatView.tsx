@@ -13,6 +13,7 @@ import { Chevron, Menu, Volet } from "@/components/ui/Menu";
 import { BoutonDictee, ajouterDictee } from "@/components/ui/Dictee";
 import { Interrupteur } from "@/components/ui/Interrupteur";
 import { Treillis } from "@/components/ui/Treillis";
+
 import { CadreImage } from "@/components/chat/CadreImage";
 import {
   BoutonEnvoi,
@@ -25,6 +26,9 @@ import {
 } from "@/components/ui/BarreDeSaisie";
 import { signOut } from "next-auth/react";
 import { c, f, line } from "@/lib/theme";
+
+/** Largeur du fil et du compositeur : au-delà, les lignes deviennent pénibles à lire. */
+const LARGEUR_FIL = 880;
 
 /**
  * Écran de conversation, porté depuis PinAI Chat.dc.html et branché sur l'API.
@@ -980,7 +984,7 @@ export function ChatView(props: Props) {
         className={`chat-tiroir${tiroirOuvert ? " ouvert" : ""}`}
         style={{
           overflowY: "auto",
-          width: 264,
+          width: 248,
           flex: "none",
           display: "flex",
           flexDirection: "column",
@@ -1509,12 +1513,12 @@ export function ChatView(props: Props) {
             flex: 1,
             minHeight: 0,
             overflowY: "auto",
-            padding: "34px 28px 12px",
+            padding: "22px 24px 12px",
           }}
         >
           <div
             style={{
-              maxWidth: 760,
+              maxWidth: LARGEUR_FIL,
               margin: "0 auto",
               display: "flex",
               flexDirection: "column",
@@ -1856,7 +1860,7 @@ export function ChatView(props: Props) {
           {props.quota.exceeded ? (
             <div
               style={{
-                maxWidth: 760,
+                maxWidth: LARGEUR_FIL,
                 margin: "0 auto 10px",
                 display: "flex",
                 alignItems: "center",
@@ -1905,7 +1909,7 @@ export function ChatView(props: Props) {
             }}
             style={{
               position: "relative",
-              maxWidth: 760,
+              maxWidth: LARGEUR_FIL,
               margin: "0 auto",
               display: "flex",
               flexDirection: "column",
@@ -2235,7 +2239,7 @@ export function ChatView(props: Props) {
           </div>
           <div
             style={{
-              maxWidth: 760,
+              maxWidth: LARGEUR_FIL,
               margin: "9px auto 0",
               textAlign: "center",
               fontSize: 11.5,

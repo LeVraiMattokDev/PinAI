@@ -22,7 +22,9 @@ export function CadreImage({ src, alt }: { src?: string; alt?: string }) {
       style={{
         position: "relative",
         width: "100%",
-        maxWidth: 620,
+        // Carré pendant l'attente : borné par la hauteur, sinon il pousse le
+        // compositeur hors de l'écran sur un portable.
+        maxWidth: src ? 620 : "min(620px, 52vh)",
         aspectRatio: src ? undefined : "1 / 1",
         overflow: "hidden",
         background: c.sand,
