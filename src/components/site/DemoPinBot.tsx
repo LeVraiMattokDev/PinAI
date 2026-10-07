@@ -39,6 +39,8 @@ const ETAPES: Etape[] = [
 
 const DOUX = [0.22, 0.61, 0.36, 1] as const;
 
+const ACTIVITES = ETAPES.flatMap((e) => (e.activite ? [e.activite] : []));
+
 const MAILS = [
   { de: "Atelier Morand", objet: "Devis de rénovation", etiquette: "Clients" },
   { de: "Swisscom", objet: "Votre facture d'octobre", etiquette: "Factures" },
@@ -66,7 +68,7 @@ export function DemoPinBot() {
 
   const n = sobre ? ETAPES.length - 1 : i;
   const etape = ETAPES[n];
-  const journal = ETAPES.slice(0, n + 1).flatMap((e) => (e.activite ? [e.activite] : []));
+  const faites = ETAPES.slice(0, n + 1).filter((e) => e.activite).length;
   const enTravail = !etape.resultat;
 
   return (
@@ -92,8 +94,12 @@ export function DemoPinBot() {
 
       <div key={tour} style={{ display: "flex", flexWrap: "wrap" }}>
         {/* Le fil */}
-        <div style={{ flex: "1 1 300px", minWidth: 0, display: "flex", flexDirection: "column", gap: 12, padding: 18, minHeight: 330 }}>
+        {/* Hauteur fixe : la démo tourne en boucle au milieu de l'accueil, et
+            chaque carte qui grandissait la colonne faisait sauter la page. */}
+        <div style={{ flex: "1 1 300px", minWidth: 0, display: "flex", flexDirection: "column", gap: 12, padding: 18, height: 380 }}>
           <Bulle>Trie mes e-mails de la semaine et dis-moi ce qui est urgent.</Bulle>
+          {/* Les cartes se succèdent l'une sur l'autre, dans une place réservée. */}
+          <div style={{ position: "relative", height: 160, flex: "none" }}>
           <AnimatePresence initial={false}>
             {etape.carte ? (
               <Apparition key={etape.carte} sobre={sobre}>
@@ -119,21 +125,22 @@ export function DemoPinBot() {
               </Apparition>
             ) : null}
           </AnimatePresence>
+          </div>
+          {/* Toutes les lignes sont là dès le départ, invisibles : le journal
+              qui s'allonge ne pousse plus rien. */}
           <ul style={{ margin: "auto 0 0", padding: 0, listStyle: "none", display: "flex", flexDirection: "column", gap: 6 }}>
-            <AnimatePresence initial={false}>
-              {journal.map((a) => (
-                <motion.li
-                  key={a}
-                  initial={sobre ? false : { opacity: 0, x: -8 }}
-                  animate={{ opacity: 1, x: 0 }}
-                  transition={{ duration: 0.3, ease: DOUX }}
-                  style={{ display: "flex", gap: 8, fontSize: 13, color: c.muted }}
-                >
-                  <span aria-hidden style={{ color: c.faint }}>→</span>
-                  {a}
-                </motion.li>
-              ))}
-            </AnimatePresence>
+            {ACTIVITES.map((a, k) => (
+              <motion.li
+                key={`${tour}-${a}`}
+                initial={false}
+                animate={k < faites ? { opacity: 1, x: 0 } : { opacity: 0, x: -8 }}
+                transition={{ duration: sobre ? 0 : 0.3, ease: DOUX }}
+                style={{ display: "flex", gap: 8, fontSize: 13, color: c.muted }}
+              >
+                <span aria-hidden style={{ color: c.faint }}>→</span>
+                {a}
+              </motion.li>
+            ))}
           </ul>
         </div>
 
@@ -206,6 +213,7 @@ function Bulle({ children }: { children: ReactNode }) {
 function Apparition({ children, sobre }: { children: ReactNode; sobre: boolean | null }) {
   return (
     <motion.div
+      style={{ position: "absolute", top: 0, left: 0, right: 0 }}
       initial={sobre ? false : { opacity: 0, y: 8 }}
       animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0, y: -4 }}
