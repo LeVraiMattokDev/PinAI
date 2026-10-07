@@ -1948,6 +1948,22 @@ summary:focus-visible,
 }
 
 /* ─── PinBot ──────────────────────────────────────────────────────────── */
+/* Le treillis de « PinAI réfléchit » (components/ui/Treillis) : chaque
+   point s'allume à son tour, le délai étant posé en ligne. Mouvement
+   réduit : les points restent à mi-lumière, sans clignoter. */
+@keyframes pinai-treillis {
+  0%, 100% { opacity: 0.18; }
+  18%, 42% { opacity: 1; }
+}
+.pinai-treillis {
+  animation-name: pinai-treillis;
+  animation-iteration-count: infinite;
+  animation-timing-function: cubic-bezier(0.77, 0, 0.175, 1);
+}
+@media (prefers-reduced-motion: reduce) {
+  .pinai-treillis { animation: none; opacity: 0.6 !important; }
+}
+
 /* Le point orange de PinBot au travail : il bat, sans clignoter. */
 @media (prefers-reduced-motion: no-preference) {
   @keyframes pinbot-pouls {

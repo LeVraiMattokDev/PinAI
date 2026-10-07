@@ -8,10 +8,11 @@ import { AlerteQuota } from "@/components/chat/AlerteQuota";
 import { HButton } from "@/components/ui/interactive";
 import { compresserImage } from "@/lib/image-navigateur";
 import { LogoMark } from "@/components/ui/Logo";
-import { PointsDeSaisie, TexteBrillant } from "@/components/ui/effets";
+import { TexteBrillant } from "@/components/ui/effets";
 import { Chevron, Menu, Volet } from "@/components/ui/Menu";
 import { BoutonDictee, ajouterDictee } from "@/components/ui/Dictee";
 import { Interrupteur } from "@/components/ui/Interrupteur";
+import { Treillis } from "@/components/ui/Treillis";
 import {
   BoutonEnvoi,
   CurseurEffort,
@@ -314,6 +315,8 @@ export function ChatView(props: Props) {
   const [pending, setPending] = useState<{
     text: string;
   } | null>(null);
+  /** Ce que PinAI fait pendant l'attente, dit à la place d'un « réfléchit » générique. */
+  const [activite, setActivite] = useState("réfléchit");
   /** Moment où l'on a demandé une réponse, pour rendre l'attente lisible. */
   const [generationStartedAt, setGenerationStartedAt] = useState<number | null>(
     null,
@@ -488,6 +491,15 @@ export function ChatView(props: Props) {
    */
   async function flux(charge: Record<string, unknown>) {
     setError(null);
+    setActivite(
+      charge.imageGeneration
+        ? "dessine"
+        : charge.webSearch
+          ? "cherche sur le web"
+          : Array.isArray(charge.documents) && charge.documents.length > 0
+            ? "lit vos documents"
+            : "réfléchit",
+    );
     setPending({ text: "" });
     setThinkingSeconds(0);
     setGenerationStartedAt(() => Date.now());
@@ -1788,11 +1800,9 @@ export function ChatView(props: Props) {
                     role="status"
                     style={{ display: "flex", alignItems: "center", gap: 12, fontSize: 14 }}
                   >
-                    <PointsDeSaisie couleur={c.ink} />
-                    <TexteBrillant
-                      texte={`PinAI réfléchit… ${dureeThinking(thinkingSeconds)}`}
-                      base={c.faint}
-                    />
+                    <Treillis />
+                    <TexteBrillant texte={`PinAI ${activite}…`} base={c.muted} />
+                    <span style={{ color: c.faint, fontVariantNumeric: "tabular-nums" }}>{dureeThinking(thinkingSeconds)}</span>
                   </div>
                 )}
               </div>
