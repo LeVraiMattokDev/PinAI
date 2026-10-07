@@ -17,6 +17,7 @@
     "admin:grant": "tsx scripts/grant-admin.ts",
     "stripe:reconcilier": "tsx scripts/reconcilier-stripe.ts",
     "openrouter:zdr": "tsx scripts/verifier-zdr.ts",
+    "equipes:sieges-gratuits": "tsx scripts/sieges-gratuits.ts",
     "db:migrate": "prisma migrate dev",
     "db:deploy": "prisma migrate deploy",
     "apercu": "node scripts/capture-apercu.mjs",
