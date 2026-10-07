@@ -93,7 +93,7 @@ export default async function ChangelogPage() {
         <h1
           style={{
             margin: 0,
-            fontFamily: f.titre,
+            fontFamily: f.affiche,
             fontWeight: 500,
             fontSize: 55,
             lineHeight: 1.1,
@@ -213,7 +213,7 @@ export default async function ChangelogPage() {
               <h2
                 style={{
                   margin: 0,
-                  fontFamily: f.titre,
+                  fontFamily: f.affiche,
                   fontWeight: 500,
                   fontSize: 30,
                   lineHeight: 1.2,

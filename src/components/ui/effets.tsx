@@ -42,17 +42,33 @@ export function TexteFlou({ texte, pas = 90 }: { texte: string; pas?: number }) 
     const t = setTimeout(() => setPose(true), 80);
     return () => clearTimeout(t);
   }, []);
-  if (sobre) return <>{texte}</>;
+  // `*mot*` passe en italique : l'accent éditorial du titre, sans balisage
+  // dans le texte, qui reste une simple chaîne dans documents.ts.
+  const mots = texte.split(" ").map((brut) => {
+    const italique = /^\*.+\*[,.!?:;]?$/.test(brut);
+    return { mot: italique ? brut.replace(/\*/g, "") : brut, italique };
+  });
+  if (sobre) {
+    return (
+      <>
+        {mots.map(({ mot, italique }, i) => (
+          <span key={i} style={italique ? { fontStyle: "italic" } : undefined}>
+            {mot + (i < mots.length - 1 ? " " : "")}
+          </span>
+        ))}
+      </>
+    );
+  }
 
-  const mots = texte.split(" ");
   return (
     <>
-      {mots.map((mot, i) => (
+      {mots.map(({ mot, italique }, i) => (
         <span
           key={i}
           style={{
             display: "inline-block",
             whiteSpace: "pre",
+            fontStyle: italique ? "italic" : undefined,
             transition: `filter .8s ease ${i * pas}ms, opacity .8s ease ${i * pas}ms, transform .8s cubic-bezier(.2,.7,.2,1) ${i * pas}ms`,
             filter: pose ? "blur(0)" : "blur(12px)",
             opacity: pose ? 1 : 0,

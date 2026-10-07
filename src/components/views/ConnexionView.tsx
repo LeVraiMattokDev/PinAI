@@ -131,7 +131,7 @@ export function ConnexionView({
             <h1
               style={{
                 margin: 0,
-                fontFamily: f.titre,
+                fontFamily: f.affiche,
                 fontWeight: 500,
                 fontSize: 38,
                 lineHeight: 1.15,

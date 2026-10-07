@@ -143,7 +143,7 @@ export function ComposeurAccueil({
                 height: 38,
                 borderRadius: "50%",
                 border: "none",
-                background: c.accentDeep,
+                background: c.signature,
                 color: c.card,
                 display: "flex",
                 alignItems: "center",

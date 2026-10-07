@@ -57,7 +57,7 @@ export default async function ProduitPage() {
         <h1
           style={{
             margin: 0,
-            fontFamily: f.titre,
+            fontFamily: f.affiche,
             fontWeight: 500,
             fontSize: 59,
             lineHeight: 1.1,
@@ -117,7 +117,7 @@ export default async function ProduitPage() {
               <h2
                 style={{
                   margin: 0,
-                  fontFamily: f.titre,
+                  fontFamily: f.affiche,
                   fontWeight: 500,
                   fontSize: 37,
                   lineHeight: 1.2,
@@ -189,7 +189,7 @@ export default async function ProduitPage() {
             <h2
               style={{
                 margin: 0,
-                fontFamily: f.titre,
+                fontFamily: f.affiche,
                 fontWeight: 500,
                 fontSize: 41,
                 letterSpacing: "-0.015em",
@@ -269,7 +269,7 @@ export default async function ProduitPage() {
         <h2
           style={{
             margin: 0,
-            fontFamily: f.titre,
+            fontFamily: f.affiche,
             fontWeight: 500,
             fontSize: 43,
             letterSpacing: "-0.015em",

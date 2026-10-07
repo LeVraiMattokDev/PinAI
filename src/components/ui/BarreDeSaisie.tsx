@@ -125,7 +125,9 @@ export function BoutonEnvoi({
         justifyContent: "center",
         border: "none",
         borderRadius: 11,
-        background: allume ? c.accentDeep : c.clay,
+        // La signature quand il y a de quoi envoyer ; l'arrêt reste neutre,
+        // ce n'est pas une action qu'on veut mettre en avant.
+        background: allume ? (arme && !disabled ? c.signature : c.accentDeep) : c.clay,
         color: allume ? c.card : c.faint,
         cursor: disabled ? "not-allowed" : "pointer",
         transform: `scale(${appui ? 0.96 : 1})`,
@@ -627,6 +629,7 @@ export function BarreDeSaisie({
     <div style={{ position: "relative" }}>
       {menu.rendu}
       <div
+        className="composeur-signature"
         onClick={() => champ.current?.focus()}
         style={{ display: "flex", flexDirection: "column", gap: 8, padding: "12px 12px 10px 16px", background: c.card, border: `1px solid ${c.edge}`, borderRadius: 18, boxShadow: c.ombre }}
       >

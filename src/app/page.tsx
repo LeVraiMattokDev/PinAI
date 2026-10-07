@@ -3,6 +3,7 @@ import Image from "next/image";
 import { IMAGE_APERCU, OG_COMMUN } from "@/lib/metadonnees";
 import Link from "next/link";
 import { ComposeurAccueil } from "@/components/site/ComposeurAccueil";
+import { DemoPinBot, TitreDemo } from "@/components/site/DemoPinBot";
 import { SiteShell } from "@/components/site/SiteShell";
 import {
   Etincelles,
@@ -78,10 +79,10 @@ const surtitre = {
 
 const titreSection = {
   margin: 0,
-  fontFamily: f.titre,
+  fontFamily: f.affiche,
   fontSize: 44,
-  fontWeight: 600,
-  letterSpacing: "-0.025em",
+  fontWeight: 500,
+  letterSpacing: "-0.015em",
   lineHeight: 1.1,
   textWrap: "balance",
 } as const;
@@ -150,7 +151,7 @@ export default async function LandingPage() {
                 width: 7,
                 height: 7,
                 borderRadius: "50%",
-                background: "oklch(0.62 0.2 27)",
+                background: c.signature,
               }}
             />
             <TexteBrillant texte={d.badge} base="#B5B3AE" />
@@ -158,10 +159,10 @@ export default async function LandingPage() {
           <h1
             style={{
               margin: 0,
-              fontFamily: f.titre,
+              fontFamily: f.affiche,
               fontSize: 68,
-              fontWeight: 600,
-              letterSpacing: "-0.035em",
+              fontWeight: 500,
+              letterSpacing: "-0.02em",
               lineHeight: 1.05,
               maxWidth: 980,
               textWrap: "balance",
@@ -246,6 +247,31 @@ export default async function LandingPage() {
                 }}
               />
             </div>
+          </Apparait>
+        </section>
+
+        {/* PinBot, montré au travail plutôt que décrit : c'est ce que les
+            autres assistants ne proposent pas en Suisse. */}
+        <section id="pinbot" style={section}>
+          <Apparait decalage={28} style={{ ...largeur, display: "flex", flexDirection: "column", gap: 40 }}>
+            <div style={{ display: "flex", alignItems: "flex-end", justifyContent: "space-between", gap: 24, flexWrap: "wrap" }}>
+              <div style={{ display: "flex", flexDirection: "column", gap: 12, maxWidth: 620 }}>
+                <span style={surtitre}>PinBot, l&apos;agent toujours en ligne</span>
+                <TitreDemo style={titreSection} />
+                <p style={{ margin: 0, color: c.muted, fontSize: 17.5, textWrap: "pretty" }}>
+                  Confiez-lui une tâche : il navigue sur son propre ordinateur, vous passe la main quand il faut
+                  se connecter, et vous demande votre accord avant d&apos;envoyer, de payer ou de supprimer quoi que ce soit.
+                </p>
+              </div>
+              <HLink
+                href={connecte ? "/pinbot" : "/connexion?mode=signup&next=/pinbot"}
+                style={{ padding: "11px 20px", border: `1px solid ${c.edge}`, borderRadius: 999, fontSize: 15, fontWeight: 600 }}
+                hover={{ background: c.blush }}
+              >
+                Essayer PinBot →
+              </HLink>
+            </div>
+            <DemoPinBot />
           </Apparait>
         </section>
 
@@ -451,8 +477,9 @@ export default async function LandingPage() {
                 overflow: "hidden",
                 marginTop: 8,
                 padding: "13px 24px",
-                background: c.accentDeep,
+                background: c.signature,
                 color: c.card,
+                boxShadow: `0 10px 40px ${c.signatureHalo}`,
                 borderRadius: 999,
                 fontSize: 16,
                 fontWeight: 600,

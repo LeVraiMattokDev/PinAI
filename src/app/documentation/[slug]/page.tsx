@@ -74,7 +74,7 @@ export default async function DocumentationArticlePage({ params }: Params) {
         <div style={{ minWidth: 0, display: "flex", flexDirection: "column", gap: 22 }}>
           <Link href="/documentation" style={{ width: "fit-content", fontSize: 16, color: c.faint }}>← Toute la documentation</Link>
           <span style={{ fontFamily: f.mono, fontSize: 14, color: c.accentDeep }}>{article.tag}</span>
-          <h1 style={{ margin: 0, maxWidth: "22ch", fontFamily: f.titre, fontWeight: 500, fontSize: 51, lineHeight: 1.1, letterSpacing: "-0.02em", textWrap: "balance" }}>{article.title}</h1>
+          <h1 style={{ margin: 0, maxWidth: "22ch", fontFamily: f.affiche, fontWeight: 500, fontSize: 51, lineHeight: 1.1, letterSpacing: "-0.02em", textWrap: "balance" }}>{article.title}</h1>
           <span style={{ paddingBottom: 20, borderBottom: `1px solid ${c.edge}`, fontSize: 14.5, color: c.faint }}>{formatDate(article.publishedAt)}{article.readingTime ? ` · ${article.readingTime}` : ""}</span>
           {article.lead ? <p style={{ margin: 0, fontFamily: f.titre, fontSize: 24, lineHeight: 1.52, color: c.muted, whiteSpace: "pre-wrap", textWrap: "pretty" }}>{article.lead}</p> : null}
           {article.coverImage ? (
@@ -83,7 +83,7 @@ export default async function DocumentationArticlePage({ params }: Params) {
             </div>
           ) : null}
           {body.map((block, index) => {
-            if (block.kind === "h") return <h2 key={index} id={anchor(block.text)} style={{ scrollMarginTop: 90, margin: "18px 0 0", fontFamily: f.titre, fontWeight: 500, fontSize: 33, letterSpacing: "-0.01em" }}>{block.text}</h2>;
+            if (block.kind === "h") return <h2 key={index} id={anchor(block.text)} style={{ scrollMarginTop: 90, margin: "18px 0 0", fontFamily: f.affiche, fontWeight: 500, fontSize: 33, letterSpacing: "-0.01em" }}>{block.text}</h2>;
             if (block.kind === "quote") return <blockquote key={index} style={{ margin: "8px 0", padding: "20px 24px", background: c.blush, border: `1px solid ${c.edge}`, borderRadius: 14, fontFamily: f.titre, fontSize: 23, fontStyle: "italic", lineHeight: 1.45 }}>{block.text}</blockquote>;
             return <p key={index} style={{ margin: 0, fontSize: 19, lineHeight: 1.72, textWrap: "pretty" }}>{block.text}</p>;
           })}

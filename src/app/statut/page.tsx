@@ -123,7 +123,7 @@ export default async function StatutPage() {
             }}
           />
           <div style={{ display: "flex", flexDirection: "column" }}>
-            <span style={{ fontFamily: f.titre, fontSize: 30, lineHeight: 1.2 }}>
+            <span style={{ fontFamily: f.affiche, fontSize: 30, lineHeight: 1.2 }}>
               {overallLabel(overall)}
             </span>
             <span style={{ fontSize: 15, color: c.muted, fontFamily: f.mono }}>
@@ -253,7 +253,7 @@ export default async function StatutPage() {
             }}
           >
             <span style={{ fontSize: 14, color: c.faint }}>{m.label}</span>
-            <span style={{ fontFamily: f.titre, fontSize: 35, lineHeight: 1.1 }}>
+            <span style={{ fontFamily: f.affiche, fontSize: 35, lineHeight: 1.1 }}>
               {m.value}
             </span>
             <span style={{ fontSize: 14, color: c.muted }}>{m.note}</span>

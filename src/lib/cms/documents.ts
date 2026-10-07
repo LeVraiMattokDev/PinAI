@@ -95,7 +95,7 @@ const landing: DocSpec = {
   ],
   defaults: {
     badge: "Lancement",
-    title: "Rabbit 1, le modèle qui se souvient de vous",
+    title: "Rabbit 1, le modèle qui se *souvient* de vous",
     subtitle:
       "Vos habitudes, vos projets, votre façon d'écrire : Rabbit 1 les note au fil des conversations. Vous préparez {mot} sans tout réexpliquer.",
     rotatingWords: [

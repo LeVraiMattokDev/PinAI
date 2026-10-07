@@ -46,7 +46,7 @@ export default function NotFound() {
         <h1
           style={{
             margin: "12px 0 0",
-            fontFamily: f.titre,
+            fontFamily: f.affiche,
             fontSize: 50,
             fontWeight: 500,
             lineHeight: 1.1,

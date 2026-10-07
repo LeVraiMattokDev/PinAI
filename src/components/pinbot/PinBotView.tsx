@@ -319,7 +319,10 @@ export function PinBotView(props: Props) {
           <LogoMark size={26} bouncing={enTravail} rings={false} />
           <div style={{ display: "flex", flexDirection: "column", lineHeight: 1.25, minWidth: 0, flex: 1 }}>
             <h1 style={{ margin: 0, fontSize: 15, fontWeight: 600 }}>{reglages.nom}</h1>
-            <span style={{ fontSize: 12.5, color: c.faint }} aria-live="polite">
+            <span style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 12.5, color: c.faint }} aria-live="polite">
+              {enTravail ? (
+                <span aria-hidden className="pinbot-pouls" style={{ width: 7, height: 7, flex: "none", borderRadius: "50%", background: c.signature }} />
+              ) : null}
               {tache ? libelleStatut(tache.statut) : "Au repos"}
               {tache && derniereEtape && enTravail ? ` · ${derniereEtape}` : ""}
             </span>

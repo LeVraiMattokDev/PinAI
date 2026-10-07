@@ -43,7 +43,7 @@ export function ContactView({ content }: { content: ContactContent }) {
           <h1
             style={{
               margin: 0,
-              fontFamily: f.titre,
+              fontFamily: f.affiche,
               fontWeight: 500,
               fontSize: 49,
               lineHeight: 1.1,
@@ -84,7 +84,7 @@ export function ContactView({ content }: { content: ContactContent }) {
             <a
               href={`mailto:${content.email}`}
               style={{
-                fontFamily: f.titre,
+                fontFamily: f.affiche,
                 fontSize: 33,
                 lineHeight: 1.2,
                 color: c.ink,

@@ -647,10 +647,11 @@ summary:focus-visible,
 .pincode-hero h1 {
   max-width: 12ch;
   margin: 14px 0 18px;
-  font-family: var(--font-sans), sans-serif;
+  /* Les titres de la vitrine sont en Fraunces (f.affiche). */
+  font-family: var(--font-affiche), Georgia, serif;
   font-size: 59px;
   font-weight: 500;
-  letter-spacing: -0.03em;
+  letter-spacing: -0.02em;
   line-height: 1.02;
   text-wrap: balance;
 }
@@ -762,7 +763,7 @@ summary:focus-visible,
 .pincode-trust-section h2,
 .pincode-help-section h2 {
   margin: 10px 0 11px;
-  font-family: var(--font-sans), sans-serif;
+  font-family: var(--font-affiche), Georgia, serif;
   font-size: 38px;
   font-weight: 500;
   letter-spacing: -0.02em;
@@ -1411,6 +1412,24 @@ summary:focus-visible,
   position: relative;
 }
 
+/* Le champ qu'on remplit prend la lueur de la signature (c.signatureHalo).
+   `:focus-within` n'existe pas en style en ligne, d'où cette règle ; le
+   `!important` passe devant l'ombre posée en ligne, qu'il reprend. */
+.chat-compose-box:focus-within,
+.composeur-signature:focus-within {
+  box-shadow:
+    0 20px 60px rgba(0, 0, 0, 0.35),
+    0 0 0 1px rgba(226, 115, 79, 0.45),
+    0 0 36px rgba(226, 115, 79, 0.16) !important;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .chat-compose-box,
+  .composeur-signature {
+    transition: box-shadow 220ms ease;
+  }
+}
+
 .chat-compose-mobile-menu-label {
   margin: 0 0 6px;
   color: #8f8d88;
@@ -1929,6 +1948,17 @@ summary:focus-visible,
 }
 
 /* ─── PinBot ──────────────────────────────────────────────────────────── */
+/* Le point orange de PinBot au travail : il bat, sans clignoter. */
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes pinbot-pouls {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(226, 115, 79, 0.55); }
+    50% { box-shadow: 0 0 0 5px rgba(226, 115, 79, 0); }
+  }
+  .pinbot-pouls {
+    animation: pinbot-pouls 1.6s ease-in-out infinite;
+  }
+}
+
 /* Les boutons qui passent du fil au panneau n'existent que sur petit écran. */
 .pinbot-vers-panneau,
 .pinbot-vers-fil {

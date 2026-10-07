@@ -78,7 +78,7 @@ export default async function AssistantsPage() {
         <h1
           style={{
             margin: 0,
-            fontFamily: f.titre,
+            fontFamily: f.affiche,
             fontWeight: 500,
             fontSize: 47,
             lineHeight: 1.1,
@@ -318,7 +318,7 @@ export default async function AssistantsPage() {
             <h2
               style={{
                 margin: 0,
-                fontFamily: f.titre,
+                fontFamily: f.affiche,
                 fontWeight: 500,
                 fontSize: 35,
                 lineHeight: 1.15,

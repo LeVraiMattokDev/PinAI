@@ -222,9 +222,9 @@ export function TarifsView({
       display: "block",
       textAlign: "center",
       padding: "12px 18px",
-      background: p.highlighted ? c.accentDeep : "transparent",
+      background: p.highlighted ? c.signature : "transparent",
       color: p.highlighted ? c.card : c.ink,
-      border: `1px solid ${p.highlighted ? c.accentDeep : line(0.22)}`,
+      border: `1px solid ${p.highlighted ? c.signature : line(0.22)}`,
       borderRadius: 11,
       fontWeight: 600,
       fontSize: 16,
@@ -294,7 +294,7 @@ export function TarifsView({
         <h1
           style={{
             margin: 0,
-            fontFamily: f.titre,
+            fontFamily: f.affiche,
             fontWeight: 500,
             fontSize: "clamp(40px, 7vw, 59px)",
             lineHeight: 1.1,
@@ -389,9 +389,9 @@ export function TarifsView({
                     gap: 18,
                     padding: "26px 22px 22px",
                     background: p.highlighted ? c.blush : c.card,
-                    border: `1px solid ${p.highlighted ? line(0.32) : c.edge}`,
+                    border: `1px solid ${p.highlighted ? c.signature : c.edge}`,
                     borderRadius: 18,
-                    boxShadow: p.highlighted ? c.ombre : "none",
+                    boxShadow: p.highlighted ? `${c.ombre}, 0 0 60px ${c.signatureHalo}` : "none",
                     overflow: "hidden",
                   }}
                 >
@@ -405,7 +405,7 @@ export function TarifsView({
                             padding: "3px 10px",
                             fontSize: 13,
                             fontWeight: 600,
-                            background: c.accentDeep,
+                            background: c.signature,
                             color: c.card,
                             borderRadius: 99,
                           }}
@@ -526,7 +526,7 @@ export function TarifsView({
             gap: 26,
           }}
         >
-          <h2 style={{ margin: 0, fontFamily: f.titre, fontWeight: 500, fontSize: 37, letterSpacing: "-0.015em" }}>
+          <h2 style={{ margin: 0, fontFamily: f.affiche, fontWeight: 500, fontSize: 37, letterSpacing: "-0.015em" }}>
             {content.tableTitle}
           </h2>
           <Comparatif plans={plans} content={content} yearly={yearly} etudiant={offre.actif} />
@@ -544,7 +544,7 @@ export function TarifsView({
             flexDirection: "column",
           }}
         >
-          <h2 style={{ margin: "0 0 18px", fontFamily: f.titre, fontWeight: 500, fontSize: 37, letterSpacing: "-0.015em" }}>
+          <h2 style={{ margin: "0 0 18px", fontFamily: f.affiche, fontWeight: 500, fontSize: 37, letterSpacing: "-0.015em" }}>
             {content.faqTitle}
           </h2>
           {content.faq.map((item, i) => (

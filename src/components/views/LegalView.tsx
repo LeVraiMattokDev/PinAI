@@ -53,7 +53,7 @@ export function LegalView({
         <h1
           style={{
             margin: 0,
-            fontFamily: f.titre,
+            fontFamily: f.affiche,
             fontWeight: 500,
             fontSize: 51,
             lineHeight: 1.1,

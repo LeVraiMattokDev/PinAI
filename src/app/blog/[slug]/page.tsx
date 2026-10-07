@@ -122,7 +122,7 @@ export default async function ArticlePage({ params }: Params) {
           <h1
             style={{
               margin: 0,
-              fontFamily: f.titre,
+              fontFamily: f.affiche,
               fontWeight: 500,
               fontSize: 49,
               lineHeight: 1.12,
@@ -209,7 +209,7 @@ export default async function ArticlePage({ params }: Params) {
                   style={{
                     scrollMarginTop: 90,
                     margin: "18px 0 0",
-                    fontFamily: f.titre,
+                    fontFamily: f.affiche,
                     fontWeight: 500,
                     fontSize: 31,
                     letterSpacing: "-0.01em",
@@ -333,7 +333,7 @@ export default async function ArticlePage({ params }: Params) {
             <h2
               style={{
                 margin: 0,
-                fontFamily: f.titre,
+                fontFamily: f.affiche,
                 fontWeight: 500,
                 fontSize: 33,
               }}

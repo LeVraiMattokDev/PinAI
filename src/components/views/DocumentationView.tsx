@@ -35,7 +35,7 @@ export function DocumentationView({
       <section style={{ maxWidth: 1120, margin: "0 auto", padding: "68px 40px 42px", display: "grid", gridTemplateColumns: "0.68fr 1.32fr", gap: 40, alignItems: "end" }}>
         <span style={{ fontFamily: f.mono, fontSize: 14, color: c.faint, letterSpacing: "0.08em", textTransform: "uppercase" }}>Centre d’aide</span>
         <div style={{ display: "flex", flexDirection: "column", gap: 15 }}>
-          <h1 style={{ margin: 0, fontFamily: f.titre, fontWeight: 500, fontSize: 59, letterSpacing: "-0.025em", lineHeight: 1.06, textWrap: "balance" }}>Documentation PinAI</h1>
+          <h1 style={{ margin: 0, fontFamily: f.affiche, fontWeight: 500, fontSize: 59, letterSpacing: "-0.025em", lineHeight: 1.06, textWrap: "balance" }}>Documentation PinAI</h1>
           <p style={{ margin: 0, maxWidth: "56ch", color: c.muted, fontSize: 20, textWrap: "pretty" }}>Des guides courts et concrets pour utiliser l&apos;application, votre mémoire et les assistants au quotidien.</p>
         </div>
       </section>

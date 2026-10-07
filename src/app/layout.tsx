@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { JetBrains_Mono, SN_Pro } from "next/font/google";
+import { Fraunces, JetBrains_Mono, SN_Pro } from "next/font/google";
 import { appUrl } from "@/lib/app-url";
 import { IMAGE_APERCU, OG_COMMUN } from "@/lib/metadonnees";
 import { getDoc } from "@/lib/cms/content";
@@ -13,6 +13,16 @@ const snPro = SN_Pro({
   weight: ["400", "500", "600", "700"],
   style: ["normal", "italic"],
   variable: "--font-sans",
+  display: "swap",
+});
+
+// Variable : toutes les graisses et la taille optique dans un seul fichier.
+// L'axe SOFT arrondit les empattements, plus chaleureux à l'écran.
+const fraunces = Fraunces({
+  subsets: ["latin"],
+  style: ["normal", "italic"],
+  axes: ["opsz", "SOFT"],
+  variable: "--font-affiche",
   display: "swap",
 });
 
@@ -89,7 +99,7 @@ export default async function RootLayout({
   return (
     <html lang="fr">
       <body
-        className={`${snPro.variable} ${jetbrainsMono.variable}`}
+        className={`${snPro.variable} ${fraunces.variable} ${jetbrainsMono.variable}`}
       >
         {/* Décrit l'éditeur une fois pour tout le site. Les autres blocs s'y
             rattachent par `@id`, ce qui évite de le répéter et dit aux moteurs

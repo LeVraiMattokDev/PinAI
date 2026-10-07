@@ -41,7 +41,7 @@ export function BlogView({ posts: all }: { posts: BlogEntry[] }) {
         <h1
           style={{
             margin: 0,
-            fontFamily: f.titre,
+            fontFamily: f.affiche,
             fontWeight: 500,
             fontSize: 55,
             lineHeight: 1.1,
@@ -122,7 +122,7 @@ export function BlogView({ posts: all }: { posts: BlogEntry[] }) {
             <h2
               style={{
                 margin: 0,
-                fontFamily: f.titre,
+                fontFamily: f.affiche,
                 fontWeight: 500,
                 fontSize: 37,
                 lineHeight: 1.2,
@@ -251,7 +251,7 @@ export function BlogView({ posts: all }: { posts: BlogEntry[] }) {
             <h2
               style={{
                 margin: 0,
-                fontFamily: f.titre,
+                fontFamily: f.affiche,
                 fontWeight: 500,
                 fontSize: 30,
               }}
