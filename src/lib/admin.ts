@@ -23,7 +23,25 @@ export async function requireAdmin(): Promise<
       ),
     };
   }
+  if (await doubleAuthManquante(session.user.id)) {
+    return {
+      error: Response.json(
+        { error: "Activez la double authentification dans vos paramètres pour utiliser la console.", code: "2FA_REQUISE" },
+        { status: 403 }
+      ),
+    };
+  }
   return { adminId: session.user.id };
+}
+
+/**
+ * Un administrateur qui se connecte par mot de passe doit avoir activé la
+ * double authentification : son mot de passe seul ouvre tout le service.
+ * Par Google, c'est la double authentification de Google qui protège.
+ */
+export async function doubleAuthManquante(userId: string): Promise<boolean> {
+  const u = await prisma.user.findUnique({ where: { id: userId }, select: { passwordHash: true, totpActif: true } });
+  return Boolean(u?.passwordHash) && !u?.totpActif;
 }
 
 /** Empêche de retirer le dernier administrateur du système. */

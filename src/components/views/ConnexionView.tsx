@@ -7,6 +7,7 @@ import { signIn } from "next-auth/react";
 import { HButton, HLink } from "@/components/ui/interactive";
 import Image from "next/image";
 import { EtatVerification, useCaptcha } from "@/components/ui/Captcha";
+import { CodeSlots, type CodeSlotsStatus } from "@/components/ui/CodeSlots";
 import apercu from "../../../public/apercu-chat.png";
 import { c, f, line } from "@/lib/theme";
 import { LogoMark } from "@/components/ui/Logo";
@@ -39,6 +40,36 @@ export function ConnexionView({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const captcha = useCaptcha();
+  // Seconde étape : le mot de passe était juste, le compte attend le code de
+  // son application. Les identifiants restent en mémoire le temps de la saisie.
+  const [etapeCode, setEtapeCode] = useState(false);
+  const [statutCode, setStatutCode] = useState<CodeSlotsStatus>("idle");
+  const [secours, setSecours] = useState("");
+
+  async function confirmerCode(otp: string) {
+    if (busy) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const result = await signIn("credentials", { email, password, otp, captcha: await captcha.prendre(), redirect: false });
+      if (result?.error) {
+        setStatutCode("error");
+        setError(
+          result.code === "2fa-faux"
+            ? "Ce code ne correspond pas. Vérifiez l'heure de votre téléphone, ou utilisez un code de secours."
+            : "La connexion a échoué. Réessayez.",
+        );
+        return;
+      }
+      setStatutCode("success");
+      router.push(next);
+      router.refresh();
+    } catch {
+      setError("Le serveur n'a pas répondu. Réessayez.");
+    } finally {
+      setBusy(false);
+    }
+  }
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -67,6 +98,11 @@ export function ConnexionView({
         redirect: false,
       });
 
+      if (result?.error && result.code === "2fa") {
+        setStatutCode("idle");
+        setEtapeCode(true);
+        return;
+      }
       if (result?.error) {
         setError(
           result.code === "captcha"
@@ -113,6 +149,39 @@ export function ConnexionView({
           <span style={{ fontFamily: f.titre, fontSize: 22 }}>PinAI</span>
         </Link>
 
+        {etapeCode ? (
+          <div style={{ flex: 1, display: "flex", flexDirection: "column", justifyContent: "center", maxWidth: 400, width: "100%", margin: "0 auto", gap: 20, padding: "40px 0" }}>
+            <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+              <h1 style={{ margin: 0, fontFamily: f.affiche, fontWeight: 500, fontSize: 38, lineHeight: 1.15 }}>Code de vérification</h1>
+              <p style={{ margin: 0, fontSize: 15.5, color: c.muted }}>Tapez le code à 6 chiffres de votre application d&apos;authentification.</p>
+            </div>
+            <CodeSlots
+              autoFocus
+              status={statutCode}
+              disabled={busy}
+              ariaLabel="Code de votre application"
+              onChange={() => {
+                if (statutCode !== "idle") setStatutCode("idle");
+                setError(null);
+              }}
+              onComplete={(code) => void confirmerCode(code)}
+            />
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (secours.trim()) void confirmerCode(secours.trim());
+              }}
+              style={{ display: "flex", gap: 8, flexWrap: "wrap" }}
+            >
+              <input value={secours} onChange={(e) => setSecours(e.target.value)} placeholder="Ou un code de secours" aria-label="Code de secours" style={{ ...fieldStyle, flex: "1 1 200px", fontFamily: f.mono }} />
+              <button type="submit" disabled={busy} style={{ padding: "10px 16px", background: "transparent", color: c.ink, border: `1px solid ${c.edge}`, borderRadius: 10, fontWeight: 600, cursor: "pointer" }}>Valider</button>
+            </form>
+            {error ? <p role="alert" style={{ margin: 0, fontSize: 14, color: c.red }}>{error}</p> : null}
+            <button type="button" onClick={() => { setEtapeCode(false); setError(null); }} style={{ alignSelf: "flex-start", background: "none", border: "none", padding: 0, color: c.faint, fontSize: 14, cursor: "pointer", textDecoration: "underline" }}>
+              ← Revenir au mot de passe
+            </button>
+          </div>
+        ) : (
         <form
           onSubmit={submit}
           style={{
@@ -364,6 +433,7 @@ export function ConnexionView({
             </p>
           ) : null}
         </form>
+        )}
 
         <div style={{ display: "flex", gap: 20, fontSize: 13.5, color: c.faint }}>
           <Link href="/">← Retour au site</Link>

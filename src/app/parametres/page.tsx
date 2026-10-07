@@ -74,7 +74,9 @@ function statusLabel(
   }
 }
 
-export default async function ParametresPage() {
+export default async function ParametresPage({ searchParams }: { searchParams: Promise<{ onglet?: string }> }) {
+  // « securite » mène au bloc de double authentification, dans l'onglet Compte.
+  const { onglet } = await searchParams;
   const session = await auth();
   if (!session?.user?.id) redirect("/connexion?next=/parametres");
   const userId = session.user.id;
@@ -97,6 +99,8 @@ export default async function ParametresPage() {
           // localement. L'empreinte ne quitte jamais le serveur, seule la
           // réponse « oui / non » descend jusqu'à la vue.
           passwordHash: true,
+          totpActif: true,
+          role: true,
           plan: {
             select: {
               name: true,
@@ -142,6 +146,12 @@ export default async function ParametresPage() {
       }))}
       isAdmin={session.user.role === "ADMIN"}
       aMotDePasse={Boolean(account?.passwordHash)}
+      ongletInitial={onglet === "securite" ? "account" : onglet === "abonnement" ? "billing" : undefined}
+      doubleAuth={{
+        active: Boolean(account?.totpActif),
+        possible: Boolean(account?.passwordHash),
+        exigeePourAdmin: account?.role === "ADMIN",
+      }}
       emailVerified={settings.emailVerified}
       memoryEnabled={settings.memoryEnabled}
       historyEnabled={settings.historyEnabled}

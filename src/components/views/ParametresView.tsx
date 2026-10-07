@@ -9,6 +9,7 @@ import {
   AppareilsConnectes,
   type AppareilAffiche,
 } from "@/components/parametres/AppareilsConnectes";
+import { DoubleAuthentification } from "@/components/parametres/DoubleAuthentification";
 import { ImportMemoire } from "@/components/parametres/ImportMemoire";
 import { HButton, HLink } from "@/components/ui/interactive";
 import { Interrupteur } from "@/components/ui/Interrupteur";
@@ -193,6 +194,9 @@ export type BillingState = {
 
 type Props = {
   user: { name: string | null; email: string };
+  doubleAuth: { active: boolean; possible: boolean; exigeePourAdmin: boolean };
+  /** Onglet ouvert d'emblée, d'après l'adresse (`?onglet=`). */
+  ongletInitial?: TabKey;
   memories: SettingsMemory[];
   memoryEnabled: boolean;
   historyEnabled: boolean;
@@ -219,7 +223,7 @@ type Props = {
 
 export function ParametresView(props: Props) {
   const router = useRouter();
-  const [tab, setTab] = useState<TabKey>("account");
+  const [tab, setTab] = useState<TabKey>(props.ongletInitial ?? "account");
   const sobre = useReducedMotion();
   const [saved, setSaved] = useState(false);
   const [fields, setFields] = useState<Record<FieldKey, string>>({
@@ -1286,6 +1290,8 @@ export function ParametresView(props: Props) {
                 </p>
               </>
             ) : null}
+
+            {tab === "account" ? <DoubleAuthentification {...props.doubleAuth} /> : null}
 
             {tab === "account" ? (
               <AppareilsConnectes appareils={props.appareils} />

@@ -1,5 +1,8 @@
 import NextAuth, { CredentialsSignin, type DefaultSession } from "next-auth";
 import { captchaValide } from "@/lib/captcha";
+import { rateLimit } from "@/lib/ratelimit";
+import { dechiffrerSecret } from "@/lib/totp";
+import { utiliserCodeSecours, verifierCode } from "@/lib/totp-rules";
 import { PrismaAdapter } from "@auth/prisma-adapter";
 import Credentials from "next-auth/providers/credentials";
 import Google from "next-auth/providers/google";
@@ -69,6 +72,15 @@ class CaptchaRefuse extends CredentialsSignin {
   code = "captcha";
 }
 
+/** Mot de passe juste, code d'application attendu : le formulaire passe à l'étape du code. */
+class CodeRequis extends CredentialsSignin {
+  code = "2fa";
+}
+
+class CodeFaux extends CredentialsSignin {
+  code = "2fa-faux";
+}
+
 const credentialsSchema = z.object({
   email: z.string().email(),
   password: z.string().min(8),
@@ -101,6 +113,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         email: { label: "E-mail", type: "email" },
         password: { label: "Mot de passe", type: "password" },
         captcha: { type: "hidden" },
+        otp: { type: "text" },
       },
       async authorize(raw) {
         // Avant le mot de passe : sans quoi le captcha n'empêcherait pas
@@ -119,6 +132,22 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
           user.passwordHash
         );
         if (!ok) return null;
+
+        // Le second facteur, après le mot de passe : demandé seulement à qui
+        // l'a activé, et un code TOTP comme un code de secours ne sert qu'une fois.
+        if (user.totpActif && user.totpSecret) {
+          const otp = typeof raw?.otp === "string" ? raw.otp.trim() : "";
+          if (!otp) throw new CodeRequis();
+          if (!rateLimit(`2fa-connexion:${user.id}`, 10, 10 * 60 * 1000).ok) throw new CodeFaux();
+          const v = verifierCode(dechiffrerSecret(user.totpSecret), otp, Date.now(), user.totpDernierPas);
+          if (v.ok) {
+            await prisma.user.update({ where: { id: user.id }, data: { totpDernierPas: v.pas } });
+          } else {
+            const reste = utiliserCodeSecours(user.totpCodesSecours, otp);
+            if (!reste) throw new CodeFaux();
+            await prisma.user.update({ where: { id: user.id }, data: { totpCodesSecours: reste } });
+          }
+        }
 
         return {
           id: user.id,

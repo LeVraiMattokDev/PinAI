@@ -20,6 +20,15 @@ model User {
   image            String?
   /// Renseigné uniquement pour les comptes e-mail + mot de passe.
   passwordHash     String?
+  /// Double authentification par application (voir totp-rules). Le secret
+  /// est chiffré ; tant que `totpActif` est faux, il n'est qu'en préparation
+  /// et la connexion ne le demande pas.
+  totpSecret       String?
+  totpActif        Boolean   @default(false)
+  /// Pas du dernier code accepté : un code ne sert qu'une fois.
+  totpDernierPas   Int?
+  /// Empreintes SHA-256 des codes de secours restants.
+  totpCodesSecours String[]  @default([])
   role             Role      @default(USER)
   /// Identifiant client Stripe, cree au premier paiement.
   stripeCustomerId String?   @unique

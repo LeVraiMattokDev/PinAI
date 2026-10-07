@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
+import { doubleAuthManquante } from "@/lib/admin";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { budgetDuCycle } from "@/lib/budget-rules";
@@ -87,6 +88,9 @@ export default async function AdminPage() {
   const session = await auth();
   if (!session?.user?.id) redirect("/connexion?next=/admin");
   if (session.user.role !== "ADMIN") redirect("/chat");
+  // Sans double authentification, la console renvoie vers les paramètres :
+  // les routes /api/admin la refuseraient de toute façon.
+  if (await doubleAuthManquante(session.user.id)) redirect("/parametres?onglet=securite&raison=admin");
 
   const since30 = new Date();
   since30.setDate(since30.getDate() - 30);
