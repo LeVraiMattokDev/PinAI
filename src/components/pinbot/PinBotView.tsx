@@ -488,6 +488,7 @@ export function PinBotView(props: Props) {
             <BarreDeSaisie
               valeur={brouillon}
               onChange={setBrouillon}
+              onErreurDictee={setErreur}
               onEnvoyer={() => void envoyer()}
               onArreter={() => void arreter()}
               occupe={enTravail}

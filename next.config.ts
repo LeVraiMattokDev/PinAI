@@ -19,7 +19,9 @@ const enTetesSecurite = [
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
   {
     key: "Permissions-Policy",
-    value: "camera=(), microphone=(), geolocation=(), payment=()",
+    // Le micro, pour la dictée, et seulement pour le site lui-même : une
+    // page tierce intégrée n'y aurait pas accès.
+    value: "camera=(), microphone=(self), geolocation=(), payment=()",
   },
   {
     key: "Strict-Transport-Security",

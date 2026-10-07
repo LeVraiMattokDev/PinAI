@@ -30,6 +30,7 @@ L'application écoute sur http://localhost:3000.
 | `OPENROUTER_API_KEY`       | si OpenRouter | https://openrouter.ai/keys                              |
 | `OPENROUTER_MODEL`         | non         | Défaut : `z-ai/glm-5.3-flash` (texte + images).           |
 | `OPENROUTER_UTILITY_MODEL` | non         | Modèle des tâches internes. Défaut : le modèle principal. |
+| `OPENROUTER_STT_MODEL`     | non         | Dictée. Défaut : `mistralai/voxtral-mini-transcribe`.     |
 | `OPENROUTER_BASE_URL`      | non         | Pour passer par un proxy.                                 |
 | `SALAD_BASE_URL`           | si SaladCloud | Access Domain du Container Gateway, avec ou sans `/v1`. |
 | `SALAD_API_KEY`            | si SaladCloud | Clé du Container Gateway ; exclusivement côté serveur.   |
@@ -740,6 +741,13 @@ l'image obtenue dans la réponse assistant. Configurez au préalable
 `OPENROUTER_IMAGE_MODEL` avec le slug d'un modèle image disponible dans votre
 compte OpenRouter ; sans cette variable, la génération est refusée proprement
 plutôt que de choisir un modèle facturable à votre place.
+
+Le bouton **micro** dicte : le navigateur enregistre, convertit en WAV 16 kHz
+mono, et `POST /api/dictee` transcrit par `/audio/transcriptions` d'OpenRouter,
+en français et en « zéro conservation » comme le chat. Le texte s'ajoute au
+champ sans être envoyé. Le coût réel est retiré du budget (`TRANSCRIPTION`).
+La reconnaissance vocale du navigateur n'est pas utilisée : Chrome enverrait
+la voix à Google.
 
 ### Les pièces jointes
 

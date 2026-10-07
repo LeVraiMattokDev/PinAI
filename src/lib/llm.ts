@@ -290,6 +290,48 @@ export async function generateImage(prompt: string): Promise<GeneratedImage> {
   };
 }
 
+/**
+ * Transcription d'une dictée, toujours par OpenRouter quel que soit le
+ * fournisseur du chat. Le français est imposé : sur quelques secondes de
+ * voix, la détection automatique de la langue se trompe plus souvent
+ * qu'elle n'aide, et l'application est en français.
+ */
+export async function transcrire(audioBase64: string, format: string): Promise<{ texte: string; model: string; usage: Usage }> {
+  const baseUrl = texteEnv("OPENROUTER_BASE_URL") ?? "https://openrouter.ai/api/v1";
+  const model = texteEnv("OPENROUTER_STT_MODEL") ?? "mistralai/voxtral-mini-transcribe";
+  const res = await fetch(`${baseUrl.replace(/\/$/, "")}/audio/transcriptions`, {
+    method: "POST",
+    headers: openRouterConfig().headers(),
+    body: JSON.stringify({
+      model,
+      input_audio: { data: audioBase64, format },
+      language: "fr",
+      // La même exigence que le chat : une voix ne part pas chez un
+      // fournisseur qui la garderait.
+      provider: preferencesFournisseur(null),
+    }),
+  });
+  await assertOk(res);
+  const json = (await res.json()) as {
+    text?: string;
+    usage?: { cost?: number; input_tokens?: number; output_tokens?: number; total_tokens?: number };
+  };
+  const u = json.usage;
+  const entree = u?.input_tokens ?? 0;
+  const sortie = u?.output_tokens ?? 0;
+  return {
+    texte: (json.text ?? "").trim(),
+    model,
+    usage: {
+      promptTokens: entree,
+      completionTokens: sortie,
+      totalTokens: u?.total_tokens ?? entree + sortie,
+      estimated: !u,
+      coutMicros: typeof u?.cost === "number" ? microsDepuisDollars(u.cost) : null,
+    },
+  };
+}
+
 function requestBody(current: ProviderConfig, opts: ChatOptions, stream: boolean) {
   const base = {
     model: effectiveModel(opts.model, false, current.id),

@@ -781,6 +781,8 @@ enum UsageKind {
   TITLE
   /// Un tour de PinBot, l'agent en arrière-plan.
   AGENT
+  /// Une dictée transcrite dans le champ de saisie.
+  TRANSCRIPTION
   /// Correction passée à la main depuis la console. Le total peut être
   /// négatif : c'est ainsi qu'on rend du quota sans effacer l'historique de
   /// consommation, qui reste utile pour comprendre les coûts.

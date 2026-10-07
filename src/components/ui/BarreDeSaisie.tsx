@@ -12,6 +12,7 @@ import {
   type ReactNode,
   type RefObject,
 } from "react";
+import { BoutonDictee, ajouterDictee } from "@/components/ui/Dictee";
 import { Volet } from "@/components/ui/Menu";
 import { c, f } from "@/lib/theme";
 
@@ -587,6 +588,7 @@ export function BarreDeSaisie({
   libelle,
   desactive,
   pied,
+  onErreurDictee,
 }: {
   valeur: string;
   onChange: (v: string) => void;
@@ -599,8 +601,16 @@ export function BarreDeSaisie({
   desactive?: boolean;
   /** Contenu à gauche de la rangée d'outils. */
   pied?: ReactNode;
+  /** Présent, il ajoute la dictée et reçoit ses erreurs. */
+  onErreurDictee?: (message: string) => void;
 }) {
   const champ = useRef<HTMLTextAreaElement>(null);
+  // La transcription revient quelques secondes après : elle doit s'ajouter
+  // au texte tel qu'il est alors, pas tel qu'il était au début de la dictée.
+  const dernier = useRef(valeur);
+  useEffect(() => {
+    dernier.current = valeur;
+  }, [valeur]);
   useChampAuto(champ, valeur, 8);
   const menu = useMenuJeton({
     brouillon: valeur,
@@ -640,6 +650,16 @@ export function BarreDeSaisie({
         />
         <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
           <div style={{ flex: 1, minWidth: 0, fontSize: 12, color: c.faint }}>{pied}</div>
+          {onErreurDictee ? (
+            <BoutonDictee
+              disabled={desactive}
+              onTexte={(texte) => {
+                onChange(ajouterDictee(dernier.current, texte));
+                champ.current?.focus();
+              }}
+              onErreur={onErreurDictee}
+            />
+          ) : null}
           <BoutonEnvoi
             arme={arme}
             occupe={occupe && !arme}

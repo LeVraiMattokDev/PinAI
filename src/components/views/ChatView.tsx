@@ -10,6 +10,7 @@ import { compresserImage } from "@/lib/image-navigateur";
 import { LogoMark } from "@/components/ui/Logo";
 import { PointsDeSaisie, TexteBrillant } from "@/components/ui/effets";
 import { Chevron, Menu, Volet } from "@/components/ui/Menu";
+import { BoutonDictee, ajouterDictee } from "@/components/ui/Dictee";
 import {
   BoutonEnvoi,
   CurseurEffort,
@@ -2198,7 +2199,15 @@ export function ChatView(props: Props) {
               >
                 ⏎ envoyer
               </span>
-              <div className="chat-compose-send">
+              <div className="chat-compose-send" style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                <BoutonDictee
+                  disabled={busy || props.quota.exceeded}
+                  onTexte={(texte) => {
+                    setDraft((d) => ajouterDictee(d, texte));
+                    champ.current?.focus();
+                  }}
+                  onErreur={setError}
+                />
                 <BoutonEnvoi
                   arme={draft.trim().length > 0 || attachments.length > 0 || documents.length > 0}
                   occupe={busy}
