@@ -6,7 +6,9 @@ import { signOut } from "next-auth/react";
 import { HLink } from "@/components/ui/interactive";
 import { LogoMark } from "@/components/ui/Logo";
 import { DiscordLogo } from "@/components/ui/DiscordLogo";
-import { Aimant, Reflet } from "@/components/ui/effets";
+// Pas d'effet aimant ici : le bouton glissait vers le curseur et venait
+// recouvrir le menu du compte, juste à côté.
+import { Reflet } from "@/components/ui/effets";
 import { Chevron, Menu } from "@/components/ui/Menu";
 import { c, f, line } from "@/lib/theme";
 
@@ -267,10 +269,9 @@ export function NavBar({
                   },
                 ]}
               />
-              <HLink href="/chat" data-magnet data-glare style={boutonAction} hover={boutonSurvol}>
+              <HLink href="/chat" data-glare style={boutonAction} hover={boutonSurvol}>
                 Ouvrir l&apos;app
                 <Reflet />
-                <Aimant />
               </HLink>
             </>
           ) : (
@@ -284,14 +285,12 @@ export function NavBar({
               </Link>
               <HLink
                 href="/connexion?mode=signup"
-                data-magnet
                 data-glare
                 style={boutonAction}
                 hover={boutonSurvol}
               >
                 Essayer PinAI
                 <Reflet />
-                <Aimant />
               </HLink>
             </>
           )}
