@@ -243,8 +243,8 @@ export const DOCS: Record<string, LegalDoc> = {
       {
         h: "Traitement des messages",
         paras: [
-          "Vos messages et les images que vous joignez sont transmis au prestataire qui rédige les réponses. Selon l'assistant choisi, il s'agit d'OpenRouter, de RunPod ou de SaladCloud. Ce traitement peut avoir lieu hors de Suisse, notamment aux États-Unis.",
-          "Quand vous demandez une image d'un sujet précis, la demande sert aussi à une recherche web, faite par OpenRouter, pour trouver des images de référence ; celles-ci sont transmises avec la demande au modèle qui dessine.",
+          "Vos messages et les images que vous joignez sont transmis au prestataire qui fait tourner le modèle et rédige les réponses. Ce traitement peut avoir lieu hors de Suisse, notamment aux États-Unis. Vos données ne servent jamais à entraîner une intelligence artificielle : nous ne retenons que des prestataires qui s'y engagent.",
+          "Quand vous demandez une image d'un sujet précis, la demande sert aussi à une recherche web pour trouver des images de référence ; celles-ci sont transmises avec la demande au modèle qui dessine.",
           "Pour PinBot s'y ajoutent ce que le bot lit en travaillant : le texte des pages consultées, le résultat de ses commandes et, avec un assistant qui lit les images, des captures de l'écran de son ordinateur.",
           "Nous ne transmettons ni votre nom ni votre adresse e-mail avec vos messages : seuls le contenu de la conversation et les notes de mémoire nécessaires à la réponse sont envoyés.",
         ],
