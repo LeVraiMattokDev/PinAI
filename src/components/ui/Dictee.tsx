@@ -1,7 +1,12 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import dynamic from "next/dynamic";
+import { useReducedMotion } from "motion/react";
 import { c } from "@/lib/theme";
+
+// WebGL et ogl ne se chargent qu'à la première dictée, et jamais côté serveur.
+const Orbe = dynamic(() => import("@/components/ui/Orbe").then((m) => m.Orbe), { ssr: false });
 
 /**
  * Le bouton micro des champs de saisie : on parle, le texte s'écrit.
@@ -72,6 +77,34 @@ export function BoutonDictee({
   const [possible, setPossible] = useState(false);
   const enregistreur = useRef<MediaRecorder | null>(null);
   const minuterie = useRef<ReturnType<typeof setInterval> | null>(null);
+  const sobre = useReducedMotion();
+  /** Le volume de la voix, de 0 à 1, que l'orbe lit à chaque image. */
+  const niveau = useRef(0);
+  const ecouteVolume = useRef<{ ctx: AudioContext; image: number } | null>(null);
+
+  // Mesuré dans le navigateur, sur le flux du micro : rien de plus ne part.
+  const mesurerVolume = (flux: MediaStream) => {
+    const ctx = new AudioContext();
+    const analyseur = ctx.createAnalyser();
+    analyseur.fftSize = 1024;
+    ctx.createMediaStreamSource(flux).connect(analyseur);
+    const echantillons = new Float32Array(analyseur.fftSize);
+    const tour = () => {
+      analyseur.getFloatTimeDomainData(echantillons);
+      let somme = 0;
+      for (const v of echantillons) somme += v * v;
+      niveau.current = Math.min(1, Math.sqrt(somme / echantillons.length) * 7);
+      if (ecouteVolume.current) ecouteVolume.current.image = requestAnimationFrame(tour);
+    };
+    ecouteVolume.current = { ctx, image: requestAnimationFrame(tour) };
+  };
+  const arreterVolume = () => {
+    if (!ecouteVolume.current) return;
+    cancelAnimationFrame(ecouteVolume.current.image);
+    void ecouteVolume.current.ctx.close();
+    ecouteVolume.current = null;
+    niveau.current = 0;
+  };
 
   useEffect(() => {
     const t = setTimeout(() => setPossible(typeof MediaRecorder !== "undefined" && Boolean(navigator.mediaDevices?.getUserMedia)), 0);
@@ -81,6 +114,10 @@ export function BoutonDictee({
   // Une page quittée en pleine dictée libère le micro.
   useEffect(() => () => {
     if (minuterie.current) clearInterval(minuterie.current);
+    if (ecouteVolume.current) {
+      cancelAnimationFrame(ecouteVolume.current.image);
+      void ecouteVolume.current.ctx.close();
+    }
     enregistreur.current?.stream.getTracks().forEach((piste) => piste.stop());
   }, []);
 
@@ -98,6 +135,7 @@ export function BoutonDictee({
       if (e.data.size > 0) morceaux.push(e.data);
     };
     rec.onstop = async () => {
+      arreterVolume();
       flux.getTracks().forEach((piste) => piste.stop());
       if (minuterie.current) clearInterval(minuterie.current);
       setEtat("transcription");
@@ -120,6 +158,7 @@ export function BoutonDictee({
     };
     enregistreur.current = rec;
     rec.start();
+    if (!sobre) mesurerVolume(flux);
     setSecondes(0);
     setEtat("ecoute");
     const debut = Date.now();
@@ -135,6 +174,14 @@ export function BoutonDictee({
   const ecoute = etat === "ecoute";
   const libelle = ecoute ? "Arrêter la dictée" : etat === "transcription" ? "Transcription en cours" : "Dicter un message";
   return (
+    <span style={{ position: "relative", display: "inline-flex", flex: "none" }}>
+    {ecoute && !sobre ? (
+      // Au-dessus du bouton, calée sur son bord droit : centrée, elle
+      // déborderait de l'écran sur téléphone, le bouton étant tout à droite.
+      <span style={{ position: "absolute", right: -14, bottom: "calc(100% + 12px)", pointerEvents: "none", filter: `drop-shadow(0 12px 30px ${c.signatureHalo})` }}>
+        <Orbe niveau={niveau} />
+      </span>
+    ) : null}
     <button
       type="button"
       aria-label={libelle}
@@ -182,6 +229,7 @@ export function BoutonDictee({
         </svg>
       )}
     </button>
+    </span>
   );
 }
 
