@@ -43,6 +43,14 @@ export async function PATCH(request: Request, { params }: Params) {
     );
   }
 
+  if (champs.organizationId) {
+    if (!(await prisma.organization.findUnique({ where: { id: champs.organizationId }, select: { id: true } }))) {
+      return Response.json({ error: "L'équipe choisie n'existe plus." }, { status: 422 });
+    }
+    // Une offre sur mesure ne s'affiche jamais sur la page Tarifs.
+    Object.assign(champs, { isPublic: false, isFree: false });
+  }
+
   const updated = await prisma.plan.updateMany({
     where: { id },
     data: champs,

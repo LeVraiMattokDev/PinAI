@@ -3,6 +3,7 @@ import { currentUserId } from "@/lib/auth";
 import { assignSeat, auditOrganization, messageErreurOrganisation, OrganizationAccessError, requireOrganizationRole, unassignSeat } from "@/lib/organizations";
 import { OrganizationBillingSyncError, OrganizationSeatPaymentError, purchaseOrganizationSeats, removeOrganizationSeat } from "@/lib/organization-seats";
 import { prisma } from "@/lib/prisma";
+import { forfaitPourSieges } from "@/lib/organization-billing-rules";
 
 type Context = { params: Promise<{ id: string }> };
 const schema = z.discriminatedUnion("action", [
@@ -47,14 +48,12 @@ export async function POST(request: Request, { params }: Context) {
         if ([...quantities.values()].reduce((total, value) => total + value, 0) > 100) {
           return Response.json({ error: "Vous pouvez ajouter au maximum 100 sièges à la fois." }, { status: 400 });
         }
-        const plans = await prisma.plan.findMany({
-          where: {
-            id: { in: [...quantities.keys()] },
-            isPublic: true,
-            OR: [{ priceMonthlyCents: 0 }, { stripePriceMonthly: { not: null } }],
-          },
-          select: { id: true },
-        });
+        const plans = (
+          await prisma.plan.findMany({
+            where: { id: { in: [...quantities.keys()] } },
+            select: { id: true, isPublic: true, organizationId: true, priceMonthlyCents: true, stripePriceMonthly: true },
+          })
+        ).filter((plan) => forfaitPourSieges(plan, id));
         if (plans.length !== quantities.size) {
           return Response.json({ error: "Un forfait n'est pas disponible pour les équipes." }, { status: 404 });
         }

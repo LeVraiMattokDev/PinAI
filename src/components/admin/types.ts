@@ -32,6 +32,8 @@ export type AdminPlan = {
   position: number;
   /** Assistant proposé d'emblée aux comptes de ce forfait. */
   defaultPersonaId: string | null;
+  /** Offre sur mesure : l'équipe à qui ce forfait est réservé. */
+  organizationId: string | null;
   userCount: number;
 };
 
@@ -91,6 +93,7 @@ export const emptyPlan: PlanDraft = {
   etudiantEligible: false,
   position: 0,
   defaultPersonaId: null,
+  organizationId: null,
 };
 
 export type AdminService = {

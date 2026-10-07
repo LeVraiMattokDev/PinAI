@@ -91,6 +91,8 @@ export const planInputSchema = z.object({
   /// Assistant proposé d'emblée aux comptes de ce forfait. Vide : celui de
   /// l'installation.
   defaultPersonaId: z.string().trim().max(40).nullable().optional(),
+  /// Offre sur mesure : l'équipe à qui le forfait est réservé.
+  organizationId: z.string().trim().max(40).nullable().optional(),
 });
 
 export type PlanInput = z.infer<typeof planInputSchema>;

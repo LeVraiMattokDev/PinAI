@@ -50,7 +50,13 @@ export async function POST(request: Request) {
     );
   }
 
-  const plan = await prisma.plan.create({ data: parsed.data });
+  if (parsed.data.organizationId && !(await prisma.organization.findUnique({ where: { id: parsed.data.organizationId }, select: { id: true } }))) {
+    return Response.json({ error: "L'équipe choisie n'existe plus." }, { status: 422 });
+  }
+  // Une offre sur mesure ne s'affiche jamais sur la page Tarifs.
+  const plan = await prisma.plan.create({
+    data: parsed.data.organizationId ? { ...parsed.data, isPublic: false, isFree: false } : parsed.data,
+  });
 
   // Le produit et les prix Stripe suivent tout seuls. Un echec ici ne perd pas
   // le forfait : il est deja enregistre, et la console dit ce qui a manque.

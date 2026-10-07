@@ -11,7 +11,8 @@ type TeamSummary = { id: string; name: string; role: "OWNER" | "ADMIN" | "MEMBER
 
 export function TeamsView({ plans, authenticated, organizations }: { plans: Plan[]; authenticated: boolean; organizations: TeamSummary[] }) {
   const paidPlans = plans.filter((plan) => plan.priceMonthlyCents > 0 && plan.purchasable);
-  const availablePlans = plans.filter((plan) => plan.purchasable || plan.priceMonthlyCents === 0);
+  // Plus de siège Free : une équipe ne choisit que parmi des forfaits payants.
+  const availablePlans = paidPlans;
   const [quantities, setQuantities] = useState<Record<string, number>>(() => ({
     [paidPlans[0]?.id ?? availablePlans[0]?.id ?? ""]: 3,
   }));

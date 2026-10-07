@@ -132,6 +132,10 @@ model Plan {
   /// payant sur le plus capable — c'est la même application, mais pas la même
   /// première impression. Nul, on retombe sur l'assistant marqué par défaut
   /// globalement.
+  /// Offre sur mesure : le forfait n'est proposé qu'à cette équipe, pour
+  /// ses sièges. Nul pour un forfait ordinaire.
+  organizationId   String?
+  organization     Organization? @relation("OffresEquipe", fields: [organizationId], references: [id], onDelete: SetNull)
   defaultPersonaId String?
   defaultPersona   Persona? @relation("PlanDefaultPersona", fields: [defaultPersonaId], references: [id], onDelete: SetNull)
 
@@ -145,6 +149,7 @@ model Plan {
   /// Sert la question « quels forfaits ouvrent sur cet assistant ? », posée
   /// avant chaque suppression d'assistant.
   @@index([defaultPersonaId])
+  @@index([organizationId])
   @@map("plans")
 }
 
@@ -405,6 +410,7 @@ model Organization {
   owner              User                            @relation("OrganizationOwner", fields: [ownerId], references: [id], onDelete: Restrict)
   members            OrganizationMember[]
   seats              OrganizationSeat[]
+  offres             Plan[]             @relation("OffresEquipe")
   seatPurchases      OrganizationSeatPurchase[]
   invitations        OrganizationInvitation[]
   workspaces         OrganizationWorkspace[]

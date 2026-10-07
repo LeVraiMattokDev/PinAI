@@ -273,6 +273,7 @@ export default async function AdminPage() {
         etudiantEligible: p.etudiantEligible,
         position: p.position,
         defaultPersonaId: p.defaultPersonaId,
+        organizationId: p.organizationId,
         userCount: effectiveUsersByPlan.get(p.id) ?? 0,
       }))}
       withoutPlan={withoutEffectivePlan}

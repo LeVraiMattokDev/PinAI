@@ -10,6 +10,7 @@ import {
 } from "@/lib/organizations";
 import { OrganizationBillingSyncError, OrganizationSeatPaymentError, purchaseOrganizationSeats, removeOrganizationSeat } from "@/lib/organization-seats";
 import { prisma } from "@/lib/prisma";
+import { forfaitPourSieges } from "@/lib/organization-billing-rules";
 import { createOrganizationCheckoutSession, expireOrganizationCheckoutSessions } from "@/lib/stripe";
 
 type Context = { params: Promise<{ id: string }> };
@@ -84,14 +85,9 @@ export async function POST(request: Request, { params }: Context) {
         if (total > 100) {
           return Response.json({ error: "Vous pouvez ajouter au maximum 100 sièges à la fois." }, { status: 400 });
         }
-        const available = await prisma.plan.findMany({
-          where: {
-            id: { in: [...quantities.keys()] },
-            isPublic: true,
-            OR: [{ priceMonthlyCents: 0 }, { stripePriceMonthly: { not: null } }],
-          },
-          select: { id: true },
-        });
+        const available = (
+          await prisma.plan.findMany({ where: { id: { in: [...quantities.keys()] } }, select: { id: true, priceMonthlyCents: true, isPublic: true, organizationId: true, stripePriceMonthly: true } })
+        ).filter((plan) => forfaitPourSieges(plan, id));
         if (available.length !== quantities.size) {
           return Response.json({ error: "Un forfait n'est pas disponible pour les équipes." }, { status: 404 });
         }
@@ -113,14 +109,8 @@ export async function POST(request: Request, { params }: Context) {
         break;
       }
       case "seat.add": {
-        const plan = await prisma.plan.findFirst({
-          where: {
-            id: parsed.data.planId,
-            isPublic: true,
-            OR: [{ priceMonthlyCents: 0 }, { stripePriceMonthly: { not: null } }],
-          },
-          select: { id: true },
-        });
+        const trouve = await prisma.plan.findUnique({ where: { id: parsed.data.planId }, select: { id: true, priceMonthlyCents: true, isPublic: true, organizationId: true, stripePriceMonthly: true } });
+        const plan = trouve && forfaitPourSieges(trouve, id) ? trouve : null;
         if (!plan) return Response.json({ error: "Ce forfait n'est pas disponible pour les équipes." }, { status: 404 });
         const purchase = await purchaseOrganizationSeats(
           id,

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { HButton } from "@/components/ui/interactive";
 import { Interrupteur } from "@/components/ui/Interrupteur";
@@ -74,6 +74,7 @@ function toDraft(plan: AdminPlan): PlanDraft {
     etudiantEligible: plan.etudiantEligible,
     position: plan.position,
     defaultPersonaId: plan.defaultPersonaId,
+    organizationId: plan.organizationId,
   };
 }
 
@@ -116,6 +117,20 @@ function PlanForm({
     onChange({ ...draft, [key]: value });
 
   const assistantDeLInstallation = personas.find((p) => p.isDefault) ?? null;
+
+  // Les équipes, pour réserver une offre sur mesure. Lues une fois, à
+  // l'ouverture du formulaire.
+  const [equipes, setEquipes] = useState<{ id: string; name: string }[]>([]);
+  useEffect(() => {
+    let vivant = true;
+    fetch("/api/admin/organizations")
+      .then((r) => r.json())
+      .then((b) => vivant && setEquipes((b?.organizations ?? []).map((o: { id: string; name: string }) => ({ id: o.id, name: o.name }))))
+      .catch(() => {});
+    return () => {
+      vivant = false;
+    };
+  }, []);
 
   // Un forfait qu'on est en train de créer n'a pas encore d'identifiant : on ne
   // peut rien vérifier tant qu'il n'est pas enregistré.
@@ -325,6 +340,26 @@ function PlanForm({
           }
           style={{ ...field, lineHeight: 1.6, resize: "vertical" }}
         />
+      </Field>
+
+      <Field title="Réservé à l'équipe (offre sur mesure)">
+        <select
+          value={draft.organizationId ?? ""}
+          onChange={(e) => set("organizationId", e.target.value || null)}
+          style={field}
+        >
+          <option value="">Aucune : forfait ordinaire</option>
+          {equipes.map((o) => (
+            <option key={o.id} value={o.id}>
+              {o.name}
+            </option>
+          ))}
+        </select>
+        {draft.organizationId ? (
+          <span style={{ fontSize: 12.5, color: c.faint }}>
+            Proposé seulement à cette équipe pour ses sièges, jamais sur la page Tarifs. Il doit être payant : Stripe le facture comme les autres sièges.
+          </span>
+        ) : null}
       </Field>
 
       <Field title="Assistant d'accueil">

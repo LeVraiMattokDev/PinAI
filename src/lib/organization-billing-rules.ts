@@ -49,3 +49,21 @@ export function teamCheckoutItems(seats: BillableSeat[]) {
     unavailablePlans: [...unavailablePlans],
   };
 }
+
+/**
+ * Un forfait peut-il servir aux sièges de cette équipe ?
+ *
+ * Seulement un forfait payant et vendable : les sièges Free n'existent
+ * plus, une équipe paie ses places. Et seulement un forfait public, ou une
+ * offre sur mesure réservée à cette équipe-là : l'offre négociée par une
+ * équipe ne doit pas apparaître chez une autre. `organizationId` vaut nul
+ * à la création d'une équipe, qui n'a pas encore d'offre propre.
+ */
+export function forfaitPourSieges(
+  plan: { isPublic: boolean; organizationId: string | null; priceMonthlyCents: number; stripePriceMonthly: string | null },
+  organizationId: string | null,
+): boolean {
+  if (plan.priceMonthlyCents <= 0 || !plan.stripePriceMonthly) return false;
+  if (plan.organizationId) return plan.organizationId === organizationId;
+  return plan.isPublic;
+}

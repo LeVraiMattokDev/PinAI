@@ -7,7 +7,7 @@ import { Interrupteur } from "@/components/ui/Interrupteur";
 import { SeatBundlePicker, selectedSeatBundle } from "@/components/teams/SeatBundlePicker";
 import { SeatPurchaseForm } from "@/components/teams/SeatPurchaseForm";
 import type { AdminPlan } from "@/components/admin/types";
-import { teamBillingGrantsAccess } from "@/lib/organization-billing-rules";
+import { forfaitPourSieges, teamBillingGrantsAccess } from "@/lib/organization-billing-rules";
 import { c, f, line } from "@/lib/theme";
 
 type TeamListItem = {
@@ -68,17 +68,18 @@ export function TeamsPanel({ plans, onError }: { plans: AdminPlan[]; onError: (m
   const [paymentUrl, setPaymentUrl] = useState<string | null>(null);
   const [teamName, setTeamName] = useState("");
   const [ownerEmail, setOwnerEmail] = useState("");
-  const purchasablePlans = useMemo(() => plans.filter((plan) => plan.isPublic && (plan.priceMonthlyCents === 0 || Boolean(plan.stripePriceMonthly))), [plans]);
+  // La même règle que les routes : payants, publics ou réservés à l'équipe.
+  const purchasablePlans = useMemo(() => plans.filter((plan) => forfaitPourSieges(plan, null)), [plans]);
+  const teamPlans = useMemo(() => plans.filter((plan) => forfaitPourSieges(plan, selectedId)), [plans, selectedId]);
   const [creationQuantities, setCreationQuantities] = useState<Record<string, number>>(() => {
-    const initial = plans.find((plan) => plan.isPublic && plan.stripePriceMonthly)
-      ?? plans.find((plan) => plan.isPublic && plan.priceMonthlyCents === 0);
+    const initial = plans.find((plan) => forfaitPourSieges(plan, null));
     return initial ? { [initial.id]: 1 } : {};
   });
   const [complimentary, setComplimentary] = useState(false);
   const [memberEmail, setMemberEmail] = useState("");
   const [memberRole, setMemberRole] = useState<"ADMIN" | "MEMBER">("MEMBER");
   const [memberSeatId, setMemberSeatId] = useState("");
-  const [newSeatPlanId, setNewSeatPlanId] = useState(() => plans.find((plan) => plan.isPublic && plan.stripePriceMonthly)?.id ?? plans.find((plan) => plan.isPublic && plan.priceMonthlyCents === 0)?.id ?? "");
+  const [newSeatPlanId, setNewSeatPlanId] = useState(() => plans.find((plan) => forfaitPourSieges(plan, null))?.id ?? "");
   const selectedCreationPlan = useMemo(
     () => purchasablePlans.find((plan) => (creationQuantities[plan.id] ?? 0) > 0) ?? null,
     [creationQuantities, purchasablePlans],
@@ -340,7 +341,7 @@ export function TeamsPanel({ plans, onError }: { plans: AdminPlan[]; onError: (m
             <Metric label="Membres" value={selected.members.length} /><Metric label="Sièges" value={selected.seats.length} /><Metric label="Disponibles" value={freeSeats.length} /><Metric label="Documents" value={selected.knowledgeDocuments.length} />
           </div>
           <SeatPurchaseForm
-            plans={purchasablePlans}
+            plans={teamPlans}
             busy={busy}
             admin={!selected.billing?.stripeSubscriptionId}
             onPurchase={(seats, complimentarySeats) => action({
@@ -362,7 +363,7 @@ export function TeamsPanel({ plans, onError }: { plans: AdminPlan[]; onError: (m
               </form>
               {selected.invitations.length ? <div style={{ ...list, marginTop: 10 }}>{selected.invitations.map((invitation) => <div key={invitation.id} style={row}><span style={{ flex: 1 }}><strong>{invitation.email}</strong><small style={small}>{roleLabel(invitation.role)} · {invitation.status.toLowerCase()} · expire le {formatDate(invitation.expiresAt)}</small></span>{invitation.status === "PENDING" ? <HButton disabled={busy} onClick={() => void action({ action: "invitation.revoke", invitationId: invitation.id })} style={{ ...button, color: c.red }}>Annuler</HButton> : null}</div>)}</div> : <p style={{ ...hint, marginTop: 10 }}>Aucune invitation en attente.</p>}
             </section>
-            <section><h3 style={subheading}>Sièges</h3><div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 9 }}><select value={newSeatPlanId} onChange={(event) => setNewSeatPlanId(event.target.value)} style={input}>{purchasablePlans.map((plan) => <option key={plan.id} value={plan.id}>{plan.name}</option>)}</select><HButton disabled={busy || !newSeatPlanId} onClick={() => void action({ action: "seat.add", planId: newSeatPlanId, quantity: 1 })} style={button}>Ajouter un siège</HButton></div><div style={list}>{selected.seats.map((seat) => <div key={seat.id} style={row}><span style={{ flex: 1 }}><strong>{seat.plan.name}</strong><small style={small}>{seat.user ? `${seat.user.name ?? seat.user.email} · ${seat.user.email}` : reservedSeatIds.has(seat.id) ? "Réservé par une invitation" : "Disponible"}</small></span>{seat.userId ? <HButton disabled={busy} onClick={() => void action({ action: "seat.unassign", seatId: seat.id })} style={button}>Libérer</HButton> : reservedSeatIds.has(seat.id) ? null : <><select defaultValue="" disabled={busy} onChange={(event) => event.target.value && void action({ action: "seat.assign", seatId: seat.id, userId: event.target.value })} style={input}><option value="">Attribuer à…</option>{assignableMembers.map((member) => <option key={member.userId} value={member.userId}>{member.user.name ?? member.user.email}</option>)}</select><HButton disabled={busy} onClick={() => window.confirm("Supprimer ce siège disponible ?") && void action({ action: "seat.remove", seatId: seat.id })} style={{ ...button, color: c.red }}>Supprimer</HButton></>}</div>)}</div></section>
+            <section><h3 style={subheading}>Sièges</h3><div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 9 }}><select value={newSeatPlanId} onChange={(event) => setNewSeatPlanId(event.target.value)} style={input}>{teamPlans.map((plan) => <option key={plan.id} value={plan.id}>{plan.name}{plan.organizationId ? " (sur mesure)" : ""}</option>)}</select><HButton disabled={busy || !newSeatPlanId} onClick={() => void action({ action: "seat.add", planId: newSeatPlanId, quantity: 1 })} style={button}>Ajouter un siège</HButton></div><div style={list}>{selected.seats.map((seat) => <div key={seat.id} style={row}><span style={{ flex: 1 }}><strong>{seat.plan.name}</strong><small style={small}>{seat.user ? `${seat.user.name ?? seat.user.email} · ${seat.user.email}` : reservedSeatIds.has(seat.id) ? "Réservé par une invitation" : "Disponible"}</small></span>{seat.userId ? <HButton disabled={busy} onClick={() => void action({ action: "seat.unassign", seatId: seat.id })} style={button}>Libérer</HButton> : reservedSeatIds.has(seat.id) ? null : <><select defaultValue="" disabled={busy} onChange={(event) => event.target.value && void action({ action: "seat.assign", seatId: seat.id, userId: event.target.value })} style={input}><option value="">Attribuer à…</option>{assignableMembers.map((member) => <option key={member.userId} value={member.userId}>{member.user.name ?? member.user.email}</option>)}</select><HButton disabled={busy} onClick={() => window.confirm("Supprimer ce siège disponible ?") && void action({ action: "seat.remove", seatId: seat.id })} style={{ ...button, color: c.red }}>Supprimer</HButton></>}</div>)}</div></section>
             <section>
               <h3 style={subheading}>Connaissances de l&apos;équipe</h3>
               <p style={{ ...hint, marginBottom: 9 }}>Ajoutez les guides et procédures que PinAI pourra consulter pour cette équipe.</p>

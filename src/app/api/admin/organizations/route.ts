@@ -2,6 +2,7 @@ import { z } from "zod";
 import { requireAdmin } from "@/lib/admin";
 import { createOrganization } from "@/lib/organizations";
 import { prisma } from "@/lib/prisma";
+import { forfaitPourSieges } from "@/lib/organization-billing-rules";
 import { createPendingOrganizationCheckoutSession, stripeEnabled } from "@/lib/stripe";
 
 const createSchema = z.object({
@@ -101,16 +102,13 @@ export async function POST(request: Request) {
   for (const seat of parsed.data.seats) {
     quantities.set(seat.planId, (quantities.get(seat.planId) ?? 0) + seat.quantity);
   }
-  const plans = await prisma.plan.findMany({
-    where: {
-      id: { in: [...quantities.keys()] },
-      isPublic: true,
-      OR: [{ priceMonthlyCents: 0 }, { stripePriceMonthly: { not: null } }],
-    },
-    select: { id: true, priceMonthlyCents: true },
-  });
+  // Même règle que pour une équipe créée par son propriétaire : forfaits
+  // payants et publics, même pour une équipe offerte par l'administrateur.
+  const plans = (
+    await prisma.plan.findMany({ where: { id: { in: [...quantities.keys()] } }, select: { id: true, priceMonthlyCents: true, isPublic: true, organizationId: true, stripePriceMonthly: true } })
+  ).filter((plan) => forfaitPourSieges(plan, null));
   if (plans.length !== quantities.size) {
-    return Response.json({ error: "Un forfait sélectionné est introuvable." }, { status: 404 });
+    return Response.json({ error: "Un forfait sélectionné n'est pas disponible pour les équipes (forfaits payants seulement)." }, { status: 404 });
   }
 
   const paid = plans.some((plan) => plan.priceMonthlyCents > 0);

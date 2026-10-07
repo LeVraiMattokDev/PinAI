@@ -2,6 +2,7 @@ import { z } from "zod";
 import { currentUserId } from "@/lib/auth";
 import { createOrganization, listUserOrganizations } from "@/lib/organizations";
 import { prisma } from "@/lib/prisma";
+import { forfaitPourSieges } from "@/lib/organization-billing-rules";
 import { createPendingOrganizationCheckoutSession, stripeEnabled } from "@/lib/stripe";
 
 const createSchema = z.object({
@@ -24,10 +25,15 @@ export async function POST(request: Request) {
   const unique = new Map<string, number>();
   for (const seat of parsed.data.seats) unique.set(seat.planId, (unique.get(seat.planId) ?? 0) + seat.quantity);
   const plans = await prisma.plan.findMany({
-    where: { id: { in: [...unique.keys()] }, isPublic: true },
-    select: { id: true, stripePriceMonthly: true, priceMonthlyCents: true },
+    where: { id: { in: [...unique.keys()] } },
+    select: { id: true, stripePriceMonthly: true, priceMonthlyCents: true, isPublic: true, organizationId: true },
   });
   if (plans.length !== unique.size) return Response.json({ error: "Un forfait choisi n'existe plus." }, { status: 404 });
+  // Une équipe paie ses sièges : plus de siège Free, et à la création seuls
+  // les forfaits publics comptent, l'équipe n'ayant pas encore d'offre propre.
+  if (!plans.every((plan) => forfaitPourSieges(plan, null))) {
+    return Response.json({ error: "Les équipes ne prennent que des forfaits payants." }, { status: 400 });
+  }
   const paid = plans.filter((plan) => plan.priceMonthlyCents > 0);
   if (paid.some((plan) => !plan.stripePriceMonthly)) {
     return Response.json({ error: "Un forfait choisi n'est pas encore disponible au paiement." }, { status: 400 });

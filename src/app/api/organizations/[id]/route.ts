@@ -29,9 +29,12 @@ export async function GET(_: Request, { params }: Context) {
         },
       }),
       prisma.plan.findMany({
+        // Payants et vendables, publics ou réservés à cette équipe : la même
+        // règle que forfaitPourSieges, écrite en requête.
         where: {
-          isPublic: true,
-          OR: [{ priceMonthlyCents: 0 }, { stripePriceMonthly: { not: null } }],
+          priceMonthlyCents: { gt: 0 },
+          stripePriceMonthly: { not: null },
+          OR: [{ isPublic: true, organizationId: null }, { organizationId: id }],
         },
         orderBy: [{ position: "asc" }, { createdAt: "asc" }],
         select: { id: true, name: true, priceMonthlyCents: true, currency: true },
