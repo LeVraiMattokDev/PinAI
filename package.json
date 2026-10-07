@@ -16,6 +16,7 @@
     "db:seed": "tsx scripts/seed-plans.ts",
     "admin:grant": "tsx scripts/grant-admin.ts",
     "stripe:reconcilier": "tsx scripts/reconcilier-stripe.ts",
+    "openrouter:zdr": "tsx scripts/verifier-zdr.ts",
     "db:migrate": "prisma migrate dev",
     "db:deploy": "prisma migrate deploy",
     "apercu": "node scripts/capture-apercu.mjs",

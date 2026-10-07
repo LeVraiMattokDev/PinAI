@@ -67,7 +67,7 @@ test("OpenRouter conserve son contrat HTTP et ses options", async () => {
           assert.deepEqual(body.messages, messages);
           assert.deepEqual(body.usage, { include: true });
           assert.deepEqual(body.reasoning, { effort: "low" });
-          assert.deepEqual(body.provider, { only: ["Groq"], allow_fallbacks: false });
+          assert.deepEqual(body.provider, { only: ["Groq"], allow_fallbacks: false, data_collection: "deny", zdr: true });
           assert.deepEqual(body.plugins, [{ id: "web", max_results: 3 }]);
           return Response.json({
             choices: [{ message: { content: "réponse" }, finish_reason: "stop" }],

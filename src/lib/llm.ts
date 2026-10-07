@@ -2,6 +2,7 @@ import "server-only";
 
 import { appUrl } from "@/lib/app-url";
 import { microsDepuisDollars } from "@/lib/budget-rules";
+import { preferencesFournisseur } from "@/lib/openrouter-rules";
 import { effortDemande, type Effort } from "@/lib/effort";
 import { nombreEnv, texteEnv } from "@/lib/env";
 import {
@@ -345,7 +346,8 @@ function requestBody(current: ProviderConfig, opts: ChatOptions, stream: boolean
     ...(opts.webSearch
       ? { plugins: [{ id: "web", max_results: 3 }] }
       : {}),
-    ...(opts.provider ? { provider: { only: [opts.provider], allow_fallbacks: false } } : {}),
+    // Aucun fournisseur qui garde la conversation (voir openrouter-rules).
+    provider: preferencesFournisseur(opts.provider),
   });
 }
 
