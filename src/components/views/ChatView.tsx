@@ -317,6 +317,12 @@ export function ChatView(props: Props) {
   } | null>(null);
   /** Ce que PinAI fait pendant l'attente, dit à la place d'un « réfléchit » générique. */
   const [activite, setActivite] = useState("réfléchit");
+  /**
+   * Le texte reçu, tenu hors de l'état. L'ajouter à la liste depuis la
+   * fonction de mise à jour de `pending` le doublait : React rejoue ces
+   * fonctions en développement, et la réponse apparaissait deux fois.
+   */
+  const recu = useRef("");
   /** Moment où l'on a demandé une réponse, pour rendre l'attente lisible. */
   const [generationStartedAt, setGenerationStartedAt] = useState<number | null>(
     null,
@@ -500,6 +506,7 @@ export function ChatView(props: Props) {
             ? "lit vos documents"
             : "réfléchit",
     );
+    recu.current = "";
     setPending({ text: "" });
     setThinkingSeconds(0);
     setGenerationStartedAt(() => Date.now());
@@ -530,26 +537,24 @@ export function ChatView(props: Props) {
               );
               break;
             case "text":
+              recu.current += event.value;
               setPending((p) =>
                 p ? { ...p, text: p.text + event.value } : p
               );
               break;
             case "saved":
-              setPending((p) => {
-                if (p) {
-                  setMessages((prev) => [
-                    ...prev,
-                    {
-                      id: event.messageId,
-                      role: "ASSISTANT",
-                      content: p.text,
-                      images: event.images ?? [],
-                      sources: event.sources ?? [],
-                    },
-                  ]);
-                }
-                return null;
-              });
+              setMessages((prev) => [
+                ...prev,
+                {
+                  id: event.messageId,
+                  role: "ASSISTANT",
+                  content: recu.current,
+                  images: event.images ?? [],
+                  sources: event.sources ?? [],
+                },
+              ]);
+              recu.current = "";
+              setPending(null);
               break;
             case "done":
               verifierSeuil(event.quotaPercent);
@@ -576,20 +581,15 @@ export function ChatView(props: Props) {
     } finally {
       // Si le flux s'est interrompu avant « saved », on conserve tout de même
       // ce qui a été reçu.
-      setPending((p) => {
-        if (p && p.text.trim()) {
-          setMessages((prev) => [
-            ...prev,
-            {
-              id: `partial-${Date.now()}`,
-              role: "ASSISTANT",
-              content: p.text,
-              images: [],
-            },
-          ]);
-        }
-        return null;
-      });
+      const partiel = recu.current;
+      recu.current = "";
+      if (partiel.trim()) {
+        setMessages((prev) => [
+          ...prev,
+          { id: `partial-${Date.now()}`, role: "ASSISTANT", content: partiel, images: [] },
+        ]);
+      }
+      setPending(null);
       abort.current = null;
       setGenerationStartedAt(null);
     }
