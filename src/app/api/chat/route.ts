@@ -133,11 +133,15 @@ function toChatMessage(m: {
       ].join("\n\n")
     : m.content;
 
-  if (m.role === "ASSISTANT" || m.images.length === 0) {
-    return {
-      role: m.role === "USER" ? "user" : "assistant",
-      content: texte,
-    };
+  if (m.role === "ASSISTANT") {
+    // Une réponse-image n'a pas de texte : l'envoyer vide faisait croire au
+    // modèle qu'il n'avait rien répondu, puis qu'il ne savait pas dessiner.
+    // L'image elle-même ne repart pas, elle coûterait cher à chaque message.
+    const image = m.images.length ? "[Image générée]" : "";
+    return { role: "assistant", content: [image, texte].filter(Boolean).join("\n\n") };
+  }
+  if (m.images.length === 0) {
+    return { role: "user", content: texte };
   }
   const parts: ContentPart[] = [{ type: "text", text: texte }];
   for (const url of m.images) {

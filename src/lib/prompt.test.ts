@@ -8,3 +8,7 @@ test("les garde-fous mémoire restent actifs avec un prompt personnalisé", () =
   assert.match(prompt, /Mémoire personnalisée/);
   assert.match(prompt, /Ne crée pas de note par défaut/);
 });
+
+test("le modèle sait que PinAI génère des images, même avec une identité personnalisée", () => {
+  assert.match(buildSystemPrompt([], "Identité personnalisée", "Mémoire"), /bouton « Image »/);
+});

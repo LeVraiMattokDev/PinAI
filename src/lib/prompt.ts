@@ -159,6 +159,14 @@ export function memoryBlock(memories: MemoryLine[]): string {
   return `## Ce que tu sais déjà de lui\n\n${lines}`;
 }
 
+/**
+ * Ce que l'application sait faire autour du modèle. Sans ceci, le modèle
+ * répond qu'il ne sait pas dessiner — juste après avoir rendu une image dans
+ * la même conversation.
+ */
+export const CAPACITES_DU_CHAT = `## Ce que PinAI sait faire
+PinAI génère des images. Tu ne les produis pas dans ta réponse : l'utilisateur active le bouton « Image » sous le champ de saisie (ou tape @image), puis décrit ce qu'il veut. Si on te demande une image, dis-lui d'utiliser ce bouton plutôt que de renvoyer vers un autre outil. Dans l'historique, « [Image générée] » marque une image que PinAI a produite et que l'utilisateur a vue.`;
+
 export function buildSystemPrompt(
   memories: MemoryLine[],
   identity: string = IDENTITY_PROMPT,
@@ -172,7 +180,7 @@ export function buildSystemPrompt(
   // justement sur un compte neuf qu'on demande à l'assistant s'il se souvient,
   // et sans consigne il répond qu'il n'a pas de mémoire, ce qui est faux et
   // contredit le produit.
-  return [identity, memoryInstructions, MEMORY_GUARDRAILS, memoryBlock(memories)]
+  return [identity, CAPACITES_DU_CHAT, memoryInstructions, MEMORY_GUARDRAILS, memoryBlock(memories)]
     .filter((bloc) => bloc && bloc.trim())
     .join("\n\n");
 }
