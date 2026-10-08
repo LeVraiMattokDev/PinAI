@@ -2334,3 +2334,99 @@ summary:focus-visible,
     opacity: 1;
   }
 }
+
+/* Le lapin-bulle (components/ui/Mascotte). Des gestes lents et rares : il
+   habite un état vide, il ne doit pas réclamer l'attention. */
+.mascotte .mascotte-cligne {
+  animation: mascotte-cligne 4.2s infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+@keyframes mascotte-cligne {
+  0%, 92%, 100% { transform: scaleY(1); }
+  95% { transform: scaleY(0.1); }
+}
+.mascotte .mascotte-oreille {
+  animation: mascotte-oreille 5s infinite;
+  transform-box: fill-box;
+  transform-origin: 15% 95%;
+}
+@keyframes mascotte-oreille {
+  0%, 80%, 100% { transform: rotate(0); }
+  84% { transform: rotate(-9deg); }
+  88% { transform: rotate(4deg); }
+  92% { transform: rotate(0); }
+}
+.mascotte .mascotte-respire {
+  animation: mascotte-respire 3.6s ease-in-out infinite;
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+}
+@keyframes mascotte-respire {
+  0%, 100% { transform: scale(1, 1); }
+  50% { transform: scale(1.025, 0.975); }
+}
+.mascotte .mascotte-z {
+  animation: mascotte-z 2.8s ease-in-out infinite;
+  opacity: 0;
+}
+@keyframes mascotte-z {
+  0% { opacity: 0; transform: translate(0, 6px); }
+  30% { opacity: 1; }
+  100% { opacity: 0; transform: translate(10px, -18px); }
+}
+.mascotte .mascotte-point {
+  animation: mascotte-point 1.2s ease-in-out infinite;
+}
+@keyframes mascotte-point {
+  0%, 60%, 100% { transform: translateY(0); opacity: 0.55; }
+  30% { transform: translateY(-4px); opacity: 1; }
+}
+.mascotte .mascotte-vapeur {
+  animation: mascotte-vapeur 2.4s ease-in-out infinite;
+  opacity: 0;
+}
+@keyframes mascotte-vapeur {
+  0% { opacity: 0; transform: translateY(4px); }
+  40% { opacity: 0.8; }
+  100% { opacity: 0; transform: translateY(-10px); }
+}
+.mascotte .mascotte-loupe {
+  animation: mascotte-loupe 3s ease-in-out infinite;
+  transform-box: view-box;
+  transform-origin: 120px 118px;
+}
+@keyframes mascotte-loupe {
+  0%, 100% { transform: rotate(0) translate(0, 0); }
+  50% { transform: rotate(-6deg) translate(-6px, 2px); }
+}
+.mascotte .mascotte-tape {
+  animation: mascotte-tape 0.5s steps(2) infinite;
+}
+@keyframes mascotte-tape {
+  to { transform: translateY(-1.5px); }
+}
+.mascotte .mascotte-confetti {
+  animation: mascotte-confetti 2.2s linear infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+@keyframes mascotte-confetti {
+  0% { transform: translateY(-8px) rotate(0); opacity: 0; }
+  15% { opacity: 1; }
+  100% { transform: translateY(26px) rotate(160deg); opacity: 0; }
+}
+/* Les z et la vapeur restent visibles, figés, quand le mouvement est coupé :
+   ce sont eux qui disent « il dort » et « il souffle ». */
+.mascotte-fixe *,
+.mascotte-fixe .mascotte-z,
+.mascotte-fixe .mascotte-vapeur {
+  animation: none !important;
+}
+.mascotte-fixe .mascotte-z,
+.mascotte-fixe .mascotte-vapeur { opacity: 0.8; }
+@media (prefers-reduced-motion: reduce) {
+  .mascotte * { animation: none !important; }
+  .mascotte .mascotte-z,
+  .mascotte .mascotte-vapeur { opacity: 0.8; }
+}
