@@ -3,9 +3,11 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { HButton, HLink } from "@/components/ui/interactive";
+import { useTextes } from "@/components/ui/Langue";
 import type { EtatDemande } from "@/lib/etudiant-etat";
 import { compresserImage } from "@/lib/image-navigateur";
 import { REMISE_VALIDITE_MOIS } from "@/lib/remise";
+import { T_TARIFS } from "@/lib/textes/tarifs";
 import { c, f, line } from "@/lib/theme";
 
 /**
@@ -59,6 +61,7 @@ export function EncadreEtudiant({
   onBascule: (valeur: boolean) => void;
 }) {
   const router = useRouter();
+  const t = useTextes(T_TARIFS).etudiant;
   const [ouvert, setOuvert] = useState(false);
   const [etablissement, setEtablissement] = useState("");
   const [justification, setJustification] = useState("");
@@ -76,7 +79,7 @@ export function EncadreEtudiant({
   const lireCarte = async (fichier: File | undefined) => {
     if (!fichier) return;
     if (!fichier.type.startsWith("image/")) {
-      setErreur("Envoyez une photo : JPEG ou PNG.");
+      setErreur(t.photoSeulement);
       return;
     }
     setLecture(true);
@@ -84,7 +87,7 @@ export function EncadreEtudiant({
     try {
       setCarte(await compresserImage(fichier, 1400));
     } catch {
-      setErreur("Cette image n'a pas pu être lue.");
+      setErreur(t.imageIlisible);
     } finally {
       setLecture(false);
     }
@@ -98,19 +101,15 @@ export function EncadreEtudiant({
    * concerne, sans parcourir les cartes une à une pour en déduire lesquelles
    * portent la remise.
    */
-  const bornes = `${
-    forfaits.length > 0
-      ? `Sur ${enumeration(forfaits)}`
-      : "Sur les forfaits d'entrée de gamme"
-  }, au tarif mensuel, et pour ${REMISE_VALIDITE_MOIS} mois. Elle ne se cumule pas avec la réduction du paiement à l'année : c'est l'une ou l'autre, à votre choix.`;
+  const bornes = t.bornes(forfaits, REMISE_VALIDITE_MOIS);
 
   const envoyer = async () => {
     if (etablissement.trim().length < 2) {
-      setErreur("Indiquez votre école ou votre université.");
+      setErreur(t.ecoleManquante);
       return;
     }
     if (!carte) {
-      setErreur("Joignez une photo de votre carte d'étudiant.");
+      setErreur(t.carteManquante);
       return;
     }
     setBusy(true);
@@ -127,7 +126,7 @@ export function EncadreEtudiant({
       });
       const detail = await res.json().catch(() => null);
       if (!res.ok) {
-        setErreur(detail?.error ?? "La demande n'a pas pu être envoyée.");
+        setErreur(detail?.error ?? t.envoiEchoue);
         return;
       }
       setOuvert(false);
@@ -170,35 +169,19 @@ export function EncadreEtudiant({
           ) : null}
 
           {etat === "EN_ATTENTE" ? (
-            <span style={mention}>
-              Votre demande est en cours d&apos;examen. Vous recevrez un
-              e-mail dès qu&apos;elle sera tranchée ; la remise s&apos;applique
-              ensuite au moment de souscrire.
-            </span>
+            <span style={mention}>{t.enAttente}</span>
           ) : null}
 
           {etat === "REFUSEE" ? (
-            <span style={mention}>
-              Votre demande n&apos;a pas été retenue
-              {motif ? ` : ${motif}` : "."} Vous pouvez en déposer une
-              nouvelle.
-            </span>
+            <span style={mention}>{t.refusee(motif)}</span>
           ) : null}
 
           {etat === "EXPIREE" ? (
-            <span style={mention}>
-              Votre tarif étudiant est arrivé à échéance
-              {fin ? ` le ${fin}` : ""}, et vos abonnements en cours sont
-              repassés au plein tarif. Déposez une carte à jour pour le
-              rouvrir {REMISE_VALIDITE_MOIS} mois de plus.
-            </span>
+            <span style={mention}>{t.expiree(fin, REMISE_VALIDITE_MOIS)}</span>
           ) : null}
 
           {etat === "ACCEPTEE" && fin ? (
-            <span style={mention}>
-              Accordé jusqu&apos;au {fin}. Nous vous redemanderons une carte à
-              jour à cette date.
-            </span>
+            <span style={mention}>{t.acceptee(fin)}</span>
           ) : null}
         </div>
 
@@ -212,11 +195,11 @@ export function EncadreEtudiant({
                 hover={{ background: ouvert ? c.sand : c.accentHover }}
               >
                 {ouvert
-                  ? "Annuler"
+                  ? t.annuler
                   : etat === "REFUSEE"
-                    ? "Refaire une demande"
+                    ? t.refaire
                     : etat === "EXPIREE"
-                      ? "Renouveler le tarif étudiant"
+                      ? t.renouveler
                       : offre.bouton}
               </HButton>
             ) : (
@@ -225,7 +208,7 @@ export function EncadreEtudiant({
                 style={{ ...bouton, display: "inline-block" }}
                 hover={{ background: c.accentHover }}
               >
-                Se connecter pour demander
+                {t.seConnecter}
               </HLink>
             )
           ) : null}
@@ -233,7 +216,7 @@ export function EncadreEtudiant({
           {/* ─── En attente : rien à faire, et on le dit ──────────────── */}
           {etat === "EN_ATTENTE" ? (
             <span style={{ ...pastille, background: c.amberBg }}>
-              Demande en attente
+              {t.pastilleAttente}
             </span>
           ) : null}
 
@@ -272,7 +255,7 @@ export function EncadreEtudiant({
               </span>
               {/* Une fois accordé, le libellé de la console ne convient plus :
                   il dit « demander », alors qu'il ne reste qu'à appliquer. */}
-              Tarif étudiant
+              {t.tarifEtudiant}
             </HButton>
           ) : null}
         </div>
@@ -291,27 +274,27 @@ export function EncadreEtudiant({
         >
           <label style={{ display: "flex", flexDirection: "column", gap: 6 }}>
             <span style={{ fontSize: 14.5, fontWeight: 600 }}>
-              Votre école ou université
+              {t.ecole}
             </span>
             <input
               value={etablissement}
               onChange={(e) => setEtablissement(e.target.value)}
               maxLength={160}
-              placeholder="HES-SO Valais-Wallis, informatique de gestion"
+              placeholder={t.ecoleExemple}
               style={champ}
             />
           </label>
 
           <label style={{ display: "flex", flexDirection: "column", gap: 6 }}>
             <span style={{ fontSize: 14.5, fontWeight: 600 }}>
-              Quelque chose à ajouter ? (facultatif)
+              {t.ajout}
             </span>
             <textarea
               value={justification}
               onChange={(e) => setJustification(e.target.value)}
               maxLength={600}
               rows={3}
-              placeholder="Adresse universitaire, année d'études, numéro de matricule…"
+              placeholder={t.ajoutExemple}
               style={{ ...champ, resize: "vertical", lineHeight: 1.5 }}
             />
           </label>
@@ -319,13 +302,9 @@ export function EncadreEtudiant({
           {/* ─── La photo de la carte ─────────────────────────────────── */}
           <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
             <span style={{ fontSize: 14.5, fontWeight: 600 }}>
-              Photo de votre carte d&apos;étudiant
+              {t.photo}
             </span>
-            <span style={mention}>
-              Le nom et l&apos;année doivent être lisibles. Elle n&apos;est
-              visible que des administrateurs, et elle est effacée dès que
-              votre demande est tranchée.
-            </span>
+            <span style={mention}>{t.photoNote}</span>
 
             <div
               style={{
@@ -346,10 +325,10 @@ export function EncadreEtudiant({
                 }}
               >
                 {lecture
-                  ? "Lecture…"
+                  ? t.lecture
                   : carte
-                    ? "Changer la photo"
-                    : "Choisir une photo"}
+                    ? t.changerPhoto
+                    : t.choisirPhoto}
                 <input
                   type="file"
                   accept="image/*"
@@ -366,7 +345,7 @@ export function EncadreEtudiant({
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
                     src={carte}
-                    alt="Carte d'étudiant jointe"
+                    alt={t.carteJointe}
                     style={{
                       height: 54,
                       border: `1px solid ${c.edge}`,
@@ -386,7 +365,7 @@ export function EncadreEtudiant({
                       textDecoration: "underline",
                     }}
                   >
-                    Retirer
+                    {t.retirer}
                   </button>
                 </span>
               ) : null}
@@ -426,7 +405,7 @@ export function EncadreEtudiant({
               }}
               hover={{ background: c.accentHover }}
             >
-              {busy ? "Envoi…" : "Envoyer la demande"}
+              {busy ? t.envoi : t.envoyer}
             </HButton>
             <span style={{ ...mention, flex: 1, minWidth: 200 }}>
               {offre.note}
@@ -436,12 +415,6 @@ export function EncadreEtudiant({
       ) : null}
     </div>
   );
-}
-
-/** « Lite et Pro », « Lite, Pro et Studio » — une liste qui se lit. */
-function enumeration(noms: string[]): string {
-  if (noms.length <= 1) return noms[0] ?? "";
-  return `${noms.slice(0, -1).join(", ")} et ${noms[noms.length - 1]}`;
 }
 
 const encadre = {

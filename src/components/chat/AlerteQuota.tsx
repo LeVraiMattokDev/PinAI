@@ -1,6 +1,9 @@
 "use client";
 
 import Link from "next/link";
+import { useTextes } from "@/components/ui/Langue";
+import { T_FIL } from "@/lib/textes/fil";
+import { Mascotte } from "@/components/ui/Mascotte";
 import { c, f } from "@/lib/theme";
 
 /**
@@ -25,6 +28,7 @@ export function AlerteQuota({
   onFermer: () => void;
 }) {
   const serre = seuil === 95;
+  const t = useTextes(T_FIL).alerte;
 
   return (
     <div
@@ -60,6 +64,9 @@ export function AlerteQuota({
           color: c.ink,
         }}
       >
+        {/* Il reprend son souffle, tasse en main : le budget s'épuise,
+            rien n'est cassé. */}
+        <Mascotte pose="souffle" taille={72} />
         <h2
           id="alerte-quota-titre"
           style={{
@@ -70,9 +77,7 @@ export function AlerteQuota({
             lineHeight: 1.2,
           }}
         >
-          {serre
-            ? "Il vous reste peu de marge"
-            : "Vous approchez de votre limite"}
+          {serre ? t.serre : t.approche}
         </h2>
 
         <div
@@ -94,10 +99,8 @@ export function AlerteQuota({
         </div>
 
         <p style={{ margin: 0, fontSize: 14.5, lineHeight: 1.55, textWrap: "pretty" }}>
-          Vous en êtes à {pourcentage} % de votre forfait pour cette semaine.{" "}
-          {serre
-            ? `Passé 100 %, l'envoi de messages s'arrête jusqu'au ${renouvellement}.`
-            : `Le compteur se remet à zéro le ${renouvellement}.`}
+          {t.etat(pourcentage)}{" "}
+          {serre ? t.arret(renouvellement) : t.remise(renouvellement)}
         </p>
 
         <div style={{ display: "flex", gap: 10, marginTop: 2 }}>
@@ -115,7 +118,7 @@ export function AlerteQuota({
               fontWeight: 600,
             }}
           >
-            Voir les forfaits
+            {t.voirForfaits}
           </Link>
           <button
             type="button"
@@ -133,7 +136,7 @@ export function AlerteQuota({
               cursor: "pointer",
             }}
           >
-            Continuer
+            {t.continuer}
           </button>
         </div>
       </div>

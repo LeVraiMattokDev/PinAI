@@ -1,24 +1,27 @@
 "use client";
 
 import { useState } from "react";
+import { useTextes } from "@/components/ui/Langue";
+import { T_PINCODE } from "@/lib/textes/pincode";
 import { c, f } from "@/lib/theme";
 
+// `detail` désigne la clé du texte, traduit : la commande, elle, ne change pas.
 const SYSTEMS = {
   windows: {
     label: "Windows",
-    detail: "Windows 10 ou plus récent · x64",
+    detail: "windows",
     command: "irm https://ai.pinstudio.ch/install.ps1 | iex",
     shell: "PowerShell",
   },
   macos: {
     label: "macOS",
-    detail: "Apple Silicon ou Intel · macOS 10.15+",
+    detail: "macos",
     command: "curl -fsSL https://ai.pinstudio.ch/install.sh | sh",
     shell: "Terminal",
   },
   linux: {
     label: "Linux",
-    detail: "Distribution x64 récente",
+    detail: "linux",
     command: "curl -fsSL https://ai.pinstudio.ch/install.sh | sh",
     shell: "Terminal",
   },
@@ -27,6 +30,7 @@ const SYSTEMS = {
 type System = keyof typeof SYSTEMS;
 
 export function PinCodeInstaller() {
+  const t = useTextes(T_PINCODE);
   const [system, setSystem] = useState<System>("windows");
   const [copied, setCopied] = useState(false);
   const selected = SYSTEMS[system];
@@ -39,7 +43,7 @@ export function PinCodeInstaller() {
 
   return (
     <div className="pincode-installer">
-      <div className="pincode-system-tabs" role="tablist" aria-label="Système d’exploitation">
+      <div className="pincode-system-tabs" role="tablist" aria-label={t.systeme}>
         {(Object.entries(SYSTEMS) as [System, (typeof SYSTEMS)[System]][]).map(([key, value]) => (
           <button
             key={key}
@@ -64,18 +68,18 @@ export function PinCodeInstaller() {
       <div className="pincode-command-card">
         <div className="pincode-command-meta">
           <span>{selected.shell}</span>
-          <span>{selected.detail}</span>
+          <span>{t[selected.detail]}</span>
         </div>
         <div className="pincode-command-row">
           <code>{selected.command}</code>
           <button type="button" onClick={copy} aria-live="polite">
-            {copied ? "Copié" : "Copier"}
+            {copied ? t.copie : t.copier}
           </button>
         </div>
       </div>
 
       <p style={{ margin: 0, color: c.faint, fontFamily: f.sans, fontSize: 13.5 }}>
-        L’installateur choisit automatiquement la bonne version et vérifie son intégrité avant l’installation.
+        {t.integrite}
       </p>
     </div>
   );

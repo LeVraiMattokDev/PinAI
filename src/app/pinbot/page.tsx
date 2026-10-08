@@ -9,6 +9,8 @@ import { aAccesPinBot, aUnOrdinateur } from "@/lib/pinbot/acces-rules";
 import { etatInitial, pinbotDe } from "@/lib/pinbot/journal";
 import { PinBotView } from "@/components/pinbot/PinBotView";
 import { LogoMark } from "@/components/ui/Logo";
+import { textesServeur } from "@/lib/langue";
+import { T_PINBOT } from "@/lib/textes/pinbot";
 import { c, f } from "@/lib/theme";
 
 export const metadata: Metadata = { title: "PinBot", robots: { index: false, follow: false } };
@@ -21,6 +23,7 @@ export default async function PinBotPage() {
   const droits = await resolveUserEntitlement(userId);
 
   if (!aAccesPinBot(droits.plan)) {
+    const t = (await textesServeur(T_PINBOT)).offre;
     return (
       <main
         style={{
@@ -36,23 +39,20 @@ export default async function PinBotPage() {
         <section style={{ maxWidth: 560, display: "flex", flexDirection: "column", gap: 18, alignItems: "flex-start" }}>
           <LogoMark size={40} />
           <h1 style={{ margin: 0, fontSize: 40, fontWeight: 600, letterSpacing: "-0.025em", lineHeight: 1.1 }}>
-            PinBot travaille pendant que vous faites autre chose.
+            {t.titre}
           </h1>
           <p style={{ margin: 0, fontSize: 17, lineHeight: 1.6, color: c.muted }}>
-            Un agent toujours en ligne : il mène une tâche jusqu&apos;au bout, la poursuit onglet
-            fermé, revient à heure fixe pour vos routines, et s&apos;arrête pour vous demander avant
-            d&apos;envoyer, de payer ou de publier quoi que ce soit. Il n&apos;est pas compris dans
-            votre forfait actuel.
+            {t.texte}
           </p>
           <div style={{ display: "flex", gap: 10 }}>
             <Link
               href="/tarifs"
               style={{ padding: "11px 20px", borderRadius: 999, background: c.accentDeep, color: c.card, fontWeight: 600 }}
             >
-              Voir les forfaits
+              {t.forfaits}
             </Link>
             <Link href="/chat" style={{ padding: "11px 20px", borderRadius: 999, border: `1px solid ${c.edge}`, color: c.ink }}>
-              Retour au chat
+              {t.retour}
             </Link>
           </div>
         </section>

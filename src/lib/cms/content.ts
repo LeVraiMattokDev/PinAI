@@ -3,6 +3,8 @@ import "server-only";
 import { unstable_cache } from "next/cache";
 import { TAGS } from "@/lib/cache";
 import { docSpec } from "@/lib/cms/documents";
+import { DEFAULTS_EN } from "@/lib/cms/documents-en";
+import type { Langue } from "@/lib/langue-rules";
 import { partieEditable } from "@/lib/cms/edition-rules";
 import { prisma } from "@/lib/prisma";
 
@@ -19,10 +21,15 @@ const readDocument = unstable_cache(
   { tags: [TAGS.cms] }
 );
 
+/**
+ * La langue se passe explicitement : le worker de PinBot lit aussi ces
+ * documents, hors de toute requête, et n'a pas de cookie à consulter.
+ */
 export async function getDoc<T = Record<string, unknown>>(
-  key: string
+  key: string,
+  langue: Langue = "fr"
 ): Promise<T> {
-  return (await getDocWithMeta<T>(key)).data;
+  return (await getDocWithMeta<T>(key, langue)).data;
 }
 
 /**
@@ -31,10 +38,16 @@ export async function getDoc<T = Record<string, unknown>>(
  * indication transparente de sa dernière révision.
  */
 export async function getDocWithMeta<T = Record<string, unknown>>(
-  key: string
+  key: string,
+  langue: Langue = "fr"
 ): Promise<{ data: T; updatedAt: Date | null }> {
   const spec = docSpec(key);
-  const defaults = (spec?.defaults ?? {}) as Record<string, unknown>;
+  // L'anglais recouvre le français champ par champ : un champ non traduit
+  // reste lisible plutôt que de disparaître.
+  const defaults: Record<string, unknown> = {
+    ...((spec?.defaults ?? {}) as Record<string, unknown>),
+    ...(langue === "en" ? DEFAULTS_EN[key] ?? {} : {}),
+  };
 
   const row = await readDocument(key);
   // Seuls les champs encore éditables depuis la console recouvrent le code.

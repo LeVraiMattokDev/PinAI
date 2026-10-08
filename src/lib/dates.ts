@@ -8,12 +8,20 @@
  */
 export const FUSEAU = "Europe/Zurich";
 
-const JOUR_LONG = new Intl.DateTimeFormat("fr-CH", {
-  timeZone: FUSEAU,
-  day: "numeric",
-  month: "long",
-  year: "numeric",
-});
+const JOUR_LONG = {
+  fr: new Intl.DateTimeFormat("fr-CH", { timeZone: FUSEAU, day: "numeric", month: "long", year: "numeric" }),
+  en: new Intl.DateTimeFormat("en-GB", { timeZone: FUSEAU, day: "numeric", month: "long", year: "numeric" }),
+};
+
+const HORODATAGE = {
+  fr: new Intl.DateTimeFormat("fr-CH", { timeZone: FUSEAU, dateStyle: "long", timeStyle: "short" }),
+  en: new Intl.DateTimeFormat("en-GB", { timeZone: FUSEAU, dateStyle: "long", timeStyle: "short" }),
+};
+
+/** « 3 septembre 2027 à 14:05 », l'heure de Suisse, pour dire quand c'est arrivé. */
+export function horodatage(date: Date, langue: "fr" | "en" = "fr"): string {
+  return HORODATAGE[langue].format(date);
+}
 
 /**
  * « 3 septembre 2027 », pour une échéance qu'on annonce.
@@ -21,8 +29,8 @@ const JOUR_LONG = new Intl.DateTimeFormat("fr-CH", {
  * En clair et non en chiffres : une date de fin de droit se lit dans un
  * e-mail et sur une page, elle ne se déchiffre pas.
  */
-export function dateLongue(date: Date): string {
-  return JOUR_LONG.format(date);
+export function dateLongue(date: Date, langue: "fr" | "en" = "fr"): string {
+  return JOUR_LONG[langue].format(date);
 }
 
 /**

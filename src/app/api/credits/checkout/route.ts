@@ -5,6 +5,8 @@ import { compteDeCredits } from "@/lib/credits";
 import { RECHARGES } from "@/lib/credits-rules";
 import { customerFor, stripe, stripeEnabled } from "@/lib/stripe";
 import { journal } from "@/lib/journal";
+import { textesServeur } from "@/lib/langue";
+import { T_API_CONSOLE } from "@/lib/textes/api-console";
 
 /**
  * Acheter des crédits API.
@@ -30,20 +32,21 @@ const schema = z.object({
 
 export async function POST(request: Request) {
   if (!stripeEnabled) {
-    return Response.json({ error: "Le paiement n'est pas configuré." }, { status: 503 });
+    return Response.json({ error: (await textesServeur(T_API_CONSOLE)).paiementNonConfigure }, { status: 503 });
   }
   const userId = await currentUserId();
-  if (!userId) return Response.json({ error: "Non connecté." }, { status: 401 });
+  if (!userId) return Response.json({ error: (await textesServeur(T_API_CONSOLE)).nonConnecte }, { status: 401 });
 
   const parsed = schema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) {
-    return Response.json({ error: "Montant de recharge invalide." }, { status: 400 });
+    return Response.json({ error: (await textesServeur(T_API_CONSOLE)).montantInvalide }, { status: 400 });
   }
 
   // Le compte est créé maintenant : le webhook doit trouver où créditer, et
   // il arrive parfois avant que l'utilisateur ne revienne sur le site.
   await compteDeCredits(userId);
 
+  const t = await textesServeur(T_API_CONSOLE);
   try {
     const customer = await customerFor(userId);
     const session = await stripe().checkout.sessions.create({
@@ -55,8 +58,8 @@ export async function POST(request: Request) {
             currency: "eur",
             unit_amount: parsed.data.centimes,
             product_data: {
-              name: "Crédits API PinAI",
-              description: "Crédits prépayés, sans date d'expiration.",
+              name: t.produitNom,
+              description: t.produitDescription,
             },
           },
           quantity: 1,
@@ -65,7 +68,7 @@ export async function POST(request: Request) {
       success_url: `${appUrl()}/console/credits?paiement=ok`,
       cancel_url: `${appUrl()}/console/credits?paiement=annule`,
       billing_address_collection: "auto",
-      locale: "fr",
+      locale: t.localeStripe,
       // Le webhook n'a que la session : sans ces deux clés, il ne saurait ni
       // qui créditer ni de combien.
       metadata: { pinai_credit_userId: userId, pinai_credit_centimes: String(parsed.data.centimes) },
@@ -75,7 +78,7 @@ export async function POST(request: Request) {
   } catch (error) {
     journal.erreur("Recharge de crédits impossible", error);
     return Response.json(
-      { error: "La page de paiement n'a pas pu être ouverte. Réessayez dans un instant." },
+      { error: t.paiementEchec },
       { status: 502 },
     );
   }

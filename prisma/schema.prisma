@@ -20,6 +20,9 @@ model User {
   image            String?
   /// Renseigné uniquement pour les comptes e-mail + mot de passe.
   passwordHash     String?
+  /// Langue d'affichage choisie (fr | en) : le site la lit dans un cookie,
+  /// les e-mails envoyés hors de toute visite la lisent ici.
+  langue           String    @default("fr")
   /// Double authentification par application (voir totp-rules). Le secret
   /// est chiffré ; tant que `totpActif` est faux, il n'est qu'en préparation
   /// et la connexion ne le demande pas.
@@ -110,6 +113,11 @@ model Plan {
   /// Sans lui, ces comptes retombent sur la variable d'environnement, qui ne
   /// se règle pas depuis la console.
   isFree             Boolean  @default(false)
+  /// Versions anglaises de l'accroche, des avantages et du badge. Vides,
+  /// la page anglaise retombe sur le français plutôt que de rester muette.
+  taglineEn          String?
+  featuresEn         String[] @default([])
+  badgeEn            String?
   features           String[] @default([])
   /// Étiquette affichée sur la carte, par exemple « Populaire ».
   badge              String?
@@ -981,6 +989,9 @@ model Persona {
   /// Présentation plus longue, pour la page publique « Assistants ». Vide,
   /// c'est la ligne d'explication qui y sert.
   description String?
+  /// Accroche et description en anglais ; vides, le français s'affiche.
+  taglineEn     String?
+  descriptionEn String?
 
   /// Provider LLM qui sert cet assistant.
   llmProvider String  @default("openrouter")

@@ -3,6 +3,8 @@ import { availablePersonas } from "@/lib/personas";
 import { prisma } from "@/lib/prisma";
 import { etatInitial } from "@/lib/pinbot/journal";
 import { gardePinBot } from "@/lib/pinbot/garde";
+import { textesServeur } from "@/lib/langue";
+import { T_API_PINBOT } from "@/lib/textes/api-pinbot";
 
 /** L'état du bot à l'ouverture de la page. */
 export async function GET() {
@@ -22,14 +24,14 @@ export async function PATCH(request: Request) {
   const g = await gardePinBot();
   if ("erreur" in g) return g.erreur;
   const parsed = reglages.safeParse(await request.json().catch(() => null));
-  if (!parsed.success) return Response.json({ error: "Réglages invalides." }, { status: 400 });
+  if (!parsed.success) return Response.json({ error: (await textesServeur(T_API_PINBOT)).reglagesInvalides }, { status: 400 });
 
   // Un assistant que le forfait n'autorise pas est refusé ici plutôt que
   // remplacé en silence au moment de travailler.
   if (parsed.data.personaId) {
     const autorises = await availablePersonas(g.droits.planId);
     if (!autorises.some((p) => p.id === parsed.data.personaId)) {
-      return Response.json({ error: "Cet assistant n'est pas disponible avec votre forfait." }, { status: 400 });
+      return Response.json({ error: (await textesServeur(T_API_PINBOT)).assistantIndisponible }, { status: 400 });
     }
   }
 

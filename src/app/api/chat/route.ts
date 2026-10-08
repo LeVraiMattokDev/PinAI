@@ -28,6 +28,8 @@ import { preparerImage } from "@/lib/images-references";
 import { clientIp, rateLimit, tooManyRequests } from "@/lib/ratelimit";
 import { resolvePersona } from "@/lib/personas";
 import { journal } from "@/lib/journal";
+import { langue } from "@/lib/langue";
+import { T_API_CHAT, messageDeValidation } from "@/lib/textes/api-chat";
 import { resolveUserEntitlement } from "@/lib/entitlement";
 import { retrieveTeamKnowledge } from "@/lib/team-knowledge";
 
@@ -62,8 +64,8 @@ const schema = z.object({
   content: z
     .string()
     .trim()
-    .min(1, "Le message est vide.")
-    .max(20_000, "Le message dépasse 20 000 caractères."),
+    .min(1, "messageVide")
+    .max(20_000, "messageTropLong"),
   // La longueur ne dit rien de la nature : sans ce contrôle, une URL `http://`
   // partait telle quelle au fournisseur, qui allait la chercher depuis son
   // propre réseau, et n'importe quel type de fichier se rangeait en base.
@@ -72,7 +74,7 @@ const schema = z.object({
       z
         .string()
         .max(MAX_IMAGE_CHARS)
-        .refine((valeur) => imageAcceptable(valeur) === null, "Image jointe invalide."),
+        .refine((valeur) => imageAcceptable(valeur) === null, "imageInvalide"),
     )
     .max(MAX_IMAGES)
     .optional()
@@ -151,9 +153,13 @@ function toChatMessage(m: {
 }
 
 export async function POST(request: Request) {
+  // Lue avant le flux : une erreur du modèle arrive quand la requête est
+  // déjà répondue, et doit partir dans la langue de l'interface.
+  const lang = await langue();
+  const t = T_API_CHAT[lang];
   const userId = await currentUserId();
   if (!userId)
-    return Response.json({ error: "Non connecté." }, { status: 401 });
+    return Response.json({ error: t.nonConnecte }, { status: 401 });
 
   // Garde-fou court : le quota hebdomadaire protège le budget, celui-ci
   // protège le serveur d'une boucle emballée.
@@ -165,7 +171,7 @@ export async function POST(request: Request) {
   if (!verdict.ok) {
     return tooManyRequests(
       verdict,
-      "Vous envoyez des messages trop vite. Patientez quelques secondes.",
+      t.chat.tropVite,
     );
   }
 
@@ -173,7 +179,7 @@ export async function POST(request: Request) {
   if (!parIp.ok) {
     return tooManyRequests(
       parIp,
-      "Trop de messages depuis cette connexion. Patientez un instant.",
+      t.chat.tropDepuisConnexion,
     );
   }
 
@@ -190,8 +196,7 @@ export async function POST(request: Request) {
     if (!reglages?.emailVerified) {
       return Response.json(
         {
-          error:
-            "Confirmez votre adresse e-mail pour commencer à écrire. Le lien est dans votre boîte, et se redemande depuis vos paramètres.",
+          error: t.chat.emailNonConfirme,
           code: "EMAIL_NON_CONFIRME",
         },
         { status: 403 },
@@ -202,7 +207,7 @@ export async function POST(request: Request) {
   const parsed = schema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) {
     return Response.json(
-      { error: parsed.error.issues[0]?.message ?? "Requête invalide." },
+      { error: messageDeValidation(t, parsed.error.issues[0]?.message) },
       { status: 400 },
     );
   }
@@ -214,8 +219,7 @@ export async function POST(request: Request) {
   if (quota.exceeded) {
     return Response.json(
       {
-        error:
-          "Vous avez atteint la limite incluse dans votre forfait pour cette semaine. Elle repart à zéro dans quelques jours.",
+        error: t.chat.quotaAtteint,
         code: "QUOTA_EXCEEDED",
       },
       { status: 402 },
@@ -231,7 +235,7 @@ export async function POST(request: Request) {
 
   if (parsed.data.conversationId && !conversation) {
     return Response.json(
-      { error: "Conversation introuvable." },
+      { error: t.conversationIntrouvable },
       { status: 404 },
     );
   }
@@ -273,7 +277,7 @@ export async function POST(request: Request) {
       select: { id: true, content: true, createdAt: true },
     });
     if (!cible) {
-      return Response.json({ error: "Message introuvable." }, { status: 404 });
+      return Response.json({ error: t.chat.messageIntrouvable }, { status: 404 });
     }
 
     // Tout ce qui suivait tombe : la réponse à refaire, et l'échange qui en
@@ -338,7 +342,7 @@ export async function POST(request: Request) {
           // modèle image était réduit à une phrase générique dans le
           // navigateur et disparaissait des logs PM2.
           journal.erreur("Erreur pendant la génération d'image", error);
-          send({ type: "error", message: messagePourUtilisateur(error) });
+          send({ type: "error", message: messagePourUtilisateur(error, lang) });
         }
         finally { controller.close(); }
       },
@@ -568,7 +572,7 @@ export async function POST(request: Request) {
         // L'utilisateur a demandé l'arrêt : son navigateur ne doit pas
         // recevoir une fausse erreur au moment précis où il ferme le flux.
         if (!cancelled) {
-          send({ type: "error", message: messagePourUtilisateur(error) });
+          send({ type: "error", message: messagePourUtilisateur(error, lang) });
         }
       } finally {
         await comptabilisation;

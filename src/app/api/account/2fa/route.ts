@@ -12,6 +12,8 @@ import {
   utiliserCodeSecours,
   verifierCode,
 } from "@/lib/totp-rules";
+import { textesServeur } from "@/lib/langue";
+import { T_ERREURS_COMPTE } from "@/lib/textes/erreurs-compte";
 
 const corps = z.discriminatedUnion("action", [
   z.object({ action: z.literal("preparer") }),
@@ -30,30 +32,31 @@ const refus = (message: string, statut = 400) => Response.json({ error: message 
  * nécessaire : une session volée ne doit pas suffire à retirer la protection).
  */
 export async function POST(request: Request) {
+  const t = await textesServeur(T_ERREURS_COMPTE);
   const userId = await currentUserId();
-  if (!userId) return refus("Non connecté.", 401);
+  if (!userId) return refus(t.nonConnecte, 401);
 
   const verdict = rateLimit(`2fa:${userId}`, 10, 10 * 60 * 1000);
-  if (!verdict.ok) return tooManyRequests(verdict, "Trop d'essais. Patientez quelques minutes.");
+  if (!verdict.ok) return tooManyRequests(verdict, t.doubleAuth.tropDEssais);
 
   const parsed = corps.safeParse(await request.json().catch(() => null));
-  if (!parsed.success) return refus("Requête invalide.");
+  if (!parsed.success) return refus(t.requeteInvalide);
 
   const user = await prisma.user.findUnique({
     where: { id: userId },
     select: { email: true, passwordHash: true, totpSecret: true, totpActif: true, totpDernierPas: true, totpCodesSecours: true },
   });
-  if (!user) return refus("Compte introuvable.", 404);
+  if (!user) return refus(t.compteIntrouvable, 404);
 
   // Sans mot de passe, on se connecte par Google : c'est la double
   // authentification du compte Google qui protège cette porte-là.
   if (!user.passwordHash) {
-    return refus("Vous vous connectez avec Google : activez la double authentification de votre compte Google.");
+    return refus(t.doubleAuth.google);
   }
 
   const d = parsed.data;
   if (d.action === "preparer") {
-    if (user.totpActif) return refus("La double authentification est déjà active.");
+    if (user.totpActif) return refus(t.doubleAuth.dejaActive);
     const secret = nouveauSecret();
     await prisma.user.update({ where: { id: userId }, data: { totpSecret: chiffrerSecret(secret), totpDernierPas: null } });
     const uri = uriOtpauth(secret, user.email);
@@ -65,13 +68,13 @@ export async function POST(request: Request) {
     });
   }
 
-  if (!user.totpSecret) return refus("Commencez par afficher le QR code.");
+  if (!user.totpSecret) return refus(t.doubleAuth.qrDAbord);
   const secret = dechiffrerSecret(user.totpSecret);
 
   if (d.action === "activer") {
-    if (user.totpActif) return refus("La double authentification est déjà active.");
+    if (user.totpActif) return refus(t.doubleAuth.dejaActive);
     const v = verifierCode(secret, d.code, Date.now(), null);
-    if (!v.ok) return refus("Ce code ne correspond pas. Vérifiez l'heure de votre téléphone et réessayez.");
+    if (!v.ok) return refus(t.doubleAuth.codeHeure);
     const codes = nouveauxCodesSecours();
     await prisma.user.update({
       where: { id: userId },
@@ -80,10 +83,10 @@ export async function POST(request: Request) {
     return Response.json({ codes });
   }
 
-  if (!user.totpActif) return refus("La double authentification n'est pas active.");
+  if (!user.totpActif) return refus(t.doubleAuth.inactive);
   const parCode = verifierCode(secret, d.code, Date.now(), user.totpDernierPas);
   const parSecours = parCode.ok ? null : utiliserCodeSecours(user.totpCodesSecours, d.code);
-  if (!parCode.ok && !parSecours) return refus("Ce code ne correspond pas.");
+  if (!parCode.ok && !parSecours) return refus(t.doubleAuth.codeFaux);
   await prisma.user.update({
     where: { id: userId },
     data: { totpActif: false, totpSecret: null, totpDernierPas: null, totpCodesSecours: [] },

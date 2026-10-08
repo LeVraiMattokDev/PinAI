@@ -6,6 +6,8 @@ import {
   genreDuFichier,
 } from "@/lib/documents";
 import { journal } from "@/lib/journal";
+import { textesServeur } from "@/lib/langue";
+import { T_API_CHAT } from "@/lib/textes/api-chat";
 
 /**
  * Lecture d'un document joint.
@@ -19,9 +21,10 @@ import { journal } from "@/lib/journal";
  * réponse donnerait l'impression que le modèle rame.
  */
 export async function POST(request: Request) {
+  const t = await textesServeur(T_API_CHAT);
   const session = await auth();
   if (!session?.user?.id) {
-    return Response.json({ error: "Connexion requise." }, { status: 401 });
+    return Response.json({ error: t.connexionRequise }, { status: 401 });
   }
 
   // Extraire un PDF coûte du processeur : on ne laisse pas un compte en lancer
@@ -29,7 +32,7 @@ export async function POST(request: Request) {
   const limite = rateLimit(`files:${session.user.id}`, 20, 60_000);
   if (!limite.ok) {
     return Response.json(
-      { error: "Trop de fichiers d'affilée. Réessayez dans une minute." },
+      { error: t.fichiers.tropDAffilee },
       { status: 429 }
     );
   }
@@ -40,19 +43,19 @@ export async function POST(request: Request) {
   if (!parIp.ok) {
     return tooManyRequests(
       parIp,
-      "Trop de fichiers depuis cette connexion. Patientez un instant."
+      t.fichiers.tropDepuisConnexion
     );
   }
 
   const formulaire = await request.formData().catch(() => null);
   const fichier = formulaire?.get("fichier");
   if (!(fichier instanceof File)) {
-    return Response.json({ error: "Aucun fichier reçu." }, { status: 400 });
+    return Response.json({ error: t.fichiers.aucunFichier }, { status: 400 });
   }
 
   if (fichier.size > MAX_OCTETS) {
     return Response.json(
-      { error: `« ${fichier.name} » dépasse 15 Mo.` },
+      { error: t.fichiers.tropLourd(fichier.name) },
       { status: 413 }
     );
   }
@@ -60,7 +63,7 @@ export async function POST(request: Request) {
   if (!genreDuFichier(fichier.name, fichier.type)) {
     return Response.json(
       {
-        error: `« ${fichier.name} » n'est pas un format lisible. PDF, Word, texte, Markdown, CSV ou JSON.`,
+        error: t.fichiers.formatIllisible(fichier.name),
       },
       { status: 415 }
     );
@@ -76,7 +79,7 @@ export async function POST(request: Request) {
     if (!texte.trim()) {
       return Response.json(
         {
-          error: `« ${fichier.name} » ne contient aucun texte lisible. Un PDF scanné est une image de page : il faudrait une reconnaissance de caractères, que PinAI ne fait pas.`,
+          error: t.fichiers.sansTexte(fichier.name),
         },
         { status: 422 }
       );
@@ -91,7 +94,7 @@ export async function POST(request: Request) {
   } catch (error) {
     journal.erreur("Lecture de document impossible", error);
     return Response.json(
-      { error: `« ${fichier.name} » n'a pas pu être lu.` },
+      { error: t.fichiers.nonLu(fichier.name) },
       { status: 422 }
     );
   }

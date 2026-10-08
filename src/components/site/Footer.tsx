@@ -3,33 +3,13 @@ import { LogoMark } from "@/components/ui/Logo";
 import { BoutonCookies } from "@/components/site/Mesure";
 import { DiscordLogo } from "@/components/ui/DiscordLogo";
 import { getDoc } from "@/lib/cms/content";
+import { ChoixLangue } from "@/components/site/ChoixLangue";
+import { langue } from "@/lib/langue";
+import { T_SITE } from "@/lib/textes/site";
 import { prisma } from "@/lib/prisma";
-import { SERVICE_STATES, overallLabel, overallState } from "@/lib/status";
+import { SERVICE_STATES, overallState } from "@/lib/status";
 import { c, f, line } from "@/lib/theme";
 
-const PRODUCT_LINKS = [
-  { label: "Produit", href: "/produit" },
-  { label: "Documentation", href: "/documentation" },
-  { label: "Assistants", href: "/assistants" },
-  { label: "Teams", href: "/teams" },
-  { label: "Tarifs", href: "/tarifs" },
-  { label: "Mises à jour", href: "/changelog" },
-];
-
-const RESOURCE_LINKS = [
-  { label: "Blog", href: "/blog" },
-  { label: "Console API", href: "/console" },
-  { label: "Statut des services", href: "/statut" },
-  { label: "Contact", href: "/contact" },
-  { label: "Se connecter", href: "/connexion" },
-];
-
-const LEGAL_LINKS = [
-  { label: "Confidentialité", href: "/legal?doc=privacy" },
-  { label: "Conditions", href: "/legal?doc=terms" },
-  { label: "Mentions légales", href: "/legal?doc=imprint" },
-  { label: "Sous-traitants", href: "/legal?doc=subprocessors" },
-];
 
 function FooterColumn({
   title,
@@ -69,10 +49,12 @@ function FooterColumn({
 
 /** Pied de page : la communauté devient un appel à l'action, pas un lien noyé parmi les ressources. */
 export async function Footer() {
+  const lg = await langue();
+  const t = T_SITE[lg].pied;
   const [services, site, journal] = await Promise.all([
     prisma.service.findMany({ select: { state: true } }),
-    getDoc<{ footerTagline: string; copyright: string }>("site"),
-    getDoc<{ releases: { version?: string }[] }>("changelog"),
+    getDoc<{ footerTagline: string; copyright: string }>("site", lg),
+    getDoc<{ releases: { version?: string }[] }>("changelog", lg),
   ]);
   const overall = overallState(services.map((service) => service.state));
   const version = journal.releases?.[0]?.version?.trim() ?? "";
@@ -148,12 +130,12 @@ export async function Footer() {
                 display: "block",
               }}
             />
-            {overallLabel(overall)}
+            {t.etats[overall] ?? t.etats.OK}
           </Link>
         </div>
 
-        <FooterColumn title="Produit" links={PRODUCT_LINKS} />
-        <FooterColumn title="Ressources" links={RESOURCE_LINKS} />
+        <FooterColumn title={t.produit} links={t.liensProduit} />
+        <FooterColumn title={t.ressources} links={t.liensRessources} />
 
         <aside
           style={{
@@ -177,7 +159,7 @@ export async function Footer() {
               color: "rgba(255,255,255,0.74)",
             }}
           >
-            Communauté
+            {t.communaute}
           </span>
           <h2
             style={{
@@ -188,7 +170,7 @@ export async function Footer() {
               lineHeight: 1.08,
             }}
           >
-            Construisons PinAI ensemble.
+            {t.communauteTitre}
           </h2>
           <p
             style={{
@@ -198,7 +180,7 @@ export async function Footer() {
               color: "rgba(255,255,255,0.76)",
             }}
           >
-            Questions, idées ou retours : retrouvez la communauté sur Discord.
+            {t.communauteTexte}
           </p>
           <a
             href="https://discord.gg/kYfsfvm5tn"
@@ -220,7 +202,7 @@ export async function Footer() {
               fontWeight: 600,
             }}
           >
-            <span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}><DiscordLogo size={18} /> Rejoindre Discord</span> <span aria-hidden>↗</span>
+            <span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}><DiscordLogo size={18} /> {t.rejoindre}</span> <span aria-hidden>↗</span>
           </a>
         </aside>
       </div>
@@ -242,10 +224,10 @@ export async function Footer() {
       >
         <span>{site.copyright}</span>
         <nav
-          aria-label="Informations légales"
+          aria-label={t.legal}
           style={{ display: "flex", flexWrap: "wrap", gap: "5px 14px" }}
         >
-          {LEGAL_LINKS.map((link) => (
+          {t.liensLegaux.map((link) => (
             <Link key={link.href} href={link.href}>
               {link.label}
             </Link>
@@ -254,6 +236,7 @@ export async function Footer() {
               son choix de mesure d'audience aussi facilement qu'on l'a fait. */}
           <BoutonCookies />
         </nav>
+        <ChoixLangue />
         {version ? <span style={{ fontFamily: f.mono }}>{version}</span> : null}
       </div>
     </footer>

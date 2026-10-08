@@ -9,11 +9,13 @@ import {
   type OffrePublique,
 } from "@/components/tarifs/EncadreEtudiant";
 import { HButton, HLink } from "@/components/ui/interactive";
+import { useLangue, useTextes } from "@/components/ui/Langue";
 import { FondPixels } from "@/components/ui/FondPixels";
 import { Segment } from "@/components/ui/Segment";
 import { formatPrice } from "@/lib/format";
 import { prixRemise, remiseEtudianteApplicable } from "@/lib/remise";
 import { remiseAnnuelle } from "@/lib/tarifs-rules";
+import { T_TARIFS } from "@/lib/textes/tarifs";
 import { c, f, line } from "@/lib/theme";
 
 /** Forfait tel que rendu par la page, dérivé de la base. */
@@ -90,6 +92,8 @@ export function TarifsView({
   finDroit: string | null;
 }) {
   const router = useRouter();
+  const t = useTextes(T_TARIFS);
+  const lg = useLangue();
   const [yearly, setYearly] = useState(false);
   const [etudiant, setEtudiant] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
@@ -127,7 +131,7 @@ export function TarifsView({
       });
       const detail = await res.json().catch(() => null);
       if (!res.ok) {
-        setError(detail?.error ?? "La souscription a échoué.");
+        setError(detail?.error ?? t.erreurSouscription);
         return;
       }
       if (detail?.free) {
@@ -138,7 +142,7 @@ export function TarifsView({
       // Stripe héberge la page de paiement : on quitte l'application.
       window.location.assign(detail.url);
     } catch {
-      setError("Le serveur n'a pas répondu.");
+      setError(t.serveurMuet);
     } finally {
       setBusy(null);
     }
@@ -179,7 +183,7 @@ export function TarifsView({
       eligible: plan.etudiantEligible,
       annuel: yearly,
     })
-      ? formatPrice(prixRemise(centimes, offre.remise), plan.currency)
+      ? formatPrice(prixRemise(centimes, offre.remise), plan.currency, lg)
       : null;
 
   /** Le prix affiché, la remise éventuelle, et la ligne qui l'explique. */
@@ -191,9 +195,9 @@ export function TarifsView({
     const pct = remiseAnnuelle(p.priceMonthlyCents, p.priceYearlyCents);
     let precision: string | null = null;
     if (annuel && p.priceYearlyCents !== null) {
-      precision = `soit ${formatPrice(p.priceYearlyCents * 12, p.currency)} par an${pct ? ` · −${pct} %` : ""}`;
+      precision = t.parAn(formatPrice(p.priceYearlyCents * 12, p.currency, lg), pct);
     } else if (!p.free && p.priceYearly !== null && !remise) {
-      precision = `ou ${p.priceYearly} à l'année`;
+      precision = t.ouAnnuel(p.priceYearly);
     }
     return {
       affiche: remise ?? plein,
@@ -206,11 +210,11 @@ export function TarifsView({
   /** Ce que le forfait donne, lu dans la base plutôt que retapé à la main. */
   const faitsDe = (p: PublicPlan): { label: string; valeur: string }[] =>
     [
-      p.volume ? { label: "Volume", valeur: p.volume === "×1" ? "Référence" : p.volume } : null,
+      p.volume ? { label: t.volume, valeur: p.volume === "×1" ? t.reference : p.volume } : null,
       p.pinbot
         ? p.heuresOrdinateur > 0
-          ? { label: "Ordinateur PinBot", valeur: `${p.heuresOrdinateur} h / mois` }
-          : { label: "PinBot", valeur: "Sans ordinateur" }
+          ? { label: t.ordinateurPinbot, valeur: t.heuresMois(p.heuresOrdinateur) }
+          : { label: "PinBot", valeur: t.sansOrdinateur }
         : null,
     ].filter((x): x is { label: string; valeur: string } => x !== null);
 
@@ -235,7 +239,7 @@ export function TarifsView({
     if (p.id === currentPlanId) {
       return (
         <div style={{ ...base, background: c.sand, color: c.muted, border: `1px solid ${c.edge}` }}>
-          Votre forfait actuel
+          {t.forfaitActuel}
         </div>
       );
     }
@@ -246,7 +250,7 @@ export function TarifsView({
           style={base}
           hover={survol}
         >
-          {p.free ? "Commencer gratuitement" : `Choisir ${p.name}`}
+          {p.free ? t.creerCompte : t.choisir(p.name)}
         </HLink>
       );
     }
@@ -264,16 +268,16 @@ export function TarifsView({
           hover={survol}
         >
           {busy === p.id
-            ? "Redirection…"
+            ? t.redirection
             : p.free
-              ? `Passer à ${p.name}`
-              : `Choisir ${p.name}`}
+              ? t.passerA(p.name)
+              : t.sAbonner(p.name)}
         </HButton>
       );
     }
     return (
       <HLink href="/contact" style={base} hover={{ background: c.blush }}>
-        Nous écrire
+        {t.nousEcrire}
       </HLink>
     );
   };
@@ -338,8 +342,7 @@ export function TarifsView({
       <section style={{ maxWidth: 1180, margin: "0 auto", padding: `0 ${GOUTTIERE} 76px` }}>
         {remiseActive ? (
           <p style={{ margin: "0 0 18px", fontSize: 16, color: c.muted, textAlign: "center" }}>
-            Prix mensuels affichés avec la remise étudiante de {offre.remise} %,
-            sur les forfaits qui la portent. Les autres restent au plein tarif.
+            {t.remiseAffichee(offre.remise)}
           </p>
         ) : null}
         {error ? (
@@ -359,7 +362,7 @@ export function TarifsView({
         ) : null}
         {plans.length === 0 ? (
           <p style={{ margin: 0, textAlign: "center", color: c.faint, fontSize: 17 }}>
-            Aucun forfait publié pour l&apos;instant.
+            {t.aucunForfait}
           </p>
         ) : null}
 
@@ -569,10 +572,11 @@ function Periode({
   onChange: (annuel: boolean) => void;
   remise: number;
 }) {
+  const t = useTextes(T_TARIFS);
   return (
     <div style={{ marginTop: 8 }}>
       <Segment
-        aria-label="Périodicité"
+        aria-label={t.periodicite}
         size="lg"
         radius={999}
         inset={4}
@@ -580,15 +584,15 @@ function Periode({
         value={annuel ? "annuel" : "mensuel"}
         onChange={(v) => onChange(v === "annuel")}
         items={[
-          { value: "mensuel", label: "Mensuel" },
+          { value: "mensuel", label: t.mensuel },
           {
             value: "annuel",
             label: (
               <>
-                Annuel
+                {t.annuel}
                 {remise > 0 ? (
                   <span style={{ padding: "2px 8px", fontSize: 12.5, borderRadius: 99, background: c.greenBg, color: c.greenText }}>
-                    −{remise} %
+                    {t.remisePct(remise)}
                   </span>
                 ) : null}
               </>
@@ -694,24 +698,25 @@ function Comparatif({
   yearly: boolean;
   etudiant: boolean;
 }) {
+  const t = useTextes(T_TARIFS);
   const colonne = new Map(content.tableHead.filter(Boolean).map((nom, i) => [nom.trim().toLowerCase(), i]));
   const lignes: { label: string; valeurs: ReactNode[] }[] = [
     {
-      label: yearly ? "Prix à l'année" : "Prix",
+      label: yearly ? t.prixAnnee : t.prix,
       valeurs: plans.map((p) =>
-        yearly && p.priceYearly !== null ? `${p.priceYearly} / mois` : p.free ? p.priceMonthly : `${p.priceMonthly} / mois`,
+        yearly && p.priceYearly !== null ? t.parMois(p.priceYearly) : p.free ? p.priceMonthly : t.parMois(p.priceMonthly),
       ),
     },
-    { label: "Volume d'usage", valeurs: plans.map((p) => p.volume ?? "–") },
+    { label: t.volumeUsage, valeurs: plans.map((p) => p.volume ?? "–") },
     // Une image se paie sur le volume d'usage, comme un message : aucun forfait n'en a un compte à part.
-    { label: "Génération d'images", valeurs: plans.map(() => "Comprise") },
-    { label: "PinBot", valeurs: plans.map((p) => (p.pinbot ? "Oui" : "Non")) },
+    { label: t.images, valeurs: plans.map(() => t.comprise) },
+    { label: "PinBot", valeurs: plans.map((p) => (p.pinbot ? t.oui : t.non)) },
     {
-      label: "Ordinateur de PinBot",
-      valeurs: plans.map((p) => (p.heuresOrdinateur > 0 ? `${p.heuresOrdinateur} h / mois` : "–")),
+      label: t.ordinateurDePinbot,
+      valeurs: plans.map((p) => (p.heuresOrdinateur > 0 ? t.heuresMois(p.heuresOrdinateur) : "–")),
     },
     ...(etudiant
-      ? [{ label: "Tarif étudiant", valeurs: plans.map((p) => (p.etudiantEligible ? "Oui" : "Non")) }]
+      ? [{ label: t.tarifEtudiant, valeurs: plans.map((p) => (p.etudiantEligible ? t.oui : t.non)) }]
       : []),
     ...content.tableRows.map((r) => ({
       label: r.label,
@@ -723,8 +728,8 @@ function Comparatif({
   ];
 
   const cellule = (v: ReactNode) => {
-    if (v === "Oui") return <span aria-label="Oui"><Coche /></span>;
-    if (v === "Non" || v === "–") return <span aria-label="Non" style={{ color: c.faint }}>–</span>;
+    if (v === t.oui) return <span aria-label={t.oui}><Coche /></span>;
+    if (v === t.non || v === "–") return <span aria-label={t.non} style={{ color: c.faint }}>–</span>;
     return v;
   };
 
@@ -746,7 +751,7 @@ function Comparatif({
         <thead>
           <tr>
             <th scope="col" style={{ ...premiere, padding: "14px 16px", background: c.blush }}>
-              <span style={{ position: "absolute", width: 1, height: 1, overflow: "hidden", clip: "rect(0 0 0 0)" }}>Critère</span>
+              <span style={{ position: "absolute", width: 1, height: 1, overflow: "hidden", clip: "rect(0 0 0 0)" }}>{t.critere}</span>
             </th>
             {plans.map((p) => (
               <th

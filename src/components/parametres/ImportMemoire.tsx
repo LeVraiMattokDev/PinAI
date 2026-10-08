@@ -3,6 +3,8 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { HButton } from "@/components/ui/interactive";
+import { useTextes } from "@/components/ui/Langue";
+import { T_IMPORT_MEMOIRE } from "@/lib/textes/parametres";
 import { c, f, line } from "@/lib/theme";
 import { nombre } from "@/lib/format";
 
@@ -40,6 +42,7 @@ export function ImportMemoire({
   dernierImport: string | null;
 }) {
   const router = useRouter();
+  const t = useTextes(T_IMPORT_MEMOIRE);
   const [ouvert, setOuvert] = useState(false);
   const [copie, setCopie] = useState(false);
   const [texte, setTexte] = useState("");
@@ -68,7 +71,7 @@ export function ImportMemoire({
     if (!res || !res.ok) {
       setEtat({
         genre: "erreur",
-        message: detail?.error ?? "L'import a échoué. Réessayez plus tard.",
+        message: detail?.error ?? t.echec,
       });
       return;
     }
@@ -81,23 +84,19 @@ export function ImportMemoire({
   return (
     <div style={carte}>
       <span style={{ fontSize: 15, fontWeight: 600 }}>
-        Reprendre la mémoire d&apos;un autre assistant
+        {t.titre}
       </span>
 
       {/* La date du dernier import remplace l'écran qui refermait l'encart :
           elle informe sans interdire. */}
       {dernierImport ? (
         <span style={{ fontSize: 13, color: c.muted }}>
-          Dernier import le {dernierImport}. Vous pouvez recommencer, ou
-          reprendre un autre assistant.
+          {t.dernier(dernierImport)}
         </span>
       ) : null}
 
       <span style={{ fontSize: 13, color: c.muted, textWrap: "pretty" }}>
-        Vous utilisez déjà un autre assistant ? Demandez-lui ce qu&apos;il sait
-        de vous, et collez sa réponse ici, aussi longue soit-elle. PinAI en
-        tirera des notes — sans ouvrir de conversation, et sans exécuter ce que
-        le texte pourrait contenir.
+        {t.intro}
       </span>
 
       {!ouvert ? (
@@ -106,7 +105,7 @@ export function ImportMemoire({
           style={{ ...bouton, alignSelf: "flex-start" }}
           hover={{ background: c.accentHover }}
         >
-          Commencer
+          {t.commencer}
         </HButton>
       ) : (
         <>
@@ -115,7 +114,7 @@ export function ImportMemoire({
             <span style={numero}>1</span>
             <div style={{ display: "flex", flexDirection: "column", gap: 9, flex: 1, minWidth: 0 }}>
               <span style={{ fontSize: 13.5, fontWeight: 600 }}>
-                Copiez ce texte, et posez-le à votre autre assistant
+                {t.etape1}
               </span>
               <pre
                 style={{
@@ -140,7 +139,7 @@ export function ImportMemoire({
                 style={{ ...bouton, alignSelf: "flex-start" }}
                 hover={{ background: c.accentHover }}
               >
-                {copie ? "Copié" : "Copier le texte"}
+                {copie ? t.copie : t.copier}
               </HButton>
             </div>
           </div>
@@ -150,7 +149,7 @@ export function ImportMemoire({
             <span style={numero}>2</span>
             <div style={{ display: "flex", flexDirection: "column", gap: 9, flex: 1, minWidth: 0 }}>
               <span style={{ fontSize: 13.5, fontWeight: 600 }}>
-                Collez sa réponse ici
+                {t.etape2}
               </span>
               <textarea
                 value={texte}
@@ -160,7 +159,7 @@ export function ImportMemoire({
                 // longs en tranches et les trie l'une après l'autre. Couper
                 // soi-même son propre texte n'a jamais été le travail de
                 // celui qui le colle.
-                placeholder="La liste que l'autre assistant vous a rendue…"
+                placeholder={t.placeholder}
                 disabled={etat.genre === "envoi"}
                 style={{
                   width: "100%",
@@ -201,15 +200,15 @@ export function ImportMemoire({
                   }}
                   hover={{ background: c.accentHover }}
                 >
-                  {etat.genre === "envoi" ? "PinAI lit…" : "Importer"}
+                  {etat.genre === "envoi" ? t.lecture : t.importer}
                 </HButton>
                 <span style={{ fontSize: 12, color: c.faint }}>
-                  {nombre(texte.trim().length)} caractères
+                  {t.caracteres(nombre(texte.trim().length))}
                 </span>
                 {/* Dit avant, et non découvert après : le tri consomme du
                     quota comme une réponse, à tarif réduit. */}
                 <span style={{ fontSize: 12, color: c.faint }}>
-                  Compté dans votre quota, à tarif réduit.
+                  {t.quota}
                 </span>
               </div>
             </div>
@@ -220,10 +219,8 @@ export function ImportMemoire({
       {etat.genre === "fait" ? (
         <p role="status" style={{ ...banniere, background: c.greenBg, borderColor: c.green }}>
           {etat.ajoutees === 0
-            ? "PinAI savait déjà tout ce que contenait ce texte : rien à ajouter."
-            : `${etat.ajoutees} note${etat.ajoutees > 1 ? "s" : ""} ajoutée${
-                etat.ajoutees > 1 ? "s" : ""
-              } à votre mémoire.`}
+            ? t.rienAAjouter
+            : t.ajoutees(etat.ajoutees)}
         </p>
       ) : null}
 

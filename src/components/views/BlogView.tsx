@@ -3,6 +3,8 @@
 import { useState } from "react";
 import { HLink } from "@/components/ui/interactive";
 import { ArticleCover } from "@/components/ui/illustrations";
+import { useTextes } from "@/components/ui/Langue";
+import { T_BLOG } from "@/lib/textes/blog";
 import { c, f } from "@/lib/theme";
 
 
@@ -16,12 +18,15 @@ export type BlogEntry = {
 };
 
 export function BlogView({ posts: all }: { posts: BlogEntry[] }) {
-  const [tag, setTag] = useState("Tous");
+  const t = useTextes(T_BLOG);
+  // `null` pour « tous » : un libellé traduit ne peut pas servir de clé, un
+  // article pourrait porter l'étiquette « All ».
+  const [tag, setTag] = useState<string | null>(null);
 
-  const tags = ["Tous", ...Array.from(new Set(all.map((p) => p.tag)))];
+  const tags = [null, ...Array.from(new Set(all.map((p) => p.tag)))];
   const featured = all.find((p) => p.featured) ?? all[0];
   const rest = all.filter((p) => p !== featured);
-  const posts = tag === "Tous" ? rest : rest.filter((p) => p.tag === tag);
+  const posts = tag === null ? rest : rest.filter((p) => p.tag === tag);
 
   return (
     <>
@@ -36,7 +41,7 @@ export function BlogView({ posts: all }: { posts: BlogEntry[] }) {
         }}
       >
         <span style={{ fontFamily: f.mono, fontSize: 14, color: c.faint }}>
-          Blog
+          {t.surtitre}
         </span>
         <h1
           style={{
@@ -49,7 +54,7 @@ export function BlogView({ posts: all }: { posts: BlogEntry[] }) {
             maxWidth: "20ch",
           }}
         >
-          Notes sur l&apos;organisation des idées
+          {t.titre}
         </h1>
         <p
           style={{
@@ -60,17 +65,19 @@ export function BlogView({ posts: all }: { posts: BlogEntry[] }) {
             textWrap: "pretty",
           }}
         >
-          Ce qu&apos;on apprend en construisant PinAI : méthode, choix
-          techniques, retours d&apos;utilisateurs.
+          {t.intro}
         </p>
+        {t.noteLangue ? (
+          <p style={{ margin: 0, fontSize: 16, color: c.faint }}>{t.noteLangue}</p>
+        ) : null}
         <div
           style={{ display: "flex", gap: 9, flexWrap: "wrap", marginTop: 8 }}
         >
-          {tags.map((t) => (
+          {tags.map((x) => (
             <button
-              key={t}
+              key={x ?? ""}
               type="button"
-              onClick={() => setTag(t)}
+              onClick={() => setTag(x)}
               style={{
                 padding: "6px 14px",
                 fontSize: 15,
@@ -78,11 +85,11 @@ export function BlogView({ posts: all }: { posts: BlogEntry[] }) {
                 border: `1px solid ${c.edge}`,
                 borderRadius: 99,
                 cursor: "pointer",
-                background: t === tag ? c.blush : "transparent",
+                background: x === tag ? c.blush : "transparent",
                 color: c.ink,
               }}
             >
-              {t}
+              {x ?? t.tous}
             </button>
           ))}
         </div>
@@ -117,7 +124,7 @@ export function BlogView({ posts: all }: { posts: BlogEntry[] }) {
             }}
           >
             <span style={{ fontFamily: f.mono, fontSize: 13.5, color: c.accentDeep }}>
-              À la une · {featured.tag}
+              {t.aLaUne(featured.tag)}
             </span>
             <h2
               style={{
@@ -256,11 +263,10 @@ export function BlogView({ posts: all }: { posts: BlogEntry[] }) {
                 fontSize: 30,
               }}
             >
-              Une note par mois, pas plus
+              {t.lettreTitre}
             </h2>
             <p style={{ margin: 0, fontSize: 17, color: c.muted }}>
-              Les nouveautés produit et un article de fond. Écrivez-nous pour
-              être ajouté à la liste, et pour en sortir.
+              {t.lettreTexte}
             </p>
           </div>
           <HLink
@@ -276,7 +282,7 @@ export function BlogView({ posts: all }: { posts: BlogEntry[] }) {
             }}
             hover={{ background: c.accentHover, color: c.card }}
           >
-            Nous écrire
+            {t.nousEcrire}
           </HLink>
         </div>
       </section>

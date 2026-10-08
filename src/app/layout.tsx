@@ -3,6 +3,8 @@ import { Fraunces, JetBrains_Mono, SN_Pro } from "next/font/google";
 import { appUrl } from "@/lib/app-url";
 import { IMAGE_APERCU, OG_COMMUN } from "@/lib/metadonnees";
 import { getDoc } from "@/lib/cms/content";
+import { langue } from "@/lib/langue";
+import { LangueProvider } from "@/components/ui/Langue";
 import { DonneesStructurees } from "@/components/site/DonneesStructurees";
 import { Mesure } from "@/components/site/Mesure";
 import { jsonLd, organisation } from "@/lib/donnees-structurees";
@@ -46,7 +48,8 @@ export const viewport: Viewport = {
 
 export async function generateMetadata(): Promise<Metadata> {
   const site = await getDoc<{ metaTitle: string; metaDescription: string }>(
-    "site"
+    "site",
+    await langue()
   );
   return {
     // Sans `metadataBase`, les adresses relatives des pages filles ne
@@ -94,10 +97,11 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function RootLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
-  const site = await getDoc<{ footerTagline: string }>("site");
+  const lg = await langue();
+  const site = await getDoc<{ footerTagline: string }>("site", lg);
 
   return (
-    <html lang="fr">
+    <html lang={lg}>
       <body
         className={`${snPro.variable} ${fraunces.variable} ${jetbrainsMono.variable}`}
       >
@@ -107,10 +111,12 @@ export default async function RootLayout({
         <DonneesStructurees>
           {jsonLd(organisation(site.footerTagline))}
         </DonneesStructurees>
-        {children}
-        {/* Le bandeau ne s'affiche qu'à défaut de choix, et le script de
-            mesure n'est rendu que sur un « oui ». */}
-        <Mesure />
+        <LangueProvider langue={lg}>
+          {children}
+          {/* Le bandeau ne s'affiche qu'à défaut de choix, et le script de
+              mesure n'est rendu que sur un « oui ». */}
+          <Mesure />
+        </LangueProvider>
       </body>
     </html>
   );

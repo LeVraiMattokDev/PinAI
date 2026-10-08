@@ -4,6 +4,8 @@ import { assignSeat, auditOrganization, messageErreurOrganisation, OrganizationA
 import { OrganizationBillingSyncError, OrganizationSeatPaymentError, purchaseOrganizationSeats, removeOrganizationSeat } from "@/lib/organization-seats";
 import { prisma } from "@/lib/prisma";
 import { forfaitPourSieges } from "@/lib/organization-billing-rules";
+import { textesServeur } from "@/lib/langue";
+import { T_ERREURS_COMPTE } from "@/lib/textes/erreurs-compte";
 
 type Context = { params: Promise<{ id: string }> };
 const schema = z.discriminatedUnion("action", [
@@ -21,10 +23,11 @@ const schema = z.discriminatedUnion("action", [
 ]);
 
 export async function POST(request: Request, { params }: Context) {
+  const t = await textesServeur(T_ERREURS_COMPTE);
   const userId = await currentUserId();
-  if (!userId) return Response.json({ error: "Non connecté." }, { status: 401 });
+  if (!userId) return Response.json({ error: t.nonConnecte }, { status: 401 });
   const parsed = schema.safeParse(await request.json().catch(() => null));
-  if (!parsed.success) return Response.json({ error: "Action de siège invalide." }, { status: 400 });
+  if (!parsed.success) return Response.json({ error: t.equipes.actionSiege }, { status: 400 });
   const { id } = await params;
   try {
     if (parsed.data.action === "assign") {
@@ -46,7 +49,7 @@ export async function POST(request: Request, { params }: Context) {
           quantities.set(addition.planId, (quantities.get(addition.planId) ?? 0) + addition.quantity);
         }
         if ([...quantities.values()].reduce((total, value) => total + value, 0) > 100) {
-          return Response.json({ error: "Vous pouvez ajouter au maximum 100 sièges à la fois." }, { status: 400 });
+          return Response.json({ error: t.equipes.maxSieges }, { status: 400 });
         }
         const plans = (
           await prisma.plan.findMany({
@@ -55,7 +58,7 @@ export async function POST(request: Request, { params }: Context) {
           })
         ).filter((plan) => forfaitPourSieges(plan, id));
         if (plans.length !== quantities.size) {
-          return Response.json({ error: "Un forfait n'est pas disponible pour les équipes." }, { status: 404 });
+          return Response.json({ error: t.equipes.forfaitEquipe }, { status: 404 });
         }
         const normalized = [...quantities.entries()].map(([planId, quantity]) => ({ planId, quantity }));
         const organization = await prisma.organization.findUnique({
@@ -63,7 +66,7 @@ export async function POST(request: Request, { params }: Context) {
           select: { ownerId: true },
         });
         if (!organization) {
-          return Response.json({ error: "Équipe introuvable." }, { status: 404 });
+          return Response.json({ error: t.equipes.introuvable }, { status: 404 });
         }
         const purchase = await purchaseOrganizationSeats(id, organization.ownerId, normalized);
         await auditOrganization(id, userId, purchase.checkoutUrl ? "seat.purchase_started" : "seat.added", {
@@ -95,6 +98,6 @@ export async function POST(request: Request, { params }: Context) {
       : error instanceof OrganizationBillingSyncError
         ? 502
         : 400;
-    return Response.json({ error: messageErreurOrganisation(error) }, { status });
+    return Response.json({ error: messageErreurOrganisation(error, t.equipes.actionImpossible) }, { status });
   }
 }

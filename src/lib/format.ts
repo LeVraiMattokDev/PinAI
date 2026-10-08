@@ -32,15 +32,17 @@ export function nombre(valeur: number) {
   return `${negatif ? "-" : ""}${groupe}${decimales ? `,${decimales}` : ""}`;
 }
 
-/** « 12 € », « 9,60 € » — les montants sont stockés en centimes. */
-export function formatPrice(cents: number, currency: string) {
+/**
+ * « 12 € », « 9,60 € » en français ; « €12 », « €9.60 » en anglais. Les
+ * montants sont stockés en centimes.
+ */
+export function formatPrice(cents: number, currency: string, langue: "fr" | "en" = "fr") {
   const symbol =
     currency === "EUR" ? "€" : currency === "CHF" ? "CHF" : currency;
   const amount = cents / 100;
-  const text = Number.isInteger(amount)
-    ? String(amount)
-    : amount.toFixed(2).replace(".", ",");
-  return `${text} ${symbol}`;
+  const decimal = Number.isInteger(amount) ? String(amount) : amount.toFixed(2);
+  if (langue === "en") return symbol === "€" ? `€${decimal}` : `${symbol} ${decimal}`;
+  return `${decimal.replace(".", ",")} ${symbol}`;
 }
 
 /**

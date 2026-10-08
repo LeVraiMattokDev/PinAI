@@ -10,6 +10,8 @@ import { DiscordLogo } from "@/components/ui/DiscordLogo";
 // recouvrir le menu du compte, juste à côté.
 import { Reflet } from "@/components/ui/effets";
 import { Chevron, Menu } from "@/components/ui/Menu";
+import { useTextes } from "@/components/ui/Langue";
+import { T_SITE } from "@/lib/textes/site";
 import { c, f, line } from "@/lib/theme";
 
 /**
@@ -42,21 +44,6 @@ const boutonSurvol = { background: c.accentHover, color: c.card };
 const GROUPE_PRODUIT = ["produit", "pinbot", "pincode", "assistants", "teams"];
 const GROUPE_RESSOURCES = ["changelog"];
 
-/** Une ligne sous chaque page du produit : le menu dit ce qu'on y trouve. */
-const AIDES: Record<string, string> = {
-  produit: "Ce que PinAI sait faire",
-  pinbot: "L'agent qui travaille en fond, même onglet fermé",
-  pincode: "L'assistant de programmation dans le terminal",
-  assistants: "Les modèles disponibles et leur usage",
-  teams: "PinAI pour une équipe ou une organisation",
-};
-
-const RESSOURCES = [
-  { libelle: "Documentation", href: "/documentation" },
-  { libelle: "Console API", href: "/console" },
-  { libelle: "Statut des services", href: "/statut" },
-  { libelle: "Contact", href: "/contact" },
-];
 
 const lienMenu = (actif: boolean) =>
   ({
@@ -84,6 +71,15 @@ export function NavBar({
 }) {
   const [open, setOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
+  const t = useTextes(T_SITE).nav;
+  // Le libellé suit la langue ; la clé et l'adresse, elles, ne changent pas.
+  const libelle = (l: NavLink) => t.liens[l.key] ?? l.label;
+  const ressources = [
+    { libelle: t.documentation, href: "/documentation" },
+    { libelle: t.console, href: "/console" },
+    { libelle: t.statut, href: "/statut" },
+    { libelle: t.contact, href: "/contact" },
+  ];
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 8);
@@ -136,7 +132,7 @@ export function NavBar({
 
         <nav
           className="nav-links"
-          aria-label="Navigation principale"
+          aria-label={t.principale}
           style={{ display: "flex", alignItems: "center", gap: 2, fontSize: 15 }}
         >
           {/* Sept liens à plat ne tenaient plus dans la barre : les pages du
@@ -145,7 +141,7 @@ export function NavBar({
           <Menu
             declencheur={(ouvert) => (
               <>
-                Produit <Chevron ouvert={ouvert} />
+                {t.produit} <Chevron ouvert={ouvert} />
               </>
             )}
             styleBouton={lienMenu(GROUPE_PRODUIT.includes(active))}
@@ -153,7 +149,7 @@ export function NavBar({
             largeur={260}
             entrees={links
               .filter((l) => GROUPE_PRODUIT.includes(l.key))
-              .map((l) => ({ libelle: l.label, href: l.href, aide: AIDES[l.key] }))}
+              .map((l) => ({ libelle: libelle(l), href: l.href, aide: t.aides[l.key] }))}
           />
           {links
             .filter((l) => !GROUPE_PRODUIT.includes(l.key) && !GROUPE_RESSOURCES.includes(l.key))
@@ -165,13 +161,13 @@ export function NavBar({
                 style={lienMenu(l.key === active)}
                 hover={{ color: "#FFFFFF" }}
               >
-                {l.label}
+                {libelle(l)}
               </HLink>
             ))}
           <Menu
             declencheur={(ouvert) => (
               <>
-                Ressources <Chevron ouvert={ouvert} />
+                {t.ressources} <Chevron ouvert={ouvert} />
               </>
             )}
             styleBouton={lienMenu(GROUPE_RESSOURCES.includes(active))}
@@ -180,8 +176,8 @@ export function NavBar({
             entrees={[
               ...links
                 .filter((l) => GROUPE_RESSOURCES.includes(l.key))
-                .map((l) => ({ libelle: l.label, href: l.href })),
-              ...RESSOURCES,
+                .map((l) => ({ libelle: libelle(l), href: l.href })),
+              ...ressources,
             ]}
           />
         </nav>
@@ -216,7 +212,7 @@ export function NavBar({
           {user ? (
             <>
               <Menu
-                etiquette={`Compte ${user.email}`}
+                etiquette={t.compte(user.email)}
                 alignement="droite"
                 largeur={240}
                 styleBouton={{
@@ -258,19 +254,19 @@ export function NavBar({
                 )}
                 entrees={[
                   { titre: user.email },
-                  { libelle: "Paramètres", href: "/parametres", icone: "⚙" },
-                  { libelle: "Mes équipes", href: "/teams", icone: "◉" },
-                  { libelle: "Console API", href: "/console", icone: "⌘" },
+                  { libelle: t.parametres, href: "/parametres", icone: "⚙" },
+                  { libelle: t.equipes, href: "/teams", icone: "◉" },
+                  { libelle: t.console, href: "/console", icone: "⌘" },
                   { separateur: true },
                   {
-                    libelle: "Se déconnecter",
+                    libelle: t.deconnexion,
                     icone: "⎋",
                     onSelect: () => void signOut({ callbackUrl: "/" }),
                   },
                 ]}
               />
               <HLink href="/chat" data-glare style={boutonAction} hover={boutonSurvol}>
-                Ouvrir l&apos;app
+                {t.ouvrirApp}
                 <Reflet />
               </HLink>
             </>
@@ -281,7 +277,7 @@ export function NavBar({
                 className="nav-signin"
                 style={{ fontSize: 15, padding: "10px 12px" }}
               >
-                Se connecter
+                {t.connexion}
               </Link>
               <HLink
                 href="/connexion?mode=signup"
@@ -289,7 +285,7 @@ export function NavBar({
                 style={boutonAction}
                 hover={boutonSurvol}
               >
-                Essayer PinAI
+                {t.essayer}
                 <Reflet />
               </HLink>
             </>
@@ -299,7 +295,7 @@ export function NavBar({
         <button
           type="button"
           className="nav-burger"
-          aria-label={open ? "Fermer le menu" : "Ouvrir le menu"}
+          aria-label={open ? t.fermerMenu : t.ouvrirMenu}
           aria-expanded={open}
           onClick={() => setOpen((v) => !v)}
           style={{
@@ -374,7 +370,7 @@ export function NavBar({
                 background: l.key === active ? c.blush : "transparent",
               }}
             >
-              {l.label}
+              {libelle(l)}
             </Link>
           ))}
           <a
@@ -396,7 +392,7 @@ export function NavBar({
               fontWeight: 600,
             }}
           >
-            <span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}><DiscordLogo size={18} /> Rejoindre le Discord</span>
+            <span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}><DiscordLogo size={18} /> {t.discord}</span>
             <span aria-hidden>↗</span>
           </a>
           <div
@@ -424,7 +420,7 @@ export function NavBar({
                     fontSize: 16.5,
                   }}
                 >
-                  Mon compte
+                  {t.monCompte}
                 </Link>
                 <Link
                   href="/chat"
@@ -441,7 +437,7 @@ export function NavBar({
                     fontSize: 16.5,
                   }}
                 >
-                  Ouvrir l&apos;app
+                  {t.ouvrirApp}
                 </Link>
               </>
             ) : (
@@ -460,7 +456,7 @@ export function NavBar({
                     fontSize: 16.5,
                   }}
                 >
-                  Se connecter
+                  {t.connexion}
                 </Link>
                 <Link
                   href="/connexion?mode=signup"
@@ -477,7 +473,7 @@ export function NavBar({
                     fontSize: 16.5,
                   }}
                 >
-                  Essayer PinAI
+                  {t.essayer}
                 </Link>
               </>
             )}

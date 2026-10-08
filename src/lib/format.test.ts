@@ -44,3 +44,10 @@ test("les centimes s'écrivent avec une virgule", () => {
 test("une devise inconnue s'écrit telle quelle", () => {
   assert.equal(formatPrice(2500, "USD"), "25 USD");
 });
+
+test("les prix s'écrivent à l'anglaise en anglais", () => {
+  assert.equal(formatPrice(1200, "EUR", "en"), "€12");
+  assert.equal(formatPrice(960, "EUR", "en"), "€9.60");
+  assert.equal(formatPrice(960, "EUR"), "9,60 €");
+  assert.equal(formatPrice(500, "CHF", "en"), "CHF 5");
+});

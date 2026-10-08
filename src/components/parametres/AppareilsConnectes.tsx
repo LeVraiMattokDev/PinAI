@@ -4,6 +4,8 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { signOut } from "next-auth/react";
 import { HButton } from "@/components/ui/interactive";
+import { useTextes } from "@/components/ui/Langue";
+import { T_APPAREILS } from "@/lib/textes/parametres";
 import { c, f, line } from "@/lib/theme";
 
 /**
@@ -31,6 +33,7 @@ export function AppareilsConnectes({
   appareils: AppareilAffiche[];
 }) {
   const router = useRouter();
+  const t = useTextes(T_APPAREILS);
   const [busy, setBusy] = useState<string | null>(null);
   const [erreur, setErreur] = useState<string | null>(null);
 
@@ -39,9 +42,7 @@ export function AppareilsConnectes({
   const fermer = async (appareil: AppareilAffiche) => {
     if (
       appareil.courant &&
-      !window.confirm(
-        "C'est l'appareil que vous utilisez : vous allez être déconnecté. Continuer ?",
-      )
+      !window.confirm(t.confirmerCourant)
     ) {
       return;
     }
@@ -54,7 +55,7 @@ export function AppareilsConnectes({
       });
       const detail = await res.json().catch(() => null);
       if (!res.ok) {
-        setErreur(detail?.error ?? "La session n'a pas pu être fermée.");
+        setErreur(detail?.error ?? t.echec);
         return;
       }
       if (detail?.cetAppareil) {
@@ -69,9 +70,7 @@ export function AppareilsConnectes({
 
   const fermerLesAutres = async () => {
     if (
-      !window.confirm(
-        `Fermer ${autres} session${autres > 1 ? "s" : ""} ? Cet appareil-ci reste connecté.`,
-      )
+      !window.confirm(t.confirmerAutres(autres))
     ) {
       return;
     }
@@ -80,7 +79,7 @@ export function AppareilsConnectes({
     try {
       const res = await fetch("/api/sessions", { method: "DELETE" });
       if (!res.ok) {
-        setErreur("Les sessions n'ont pas pu être fermées.");
+        setErreur(t.echecAutres);
         return;
       }
       router.refresh();
@@ -112,7 +111,7 @@ export function AppareilsConnectes({
         }}
       >
         <span style={{ fontFamily: f.titre, fontSize: 19 }}>
-          Appareils connectés
+          {t.titre}
         </span>
         <span style={{ fontFamily: f.mono, fontSize: 12, color: c.muted }}>
           {appareils.length}
@@ -155,12 +154,12 @@ export function AppareilsConnectes({
                     borderRadius: 99,
                   }}
                 >
-                  cet appareil
+                  {t.cetAppareil}
                 </span>
               ) : null}
             </span>
             <span style={{ fontSize: 12.5, color: c.faint }}>
-              {a.vu} · connecté {a.depuis}
+              {a.vu} · {t.connecte(a.depuis)}
               {a.ip ? ` · ${a.ip}` : ""}
             </span>
           </div>
@@ -180,7 +179,7 @@ export function AppareilsConnectes({
             }}
             hover={{ borderColor: c.red, color: c.ink, background: c.redBg }}
           >
-            {a.courant ? "Se déconnecter" : "Fermer"}
+            {a.courant ? t.seDeconnecter : t.fermer}
           </HButton>
         </div>
       ))}
@@ -207,8 +206,8 @@ export function AppareilsConnectes({
         >
           {erreur ??
             (autres > 0
-              ? "Un appareil que vous ne reconnaissez pas ? Fermez-le, puis changez votre mot de passe."
-              : "Votre compte n'est ouvert que sur cet appareil.")}
+              ? t.inconnu
+              : t.seul)}
         </span>
         {autres > 0 ? (
           <HButton
@@ -226,7 +225,7 @@ export function AppareilsConnectes({
             }}
             hover={{ background: c.blush }}
           >
-            Fermer les autres
+            {t.fermerAutres}
           </HButton>
         ) : null}
       </div>

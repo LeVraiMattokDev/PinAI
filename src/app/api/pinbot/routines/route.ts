@@ -2,6 +2,8 @@ import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { adresseNonConfirmee, gardePinBot } from "@/lib/pinbot/garde";
 import { FUSEAU_PAR_DEFAUT, planifier } from "@/lib/pinbot/routines-rules";
+import { textesServeur } from "@/lib/langue";
+import { T_API_PINBOT } from "@/lib/textes/api-pinbot";
 
 export async function GET() {
   const g = await gardePinBot();
@@ -26,7 +28,7 @@ export async function POST(request: Request) {
   const nonConfirmee = await adresseNonConfirmee(g.userId);
   if (nonConfirmee) return nonConfirmee;
   const parsed = corps.safeParse(await request.json().catch(() => null));
-  if (!parsed.success) return Response.json({ error: "Routine incomplète." }, { status: 400 });
+  if (!parsed.success) return Response.json({ error: (await textesServeur(T_API_PINBOT)).routineIncomplete }, { status: 400 });
   const plan = planifier({ cron: parsed.data.cron }, FUSEAU_PAR_DEFAUT, new Date());
   if ("erreur" in plan) return Response.json({ error: plan.erreur }, { status: 400 });
   const routine = await prisma.pinBotRoutine.create({

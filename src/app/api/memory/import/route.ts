@@ -1,6 +1,8 @@
 import { z } from "zod";
 import { currentUserId } from "@/lib/auth";
 import { journal } from "@/lib/journal";
+import { langue } from "@/lib/langue";
+import { T_API_CHAT, messageDeValidation } from "@/lib/textes/api-chat";
 import { addImportedMemories, consolidateIfNeeded } from "@/lib/memory";
 import { modelSettings } from "@/lib/cms/model";
 import {
@@ -72,18 +74,20 @@ const schema = z.object({
   texte: z
     .string()
     .trim()
-    .min(MIN_CARACTERES, "Le texte collé est trop court pour en tirer quoi que ce soit.")
+    .min(MIN_CARACTERES, "importTropCourt")
     .max(
       MAX_CARACTERES,
-      "Le texte collé dépasse 200 000 caractères. Ce n'est plus une mémoire, gardez-en l'essentiel.",
+      "importTropLong",
     ),
 });
 
 type Extraction = { memories?: { key?: unknown; content?: unknown }[] };
 
 export async function POST(request: Request) {
+  const lang = await langue();
+  const t = T_API_CHAT[lang];
   const userId = await currentUserId();
-  if (!userId) return Response.json({ error: "Non connecté." }, { status: 401 });
+  if (!userId) return Response.json({ error: t.nonConnecte }, { status: 401 });
 
   // Ce qui reste après la levée de la limite « une fois par compte » : un
   // frein aux rafales, pas un plafond de coût — c'est le quota qui tient le
@@ -91,11 +95,11 @@ export async function POST(request: Request) {
   // une fois, trop étroit pour boucler.
   const verdict = rateLimit(`import:${userId}`, 6, 10 * 60 * 1000);
   if (!verdict.ok) {
-    return tooManyRequests(verdict, "Trop d'essais d'affilée. Patientez.");
+    return tooManyRequests(verdict, t.import.tropDEssais);
   }
   const parIp = rateLimit(`import-ip:${clientIp(request)}`, 10, 60 * 60 * 1000);
   if (!parIp.ok) {
-    return tooManyRequests(parIp, "Trop d'imports depuis cette connexion.");
+    return tooManyRequests(parIp, t.import.tropDImports);
   }
 
   const reglages = await prisma.userSettings.upsert({
@@ -107,8 +111,7 @@ export async function POST(request: Request) {
   if (!reglages.memoryEnabled) {
     return Response.json(
       {
-        error:
-          "La mémoire est désactivée sur ce compte : il n'y a nulle part où ranger ces notes.",
+        error: t.import.memoireCoupee,
         code: "MEMOIRE_COUPEE",
       },
       { status: 409 },
@@ -119,8 +122,7 @@ export async function POST(request: Request) {
   if (quota.exceeded) {
     return Response.json(
       {
-        error:
-          "Vous avez atteint la limite incluse dans votre forfait pour cette semaine.",
+        error: t.quotaAtteint,
         code: "QUOTA_EXCEEDED",
       },
       { status: 402 },
@@ -130,7 +132,7 @@ export async function POST(request: Request) {
   const parsed = schema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) {
     return Response.json(
-      { error: parsed.error.issues[0]?.message ?? "Requête invalide." },
+      { error: messageDeValidation(t, parsed.error.issues[0]?.message) },
       { status: 400 },
     );
   }
@@ -244,7 +246,7 @@ export async function POST(request: Request) {
   if (notes.length === 0) {
     if (echec !== null) {
       return Response.json(
-        { error: messagePourUtilisateur(echec) },
+        { error: messagePourUtilisateur(echec, lang) },
         { status: 502 },
       );
     }
@@ -253,8 +255,8 @@ export async function POST(request: Request) {
         {
           error:
             derniereRaison === "length"
-              ? "PinAI n'a pas réussi à trier ce texte d'un seul tenant. Réessayez, ou retirez-en une partie."
-              : "PinAI n'a pas su lire ce que le modèle a répondu. Réessayez dans un moment.",
+              ? t.import.reponseCoupee
+              : t.import.reponseIllisible,
           code:
             derniereRaison === "length" ? "REPONSE_COUPEE" : "REPONSE_ILLISIBLE",
         },
@@ -271,8 +273,7 @@ export async function POST(request: Request) {
     );
     return Response.json(
       {
-        error:
-          "Rien à retenir dans ce texte. Vérifiez que vous avez bien collé la réponse de l'autre assistant.",
+        error: t.import.rienARetenir,
         code: "RIEN_A_RETENIR",
       },
       { status: 422 },

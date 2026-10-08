@@ -3,16 +3,19 @@ import { currentUserId } from "@/lib/auth";
 import { OrganizationAccessError, messageErreurOrganisation, requireOrganizationRole, auditOrganization } from "@/lib/organizations";
 import { prisma } from "@/lib/prisma";
 import { cancelOrganizationSubscription } from "@/lib/stripe";
+import { textesServeur } from "@/lib/langue";
+import { T_ERREURS_COMPTE } from "@/lib/textes/erreurs-compte";
 
 type Context = { params: Promise<{ id: string }> };
 
-function error(error: unknown) {
-  return Response.json({ error: messageErreurOrganisation(error) }, { status: error instanceof OrganizationAccessError ? 403 : 400 });
+function error(error: unknown, defaut: string) {
+  return Response.json({ error: messageErreurOrganisation(error, defaut) }, { status: error instanceof OrganizationAccessError ? 403 : 400 });
 }
 
 export async function GET(_: Request, { params }: Context) {
+  const t = await textesServeur(T_ERREURS_COMPTE);
   const userId = await currentUserId();
-  if (!userId) return Response.json({ error: "Non connecté." }, { status: 401 });
+  if (!userId) return Response.json({ error: t.nonConnecte }, { status: 401 });
   try {
     const { id } = await params;
     const member = await requireOrganizationRole(id, userId);
@@ -40,29 +43,31 @@ export async function GET(_: Request, { params }: Context) {
         select: { id: true, name: true, priceMonthlyCents: true, currency: true },
       }),
     ]);
-    if (!organization) return Response.json({ error: "Équipe introuvable." }, { status: 404 });
+    if (!organization) return Response.json({ error: t.equipes.introuvable }, { status: 404 });
     return Response.json({ organization, membership: member, plans });
-  } catch (cause) { return error(cause); }
+  } catch (cause) { return error(cause, t.equipes.actionImpossible); }
 }
 
 export async function PATCH(request: Request, { params }: Context) {
+  const t = await textesServeur(T_ERREURS_COMPTE);
   const userId = await currentUserId();
-  if (!userId) return Response.json({ error: "Non connecté." }, { status: 401 });
+  if (!userId) return Response.json({ error: t.nonConnecte }, { status: 401 });
   const parsed = z.object({ name: z.string().trim().min(2).max(100) }).safeParse(await request.json().catch(() => null));
-  if (!parsed.success) return Response.json({ error: "Nom invalide." }, { status: 400 });
+  if (!parsed.success) return Response.json({ error: t.equipes.nomInvalide }, { status: 400 });
   try {
     const { id } = await params;
     await requireOrganizationRole(id, userId, "OWNER");
     const organization = await prisma.organization.update({ where: { id }, data: { name: parsed.data.name }, select: { id: true, name: true } });
     await auditOrganization(id, userId, "organization.updated", { type: "organization", id });
     return Response.json({ organization });
-  } catch (cause) { return error(cause); }
+  } catch (cause) { return error(cause, t.equipes.actionImpossible); }
 }
 
 /** Le propriétaire peut supprimer son équipe ; les données personnelles des membres restent intactes. */
 export async function DELETE(_: Request, { params }: Context) {
+  const t = await textesServeur(T_ERREURS_COMPTE);
   const userId = await currentUserId();
-  if (!userId) return Response.json({ error: "Non connecté." }, { status: 401 });
+  if (!userId) return Response.json({ error: t.nonConnecte }, { status: 401 });
   try {
     const { id } = await params;
     await requireOrganizationRole(id, userId, "OWNER");
@@ -70,9 +75,9 @@ export async function DELETE(_: Request, { params }: Context) {
       where: { id },
       select: { id: true },
     });
-    if (!organization) return Response.json({ error: "Équipe introuvable." }, { status: 404 });
+    if (!organization) return Response.json({ error: t.equipes.introuvable }, { status: 404 });
     await cancelOrganizationSubscription(id);
     await prisma.organization.delete({ where: { id } });
     return Response.json({ ok: true });
-  } catch (cause) { return error(cause); }
+  } catch (cause) { return error(cause, t.equipes.actionImpossible); }
 }

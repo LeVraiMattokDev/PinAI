@@ -8,13 +8,16 @@ import { HLink } from "@/components/ui/interactive";
 import { ArticleCover } from "@/components/ui/illustrations";
 import { CopyLink } from "@/components/chat/CopyLink";
 import {
-  formatDate,
   postBySlug,
   publishedPosts,
   readBody,
   toDate,
 } from "@/lib/blog";
 import { IMAGE_APERCU, OG_COMMUN, titreComplet, titreDePage } from "@/lib/metadonnees";
+import { FUSEAU } from "@/lib/dates";
+import { langue } from "@/lib/langue";
+import { localeIntl } from "@/lib/langue-rules";
+import { T_BLOG } from "@/lib/textes/blog";
 import { c, f, line } from "@/lib/theme";
 
 export const dynamic = "force-dynamic";
@@ -23,7 +26,7 @@ type Params = { params: Promise<{ slug: string }> };
 
 export async function generateMetadata({ params }: Params): Promise<Metadata> {
   const post = await postBySlug((await params).slug);
-  if (!post) return { title: "Article introuvable" };
+  if (!post) return { title: T_BLOG[await langue()].introuvable };
   return {
     title: titreDePage(post.title),
     description: post.excerpt,
@@ -50,6 +53,14 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
 export default async function ArticlePage({ params }: Params) {
   const post = await postBySlug((await params).slug);
   if (!post) notFound();
+  const lng = await langue();
+  const t = T_BLOG[lng];
+  // formatDate() de lib/blog écrit en français : l'article l'est, pas son habillage.
+  const jour = new Intl.DateTimeFormat(localeIntl(lng), { timeZone: FUSEAU, day: "numeric", month: "long", year: "numeric" });
+  const formatDate = (d: Parameters<typeof toDate>[0]) => {
+    const date = toDate(d);
+    return date ? jour.format(date) : t.brouillon;
+  };
 
   const body = readBody(post.body);
 
@@ -85,7 +96,7 @@ export default async function ArticlePage({ params }: Params) {
       <DonneesStructurees>
         {jsonLd(
           filDAriane([
-            { nom: "Accueil", chemin: "/" },
+            { nom: t.accueil, chemin: "/" },
             { nom: "Blog", chemin: "/blog" },
             { nom: post.title, chemin: `/blog/${post.slug}` },
           ]),
@@ -114,7 +125,7 @@ export default async function ArticlePage({ params }: Params) {
             href="/blog"
             style={{ fontSize: 16, color: c.faint, width: "fit-content" }}
           >
-            ← Tous les articles
+            {t.tousLesArticles}
           </Link>
           <span style={{ fontFamily: f.mono, fontSize: 14, color: c.accentDeep }}>
             {post.tag}
@@ -184,6 +195,10 @@ export default async function ArticlePage({ params }: Params) {
           >
             <ArticleCover seed={post.slug} ariaLabel={post.title} />
           </div>
+
+          {t.noteArticle ? (
+            <p style={{ margin: 0, fontSize: 16, color: c.faint }}>{t.noteArticle}</p>
+          ) : null}
 
           {post.lead ? (
             <p
@@ -264,7 +279,7 @@ export default async function ArticlePage({ params }: Params) {
             }}
           >
             <span style={{ fontSize: 16, color: c.faint, marginRight: "auto" }}>
-              Partager
+              {t.partager}
             </span>
             <CopyLink />
           </div>
@@ -291,7 +306,7 @@ export default async function ArticlePage({ params }: Params) {
                   color: c.faint,
                 }}
               >
-                Sommaire
+                {t.sommaire}
               </span>
               {headings.map((t) => (
                 <a
@@ -338,7 +353,7 @@ export default async function ArticlePage({ params }: Params) {
                 fontSize: 33,
               }}
             >
-              À lire ensuite
+              {t.aLireEnsuite}
             </h2>
             <div
               style={{

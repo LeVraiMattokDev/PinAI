@@ -4,6 +4,8 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { c } from "@/lib/theme";
+import { useTextes } from "@/components/ui/Langue";
+import { T_ACCES } from "@/lib/textes/acces";
 
 const field = {
   padding: "12px 13px",
@@ -16,6 +18,7 @@ const field = {
 } as const;
 
 export function ResetForm({ token }: { token: string }) {
+  const t = useTextes(T_ACCES);
   const router = useRouter();
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
@@ -27,7 +30,7 @@ export function ResetForm({ token }: { token: string }) {
     e.preventDefault();
     if (busy) return;
     if (password !== confirm) {
-      setError("Les deux mots de passe ne correspondent pas.");
+      setError(t.pasIdentiques);
       return;
     }
     setBusy(true);
@@ -40,13 +43,13 @@ export function ResetForm({ token }: { token: string }) {
       });
       const detail = await res.json().catch(() => null);
       if (!res.ok) {
-        setError(detail?.error ?? "La réinitialisation a échoué.");
+        setError(detail?.error ?? t.resetEchec);
         return;
       }
       setDone(true);
       setTimeout(() => router.push("/connexion"), 2500);
     } catch {
-      setError("Le serveur n'a pas répondu.");
+      setError(t.serveurMuet);
     } finally {
       setBusy(false);
     }
@@ -55,9 +58,9 @@ export function ResetForm({ token }: { token: string }) {
   if (!token) {
     return (
       <p style={{ margin: 0, fontSize: 15, textWrap: "pretty" }}>
-        Ce lien est incomplet.{" "}
+        {t.lienIncomplet}{" "}
         <Link href="/mot-de-passe-oublie" style={{ color: c.accentDeep }}>
-          Demandez-en un nouveau
+          {t.demanderNouveau}
         </Link>
         .
       </p>
@@ -67,7 +70,7 @@ export function ResetForm({ token }: { token: string }) {
   if (done) {
     return (
       <p style={{ margin: 0, fontSize: 15, textWrap: "pretty" }}>
-        Mot de passe modifié. Vous allez être redirigé vers la connexion.
+        {t.motDePasseModifie}
       </p>
     );
   }
@@ -79,7 +82,7 @@ export function ResetForm({ token }: { token: string }) {
     >
       <div style={{ display: "flex", flexDirection: "column", gap: 7 }}>
         <label style={{ fontSize: 13, fontWeight: 600 }} htmlFor="new-password">
-          Nouveau mot de passe
+          {t.nouveauMotDePasse}
         </label>
         <input
           id="new-password"
@@ -93,7 +96,7 @@ export function ResetForm({ token }: { token: string }) {
           style={field}
         />
         <span style={{ fontSize: 12.5, color: c.faint }}>
-          Huit caractères minimum.
+          {t.huitCaracteres}
         </span>
       </div>
 
@@ -102,7 +105,7 @@ export function ResetForm({ token }: { token: string }) {
           style={{ fontSize: 13, fontWeight: 600 }}
           htmlFor="confirm-password"
         >
-          Confirmation
+          {t.confirmation}
         </label>
         <input
           id="confirm-password"
@@ -147,7 +150,7 @@ export function ResetForm({ token }: { token: string }) {
           cursor: busy ? "wait" : "pointer",
         }}
       >
-        {busy ? "Un instant…" : "Changer mon mot de passe"}
+        {busy ? t.unInstant : t.changerMotDePasse}
       </button>
     </form>
   );

@@ -2,6 +2,8 @@ import { currentUserId } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { rateLimit, tooManyRequests } from "@/lib/ratelimit";
 import { resolveUserEntitlement } from "@/lib/entitlement";
+import { textesServeur } from "@/lib/langue";
+import { T_ERREURS_COMPTE } from "@/lib/textes/erreurs-compte";
 
 /**
  * Export des données personnelles, en JSON, téléchargé directement.
@@ -10,15 +12,16 @@ import { resolveUserEntitlement } from "@/lib/entitlement";
  * que nous détenons, donc c'est ce que l'export doit contenir.
  */
 export async function GET() {
+  const t = await textesServeur(T_ERREURS_COMPTE);
   const userId = await currentUserId();
-  if (!userId) return Response.json({ error: "Non connecté." }, { status: 401 });
+  if (!userId) return Response.json({ error: t.nonConnecte }, { status: 401 });
 
   // Un export peut être volumineux : trois par heure suffisent.
   const verdict = rateLimit(`export:${userId}`, 3, 60 * 60 * 1000);
   if (!verdict.ok) {
     return tooManyRequests(
       verdict,
-      "Vous avez déjà demandé plusieurs exports récemment."
+      t.exportsRecents
     );
   }
 
@@ -74,7 +77,7 @@ export async function GET() {
   }), resolveUserEntitlement(userId)]);
 
   if (!user) {
-    return Response.json({ error: "Compte introuvable." }, { status: 404 });
+    return Response.json({ error: t.compteIntrouvable }, { status: 404 });
   }
 
   const payload = {

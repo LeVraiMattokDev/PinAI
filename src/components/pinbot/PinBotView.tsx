@@ -10,8 +10,12 @@ import { HButton } from "@/components/ui/interactive";
 import { LogoMark } from "@/components/ui/Logo";
 import { Menu } from "@/components/ui/Menu";
 import { EcranOrdinateur } from "@/components/pinbot/EcranOrdinateur";
-import { libelleStatut } from "@/lib/pinbot/taches-rules";
+import { useLocale, useTextes } from "@/components/ui/Langue";
+import { T_PINBOT } from "@/lib/textes/pinbot";
 import { c, f } from "@/lib/theme";
+import { Mascotte } from "@/components/ui/Mascotte";
+
+type Textes = (typeof T_PINBOT)["fr"];
 
 /**
  * L'écran de PinBot : le fil avec le bot, son activité en direct, et ce qu'il
@@ -58,41 +62,30 @@ type Props = {
   assistants: { id: string; nom: string }[];
 };
 
-const ONGLETS = [
-  { cle: "activite", libelle: "Activité" },
-  { cle: "ordinateur", libelle: "Ordinateur" },
-  { cle: "routines", libelle: "Routines" },
-  { cle: "memoire", libelle: "Mémoire" },
-  { cle: "reglages", libelle: "Réglages" },
-] as const;
-type Onglet = (typeof ONGLETS)[number]["cle"];
+const ONGLETS = ["activite", "ordinateur", "routines", "memoire", "reglages"] as const;
+type Onglet = (typeof ONGLETS)[number];
 
-/** Les commandes `/` : des débuts de phrase, que le bot comprend sans syntaxe. */
-const COMMANDES = [
-  { cle: "routine", nom: "/routine", description: "Une tâche qui revient", texte: "Chaque lundi à 8 h, " },
-  { cle: "rappel", nom: "/rappel", description: "Une seule fois, plus tard", texte: "Dans une heure, rappelle-moi de " },
-  { cle: "retiens", nom: "/retiens", description: "Une note pour la suite", texte: "Retiens que " },
-  { cle: "cherche", nom: "/cherche", description: "Une recherche sur le web", texte: "Cherche sur le web " },
-  { cle: "ordinateur", nom: "/ordinateur", description: "Travailler sur son ordinateur", texte: "Sur ton ordinateur, " },
-];
-
-const heure = new Intl.DateTimeFormat("fr-CH", { hour: "2-digit", minute: "2-digit" });
-const dateHeure = new Intl.DateTimeFormat("fr-CH", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+/** Le statut d'une tâche, reçu en code du worker et affiché dans la langue de la page. */
+const libelleStatut = (t: Textes, statut: string) => t.statuts[statut] ?? statut;
 
 const TERMINAUX = ["terminee", "echouee", "annulee"];
 
+// Sans message du serveur, l'erreur reste vide : l'appelant met le sien,
+// dans la langue de la page, que ce module ne connaît pas.
 async function appeler(url: string, init?: RequestInit) {
   const r = await fetch(url, {
     ...init,
     headers: { "Content-Type": "application/json", ...(init?.headers ?? {}) },
   });
   const corps = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(corps.error ?? "La demande a échoué.");
+  if (!r.ok) throw new Error(corps.error ?? "");
   return corps;
 }
 
+const messageDe = (e: unknown, repli: string) => (e instanceof Error && e.message ? e.message : repli);
+
 /** Ce qu'une ligne d'activité dit, en une phrase. */
-function phraseActivite(e: Evenement): { texte: string; detail?: string; ton: "neutre" | "fort" | "alerte" } | null {
+function phraseActivite(t: Textes, e: Evenement): { texte: string; detail?: string; ton: "neutre" | "fort" | "alerte" } | null {
   const d = e.donnees;
   const s = (k: string) => (typeof d[k] === "string" ? (d[k] as string) : "");
   switch (e.type) {
@@ -105,19 +98,19 @@ function phraseActivite(e: Evenement): { texte: string; detail?: string; ton: "n
       return null;
     case "routine": {
       const a = s("action");
-      if (a === "declenchee") return { texte: `Routine « ${s("nom")} » lancée`, ton: "fort" };
-      if (a === "creation") return { texte: `Routine « ${s("nom")} » créée`, ton: "neutre" };
-      if (a === "sautee") return { texte: `Routine « ${s("nom")} » sautée`, detail: s("raison"), ton: "alerte" };
-      return { texte: "Routine annulée", ton: "neutre" };
+      if (a === "declenchee") return { texte: t.activite.routineLancee(s("nom")), ton: "fort" };
+      if (a === "creation") return { texte: t.activite.routineCreee(s("nom")), ton: "neutre" };
+      if (a === "sautee") return { texte: t.activite.routineSautee(s("nom")), detail: s("raison"), ton: "alerte" };
+      return { texte: t.activite.routineAnnulee, ton: "neutre" };
     }
     case "accord":
-      return { texte: s("statut") === "accepte" ? `Accordé : ${s("motif")}` : `Refusé : ${s("motif")}`, ton: "neutre" };
+      return { texte: s("statut") === "accepte" ? t.activite.accorde(s("motif")) : t.activite.refuse(s("motif")), ton: "neutre" };
     case "tache": {
       const st = s("statut");
       if (st === "terminee" || st === "en_file") return null;
-      if (st === "echouee") return { texte: "Tâche en échec", detail: s("message"), ton: "alerte" };
-      if (st === "annulee") return { texte: "Tâche arrêtée", ton: "neutre" };
-      return { texte: libelleStatut(st), ton: "fort" };
+      if (st === "echouee") return { texte: t.activite.tacheEchec, detail: s("message"), ton: "alerte" };
+      if (st === "annulee") return { texte: t.activite.tacheArretee, ton: "neutre" };
+      return { texte: libelleStatut(t, st), ton: "fort" };
     }
     default:
       return null;
@@ -141,6 +134,9 @@ function prevenir(titre: string, corps: string) {
 }
 
 export function PinBotView(props: Props) {
+  const t = useTextes(T_PINBOT);
+  const locale = useLocale();
+  const heure = useMemo(() => new Intl.DateTimeFormat(locale, { hour: "2-digit", minute: "2-digit" }), [locale]);
   const sobre = useReducedMotion();
   const [messages, setMessages] = useState<Message[]>(props.messages);
   const [evenements, setEvenements] = useState<Evenement[]>(props.evenements);
@@ -160,6 +156,12 @@ export function PinBotView(props: Props) {
   // second clic redemande la même chose.
   const [demandeMain, setDemandeMain] = useState(0);
   const nomRef = useRef(props.pinbot.nom);
+  // Le flux s'ouvre une fois : il lit les textes par une référence, pour
+  // prévenir dans la langue courante sans se rouvrir quand elle change.
+  const textesRef = useRef(t);
+  useEffect(() => {
+    textesRef.current = t;
+  }, [t]);
   const [raisonReprise, setRaisonReprise] = useState<string | null>(
     props.tache?.statut === "attend_reprise"
       ? ([...props.messages].reverse().find((m) => m.role === "bot")?.contenu ?? null)
@@ -198,8 +200,8 @@ export function PinBotView(props: Props) {
         }
         if (["attend_reprise", "attend_accord", "attend_reponse"].includes(statut)) {
           prevenir(
-            `${nomRef.current} a besoin de vous`,
-            typeof d.raison === "string" ? d.raison : typeof d.question === "string" ? d.question : "Ouvrez PinBot pour continuer."
+            textesRef.current.notification.titre(nomRef.current),
+            typeof d.raison === "string" ? d.raison : typeof d.question === "string" ? d.question : textesRef.current.notification.corps
           );
         }
         if (statut === "attend_accord" && d.accord && typeof d.accord === "object") {
@@ -241,8 +243,8 @@ export function PinBotView(props: Props) {
   const derniereEtape = useMemo(() => {
     if (!tache) return null;
     const e = [...evenements].reverse().find((x) => x.tacheId === tache.id && (x.type === "outil" || x.type === "progression"));
-    return e ? phraseActivite(e)?.texte ?? null : null;
-  }, [evenements, tache]);
+    return e ? phraseActivite(t, e)?.texte ?? null : null;
+  }, [evenements, tache, t]);
 
   // « C'est fait » : la main est rendue, même si l'utilisateur ne l'a jamais
   // prise (déjà connecté, par exemple), et la tâche repart.
@@ -250,7 +252,7 @@ export function PinBotView(props: Props) {
     try {
       await appeler("/api/pinbot/ordinateur", { method: "POST", body: JSON.stringify({ action: "rendre" }) });
     } catch (e) {
-      setErreur(e instanceof Error ? e.message : "Reprise impossible.");
+      setErreur(messageDe(e, t.erreurs.reprise));
     }
   };
 
@@ -264,7 +266,7 @@ export function PinBotView(props: Props) {
       await appeler("/api/pinbot/messages", { method: "POST", body: JSON.stringify({ texte }) });
       setBrouillon("");
     } catch (e) {
-      setErreur(e instanceof Error ? e.message : "Envoi impossible.");
+      setErreur(messageDe(e, t.erreurs.envoi));
     } finally {
       setEnvoi(false);
     }
@@ -275,7 +277,7 @@ export function PinBotView(props: Props) {
     try {
       await appeler(`/api/pinbot/taches/${tache.id}`, { method: "POST", body: JSON.stringify({ action: "arreter" }) });
     } catch (e) {
-      setErreur(e instanceof Error ? e.message : "Arrêt impossible.");
+      setErreur(messageDe(e, t.erreurs.arret));
     }
   };
 
@@ -284,7 +286,7 @@ export function PinBotView(props: Props) {
       await appeler(`/api/pinbot/accords/${id}`, { method: "POST", body: JSON.stringify({ decision }) });
       setAccords((prev) => prev.filter((a) => a.id !== id));
     } catch (e) {
-      setErreur(e instanceof Error ? e.message : "Décision non enregistrée.");
+      setErreur(messageDe(e, t.erreurs.decision));
     }
   };
 
@@ -310,8 +312,8 @@ export function PinBotView(props: Props) {
               trop petite pour un doigt. */}
           <Link
             href="/chat"
-            aria-label="Retour au chat"
-            title="Retour au chat"
+            aria-label={t.entete.retour}
+            title={t.entete.retour}
             style={{ display: "grid", placeItems: "center", width: 40, height: 40, margin: "0 -10px", color: c.muted, fontSize: 18 }}
           >
             ←
@@ -323,7 +325,7 @@ export function PinBotView(props: Props) {
               {enTravail ? (
                 <span aria-hidden className="pinbot-pouls" style={{ width: 7, height: 7, flex: "none", borderRadius: "50%", background: c.signature }} />
               ) : null}
-              {tache ? libelleStatut(tache.statut) : "Au repos"}
+              {tache ? libelleStatut(t, tache.statut) : t.entete.auRepos}
               {tache && derniereEtape && enTravail ? ` · ${derniereEtape}` : ""}
             </span>
           </div>
@@ -335,7 +337,7 @@ export function PinBotView(props: Props) {
                   style={{ padding: "7px 14px", borderRadius: 999, border: `1px solid ${c.edge}`, background: "transparent", color: c.ink, fontSize: 13.5, cursor: "pointer" }}
                   hover={{ background: c.blush }}
                 >
-                  ■ Arrêter
+                  {t.entete.arreter}
                 </HButton>
               </motion.div>
             ) : null}
@@ -346,7 +348,7 @@ export function PinBotView(props: Props) {
             onClick={() => setVue("panneau")}
             style={{ alignItems: "center", gap: 6, minHeight: 40, padding: "0 14px", borderRadius: 999, border: `1px solid ${c.edge}`, background: "transparent", color: c.ink, fontSize: 13.5, cursor: "pointer" }}
           >
-            {ONGLETS.find((o) => o.cle === onglet)?.libelle ?? "Panneau"} ›
+            {t.onglets[onglet] ?? t.entete.panneau} ›
           </button>
         </header>
 
@@ -355,12 +357,10 @@ export function PinBotView(props: Props) {
             {messages.length === 0 ? (
               <div style={{ display: "flex", flexDirection: "column", gap: 10, padding: "40px 0", color: c.muted }}>
                 <h2 style={{ margin: 0, fontSize: 28, fontWeight: 600, letterSpacing: "-0.02em", color: c.ink }}>
-                  Confiez-lui une tâche, et fermez l&apos;onglet si vous voulez.
+                  {t.accueil.titre}
                 </h2>
                 <p style={{ margin: 0, maxWidth: "56ch" }}>
-                  {reglages.nom} la mène jusqu&apos;au bout sur le serveur, vous montre chaque étape ici,
-                  et s&apos;arrête pour vous demander avant toute action qui vous engage. Il peut aussi
-                  revenir à heure fixe : « chaque lundi à 8 h, fais-moi le point sur… ».
+                  {t.accueil.texte(reglages.nom)}
                 </p>
               </div>
             ) : null}
@@ -401,15 +401,15 @@ export function PinBotView(props: Props) {
                   animate={{ opacity: 1, y: 0 }}
                   exit={{ opacity: 0, y: -6 }}
                   role="alertdialog"
-                  aria-label="Accord demandé"
+                  aria-label={t.accord.aria}
                   style={{ display: "flex", flexDirection: "column", gap: 12, padding: 18, background: c.card, border: `1px solid ${c.amber}`, borderRadius: 16 }}
                 >
-                  <span style={{ fontSize: 12, letterSpacing: "0.08em", textTransform: "uppercase", color: c.amber }}>Votre accord est nécessaire</span>
+                  <span style={{ fontSize: 12, letterSpacing: "0.08em", textTransform: "uppercase", color: c.amber }}>{t.accord.surtitre}</span>
                   <span style={{ fontSize: 16 }}>
-                    {reglages.nom} veut <strong>{a.motif}</strong>.
+                    {reglages.nom} {t.accord.veut} <strong>{a.motif}</strong>.
                   </span>
                   <span style={{ fontSize: 13, color: c.faint }}>
-                    Rien n&apos;est fait tant que vous n&apos;avez pas accepté. Refuser n&apos;arrête pas la tâche : le bot cherchera une autre voie.
+                    {t.accord.explication}
                   </span>
                   <div style={{ display: "flex", gap: 10 }}>
                     <HButton
@@ -417,14 +417,14 @@ export function PinBotView(props: Props) {
                       style={{ padding: "9px 18px", borderRadius: 999, border: "none", background: c.accentDeep, color: c.card, fontWeight: 600, cursor: "pointer" }}
                       hover={{ background: c.accentHover }}
                     >
-                      Accepter
+                      {t.accord.accepter}
                     </HButton>
                     <HButton
                       onClick={() => void decider(a.id, "refuser")}
                       style={{ padding: "9px 18px", borderRadius: 999, border: `1px solid ${c.edge}`, background: "transparent", color: c.ink, cursor: "pointer" }}
                       hover={{ background: c.blush }}
                     >
-                      Refuser
+                      {t.accord.refuser}
                     </HButton>
                   </div>
                 </motion.div>
@@ -434,7 +434,7 @@ export function PinBotView(props: Props) {
             {enTravail ? (
               <div role="status" style={{ display: "flex", alignItems: "center", gap: 12, fontSize: 14 }}>
                 <PointsDeSaisie couleur={c.ink} />
-                <TexteBrillant texte={derniereEtape ?? `${reglages.nom} se met au travail…`} base={c.faint} />
+                <TexteBrillant texte={derniereEtape ?? t.seMetAuTravail(reglages.nom)} base={c.faint} />
               </div>
             ) : null}
             <AnimatePresence>
@@ -445,15 +445,15 @@ export function PinBotView(props: Props) {
                   animate={{ opacity: 1, y: 0 }}
                   exit={{ opacity: 0, y: -6 }}
                   role="alertdialog"
-                  aria-label="PinBot a besoin de vous"
+                  aria-label={t.reprise.aria}
                   style={{ display: "flex", flexDirection: "column", gap: 12, padding: 18, background: c.card, border: `1px solid ${c.amber}`, borderRadius: 16 }}
                 >
                   <span style={{ fontSize: 12, letterSpacing: "0.08em", textTransform: "uppercase", color: c.amber }}>
-                    {reglages.nom} a besoin de vous
+                    {t.reprise.surtitre(reglages.nom)}
                   </span>
-                  <span style={{ fontSize: 16 }}>{raisonReprise ?? "Prenez la main sur l'écran, faites ce qui est demandé, puis revenez ici."}</span>
+                  <span style={{ fontSize: 16 }}>{raisonReprise ?? t.reprise.defaut}</span>
                   <span style={{ fontSize: 13, color: c.faint }}>
-                    Vos mots de passe et codes ne passent jamais par le bot : vous les tapez vous-même, sur son écran.
+                    {t.reprise.motsDePasse}
                   </span>
                   <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
                     <HButton
@@ -464,14 +464,14 @@ export function PinBotView(props: Props) {
                       style={{ padding: "9px 18px", borderRadius: 999, border: "none", background: c.accentDeep, color: c.card, fontWeight: 600, cursor: "pointer" }}
                       hover={{ background: c.accentHover }}
                     >
-                      Prendre la main
+                      {t.reprise.prendre}
                     </HButton>
                     <HButton
                       onClick={() => void continuer()}
                       style={{ padding: "9px 18px", borderRadius: 999, border: `1px solid ${c.edge}`, background: "transparent", color: c.ink, cursor: "pointer" }}
                       hover={{ background: c.blush }}
                     >
-                      C&apos;est fait, continuer
+                      {t.reprise.continuer}
                     </HButton>
                   </div>
                 </motion.div>
@@ -495,21 +495,21 @@ export function PinBotView(props: Props) {
               onEnvoyer={() => void envoyer()}
               onArreter={() => void arreter()}
               occupe={enTravail}
-              libelle={`Message à ${reglages.nom}`}
+              libelle={t.saisie.libelle(reglages.nom)}
               placeholder={
                 tache?.statut === "attend_reponse"
-                  ? "Votre réponse…"
+                  ? t.saisie.reponse
                   : enTravail
-                    ? "Ajouter une précision pendant qu'il travaille…"
-                    : `Confiez une tâche à ${reglages.nom}…`
+                    ? t.saisie.precision
+                    : t.saisie.tache(reglages.nom)
               }
-              commandes={COMMANDES}
+              commandes={t.commandes}
               pied={
                 enTravail ? (
-                  "Champ vide : le carré arrête la tâche"
+                  t.saisie.piedTravail
                 ) : (
                   <>
-                    / pour les commandes<span className="seulement-clavier"> · Maj + Entrée pour aller à la ligne</span>
+                    {t.saisie.piedCommandes}<span className="seulement-clavier">{t.saisie.piedLigne}</span>
                   </>
                 )
               }
@@ -523,25 +523,25 @@ export function PinBotView(props: Props) {
         className="pinbot-panneau"
         style={{ width: 420, flex: "none", display: "flex", flexDirection: "column", background: c.sand, borderLeft: `1px solid ${c.edge}` }}
       >
-        <nav aria-label="Panneau PinBot" style={{ display: "flex", gap: 2, padding: "12px 12px 0", borderBottom: `1px solid ${c.edge}`, overflowX: "auto", scrollbarWidth: "none" }}>
+        <nav aria-label={t.panneau.aria} style={{ display: "flex", gap: 2, padding: "12px 12px 0", borderBottom: `1px solid ${c.edge}`, overflowX: "auto", scrollbarWidth: "none" }}>
           <button
             type="button"
             className="pinbot-vers-fil"
             onClick={() => setVue("fil")}
             style={{ flex: "none", padding: "8px 10px 12px", border: "none", background: "transparent", cursor: "pointer", color: c.ink, fontSize: 13.5 }}
           >
-            ‹ Fil
+            {t.panneau.fil}
           </button>
           {ONGLETS.map((o) => (
             <button
-              key={o.cle}
+              key={o}
               type="button"
-              onClick={() => setOnglet(o.cle)}
-              aria-current={onglet === o.cle ? "page" : undefined}
-              style={{ position: "relative", flex: "none", padding: "8px 10px 12px", border: "none", background: "transparent", cursor: "pointer", color: onglet === o.cle ? c.ink : c.faint, fontSize: 13.5, fontWeight: onglet === o.cle ? 600 : 400 }}
+              onClick={() => setOnglet(o)}
+              aria-current={onglet === o ? "page" : undefined}
+              style={{ position: "relative", flex: "none", padding: "8px 10px 12px", border: "none", background: "transparent", cursor: "pointer", color: onglet === o ? c.ink : c.faint, fontSize: 13.5, fontWeight: onglet === o ? 600 : 400 }}
             >
-              {o.libelle}
-              {onglet === o.cle ? (
+              {t.onglets[o]}
+              {onglet === o ? (
                 <motion.span
                   layoutId={sobre ? undefined : "pinbot-onglet"}
                   aria-hidden
@@ -561,7 +561,7 @@ export function PinBotView(props: Props) {
               exit={sobre ? { opacity: 0, transition: { duration: 0 } } : { opacity: 0, x: -8 }}
               transition={{ duration: 0.16 }}
             >
-              {onglet === "activite" ? <PanneauActivite evenements={evenements} /> : null}
+              {onglet === "activite" ? <PanneauActivite evenements={evenements} t={t} heure={heure} /> : null}
               {onglet === "ordinateur" ? (
                 <EcranOrdinateur
                   inclus={props.ordinateurInclus}
@@ -582,13 +582,13 @@ export function PinBotView(props: Props) {
   );
 }
 
-function PanneauActivite({ evenements }: { evenements: Evenement[] }) {
+function PanneauActivite({ evenements, t, heure }: { evenements: Evenement[]; t: Textes; heure: Intl.DateTimeFormat }) {
   const lignes = evenements
-    .map((e) => ({ e, p: phraseActivite(e) }))
+    .map((e) => ({ e, p: phraseActivite(t, e) }))
     .filter((x): x is { e: Evenement; p: NonNullable<ReturnType<typeof phraseActivite>> } => x.p !== null)
     .reverse();
   if (lignes.length === 0) {
-    return <p style={{ margin: 0, color: c.faint, fontSize: 14 }}>Chaque étape du bot s&apos;affichera ici : recherches, pages ouvertes, commandes, accords demandés.</p>;
+    return <p style={{ margin: 0, color: c.faint, fontSize: 14 }}>{t.activite.vide}</p>;
   }
   return (
     <ol style={{ listStyle: "none", margin: 0, padding: 0, display: "flex", flexDirection: "column", gap: 2 }}>
@@ -627,47 +627,56 @@ function PanneauRoutines({
   setRoutines: (r: Routine[]) => void;
   onErreur: (m: string) => void;
 }) {
+  const t = useTextes(T_PINBOT);
+  const locale = useLocale();
+  const dateHeure = new Intl.DateTimeFormat(locale, { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
   const recharger = async () => setRoutines((await appeler("/api/pinbot/routines")).routines);
   const basculer = async (r: Routine) => {
     try {
       await appeler(`/api/pinbot/routines/${r.id}`, { method: "PATCH", body: JSON.stringify({ active: !r.active }) });
       await recharger();
     } catch (e) {
-      onErreur(e instanceof Error ? e.message : "Modification impossible.");
+      onErreur(messageDe(e, t.erreurs.modification));
     }
   };
   const supprimer = async (r: Routine) => {
-    if (!window.confirm(`Supprimer la routine « ${r.nom} » ?`)) return;
+    if (!window.confirm(t.routines.confirmer(r.nom))) return;
     await appeler(`/api/pinbot/routines/${r.id}`, { method: "DELETE" }).catch(() => undefined);
     await recharger();
   };
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
       <p style={{ margin: 0, fontSize: 13.5, color: c.faint }}>
-        Demandez-les simplement dans le fil (« tous les matins à 7 h, résume-moi… ») : le bot les crée lui-même. Elles tournent même onglet fermé.
+        {t.routines.intro}
       </p>
-      {routines.length === 0 ? <p style={{ margin: 0, color: c.muted, fontSize: 14 }}>Aucune routine pour l&apos;instant.</p> : null}
+      {/* Pas de routine : le lapin dort, PinBot n'a rien de prévu. */}
+      {routines.length === 0 ? (
+        <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+          <Mascotte pose="dort" taille={64} />
+          <p style={{ margin: 0, color: c.muted, fontSize: 14 }}>{t.routines.aucune}</p>
+        </div>
+      ) : null}
       {routines.map((r) => (
         <div key={r.id} style={{ display: "flex", flexDirection: "column", gap: 6, padding: 14, background: c.card, border: `1px solid ${c.edge}`, borderRadius: 14, opacity: r.active ? 1 : 0.6 }}>
           <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
             <span style={{ fontWeight: 600, flex: 1 }}>{r.nom}</span>
             <Menu
-              etiquette={`Actions sur la routine ${r.nom}`}
+              etiquette={t.routines.actions(r.nom)}
               alignement="droite"
               largeur={180}
               declencheur="⋯"
               styleBouton={{ width: 28, height: 28, borderRadius: 999, border: `1px solid ${c.edge}`, background: "transparent", color: c.ink }}
               entrees={[
-                { libelle: r.active ? "Mettre en pause" : "Réactiver", onSelect: () => void basculer(r) },
+                { libelle: r.active ? t.routines.pause : t.routines.reactiver, onSelect: () => void basculer(r) },
                 { separateur: true },
-                { libelle: "Supprimer", danger: true, onSelect: () => void supprimer(r) },
+                { libelle: t.routines.supprimer, danger: true, onSelect: () => void supprimer(r) },
               ]}
             />
           </div>
           <span style={{ fontSize: 13.5, color: c.muted }}>{r.consigne}</span>
           <span style={{ fontSize: 12, color: c.faint, fontFamily: f.mono }}>
-            {r.crons[0] === "@once" ? "une fois" : r.crons.join(" · ")}
-            {r.prochaineExecution ? ` — prochaine : ${dateHeure.format(new Date(r.prochaineExecution))}` : r.active ? "" : " — en pause"}
+            {r.crons[0] === "@once" ? t.routines.uneFois : r.crons.join(" · ")}
+            {r.prochaineExecution ? t.routines.prochaine(dateHeure.format(new Date(r.prochaineExecution))) : r.active ? "" : t.routines.enPause}
           </span>
         </div>
       ))}
@@ -684,6 +693,7 @@ function PanneauMemoire({
   setNotes: (n: Note[]) => void;
   onErreur: (m: string) => void;
 }) {
+  const t = useTextes(T_PINBOT);
   const [nouvelle, setNouvelle] = useState("");
   const recharger = async () => setNotes((await appeler("/api/pinbot/notes")).notes);
   const ajouter = async () => {
@@ -693,19 +703,19 @@ function PanneauMemoire({
       setNouvelle("");
       await recharger();
     } catch (e) {
-      onErreur(e instanceof Error ? e.message : "Note non enregistrée.");
+      onErreur(messageDe(e, t.erreurs.note));
     }
   };
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
       <p style={{ margin: 0, fontSize: 13.5, color: c.faint }}>
-        Ce que le bot sait de vous et de votre travail. Toutes ces notes sont jointes à chaque tâche, telles quelles.
+        {t.memoire.intro}
       </p>
       {notes.map((n) => (
         <div key={n.id} style={{ display: "flex", gap: 8, alignItems: "flex-start", padding: "10px 12px", background: c.card, border: `1px solid ${c.edge}`, borderRadius: 12 }}>
           <span style={{ flex: 1, fontSize: 14 }}>{n.contenu}</span>
           <HButton
-            aria-label="Supprimer cette note"
+            aria-label={t.memoire.supprimer}
             onClick={() => void appeler(`/api/pinbot/notes/${n.id}`, { method: "DELETE" }).then(recharger).catch(() => undefined)}
             style={{ border: "none", background: "transparent", color: c.faint, cursor: "pointer", fontSize: 15 }}
             hover={{ color: c.red }}
@@ -721,8 +731,8 @@ function PanneauMemoire({
           onKeyDown={(e) => {
             if (e.key === "Enter") void ajouter();
           }}
-          placeholder="Ajouter une note…"
-          aria-label="Nouvelle note"
+          placeholder={t.memoire.placeholder}
+          aria-label={t.memoire.nouvelle}
           maxLength={500}
           style={{ flex: 1, padding: "9px 12px", background: c.card, border: `1px solid ${c.edge}`, borderRadius: 10, color: c.ink }}
         />
@@ -731,7 +741,7 @@ function PanneauMemoire({
           style={{ padding: "9px 14px", borderRadius: 10, border: "none", background: c.accentDeep, color: c.card, fontWeight: 600, cursor: "pointer" }}
           hover={{ background: c.accentHover }}
         >
-          Ajouter
+          {t.memoire.ajouter}
         </HButton>
       </div>
     </div>
@@ -749,6 +759,7 @@ function PanneauReglages({
   assistants: { id: string; nom: string }[];
   onErreur: (m: string) => void;
 }) {
+  const t = useTextes(T_PINBOT);
   const [brouillon, setBrouillon] = useState(reglages);
   const [enregistre, setEnregistre] = useState(false);
   const enregistrer = async () => {
@@ -761,20 +772,20 @@ function PanneauReglages({
       setEnregistre(true);
       setTimeout(() => setEnregistre(false), 1600);
     } catch (e) {
-      onErreur(e instanceof Error ? e.message : "Réglages non enregistrés.");
+      onErreur(messageDe(e, t.erreurs.reglages));
     }
   };
   const champ = { padding: "9px 12px", background: c.card, border: `1px solid ${c.edge}`, borderRadius: 10, color: c.ink, fontFamily: f.sans, fontSize: 14 } as const;
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
       <label style={{ display: "flex", flexDirection: "column", gap: 6, fontSize: 13, color: c.muted }}>
-        Nom
+        {t.reglages.nom}
         <input value={brouillon.nom} maxLength={40} onChange={(e) => setBrouillon({ ...brouillon, nom: e.target.value })} style={champ} />
       </label>
       <label style={{ display: "flex", flexDirection: "column", gap: 6, fontSize: 13, color: c.muted }}>
-        Assistant
+        {t.reglages.assistant}
         <select value={brouillon.personaId ?? ""} onChange={(e) => setBrouillon({ ...brouillon, personaId: e.target.value || null })} style={champ}>
-          <option value="">Celui de votre forfait</option>
+          <option value="">{t.reglages.duForfait}</option>
           {assistants.map((a) => (
             <option key={a.id} value={a.id}>
               {a.nom}
@@ -783,13 +794,13 @@ function PanneauReglages({
         </select>
       </label>
       <label style={{ display: "flex", flexDirection: "column", gap: 6, fontSize: 13, color: c.muted }}>
-        Consignes permanentes
+        {t.reglages.consignes}
         <textarea
           value={brouillon.consignes}
           maxLength={4000}
           rows={7}
           onChange={(e) => setBrouillon({ ...brouillon, consignes: e.target.value })}
-          placeholder="Ex. : écris-moi en tutoyant, envoie les résumés en listes à puces, mes clients sont surtout en Valais."
+          placeholder={t.reglages.placeholder}
           style={{ ...champ, resize: "vertical", lineHeight: 1.5 }}
         />
       </label>
@@ -798,7 +809,7 @@ function PanneauReglages({
         style={{ alignSelf: "flex-start", padding: "9px 18px", borderRadius: 999, border: "none", background: c.accentDeep, color: c.card, fontWeight: 600, cursor: "pointer" }}
         hover={{ background: c.accentHover }}
       >
-        {enregistre ? "Enregistré ✓" : "Enregistrer"}
+        {enregistre ? t.reglages.enregistre : t.reglages.enregistrer}
       </HButton>
     </div>
   );

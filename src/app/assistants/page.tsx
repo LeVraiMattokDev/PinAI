@@ -10,6 +10,8 @@ import {
 } from "@/lib/personas-rules";
 import { c, f, line } from "@/lib/theme";
 import { metaPage } from "@/lib/metadonnees";
+import { langue } from "@/lib/langue";
+import { T_ASSISTANTS } from "@/lib/textes/assistants";
 
 /**
  * Catalogue public des assistants.
@@ -36,16 +38,17 @@ type Assistants = {
   closingCta: string;
 };
 
-export const metadata: Metadata = metaPage(
-  "Assistants",
-  "Les assistants proposés dans PinAI : ce que chacun fait, et comment le choisir.",
-  "/assistants",
-);
+export async function generateMetadata(): Promise<Metadata> {
+  const t = T_ASSISTANTS[await langue()];
+  return metaPage(t.metaTitre, t.metaDescription, "/assistants");
+}
 
 export default async function AssistantsPage() {
+  const lng = await langue();
+  const t = T_ASSISTANTS[lng];
   const [d, assistants] = await Promise.all([
-    getDoc<Assistants>("assistants"),
-    catalogueDesAssistants(),
+    getDoc<Assistants>("assistants", lng),
+    catalogueDesAssistants(lng),
   ]);
 
   // Référence du multiplicateur : l'assistant le plus sobre du catalogue, et
@@ -117,7 +120,7 @@ export default async function AssistantsPage() {
 
         {assistants.length === 0 ? (
           <p style={{ margin: 0, color: c.muted }}>
-            Aucun assistant public pour l&apos;instant.
+            {t.aucun}
           </p>
         ) : (
           <div
@@ -181,7 +184,7 @@ export default async function AssistantsPage() {
                         fontWeight: 600,
                       }}
                     >
-                      Par défaut
+                      {t.parDefaut}
                     </span>
                   ) : null}
                 </div>
@@ -213,7 +216,7 @@ export default async function AssistantsPage() {
                     textWrap: "pretty",
                   }}
                 >
-                  {a.description?.trim() || "Assistant de conversation."}
+                  {a.description?.trim() || t.descriptionVide}
                 </p>
 
                 {a.plans.length > 0 ? (
@@ -228,7 +231,7 @@ export default async function AssistantsPage() {
                       textWrap: "pretty",
                     }}
                   >
-                    Forfaits {a.plans.join(", ")}
+                    {t.forfaits(a.plans.join(", "))}
                   </span>
                 ) : null}
 
@@ -245,7 +248,7 @@ export default async function AssistantsPage() {
                   }}
                 >
                   <span style={{ fontSize: 14, color: c.faint, flex: "none" }}>
-                    Consommation
+                    {t.consommation}
                   </span>
                   <span aria-hidden style={{ display: "flex", gap: 3 }}>
                     {[1, 2, 3, 4, 5].map((cran) => (
@@ -363,7 +366,7 @@ export default async function AssistantsPage() {
               padding: 18,
             }}
           >
-            <ChatIllustration ariaLabel="Le sélecteur d'assistant dans la conversation" />
+            <ChatIllustration ariaLabel={t.illustration} />
           </div>
         </div>
       </section>

@@ -4,40 +4,49 @@ import { SiteShell } from "@/components/site/SiteShell";
 import { prisma } from "@/lib/prisma";
 import {
   INCIDENT_SEVERITIES,
-  INCIDENT_STATUSES,
   SERVICE_STATES,
   overallBackground,
-  overallLabel,
   overallState,
 } from "@/lib/status";
 import { c, f, line } from "@/lib/theme";
 import { FUSEAU } from "@/lib/dates";
 import { metaPage } from "@/lib/metadonnees";
+import { langue } from "@/lib/langue";
+import { localeIntl } from "@/lib/langue-rules";
+import { T_ETATS_SERVICE, T_STATUT } from "@/lib/textes/etats-service";
 
-export const metadata: Metadata = metaPage(
-  "Statut des services",
-  "L'état en temps réel des services de PinAI, et l'historique des incidents. Nous hébergeons nous-mêmes : nous le disons quand ça tombe.",
-  "/statut",
-);
+export async function generateMetadata(): Promise<Metadata> {
+  const t = T_STATUT[await langue()];
+  return metaPage(t.metaTitre, t.metaDescription, "/statut");
+}
 
 // L'état est administrable : la page ne peut pas être figée au build.
 export const dynamic = "force-dynamic";
 
-const stampFormat = new Intl.DateTimeFormat("fr-CH", {
-  timeZone: FUSEAU,
-  day: "numeric",
-  month: "long",
-  hour: "2-digit",
-  minute: "2-digit",
-});
-const dayFormat = new Intl.DateTimeFormat("fr-CH", {
-  timeZone: FUSEAU,
-  day: "numeric",
-  month: "long",
-  year: "numeric",
-});
-
 export default async function StatutPage() {
+  const lng = await langue();
+  const t = T_STATUT[lng];
+  const etats = T_ETATS_SERVICE[lng];
+  const locale = localeIntl(lng);
+  const stampFormat = new Intl.DateTimeFormat(locale, {
+    timeZone: FUSEAU,
+    day: "numeric",
+    month: "long",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+  const dayFormat = new Intl.DateTimeFormat(locale, {
+    timeZone: FUSEAU,
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+  });
+  const hourFormat = new Intl.DateTimeFormat(locale, {
+    timeZone: FUSEAU,
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+
   const [services, incidents] = await Promise.all([
     prisma.service.findMany({
       orderBy: [{ position: "asc" }, { createdAt: "asc" }],
@@ -56,21 +65,21 @@ export default async function StatutPage() {
 
   const metrics = [
     {
-      label: "Services opérationnels",
+      label: t.servicesOperationnels,
       value: `${services.filter((s) => s.state === "OPERATIONAL").length} / ${services.length}`,
-      note: services.length === 0 ? "aucun service déclaré" : "en ce moment",
+      note: services.length === 0 ? t.aucunServiceDeclare : t.enCeMoment,
     },
     {
-      label: "Incidents ouverts",
+      label: t.incidentsOuverts,
       value: String(open.length),
-      note: open.length === 0 ? "rien en cours" : "communication en cours",
+      note: open.length === 0 ? t.rienEnCours : t.suiviEnCours,
     },
     {
-      label: "Dernier incident clos",
+      label: t.dernierClos,
       value: lastResolved?.resolvedAt
         ? dayFormat.format(lastResolved.resolvedAt)
         : "–",
-      note: lastResolved ? lastResolved.title.slice(0, 40) : "aucun à ce jour",
+      note: lastResolved ? lastResolved.title.slice(0, 40) : t.aucunADate,
     },
   ];
 
@@ -97,7 +106,7 @@ export default async function StatutPage() {
             color: c.faint,
           }}
         >
-          Statut des services
+          {t.titre}
         </h1>
         <div
           style={{
@@ -124,10 +133,10 @@ export default async function StatutPage() {
           />
           <div style={{ display: "flex", flexDirection: "column" }}>
             <span style={{ fontFamily: f.affiche, fontSize: 30, lineHeight: 1.2 }}>
-              {overallLabel(overall)}
+              {etats.global[overall]}
             </span>
             <span style={{ fontSize: 15, color: c.muted, fontFamily: f.mono }}>
-              Dernière vérification : {stampFormat.format(new Date())}
+              {t.derniereVerification(stampFormat.format(new Date()))}
             </span>
           </div>
         </div>
@@ -151,7 +160,7 @@ export default async function StatutPage() {
             fontSize: 28,
           }}
         >
-          Composants
+          {t.composants}
         </h2>
         <div
           style={{
@@ -172,7 +181,7 @@ export default async function StatutPage() {
                 color: c.faint,
               }}
             >
-              Aucun service déclaré pour l&apos;instant.
+              {t.aucunService}
             </p>
           ) : null}
 
@@ -208,7 +217,7 @@ export default async function StatutPage() {
                     color: SERVICE_STATES[s.state].text,
                   }}
                 >
-                  {SERVICE_STATES[s.state].label}
+                  {etats.service[s.state]}
                 </span>
               </div>
               {s.uptime ? (
@@ -279,12 +288,12 @@ export default async function StatutPage() {
             fontSize: 28,
           }}
         >
-          Historique des incidents
+          {t.historique}
         </h2>
 
         {incidents.length === 0 ? (
           <p style={{ margin: 0, fontSize: 16.5, color: c.faint }}>
-            Aucun incident publié à ce jour.
+            {t.aucunIncident}
           </p>
         ) : null}
 
@@ -322,7 +331,7 @@ export default async function StatutPage() {
                   color: c.ink,
                 }}
               >
-                {INCIDENT_SEVERITIES[i.severity].label}
+                {etats.gravite[i.severity]}
               </span>
               <span style={{ fontFamily: f.titre, fontSize: 23 }}>
                 {i.title}
@@ -336,7 +345,7 @@ export default async function StatutPage() {
                   color: c.muted,
                 }}
               >
-                {INCIDENT_STATUSES[i.status]}
+                {etats.suivi[i.status]}
               </span>
               <span
                 style={{
@@ -370,11 +379,7 @@ export default async function StatutPage() {
                     minWidth: 56,
                   }}
                 >
-                  {new Intl.DateTimeFormat("fr-CH", {
-  timeZone: FUSEAU,
-                    hour: "2-digit",
-                    minute: "2-digit",
-                  }).format(u.postedAt)}
+                  {hourFormat.format(u.postedAt)}
                 </span>
                 <span style={{ textWrap: "pretty" }}>{u.body}</span>
               </div>
@@ -383,7 +388,7 @@ export default async function StatutPage() {
         ))}
 
         <p style={{ margin: "6px 0 0", fontSize: 16, color: c.faint }}>
-          Pour être prévenu des incidents en cours, écrivez-nous à{" "}
+          {t.prevenir}
           <Link href="/contact" style={{ color: c.accentDeep }}>
             contact@pinstudio.ch
           </Link>

@@ -1,15 +1,17 @@
 import type { Metadata } from "next";
 import { AuthShell } from "@/components/views/AuthShell";
 import { ForgotForm } from "@/components/views/ForgotForm";
+import { textesServeur } from "@/lib/langue";
+import { T_ACCES } from "@/lib/textes/acces";
 
-export const metadata: Metadata = { title: "Mot de passe oublié" };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await textesServeur(T_ACCES)).oublieTitre };
+}
 
-export default function ForgotPage() {
+export default async function ForgotPage() {
+  const t = await textesServeur(T_ACCES);
   return (
-    <AuthShell
-      title="Mot de passe oublié"
-      intro="Indiquez votre adresse : nous vous enverrons un lien pour en choisir un nouveau."
-    >
+    <AuthShell title={t.oublieTitre} intro={t.oublieIntro}>
       <ForgotForm />
     </AuthShell>
   );

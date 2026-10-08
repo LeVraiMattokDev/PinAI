@@ -9,6 +9,9 @@ export type AdminPlan = {
   slug: string;
   name: string;
   tagline: string | null;
+  taglineEn: string | null;
+  featuresEn: string[];
+  badgeEn: string | null;
   priceMonthlyCents: number;
   priceYearlyCents: number | null;
   currency: string;
@@ -74,6 +77,9 @@ export const emptyPlan: PlanDraft = {
   slug: "",
   name: "",
   tagline: "",
+  taglineEn: null,
+  featuresEn: [],
+  badgeEn: null,
   priceMonthlyCents: 0,
   priceYearlyCents: null,
   currency: "EUR",

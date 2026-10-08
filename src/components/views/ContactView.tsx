@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { textesServeur } from "@/lib/langue";
+import { T_CONTACT } from "@/lib/textes/contact";
 import { c, f, line } from "@/lib/theme";
 
 /**
@@ -18,7 +20,8 @@ export type ContactContent = {
   address: string[];
 };
 
-export function ContactView({ content }: { content: ContactContent }) {
+export async function ContactView({ content }: { content: ContactContent }) {
+  const t = await textesServeur(T_CONTACT);
   return (
     <section
       style={{
@@ -79,7 +82,7 @@ export function ContactView({ content }: { content: ContactContent }) {
         >
           <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
             <span style={{ fontSize: 14.5, color: c.faint }}>
-              Écrivez-nous directement
+              {t.ecrireDirectement}
             </span>
             <a
               href={`mailto:${content.email}`}
@@ -107,7 +110,7 @@ export function ContactView({ content }: { content: ContactContent }) {
               }}
             >
               <span style={{ fontSize: 14.5, color: c.faint }}>
-                Ou choisissez un sujet, l&apos;objet sera pré-rempli :
+                {t.choisirSujet}
               </span>
               <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
                 {content.subjects.map((s, i) => (
@@ -188,7 +191,7 @@ export function ContactView({ content }: { content: ContactContent }) {
           }}
         >
           <span style={{ fontFamily: f.titre, fontSize: 22, color: c.ink }}>
-            Adresse
+            {t.adresse}
           </span>
           {content.address.map((l) => (
             <span key={l}>{l}</span>

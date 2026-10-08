@@ -14,6 +14,8 @@ import {
 } from "react";
 import { BoutonDictee, ajouterDictee } from "@/components/ui/Dictee";
 import { Volet } from "@/components/ui/Menu";
+import { useTextes } from "@/components/ui/Langue";
+import { T_SAISIE } from "@/lib/textes/saisie";
 import { c, f } from "@/lib/theme";
 
 /**
@@ -103,11 +105,12 @@ export function BoutonEnvoi({
   libelle?: string;
 }) {
   const [appui, setAppui] = useState(false);
+  const t = useTextes(T_SAISIE);
   const allume = (arme || occupe) && !disabled;
   return (
     <button
       type="button"
-      aria-label={libelle ?? (occupe ? "Arrêter" : "Envoyer")}
+      aria-label={libelle ?? (occupe ? t.arreter : t.envoyer)}
       disabled={disabled}
       onClick={onClick}
       onPointerDown={(e) => {
@@ -304,6 +307,7 @@ export function CurseurEffort({
   parDefaut?: string;
 }) {
   const [ouvert, setOuvert] = useState(false);
+  const t = useTextes(T_SAISIE);
   const racine = useRef<HTMLDivElement>(null);
   const index = pas.findIndex((p) => p.valeur === valeur);
   const max = index === pas.length - 1 && pas.length > 1;
@@ -359,21 +363,21 @@ export function CurseurEffort({
         ouvert={ouvert}
         sens="haut"
         role="dialog"
-        aria-label="Effort de réponse"
+        aria-label={t.effortReponse}
         style={{ position: "absolute", bottom: "calc(100% + 8px)", left: 0, zIndex: 31, width: 260, padding: "12px 14px 14px", background: c.card, border: `1px solid ${c.edge}`, borderRadius: 14, boxShadow: c.ombre }}
       >
         <div style={{ display: "flex", alignItems: "baseline", gap: 8 }}>
-          <span style={{ fontSize: 12, letterSpacing: "0.08em", textTransform: "uppercase", color: c.faint }}>Effort</span>
+          <span style={{ fontSize: 12, letterSpacing: "0.08em", textTransform: "uppercase", color: c.faint }}>{t.effort}</span>
           <span style={{ marginLeft: "auto", fontSize: 13.5, fontWeight: 600 }}>{libelle}</span>
         </div>
         <div style={{ display: "flex", justifyContent: "space-between", margin: "10px 0 6px", fontSize: 11.5, color: c.faint }}>
-          <span>Plus rapide</span>
-          <span>Plus réfléchi</span>
+          <span>{t.plusRapide}</span>
+          <span>{t.plusReflechi}</span>
         </div>
         <div
           role="slider"
           tabIndex={0}
-          aria-label="Effort"
+          aria-label={t.effort}
           aria-valuemin={0}
           aria-valuemax={pas.length - 1}
           aria-valuenow={i}
@@ -428,7 +432,7 @@ export function CurseurEffort({
             }}
             style={{ marginTop: 12, padding: 0, border: "none", background: "transparent", color: index < 0 ? c.ink : c.faint, fontSize: 12.5, cursor: "pointer", textDecoration: index < 0 ? "none" : "underline" }}
           >
-            {index < 0 ? `${parDefaut} : l'assistant décide` : `Revenir à « ${parDefaut} »`}
+            {index < 0 ? t.assistantDecide(parDefaut) : t.revenirA(parDefaut)}
           </button>
         ) : null}
       </Volet>
@@ -463,6 +467,7 @@ export function useMenuJeton({
   mentions?: EntreeJeton[];
   onChoisir: (type: "/" | "@", entree: EntreeJeton, debut: number) => void;
 }) {
+  const t = useTextes(T_SAISIE);
   const [actif, setActif] = useState(0);
   const [ecarte, setEcarte] = useState<string | null>(null);
   const jeton = jetonEnCours(brouillon);
@@ -505,7 +510,7 @@ export function useMenuJeton({
       ouvert={ouvert}
       sens="haut"
       role="listbox"
-      aria-label={jeton?.type === "/" ? "Commandes" : "Sources"}
+      aria-label={jeton?.type === "/" ? t.commandes : t.sources}
       style={{ position: "absolute", left: 0, right: 0, bottom: "calc(100% + 8px)", zIndex: 32, maxHeight: 300, overflowY: "auto", padding: 5, background: c.card, border: `1px solid ${c.edge}`, borderRadius: 14, boxShadow: c.ombre }}
     >
       <ListeJeton liste={liste} curseur={curseur} setActif={setActif} choisir={choisir} vide={jeton?.requete ?? ""} />
@@ -530,6 +535,7 @@ function ListeJeton({
 }) {
   const lignes = useRef<(HTMLButtonElement | null)[]>([]);
   const lueur = useRef<HTMLSpanElement>(null);
+  const t = useTextes(T_SAISIE);
 
   useLayoutEffect(() => {
     const ligne = lignes.current[curseur];
@@ -545,7 +551,7 @@ function ListeJeton({
   }, [curseur, liste]);
 
   if (liste.length === 0) {
-    return <div style={{ padding: "8px 10px", fontSize: 13, color: c.faint }}>Rien ne correspond à « {vide} ».</div>;
+    return <div style={{ padding: "8px 10px", fontSize: 13, color: c.faint }}>{t.rienNeCorrespond(vide)}</div>;
   }
   return (
     <div style={{ position: "relative" }}>
@@ -607,6 +613,7 @@ export function BarreDeSaisie({
   onErreurDictee?: (message: string) => void;
 }) {
   const champ = useRef<HTMLTextAreaElement>(null);
+  const t = useTextes(T_SAISIE);
   // La transcription revient quelques secondes après : elle doit s'ajouter
   // au texte tel qu'il est alors, pas tel qu'il était au début de la dictée.
   const dernier = useRef(valeur);
@@ -668,7 +675,7 @@ export function BarreDeSaisie({
             occupe={occupe && !arme}
             disabled={desactive}
             onClick={() => (occupe && !arme ? onArreter?.() : arme ? onEnvoyer() : undefined)}
-            libelle={occupe && !arme ? "Arrêter" : "Envoyer"}
+            libelle={occupe && !arme ? t.arreter : t.envoyer}
           />
         </div>
       </div>

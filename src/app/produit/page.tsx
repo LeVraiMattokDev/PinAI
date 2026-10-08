@@ -14,12 +14,13 @@ const BLOCK_ART = [
 import { getDoc } from "@/lib/cms/content";
 import { c, f, line } from "@/lib/theme";
 import { metaPage } from "@/lib/metadonnees";
+import { langue } from "@/lib/langue";
+import { T_PRODUIT } from "@/lib/textes/produit";
 
-export const metadata: Metadata = metaPage(
-  "Produit",
-  "Une mémoire qui tient d'une conversation à l'autre, la lecture de vos documents, et des assistants au choix. Ce que PinAI sait faire, en détail.",
-  "/produit",
-);
+export async function generateMetadata(): Promise<Metadata> {
+  const t = T_PRODUIT[await langue()];
+  return metaPage(t.metaTitre, t.metaDescription, "/produit");
+}
 
 export const dynamic = "force-dynamic";
 
@@ -37,7 +38,7 @@ type Produit = {
 };
 
 export default async function ProduitPage() {
-  const d = await getDoc<Produit>("produit");
+  const d = await getDoc<Produit>("produit", await langue());
 
   return (
     <SiteShell active="produit">

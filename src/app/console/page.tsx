@@ -9,6 +9,8 @@ import { OffreBienvenue } from "@/components/console/OffreBienvenue";
 import { offreDejaPrise, offreDeCredits } from "@/lib/offre-credits";
 import { c, f, line } from "@/lib/theme";
 import { euros, nombre } from "@/lib/format";
+import { textesServeur } from "@/lib/langue";
+import { T_CONSOLE } from "@/lib/textes/console";
 
 export const dynamic = "force-dynamic";
 
@@ -22,6 +24,8 @@ export const metadata: Metadata = {
 export default async function ConsolePage() {
   const session = await auth();
   if (!session?.user?.id) redirect("/connexion?next=/console");
+  const tout = await textesServeur(T_CONSOLE);
+  const t = tout.apercu;
   const [etat, offre, dejaPrise] = await Promise.all([
     etatDeLaConsole(session.user.id),
     offreDeCredits(),
@@ -36,8 +40,8 @@ export default async function ConsolePage() {
   return (
     <ConsoleShell
       active="apercu"
-      titre="Votre console"
-      sous="Ce que vos clés consomment, ce qu'il vous reste, et ce que chaque assistant vous coûte. Rien de tout cela ne touche votre forfait : l'API se paie en crédits."
+      titre={t.titre}
+      sous={t.sous}
     >
       {montreOffre ? (
         <OffreBienvenue
@@ -55,39 +59,39 @@ export default async function ConsolePage() {
         }}
       >
         <Carte
-          label="Crédits restants"
+          label={t.restants}
           valeur={<Compteur valeur={etat.soldeMicros} format="euros" />}
           note={
             etat.soldeMicros <= 0 ? (
-              <span style={{ color: c.red }}>L&apos;API ne répond plus. Rechargez pour reprendre.</span>
+              <span style={{ color: c.red }}>{t.coupee}</span>
             ) : (
               <Link href="/console/credits" style={{ color: c.accentDeep }}>
-                Ajouter des crédits
+                {t.ajouter}
               </Link>
             )
           }
         />
         <Carte
-          label="Dépensé sur 30 jours"
+          label={t.depense30}
           valeur={<Compteur valeur={etat.depense30} format="euros" />}
-          note={`${nombre(etat.appels30)} appel${etat.appels30 > 1 ? "s" : ""}`}
+          note={tout.appels(nombre(etat.appels30), etat.appels30)}
         />
         <Carte
-          label="Coût moyen par appel"
+          label={t.coutMoyen}
           valeur={
             <Compteur
               valeur={etat.appels30 ? Math.round(etat.depense30 / etat.appels30) : 0}
               format="euros"
             />
           }
-          note="sur la même période"
+          note={t.memePeriode}
         />
       </div>
 
       {etat.jours.length > 0 ? (
         <section style={{ marginTop: 34 }}>
           <h2 style={{ margin: "0 0 14px", fontFamily: f.titre, fontWeight: 500, fontSize: 25 }}>
-            Dépense par jour
+            {t.parJour}
           </h2>
           <div
             style={{
@@ -121,7 +125,7 @@ export default async function ConsolePage() {
 
       <section style={{ marginTop: 34 }}>
         <h2 style={{ margin: "0 0 14px", fontFamily: f.titre, fontWeight: 500, fontSize: 25 }}>
-          Par assistant
+          {t.parAssistant}
         </h2>
         {etat.assistants.length === 0 ? (
           <p
@@ -135,15 +139,15 @@ export default async function ConsolePage() {
               textWrap: "pretty",
             }}
           >
-            Aucun appel pour l&apos;instant.{" "}
+            {t.aucunAppel}{" "}
             <Link href="/console/cles" style={{ color: c.accentDeep }}>
-              Créez une clé
+              {t.creezCle}
             </Link>{" "}
-            puis envoyez votre premier message — les{" "}
+            {t.premierMessage}{" "}
             <Link href="/console/modeles" style={{ color: c.accentDeep }}>
-              tarifs de chaque assistant
+              {t.tarifs}
             </Link>{" "}
-            sont publics.
+            {t.publics}
           </p>
         ) : (
           <div style={{ display: "grid", gap: 8 }}>
@@ -172,11 +176,11 @@ export default async function ConsolePage() {
                       color: c.muted,
                     }}
                   >
-                    {nombre(a.jetonsEntree)} lus · {nombre(a.jetonsSortie)} écrits
+                    {t.jetons(nombre(a.jetonsEntree), nombre(a.jetonsSortie))}
                   </span>
                 </div>
                 <span style={{ fontSize: 14, color: c.faint }}>
-                  {nombre(a.appels)} appel{a.appels > 1 ? "s" : ""}
+                  {tout.appels(nombre(a.appels), a.appels)}
                 </span>
                 <strong style={{ fontFamily: f.mono, fontSize: 15 }}>{euros(a.prixMicros)}</strong>
               </article>

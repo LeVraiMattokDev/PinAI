@@ -29,6 +29,8 @@ import {
 } from 'motion/react';
 
 import { c } from "@/lib/theme";
+import { useTextes } from "@/components/ui/Langue";
+import { T_CODE_SLOTS } from "@/lib/textes/code-slots";
 
 const EASE_OUT: [number, number, number, number] = [0.23, 1, 0.32, 1];
 const WASH_IN = 0.3;
@@ -119,9 +121,10 @@ export const CodeSlots: React.FC<CodeSlotsProps> = ({
   settle = 0.3,
   rise = 8,
   cascade = 20,
-  ariaLabel = "Code à usage unique",
+  ariaLabel,
   className = ''
 }) => {
+  const t = useTextes(T_CODE_SLOTS);
   const uid = useId();
   const reduce = useReducedMotion();
   const inputRef = useRef<HTMLInputElement>(null);
@@ -461,7 +464,7 @@ export const CodeSlots: React.FC<CodeSlotsProps> = ({
           pattern="[0-9]*"
           value=""
           maxLength={length}
-          aria-label={ariaLabel}
+          aria-label={ariaLabel ?? t.aria}
           aria-invalid={status === 'error'}
           aria-describedby={`${uid}-count`}
           disabled={disabled}
@@ -498,7 +501,7 @@ export const CodeSlots: React.FC<CodeSlotsProps> = ({
         </motion.span>
       </div>
       <span id={`${uid}-count`} className="code-slots__sr" aria-live="polite">
-        {status === 'success' ? 'Code accepté' : `${view.filter(Boolean).length} chiffres sur ${length}`}
+        {status === 'success' ? t.accepte : t.compte(view.filter(Boolean).length, length)}
       </span>
     </div>
   );

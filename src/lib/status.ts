@@ -1,3 +1,5 @@
+import type { Langue } from "@/lib/langue-rules";
+import { T_ETATS_SERVICE } from "@/lib/textes/etats-service";
 import { c } from "@/lib/theme";
 
 /**
@@ -19,31 +21,29 @@ export type IncidentStatus =
   | "MONITORING"
   | "RESOLVED";
 
+// Les libellés français de la console, tirés de la même source que la page publique.
+const FR = T_ETATS_SERVICE.fr;
+
 export const SERVICE_STATES: Record<
   ServiceState,
   { label: string; dot: string; text: string }
 > = {
-  OPERATIONAL: { label: "Opérationnel", dot: c.green, text: c.greenText },
-  DEGRADED: { label: "Dégradé", dot: c.amber, text: c.amber },
-  OUTAGE: { label: "En panne", dot: c.red, text: c.red },
-  MAINTENANCE: { label: "En maintenance", dot: c.faint, text: c.muted },
+  OPERATIONAL: { label: FR.service.OPERATIONAL, dot: c.green, text: c.greenText },
+  DEGRADED: { label: FR.service.DEGRADED, dot: c.amber, text: c.amber },
+  OUTAGE: { label: FR.service.OUTAGE, dot: c.red, text: c.red },
+  MAINTENANCE: { label: FR.service.MAINTENANCE, dot: c.faint, text: c.muted },
 };
 
 export const INCIDENT_SEVERITIES: Record<
   IncidentSeverity,
   { label: string; bg: string }
 > = {
-  DEGRADED: { label: "Dégradé", bg: c.amberBg },
-  OUTAGE: { label: "Panne", bg: c.redBg },
-  MAINTENANCE: { label: "Maintenance", bg: c.clay },
+  DEGRADED: { label: FR.gravite.DEGRADED, bg: c.amberBg },
+  OUTAGE: { label: FR.gravite.OUTAGE, bg: c.redBg },
+  MAINTENANCE: { label: FR.gravite.MAINTENANCE, bg: c.clay },
 };
 
-export const INCIDENT_STATUSES: Record<IncidentStatus, string> = {
-  INVESTIGATING: "En cours d'analyse",
-  IDENTIFIED: "Cause identifiée",
-  MONITORING: "Sous surveillance",
-  RESOLVED: "Résolu",
-};
+export const INCIDENT_STATUSES: Record<IncidentStatus, string> = FR.suivi;
 
 /**
  * État global affiché en haut de la page de statut et dans le pied de page :
@@ -56,17 +56,8 @@ export function overallState(states: ServiceState[]): ServiceState {
   return "OPERATIONAL";
 }
 
-export function overallLabel(state: ServiceState) {
-  switch (state) {
-    case "OUTAGE":
-      return "Une panne est en cours";
-    case "DEGRADED":
-      return "Service dégradé";
-    case "MAINTENANCE":
-      return "Maintenance en cours";
-    default:
-      return "Tous les services sont opérationnels";
-  }
+export function overallLabel(state: ServiceState, langue: Langue = "fr") {
+  return T_ETATS_SERVICE[langue].global[state];
 }
 
 /** Fond du bandeau de tête, assorti à l'état global. */

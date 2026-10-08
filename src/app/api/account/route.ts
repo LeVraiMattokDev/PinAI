@@ -5,6 +5,8 @@ import { prisma } from "@/lib/prisma";
 import { detruireOrdinateur } from "@/lib/pinbot/ordinateur";
 import { clientIp, rateLimit, tooManyRequests } from "@/lib/ratelimit";
 import { stripe, stripeEnabled } from "@/lib/stripe";
+import { textesServeur } from "@/lib/langue";
+import { T_ERREURS_COMPTE } from "@/lib/textes/erreurs-compte";
 
 /**
  * Suppression définitive du compte.
@@ -14,14 +16,15 @@ import { stripe, stripeEnabled } from "@/lib/stripe";
  * confirmer explicitement en renvoyant l'adresse e-mail du compte.
  */
 export async function DELETE(request: Request) {
+  const t = await textesServeur(T_ERREURS_COMPTE);
   const userId = await currentUserId();
-  if (!userId) return Response.json({ error: "Non connecté." }, { status: 401 });
+  if (!userId) return Response.json({ error: t.nonConnecte }, { status: 401 });
 
   // Un geste définitif qui résilie un abonnement au passage : deux bornes,
   // contre une session volée qu'on essaierait de vider par tâtonnements.
   const verdict = rateLimit(`compte-suppression:${userId}`, 5, 60 * 60 * 1000);
   if (!verdict.ok) {
-    return tooManyRequests(verdict, "Trop de tentatives. Réessayez plus tard.");
+    return tooManyRequests(verdict, t.tropDeTentatives);
   }
   const parIp = rateLimit(`compte-suppression-ip:${clientIp(request)}`, 10, 60 * 60 * 1000);
   if (!parIp.ok) {
@@ -37,11 +40,11 @@ export async function DELETE(request: Request) {
     where: { id: userId },
     select: { email: true, stripeCustomerId: true, passwordHash: true },
   });
-  if (!user) return Response.json({ error: "Compte introuvable." }, { status: 404 });
+  if (!user) return Response.json({ error: t.compteIntrouvable }, { status: 404 });
 
   if (body?.confirmEmail?.trim().toLowerCase() !== user.email.toLowerCase()) {
     return Response.json(
-      { error: "L'adresse saisie ne correspond pas au compte." },
+      { error: t.compte.adresse },
       { status: 400 }
     );
   }
@@ -55,7 +58,7 @@ export async function DELETE(request: Request) {
     if (!motDePasse || !(await bcrypt.compare(motDePasse, user.passwordHash))) {
       return Response.json(
         {
-          error: "Saisissez votre mot de passe actuel pour confirmer la suppression.",
+          error: t.compte.motDePasse,
           code: "MOT_DE_PASSE_REQUIS",
         },
         { status: 403 },
@@ -70,7 +73,7 @@ export async function DELETE(request: Request) {
     return Response.json(
       {
         error:
-          "Supprimez vos équipes avant de fermer votre compte : vous en êtes le propriétaire.",
+          t.compte.equipes,
       },
       { status: 409 },
     );
@@ -96,7 +99,7 @@ export async function DELETE(request: Request) {
       return Response.json(
         {
           error:
-            "Votre abonnement n'a pas pu être résilié : le compte n'a pas été supprimé. Réessayez dans un instant.",
+            t.compte.resiliation,
         },
         { status: 502 },
       );

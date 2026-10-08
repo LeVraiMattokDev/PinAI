@@ -35,7 +35,7 @@ export const IMAGE_APERCU = {
  * layout en entier, sans fusion : sans cette répétition, toutes les pages
  * perdaient la langue et le nom du site dans leurs aperçus.
  */
-export const OG_COMMUN = { siteName: "PinAI", locale: "fr_CH" } as const;
+export const OG_COMMUN = { siteName: "PinAI", locale: "fr_CH", alternateLocale: "en_GB" } as const;
 
 /**
  * Le titre d'onglet, sans doubler la marque : le gabarit du layout ajoute

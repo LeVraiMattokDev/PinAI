@@ -9,6 +9,8 @@ import {
   cookieEfface,
   type Consentement,
 } from "@/lib/consentement";
+import { useTextes } from "@/components/ui/Langue";
+import { T_SITE } from "@/lib/textes/site";
 import { c, f } from "@/lib/theme";
 
 /**
@@ -108,11 +110,12 @@ function Bandeau({
 }: {
   onRepondre: (reponse: Exclude<Consentement, null>) => void;
 }) {
+  const t = useTextes(T_SITE).cookies;
   return (
     <div
       className="pinai-cookies"
       role="dialog"
-      aria-label="Mesure d'audience"
+      aria-label={t.etiquette}
       style={{
         position: "fixed",
         left: 16,
@@ -133,12 +136,10 @@ function Bandeau({
     >
       <p style={{ margin: 0, fontSize: 16.5, lineHeight: 1.55 }}>
         <strong style={{ fontFamily: f.titre, fontSize: 19, fontWeight: 500 }}>
-          Un cookie pour compter les visites ?
+          {t.titre}
         </strong>
         <br />
-        Il nous dit quelles pages sont lues, rien de plus — et il passe par
-        Google Analytics, donc par un tiers. Vos conversations n&apos;y sont
-        jamais transmises. Refuser ne change rien au fonctionnement du site.
+        {t.texte}
       </p>
 
       {/* Deux boutons de même poids : un refus caché ne recueille pas un
@@ -163,7 +164,7 @@ function Bandeau({
           }}
           hover={{ background: c.accentHover }}
         >
-          Accepter
+          {t.accepter}
         </HButton>
         <HButton
           onClick={() => onRepondre("refuse")}
@@ -180,7 +181,7 @@ function Bandeau({
           }}
           hover={{ background: c.blush }}
         >
-          Refuser
+          {t.refuser}
         </HButton>
       </div>
     </div>
@@ -195,6 +196,7 @@ function Bandeau({
  * qu'il a été donné n'en est pas un.
  */
 export function BoutonCookies({ style }: { style?: React.CSSProperties }) {
+  const t = useTextes(T_SITE).cookies;
   return (
     <button
       type="button"
@@ -212,7 +214,7 @@ export function BoutonCookies({ style }: { style?: React.CSSProperties }) {
         ...style,
       }}
     >
-      Cookies
+      {t.bouton}
     </button>
   );
 }

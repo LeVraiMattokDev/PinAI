@@ -7,12 +7,13 @@ import Image from "next/image";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { metaPage } from "@/lib/metadonnees";
+import { langue } from "@/lib/langue";
+import { T_CHANGELOG } from "@/lib/textes/changelog";
 
-export const metadata: Metadata = metaPage(
-  "Mises à jour",
-  "Ce qui change dans PinAI, version après version : ce qui arrive, ce qui s'améliore, ce qui disparaît.",
-  "/changelog",
-);
+export async function generateMetadata(): Promise<Metadata> {
+  const t = T_CHANGELOG[await langue()];
+  return metaPage(t.metaTitre, t.metaDescription, "/changelog");
+}
 
 export const dynamic = "force-dynamic";
 
@@ -34,16 +35,23 @@ type Changelog = {
 };
 
 /** Sépare « NOUVEAU : texte » en étiquette et texte. */
-function splitItem(raw: string): { kind: string; text: string } {
+function splitItem(raw: string): { kind: Kind; text: string } {
   const at = raw.indexOf(":");
   if (at > 0) {
-    const kind = raw.slice(0, at).trim().toUpperCase();
-    if (kind in KINDS) return { kind, text: raw.slice(at + 1).trim() };
+    const brut = raw.slice(0, at).trim().toUpperCase();
+    const kind = ALIAS[brut] ?? brut;
+    if (kind in KINDS) return { kind: kind as Kind, text: raw.slice(at + 1).trim() };
   }
   return { kind: "AMÉLIORÉ", text: raw.trim() };
 }
 
-const KINDS: Record<string, { bg: string; fg: string }> = {
+type Kind = "NOUVEAU" | "AMÉLIORÉ" | "CORRIGÉ";
+
+// Les notes anglaises s'écrivent avec leurs propres étiquettes ; elles
+// prennent la couleur de leur équivalent français.
+const ALIAS: Record<string, Kind> = { NEW: "NOUVEAU", IMPROVED: "AMÉLIORÉ", FIXED: "CORRIGÉ" };
+
+const KINDS: Record<Kind, { bg: string; fg: string }> = {
   NOUVEAU: { bg: c.accent, fg: c.card },
   AMÉLIORÉ: { bg: c.blush, fg: c.ink },
   CORRIGÉ: { bg: c.clay, fg: c.ink },
@@ -64,7 +72,9 @@ function illustrationDisponible(image: string | undefined) {
 }
 
 export default async function ChangelogPage() {
-  const doc = await getDoc<Changelog>("changelog");
+  const lng = await langue();
+  const t = T_CHANGELOG[lng];
+  const doc = await getDoc<Changelog>("changelog", lng);
   // Le brouillon sert à rédiger les notes d'une version avant sa sortie : il
   // est écarté ici, une fois, plutôt qu'à chaque endroit qui lit la liste.
   const d = { ...doc, releases: doc.releases.filter((r) => !r.brouillon) };
@@ -88,7 +98,7 @@ export default async function ChangelogPage() {
         }}
       >
         <span style={{ fontFamily: f.mono, fontSize: 14, color: c.faint }}>
-          Mises à jour
+          {t.surtitre}
         </span>
         <h1
           style={{
@@ -145,7 +155,7 @@ export default async function ChangelogPage() {
               color: c.faint,
             }}
           >
-            Versions
+            {t.versions}
           </span>
           {index.map((i) => (
             <a
@@ -245,7 +255,7 @@ export default async function ChangelogPage() {
                   {illustrationDisponible(r.image) ? (
                     <Image
                       src={r.image!}
-                      alt={r.media || `Illustration de la version ${r.version}`}
+                      alt={r.media || t.illustration(r.version)}
                       width={1200}
                       height={640}
                       sizes="(max-width: 900px) 100vw, 760px"
@@ -289,7 +299,7 @@ export default async function ChangelogPage() {
                         color: KINDS[kind].fg,
                       }}
                     >
-                      {kind}
+                      {t.etiquettes[kind]}
                     </span>
                     <span style={{ textWrap: "pretty" }}>{text}</span>
                   </div>

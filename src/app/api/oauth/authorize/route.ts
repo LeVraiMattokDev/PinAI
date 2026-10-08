@@ -4,16 +4,19 @@ import { appUrl } from "@/lib/app-url";
 import { appendOAuthResult } from "@/lib/oauth-rules";
 import { issueAuthorizationCode, OAuthError, validateAuthorizationRequest } from "@/lib/oauth";
 import { rateLimit, tooManyRequests } from "@/lib/ratelimit";
+import { textesServeur } from "@/lib/langue";
+import { T_ERREURS_COMPTE } from "@/lib/textes/erreurs-compte";
 
 export async function POST(request: Request) {
+  const t = await textesServeur(T_ERREURS_COMPTE);
   const origin = request.headers.get("origin");
-  if (!origin || origin !== new URL(appUrl()).origin) return Response.json({ error: "Origine invalide." }, { status: 403 });
+  if (!origin || origin !== new URL(appUrl()).origin) return Response.json({ error: t.oauth.origine }, { status: 403 });
   const session = await auth();
-  if (!session?.user?.id) return Response.json({ error: "Session expirée." }, { status: 401 });
+  if (!session?.user?.id) return Response.json({ error: t.oauth.sessionExpiree }, { status: 401 });
   // Seul endpoint OAuth encore non borné, alors qu'il émet un code
   // d'autorisation à chaque appel : `/token`, `/revoke` et `/userinfo` le sont.
   const verdict = rateLimit(`oauth-authorize:${session.user.id}`, 20, 60 * 60 * 1000);
-  if (!verdict.ok) return tooManyRequests(verdict, "Trop de demandes d'autorisation. Réessayez plus tard.");
+  if (!verdict.ok) return tooManyRequests(verdict, t.oauth.tropDeDemandes);
   const form = await request.formData();
   const value = (name: string) => String(form.get(name) ?? "");
   const input = {
@@ -35,7 +38,7 @@ export async function POST(request: Request) {
     // ferait conclure au client que son enregistrement est en cause.
     journal.erreur("Autorisation OAuth impossible", error);
     return Response.json(
-      { error: "temporarily_unavailable", error_description: "Réessayez dans un instant." },
+      { error: "temporarily_unavailable", error_description: t.oauth.reessayer },
       { status: 503 },
     );
   }

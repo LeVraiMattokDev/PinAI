@@ -3,6 +3,8 @@ import { mailEnabled, sendPasswordReset } from "@/lib/mail";
 import { prisma } from "@/lib/prisma";
 import { clientIp, rateLimit, tooManyRequests } from "@/lib/ratelimit";
 import { issueToken } from "@/lib/tokens";
+import { textesServeur } from "@/lib/langue";
+import { T_AUTH_API } from "@/lib/textes/auth-api";
 
 const schema = z.object({ email: z.string().trim().email() });
 
@@ -13,18 +15,16 @@ const schema = z.object({ email: z.string().trim().email() });
  * devient un moyen de savoir qui a un compte chez nous.
  */
 export async function POST(request: Request) {
+  const t = await textesServeur(T_AUTH_API);
   const ip = clientIp(request);
   const verdict = rateLimit(`forgot:${ip}`, 5, 60 * 60 * 1000);
   if (!verdict.ok) {
-    return tooManyRequests(
-      verdict,
-      "Trop de demandes. Réessayez dans un moment."
-    );
+    return tooManyRequests(verdict, t.tropDeDemandes);
   }
 
   const parsed = schema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) {
-    return Response.json({ error: "Adresse invalide." }, { status: 400 });
+    return Response.json({ error: t.adresseInvalide }, { status: 400 });
   }
 
   const email = parsed.data.email.toLowerCase();

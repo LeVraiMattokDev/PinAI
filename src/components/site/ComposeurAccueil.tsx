@@ -5,6 +5,8 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { BordureEtoilee } from "@/components/ui/effets";
 import { HButton } from "@/components/ui/interactive";
+import { useTextes } from "@/components/ui/Langue";
+import { T_SITE } from "@/lib/textes/site";
 import { c, f } from "@/lib/theme";
 
 /**
@@ -27,6 +29,7 @@ export function ComposeurAccueil({
 }) {
   const router = useRouter();
   const sobre = useReducedMotion();
+  const t = useTextes(T_SITE).composeur;
   const [texte, setTexte] = useState("");
   const [indice, setIndice] = useState(exemples[0] ?? "");
   const champ = useRef<HTMLTextAreaElement>(null);
@@ -97,7 +100,7 @@ export function ComposeurAccueil({
           }}
         >
           <label htmlFor="demande-accueil" className="sr-only">
-            Votre demande à PinAI
+            {t.etiquette}
           </label>
           <textarea
             id="demande-accueil"
@@ -136,7 +139,7 @@ export function ComposeurAccueil({
             <span style={{ paddingLeft: 6, fontSize: 13.5, color: c.faint }}>{note}</span>
             <HButton
               type="submit"
-              aria-label="Ouvrir la conversation"
+              aria-label={t.envoyer}
               style={{
                 flex: "none",
                 width: 38,

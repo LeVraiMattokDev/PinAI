@@ -2,6 +2,8 @@
 
 import { useState } from "react";
 import { HButton } from "@/components/ui/interactive";
+import { useTextes } from "@/components/ui/Langue";
+import { T_CONSOLE } from "@/lib/textes/console";
 import { c, f, line } from "@/lib/theme";
 
 /**
@@ -12,6 +14,7 @@ import { c, f, line } from "@/lib/theme";
  * Les afficher depuis la même source évite que les deux divergent.
  */
 export function Recharge({ montants }: { montants: readonly number[] }) {
+  const t = useTextes(T_CONSOLE).recharge;
   const [envoi, setEnvoi] = useState<number | null>(null);
   const [erreur, setErreur] = useState<string | null>(null);
 
@@ -27,7 +30,7 @@ export function Recharge({ montants }: { montants: readonly number[] }) {
       });
       const corps = (await res.json().catch(() => null)) as { url?: string; error?: string } | null;
       if (!res.ok || !corps?.url) {
-        setErreur(corps?.error ?? "La page de paiement n'a pas pu être ouverte.");
+        setErreur(corps?.error ?? t.echec);
         setEnvoi(null);
         return;
       }
@@ -37,7 +40,7 @@ export function Recharge({ montants }: { montants: readonly number[] }) {
       window.location.assign(corps.url);
     } catch (cause) {
       console.error("recharge", cause);
-      setErreur("La page de paiement n'a pas pu être ouverte. Vérifiez votre connexion.");
+      setErreur(t.echecReseau);
       setEnvoi(null);
     }
   }
@@ -65,7 +68,7 @@ export function Recharge({ montants }: { montants: readonly number[] }) {
             }}
             hover={{ background: c.blush }}
           >
-            {envoi === centimes ? "Ouverture…" : `${centimes / 100} €`}
+            {envoi === centimes ? t.ouverture : `${centimes / 100} €`}
           </HButton>
         ))}
       </div>
@@ -87,9 +90,7 @@ export function Recharge({ montants }: { montants: readonly number[] }) {
           textWrap: "pretty",
         }}
       >
-        Les crédits n&apos;expirent pas et ne se renouvellent pas tout seuls. Ils servent
-        uniquement à l&apos;API : votre forfait PinAI et son volume mensuel ne changent pas, et
-        épuiser l&apos;un ne coupe jamais l&apos;autre.
+        {t.note}
       </p>
     </div>
   );

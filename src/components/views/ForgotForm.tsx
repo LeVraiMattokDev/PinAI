@@ -2,6 +2,8 @@
 
 import { useState } from "react";
 import { c, line } from "@/lib/theme";
+import { useTextes } from "@/components/ui/Langue";
+import { T_ACCES } from "@/lib/textes/acces";
 
 const field = {
   padding: "12px 13px",
@@ -14,6 +16,7 @@ const field = {
 } as const;
 
 export function ForgotForm() {
+  const t = useTextes(T_ACCES);
   const [email, setEmail] = useState("");
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(false);
@@ -33,17 +36,15 @@ export function ForgotForm() {
       });
       const detail = await res.json().catch(() => null);
       if (!res.ok) {
-        setError(detail?.error ?? "La demande a échoué. Réessayez.");
+        setError(detail?.error ?? t.oublieEchec);
         return;
       }
       if (detail?.mailConfigured === false) {
-        setWarning(
-          "L'envoi d'e-mails n'est pas configuré sur ce serveur : aucun message ne partira."
-        );
+        setWarning(t.mailNonConfigure);
       }
       setDone(true);
     } catch {
-      setError("Le serveur n'a pas répondu.");
+      setError(t.serveurMuet);
     } finally {
       setBusy(false);
     }
@@ -53,11 +54,10 @@ export function ForgotForm() {
     return (
       <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
         <p style={{ margin: 0, fontSize: 15, textWrap: "pretty" }}>
-          Si un compte existe avec cette adresse, un lien vient d&apos;y être
-          envoyé. Il est valable une heure.
+          {t.lienEnvoye}
         </p>
         <p style={{ margin: 0, fontSize: 13.5, color: c.faint }}>
-          Pensez à regarder vos courriers indésirables.
+          {t.indesirables}
         </p>
         {warning ? (
           <p
@@ -84,7 +84,7 @@ export function ForgotForm() {
     >
       <div style={{ display: "flex", flexDirection: "column", gap: 7 }}>
         <label style={{ fontSize: 13, fontWeight: 600 }} htmlFor="forgot-email">
-          Adresse e-mail
+          {t.adresseEmail}
         </label>
         <input
           id="forgot-email"
@@ -92,7 +92,7 @@ export function ForgotForm() {
           required
           value={email}
           onChange={(e) => setEmail(e.target.value)}
-          placeholder="vous@exemple.ch"
+          placeholder={t.emailPlaceholder}
           autoComplete="email"
           style={field}
         />
@@ -128,7 +128,7 @@ export function ForgotForm() {
           cursor: busy ? "wait" : "pointer",
         }}
       >
-        {busy ? "Un instant…" : "Envoyer le lien"}
+        {busy ? t.unInstant : t.envoyerLien}
       </button>
     </form>
   );

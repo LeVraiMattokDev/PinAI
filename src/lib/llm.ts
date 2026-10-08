@@ -6,6 +6,8 @@ import { preferencesFournisseur } from "@/lib/openrouter-rules";
 import { nettoyerTranscription } from "@/lib/dictee-rules";
 import { effortDemande, type Effort } from "@/lib/effort";
 import { nombreEnv, texteEnv } from "@/lib/env";
+import type { Langue } from "@/lib/langue-rules";
+import { T_ERREURS_MODELE } from "@/lib/textes/api-chat";
 import {
   appelsAssembles,
   appelsDuMessage,
@@ -582,19 +584,24 @@ function thinkingEnabledForSalad(effort: ChatOptions["effort"]) {
   return requested !== "minimal" && requested !== "low";
 }
 
-export function messagePourUtilisateur(erreur: unknown): string {
-  if (!(erreur instanceof ErreurModele)) return "PinAI n'a pas pu répondre. Réessayez dans un instant.";
+/**
+ * La langue est passée par la route, qui l'a lue avant d'ouvrir son flux :
+ * les autres appelants (API développeur, PinBot) gardent le français.
+ */
+export function messagePourUtilisateur(erreur: unknown, langue: Langue = "fr"): string {
+  const t = T_ERREURS_MODELE[langue];
+  if (!(erreur instanceof ErreurModele)) return t.generique;
   const bas = erreur.detail.toLowerCase();
-  if (erreur.statut === 429 || bas.includes("rate limit")) return "Trop de demandes en ce moment. Attendez quelques secondes et renvoyez votre message.";
-  if (erreur.statut === 402 || bas.includes("credit") || bas.includes("quota")) return "PinAI est momentanément indisponible. L'équipe est prévenue, réessayez plus tard.";
-  if (bas.includes("context") && bas.includes("length")) return "Cette conversation est devenue trop longue. Ouvrez-en une nouvelle pour continuer.";
+  if (erreur.statut === 429 || bas.includes("rate limit")) return t.tropDeDemandes;
+  if (erreur.statut === 402 || bas.includes("credit") || bas.includes("quota")) return t.indisponibleSuivi;
+  if (bas.includes("context") && bas.includes("length")) return t.tropLongue;
   // Tous les modèles ne savent pas appeler des outils, et le fournisseur le dit
   // en 400 ou en 404 : sans ce cas, le client lisait « retirez la pièce jointe ».
-  if (bas.includes("tool") && (bas.includes("support") || bas.includes("no endpoints"))) return "Cet assistant ne prend pas en charge les appels d'outils. Choisissez-en un autre.";
-  if (erreur.statut === 400 || erreur.statut === 422) return "PinAI n'a pas pu traiter cette demande. Reformulez, ou retirez la pièce jointe.";
-  if (erreur.statut === 401 || erreur.statut === 403) return "PinAI est momentanément indisponible. L'équipe est prévenue.";
-  if (erreur.statut >= 500 || erreur.statut === 408) return "Le service ne répond pas en ce moment. Réessayez dans une minute.";
-  return "PinAI n'a pas pu répondre. Réessayez dans un instant.";
+  if (bas.includes("tool") && (bas.includes("support") || bas.includes("no endpoints"))) return t.outils;
+  if (erreur.statut === 400 || erreur.statut === 422) return t.demandeRefusee;
+  if (erreur.statut === 401 || erreur.statut === 403) return t.indisponible;
+  if (erreur.statut >= 500 || erreur.statut === 408) return t.serviceMuet;
+  return t.generique;
 }
 
 /** Un identifiant d'appel pour les fournisseurs qui n'en donnent pas. */

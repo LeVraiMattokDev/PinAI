@@ -9,10 +9,10 @@ import Google from "next-auth/providers/google";
 import bcrypt from "bcryptjs";
 import { z } from "zod";
 import { ouvrirAppareil, toucherAppareil } from "@/lib/appareils";
-import { FUSEAU } from "@/lib/dates";
 import { journal } from "@/lib/journal";
 import { sendNouvelleConnexion } from "@/lib/mail";
 import { prisma } from "@/lib/prisma";
+import { langue } from "@/lib/langue";
 
 declare module "next-auth" {
   interface Session {
@@ -48,7 +48,7 @@ async function ouvrirAppareilEtPrevenir(
         void sendNouvelleConnexion(compte.email, {
           label: appareil.label,
           ip: appareil.ip,
-          quand: horodatage(),
+          quand: new Date(),
         }).catch((erreur) =>
           journal.erreur("Alerte de connexion non envoyée", erreur),
         );
@@ -88,6 +88,18 @@ const credentialsSchema = z.object({
 
 export const { handlers, auth, signIn, signOut } = NextAuth({
   adapter: PrismaAdapter(prisma),
+  events: {
+    // Un compte ouvert par Google ne passe pas par /api/register : il prend
+    // la langue de la visite, pour que ses e-mails partent dans la bonne.
+    async createUser({ user }) {
+      if (!user.id) return;
+      try {
+        await prisma.user.update({ where: { id: user.id }, data: { langue: await langue() } });
+      } catch (erreur) {
+        journal.erreur("Langue du compte non enregistrée", erreur);
+      }
+    },
+  },
   // L'application tourne derrière un reverse proxy : l'en-tête Host reçu est
   // celui du proxy, pas celui du visiteur. Sans cette ligne, Auth.js refuse la
   // requête (« UntrustedHost ») et la connexion échoue en production alors
@@ -231,10 +243,4 @@ export async function currentUserId(): Promise<string | null> {
 }
 
 /** « 3 septembre 2026 à 07:42 », dans le fuseau de l'association. */
-function horodatage(quand = new Date()) {
-  return new Intl.DateTimeFormat("fr-CH", {
-    timeZone: FUSEAU,
-    dateStyle: "long",
-    timeStyle: "short",
-  }).format(quand);
-}
+

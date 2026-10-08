@@ -3,6 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import { useReducedMotion } from "motion/react";
+import { useTextes } from "@/components/ui/Langue";
+import { T_SAISIE } from "@/lib/textes/saisie";
 import { c } from "@/lib/theme";
 
 // WebGL et ogl ne se chargent qu'à la première dictée, et jamais côté serveur.
@@ -71,6 +73,7 @@ export function BoutonDictee({
   disabled?: boolean;
 }) {
   const [etat, setEtat] = useState<Etat>("repos");
+  const t = useTextes(T_SAISIE).dictee;
   const [secondes, setSecondes] = useState(0);
   // Rendu côté serveur, on ne sait pas si le navigateur enregistre : le
   // bouton n'apparaît qu'une fois monté, sans décalage d'hydratation.
@@ -126,7 +129,7 @@ export function BoutonDictee({
     try {
       flux = await navigator.mediaDevices.getUserMedia({ audio: true });
     } catch {
-      onErreur("Le micro est refusé. Autorisez-le dans les réglages du navigateur pour dicter.");
+      onErreur(t.microRefuse);
       return;
     }
     const morceaux: Blob[] = [];
@@ -147,11 +150,11 @@ export function BoutonDictee({
           body: JSON.stringify({ audio, format: "wav" }),
         });
         const corps = await r.json().catch(() => null);
-        if (!r.ok) throw new Error(corps?.error ?? "La dictée n'a pas pu être transcrite.");
+        if (!r.ok) throw new Error(corps?.error ?? t.nonTranscrite);
         if (corps?.texte) onTexte(corps.texte);
-        else onErreur("Aucune parole reconnue. Rapprochez-vous du micro et réessayez.");
+        else onErreur(t.aucuneParole);
       } catch (e) {
-        onErreur(e instanceof Error ? e.message : "La dictée n'a pas pu être transcrite.");
+        onErreur(e instanceof Error ? e.message : t.nonTranscrite);
       } finally {
         setEtat("repos");
       }
@@ -172,7 +175,7 @@ export function BoutonDictee({
   if (!possible) return null;
 
   const ecoute = etat === "ecoute";
-  const libelle = ecoute ? "Arrêter la dictée" : etat === "transcription" ? "Transcription en cours" : "Dicter un message";
+  const libelle = ecoute ? t.arreter : etat === "transcription" ? t.transcription : t.dicter;
   return (
     <span style={{ position: "relative", display: "inline-flex", flex: "none" }}>
     {ecoute && !sobre ? (

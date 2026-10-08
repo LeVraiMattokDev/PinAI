@@ -2,6 +2,9 @@
 
 import { useEffect } from "react";
 import Link from "next/link";
+import { Mascotte } from "@/components/ui/Mascotte";
+import { useTextes } from "@/components/ui/Langue";
+import { T_SITE } from "@/lib/textes/site";
 import { c, f } from "@/lib/theme";
 
 /**
@@ -31,6 +34,7 @@ export default function Error({
   // 03-file-conventions/error.md.
   retry: () => void;
 }) {
+  const t = useTextes(T_SITE).erreur;
   useEffect(() => {
     console.error("rendu:", error);
   }, [error]);
@@ -48,8 +52,9 @@ export default function Error({
       }}
     >
       <section style={{ maxWidth: 520 }}>
-        <span style={{ fontFamily: f.mono, fontSize: 12.5, color: c.faint }}>
-          ERREUR
+        <Mascotte pose="souffle" taille={96} />
+        <span style={{ display: "block", marginTop: 16, fontFamily: f.mono, fontSize: 12.5, color: c.faint }}>
+          {t.code}
         </span>
         <h1
           style={{
@@ -60,11 +65,10 @@ export default function Error({
             lineHeight: 1.15,
           }}
         >
-          Quelque chose s&rsquo;est mal passé
+          {t.titre}
         </h1>
         <p style={{ margin: "14px 0 0", color: c.muted }}>
-          L&rsquo;incident a été enregistré de notre côté. Réessayez&nbsp;: le
-          plus souvent, c&rsquo;était passager.
+          {t.texte}
         </p>
 
         <div
@@ -89,7 +93,7 @@ export default function Error({
               cursor: "pointer",
             }}
           >
-            Réessayer
+            {t.reessayer}
           </button>
           <Link
             href="/"
@@ -102,7 +106,7 @@ export default function Error({
               fontWeight: 600,
             }}
           >
-            Revenir à l&rsquo;accueil
+            {t.accueil}
           </Link>
         </div>
 
@@ -115,7 +119,7 @@ export default function Error({
               color: c.faint,
             }}
           >
-            Référence à nous transmettre&nbsp;: {error.digest}
+            {t.reference} {error.digest}
           </p>
         ) : null}
       </section>

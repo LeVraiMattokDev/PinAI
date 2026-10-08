@@ -55,6 +55,9 @@ function toDraft(plan: AdminPlan): PlanDraft {
     slug: plan.slug,
     name: plan.name,
     tagline: plan.tagline,
+    taglineEn: plan.taglineEn,
+    featuresEn: plan.featuresEn,
+    badgeEn: plan.badgeEn,
     priceMonthlyCents: plan.priceMonthlyCents,
     priceYearlyCents: plan.priceYearlyCents,
     currency: plan.currency,
@@ -209,6 +212,17 @@ function PlanForm({
         />
       </Field>
 
+      {/* La page Tarifs en anglais lit ces champs ; vides, elle reprend le
+          français. */}
+      <Field title="Accroche (anglais)">
+        <input
+          value={draft.taglineEn ?? ""}
+          onChange={(e) => set("taglineEn", e.target.value)}
+          placeholder="For regular, personal use."
+          style={field}
+        />
+      </Field>
+
       <div
         style={{
           display: "grid",
@@ -298,6 +312,16 @@ function PlanForm({
             style={field}
           />
         </Field>
+        <Field title="Badge (anglais)">
+          <input
+            value={draft.badgeEn ?? ""}
+            onChange={(e) =>
+              set("badgeEn", e.target.value.trim() === "" ? null : e.target.value)
+            }
+            placeholder="Popular"
+            style={field}
+          />
+        </Field>
       </div>
 
       <div
@@ -331,6 +355,16 @@ function PlanForm({
           placeholder={
             "Usage quotidien confortable\nMémoire persistante incluse"
           }
+          style={{ ...field, lineHeight: 1.6, resize: "vertical" }}
+        />
+      </Field>
+
+      <Field title="Contenu du forfait (anglais) : une ligne par élément">
+        <ChampLignes
+          value={draft.featuresEn}
+          onChange={(lignes) => set("featuresEn", lignes)}
+          rows={5}
+          placeholder={"Comfortable daily use\nPersistent memory included"}
           style={{ ...field, lineHeight: 1.6, resize: "vertical" }}
         />
       </Field>
@@ -495,6 +529,8 @@ export function PlansPanel({
           tagline: draft.tagline?.trim() || null,
           // Les lignes vides servaient à taper ; elles ne partent pas.
           features: draft.features.map((l) => l.trim()).filter(Boolean),
+          taglineEn: draft.taglineEn?.trim() || null,
+          featuresEn: draft.featuresEn.map((l) => l.trim()).filter(Boolean),
         }),
       });
       const corps = await res.json().catch(() => null);

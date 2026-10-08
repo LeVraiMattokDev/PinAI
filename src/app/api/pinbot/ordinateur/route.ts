@@ -9,6 +9,8 @@ import {
   prendreLaMain,
   rendreLaMain,
 } from "@/lib/pinbot/ordinateur";
+import { textesServeur } from "@/lib/langue";
+import { T_API_PINBOT } from "@/lib/textes/api-pinbot";
 
 /** L'état de l'ordinateur et l'adresse de son écran, en lecture seule ou en main. */
 export async function GET() {
@@ -23,7 +25,7 @@ export async function POST(request: Request) {
   const g = await gardePinBot();
   if ("erreur" in g) return g.erreur;
   const parsed = corps.safeParse(await request.json().catch(() => null));
-  if (!parsed.success) return Response.json({ error: "Action inconnue." }, { status: 400 });
+  if (!parsed.success) return Response.json({ error: (await textesServeur(T_API_PINBOT)).actionInconnue }, { status: 400 });
 
   try {
     switch (parsed.data.action) {

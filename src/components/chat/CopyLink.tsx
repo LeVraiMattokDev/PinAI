@@ -2,11 +2,14 @@
 
 import { useState } from "react";
 import { HButton } from "@/components/ui/interactive";
+import { useTextes } from "@/components/ui/Langue";
+import { T_FIL } from "@/lib/textes/fil";
 import { c } from "@/lib/theme";
 
 /** Copie l'adresse de la page courante dans le presse-papiers. */
 export function CopyLink() {
   const [copied, setCopied] = useState(false);
+  const t = useTextes(T_FIL);
 
   return (
     <HButton
@@ -28,7 +31,7 @@ export function CopyLink() {
       }}
       hover={{ background: c.blush }}
     >
-      {copied ? "Lien copié ✓" : "Copier le lien"}
+      {copied ? t.lienCopie : t.copierLien}
     </HButton>
   );
 }

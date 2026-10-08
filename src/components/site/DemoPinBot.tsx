@@ -2,6 +2,8 @@
 
 import { useEffect, useState, type ReactNode } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { useTextes } from "@/components/ui/Langue";
+import { T_SITE } from "@/lib/textes/site";
 import { c, f, line } from "@/lib/theme";
 
 /**
@@ -18,8 +20,8 @@ import { c, f, line } from "@/lib/theme";
  */
 
 type Etape = {
-  /** Ce qui s'ajoute au journal d'activité. */
-  activite?: string;
+  /** Une ligne s'ajoute au journal d'activité (son texte est dans T_SITE.demo). */
+  activite?: true;
   /** Ce que montre l'écran de l'ordinateur. */
   ecran: "vide" | "connexion" | "boite" | "triee";
   carte?: "main" | "accord";
@@ -29,28 +31,23 @@ type Etape = {
 
 const ETAPES: Etape[] = [
   { ecran: "vide", duree: 1400 },
-  { activite: "Ouvre mail.exemple.ch", ecran: "connexion", duree: 1300 },
+  { activite: true, ecran: "connexion", duree: 1300 },
   { ecran: "connexion", carte: "main", duree: 2400 },
-  { activite: "Lit 23 e-mails de la semaine", ecran: "boite", duree: 1800 },
-  { activite: "Classe : Clients, Factures, À lire", ecran: "triee", duree: 1700 },
+  { activite: true, ecran: "boite", duree: 1800 },
+  { activite: true, ecran: "triee", duree: 1700 },
   { ecran: "triee", carte: "accord", duree: 2400 },
-  { activite: "Archive 9 lettres d'information", ecran: "triee", resultat: true, duree: 4200 },
+  { activite: true, ecran: "triee", resultat: true, duree: 4200 },
 ];
 
 const DOUX = [0.22, 0.61, 0.36, 1] as const;
 
-const ACTIVITES = ETAPES.flatMap((e) => (e.activite ? [e.activite] : []));
+/** La lettre d'information du lot : la seule que PinBot archive. */
+const ARCHIVEE = 2;
 
-const MAILS = [
-  { de: "Atelier Morand", objet: "Devis de rénovation", etiquette: "Clients" },
-  { de: "Swisscom", objet: "Votre facture d'octobre", etiquette: "Factures" },
-  { de: "Le Temps", objet: "La lettre du matin", etiquette: "Archivé" },
-  { de: "Commune de Sion", objet: "Permis de construire", etiquette: "À lire" },
-  { de: "Fiduciaire Rey", objet: "TVA du trimestre", etiquette: "Factures" },
-];
 
 export function DemoPinBot() {
   const sobre = useReducedMotion();
+  const t = useTextes(T_SITE).demo;
   const [i, setI] = useState(0);
   const [tour, setTour] = useState(0);
 
@@ -73,7 +70,7 @@ export function DemoPinBot() {
 
   return (
     <div
-      aria-label="Démonstration : PinBot trie une boîte mail, demande la main pour la connexion, puis votre accord avant d'archiver."
+      aria-label={t.etiquette}
       role="img"
       style={{
         border: `1px solid ${c.edge}`,
@@ -88,7 +85,7 @@ export function DemoPinBot() {
         <span style={{ fontWeight: 600, fontSize: 14 }}>PinBot</span>
         <span style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 12.5, color: c.faint }}>
           {enTravail ? <span className="pinbot-pouls" style={{ width: 7, height: 7, borderRadius: "50%", background: c.signature }} /> : null}
-          {etape.carte === "main" ? "Attend que vous preniez la main" : etape.carte === "accord" ? "Attend votre accord" : enTravail ? "Au travail" : "Terminé"}
+          {etape.carte === "main" ? t.attendMain : etape.carte === "accord" ? t.attendAccord : enTravail ? t.auTravail : t.termine}
         </span>
       </div>
 
@@ -97,7 +94,7 @@ export function DemoPinBot() {
         {/* Hauteur fixe : la démo tourne en boucle au milieu de l'accueil, et
             chaque carte qui grandissait la colonne faisait sauter la page. */}
         <div style={{ flex: "1 1 300px", minWidth: 0, display: "flex", flexDirection: "column", gap: 12, padding: 18, height: 380 }}>
-          <Bulle>Trie mes e-mails de la semaine et dis-moi ce qui est urgent.</Bulle>
+          <Bulle>{t.demande}</Bulle>
           {/* Les cartes se succèdent l'une sur l'autre, dans une place réservée. */}
           <div style={{ position: "relative", height: 160, flex: "none" }}>
           <AnimatePresence initial={false}>
@@ -105,22 +102,19 @@ export function DemoPinBot() {
               <Apparition key={etape.carte} sobre={sobre}>
                 <div style={{ padding: "12px 14px", border: `1px solid ${c.signature}`, borderRadius: 14, background: c.card }}>
                   <div style={{ fontSize: 11.5, letterSpacing: "0.06em", textTransform: "uppercase", color: c.signature, fontWeight: 600 }}>
-                    {etape.carte === "main" ? "PinBot a besoin de vous" : "Votre accord"}
+                    {etape.carte === "main" ? t.besoinDeVous : t.votreAccord}
                   </div>
                   <div style={{ marginTop: 6, fontSize: 14 }}>
-                    {etape.carte === "main"
-                      ? "Connectez-vous à votre messagerie sur l'écran, puis cliquez « C'est fait »."
-                      : "Archiver 9 lettres d'information ?"}
+                    {etape.carte === "main" ? t.connectezVous : t.archiverQuestion}
                   </div>
-                  <BoutonPresse sobre={sobre} libelle={etape.carte === "main" ? "C'est fait, continuer" : "Autoriser"} />
+                  <BoutonPresse sobre={sobre} libelle={etape.carte === "main" ? t.continuer : t.autoriser} />
                 </div>
               </Apparition>
             ) : null}
             {etape.resultat ? (
               <Apparition key="resultat" sobre={sobre}>
                 <div style={{ fontSize: 14.5, lineHeight: 1.55 }}>
-                  C&apos;est fait : <strong>23 e-mails triés</strong>, 9 lettres archivées. Deux attendent une réponse
-                  aujourd&apos;hui : le devis de l&apos;Atelier Morand et le permis de la commune.
+                  {t.resultatAvant}<strong>{t.resultatGras}</strong>{t.resultatApres}
                 </div>
               </Apparition>
             ) : null}
@@ -129,7 +123,7 @@ export function DemoPinBot() {
           {/* Toutes les lignes sont là dès le départ, invisibles : le journal
               qui s'allonge ne pousse plus rien. */}
           <ul style={{ margin: "auto 0 0", padding: 0, listStyle: "none", display: "flex", flexDirection: "column", gap: 6 }}>
-            {ACTIVITES.map((a, k) => (
+            {t.activites.map((a, k) => (
               <motion.li
                 key={`${tour}-${a}`}
                 initial={false}
@@ -166,14 +160,14 @@ export function DemoPinBot() {
               >
                 {etape.ecran === "vide" ? null : etape.ecran === "connexion" ? (
                   <div style={{ display: "flex", flexDirection: "column", gap: 8, maxWidth: 220, margin: "26px auto 0" }}>
-                    <div style={{ fontWeight: 600, fontSize: 15, textAlign: "center" }}>Connexion</div>
+                    <div style={{ fontWeight: 600, fontSize: 15, textAlign: "center" }}>{t.connexion}</div>
                     <div style={{ height: 30, borderRadius: 6, border: "1px solid #D6D3CD", background: "#fff" }} />
                     <div style={{ height: 30, borderRadius: 6, border: "1px solid #D6D3CD", background: "#fff" }} />
                     <div style={{ height: 30, borderRadius: 6, background: "#2D2C2A" }} />
                   </div>
                 ) : (
                   <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-                    {MAILS.map((m, k) => (
+                    {t.mails.map((m, k) => (
                       <div key={m.de} style={{ display: "flex", alignItems: "center", gap: 8, padding: "8px 8px", borderRadius: 6, background: "#fff", fontSize: 12 }}>
                         <span style={{ width: 92, flex: "none", fontWeight: 600, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{m.de}</span>
                         <span style={{ flex: 1, minWidth: 0, color: "#55534F", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{m.objet}</span>
@@ -181,9 +175,9 @@ export function DemoPinBot() {
                           {etape.ecran === "triee" ? (
                             <motion.span
                               initial={sobre ? false : { opacity: 0, scale: 0.8 }}
-                              animate={{ opacity: m.etiquette === "Archivé" && !etape.resultat ? 0.45 : 1, scale: 1 }}
+                              animate={{ opacity: k === ARCHIVEE && !etape.resultat ? 0.45 : 1, scale: 1 }}
                               transition={{ duration: 0.25, delay: sobre ? 0 : k * 0.12 }}
-                              style={{ flex: "none", padding: "2px 7px", borderRadius: 99, fontSize: 10.5, fontWeight: 600, background: m.etiquette === "Archivé" ? "#E6E4E0" : "#FBE4DA", color: m.etiquette === "Archivé" ? "#77746E" : "#A4431F" }}
+                              style={{ flex: "none", padding: "2px 7px", borderRadius: 99, fontSize: 10.5, fontWeight: 600, background: k === ARCHIVEE ? "#E6E4E0" : "#FBE4DA", color: k === ARCHIVEE ? "#77746E" : "#A4431F" }}
                             >
                               {m.etiquette}
                             </motion.span>
@@ -240,9 +234,10 @@ function BoutonPresse({ libelle, sobre }: { libelle: string; sobre: boolean | nu
 
 /** Le titre d'appel de la section, avec son mot en italique. */
 export function TitreDemo({ style }: { style: React.CSSProperties }) {
+  const t = useTextes(T_SITE).accueil;
   return (
     <h2 style={{ ...style, fontFamily: f.affiche }}>
-      Il travaille, même <em style={{ fontStyle: "italic" }}>onglet fermé</em>.
+      {t.pinbotTitreAvant}<em style={{ fontStyle: "italic" }}>{t.pinbotTitreMot}</em>{t.pinbotTitreApres}
     </h2>
   );
 }

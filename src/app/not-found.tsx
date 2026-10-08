@@ -1,6 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { SiteShell } from "@/components/site/SiteShell";
+import { Mascotte } from "@/components/ui/Mascotte";
+import { langue } from "@/lib/langue";
+import { T_SITE } from "@/lib/textes/site";
 import { c, f, line } from "@/lib/theme";
 
 /**
@@ -16,21 +19,15 @@ import { c, f, line } from "@/lib/theme";
  */
 // Sans adresse canonique : `/404` n'existe pas, et une page introuvable
 // ne doit désigner aucune adresse de référence.
-export const metadata: Metadata = {
-  title: "Page introuvable",
-  description: "Cette page n'existe pas ou a été déplacée.",
-  robots: { index: false },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const t = T_SITE[await langue()].introuvable;
+  return { title: t.titreMeta, description: t.descriptionMeta, robots: { index: false } };
+}
 
-/** Les endroits où l'on atterrit le plus souvent après s'être perdu. */
-const PISTES = [
-  { href: "/", label: "Accueil", detail: "Ce que fait PinAI, en une page" },
-  { href: "/tarifs", label: "Tarifs", detail: "Les forfaits et ce qu'ils incluent" },
-  { href: "/documentation", label: "Documentation", detail: "Guides et référence de l'API" },
-  { href: "/blog", label: "Blog", detail: "Les nouveautés et les coulisses" },
-];
-
-export default function NotFound() {
+export default async function NotFound() {
+  // Les pistes sont les endroits où l'on atterrit le plus souvent après
+  // s'être perdu.
+  const t = T_SITE[await langue()].introuvable;
   return (
     <SiteShell>
       <main
@@ -40,8 +37,9 @@ export default function NotFound() {
           padding: "90px 40px 110px",
         }}
       >
-        <span style={{ fontFamily: f.mono, fontSize: 12.5, color: c.faint }}>
-          ERREUR 404
+        <Mascotte pose="cherche" taille={104} libelle={t.mascotte} />
+        <span style={{ display: "block", marginTop: 18, fontFamily: f.mono, fontSize: 12.5, color: c.faint }}>
+          {t.code}
         </span>
         <h1
           style={{
@@ -52,11 +50,10 @@ export default function NotFound() {
             lineHeight: 1.1,
           }}
         >
-          Cette page n&rsquo;existe pas
+          {t.titre}
         </h1>
         <p style={{ margin: "16px 0 0", color: c.muted, maxWidth: "58ch" }}>
-          Le lien est peut-être erroné, ou la page a été déplacée depuis. Rien
-          n&rsquo;est cassé de votre côté : voici par où reprendre.
+          {t.texte}
         </p>
 
         <ul
@@ -68,7 +65,7 @@ export default function NotFound() {
             listStyle: "none",
           }}
         >
-          {PISTES.map((piste) => (
+          {t.pistes.map((piste) => (
             <li key={piste.href}>
               <Link
                 href={piste.href}
@@ -97,9 +94,9 @@ export default function NotFound() {
         </ul>
 
         <p style={{ margin: "30px 0 0", fontSize: 14, color: c.muted }}>
-          Vous pensez qu&rsquo;il s&rsquo;agit d&rsquo;une erreur de notre côté&nbsp;?{" "}
+          {t.erreurNous}{" "}
           <Link href="/contact" style={{ color: c.accentDeep, textDecoration: "underline" }}>
-            Signalez-le-nous
+            {t.signaler}
           </Link>
           .
         </p>

@@ -6,13 +6,15 @@ import { depenseParJour, usageParAssistant } from "@/lib/console";
 import { c, f, line } from "@/lib/theme";
 import { euros, nombre } from "@/lib/format";
 import { ChoixPeriode } from "@/components/console/ChoixPeriode";
+import { textesServeur } from "@/lib/langue";
+import { T_CONSOLE } from "@/lib/textes/console";
 
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = {
-  title: "Utilisation",
-  robots: { index: false, follow: false },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const t = (await textesServeur(T_CONSOLE)).utilisation;
+  return { title: t.meta, robots: { index: false, follow: false } };
+}
 
 /** Les fenêtres proposées ; toute autre valeur de l'adresse retombe sur 30. */
 const FENETRES = [7, 30, 90];
@@ -23,6 +25,8 @@ export default async function UtilisationPage({ searchParams }: { searchParams: 
   const session = await auth();
   if (!session?.user?.id) redirect("/connexion?next=/console/utilisation");
 
+  const tout = await textesServeur(T_CONSOLE);
+  const t = tout.utilisation;
   const [assistants, parJour] = await Promise.all([
     usageParAssistant(session.user.id, jours),
     depenseParJour(session.user.id, jours),
@@ -36,8 +40,8 @@ export default async function UtilisationPage({ searchParams }: { searchParams: 
   return (
     <ConsoleShell
       active="utilisation"
-      titre="Utilisation"
-      sous="Une fenêtre glissante de 7, 30 ou 90 jours. Les crédits ne se renouvellent pas, ils se dépensent : une fenêtre fixe se compare d'un mois sur l'autre, ce qu'une période anniversaire ne permettrait pas."
+      titre={t.titre}
+      sous={t.sous}
     >
       <div style={{ marginBottom: 16 }}>
         <ChoixPeriode jours={jours} />
@@ -49,23 +53,23 @@ export default async function UtilisationPage({ searchParams }: { searchParams: 
           gap: 14,
         }}
       >
-        <Carte label="Dépensé" valeur={euros(total)} note={`sur ${jours} jours`} />
-        <Carte label="Appels" valeur={nombre(appels)} />
+        <Carte label={t.depense} valeur={euros(total)} note={t.surJours(jours)} />
+        <Carte label={t.appels} valeur={nombre(appels)} />
         <Carte
-          label="Jetons lus"
+          label={t.lus}
           valeur={nombre(lus)}
-          note="contexte, instructions et question"
+          note={t.lusNote}
         />
         <Carte
-          label="Jetons écrits"
+          label={t.ecrits}
           valeur={nombre(ecrits)}
-          note="la partie chère du tarif"
+          note={t.ecritsNote}
         />
       </div>
 
       <section style={{ marginTop: 34 }}>
         <h2 style={{ margin: "0 0 14px", fontFamily: f.titre, fontWeight: 500, fontSize: 25 }}>
-          Détail par assistant
+          {t.detail}
         </h2>
         {assistants.length === 0 ? (
           <p
@@ -78,7 +82,7 @@ export default async function UtilisationPage({ searchParams }: { searchParams: 
               color: c.muted,
             }}
           >
-            Aucun appel sur les {jours} derniers jours.
+            {t.aucunAppel(jours)}
           </p>
         ) : (
           <div style={{ display: "grid", gap: 8 }}>
@@ -99,7 +103,7 @@ export default async function UtilisationPage({ searchParams }: { searchParams: 
               >
                 <strong style={{ fontWeight: 600 }}>{a.nom}</strong>
                 <span style={{ color: c.muted }}>
-                  {nombre(a.appels)} appel{a.appels > 1 ? "s" : ""}
+                  {tout.appels(nombre(a.appels), a.appels)}
                 </span>
                 <span style={{ fontFamily: f.mono, fontSize: 13, color: c.muted }}>
                   {nombre(a.jetonsEntree)} / {nombre(a.jetonsSortie)}
@@ -116,7 +120,7 @@ export default async function UtilisationPage({ searchParams }: { searchParams: 
       {parJour.length > 0 ? (
         <section style={{ marginTop: 34 }}>
           <h2 style={{ margin: "0 0 14px", fontFamily: f.titre, fontWeight: 500, fontSize: 25 }}>
-            Jour par jour
+            {t.jourParJour}
           </h2>
           <div style={{ display: "grid", gap: 4 }}>
             {[...parJour].reverse().map((j) => (

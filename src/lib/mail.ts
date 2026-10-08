@@ -4,9 +4,11 @@ import nodemailer from "nodemailer";
 
 import { appUrl } from "@/lib/app-url";
 import { modelesEmail } from "@/lib/cms/emails";
-import { dateLongue } from "@/lib/dates";
+import { dateLongue, horodatage } from "@/lib/dates";
+import type { Langue } from "@/lib/langue-rules";
+import { prisma } from "@/lib/prisma";
 import { nombreEnv, texteEnv } from "@/lib/env";
-import { EMAIL_PIED, remplacer } from "@/lib/modeles-email";
+import { EMAIL_PIED, EMAILS_EN, GABARIT, remplacer } from "@/lib/modeles-email";
 import { lienDesinscription } from "@/lib/desinscription";
 import { journal } from "@/lib/journal";
 
@@ -53,7 +55,23 @@ type Mail = {
   desinscription?: string;
   /** Ligne sous le cadre. Réglée depuis la console. */
   pied?: string;
+  langue?: Langue;
 };
+
+/**
+ * La langue du destinataire, lue sur son compte : un e-mail part hors de
+ * toute visite, sans cookie à consulter. Une adresse sans compte (une
+ * invitation) reçoit le français, langue par défaut du site.
+ */
+async function langueDe(email: string): Promise<Langue> {
+  const compte = await prisma.user.findUnique({ where: { email }, select: { langue: true } }).catch(() => null);
+  return compte?.langue === "en" ? "en" : "fr";
+}
+
+/** Les modèles dans la langue voulue : la console n'édite que le français. */
+async function modeles(langue: Langue) {
+  return langue === "en" ? EMAILS_EN : modelesEmail();
+}
 
 /**
  * Les couleurs de Graphite, recopiées et non importées de `theme.ts` : un
@@ -77,7 +95,9 @@ function render({
   cta,
   desinscription,
   pied,
+  langue = "fr",
 }: Omit<Mail, "to" | "subject">) {
+  const g = GABARIT[langue];
   const paragraphs = body
     .map(
       (p) =>
@@ -87,14 +107,14 @@ function render({
 
   const button = cta
     ? `<p style="margin:24px 0 0"><a href="${cta.href}" style="display:inline-block;padding:12px 22px;background:${E.encre};color:${E.carte};border-radius:999px;font-weight:600;text-decoration:none">${cta.label}</a></p>
-       <p style="margin:18px 0 0;font-size:12.5px;color:${E.discret};word-break:break-all">Si le bouton ne fonctionne pas, copiez ce lien&nbsp;:<br><a href="${cta.href}" style="color:${E.attenue}">${cta.href}</a></p>`
+       <p style="margin:18px 0 0;font-size:12.5px;color:${E.discret};word-break:break-all">${g.lienSecours}<br><a href="${cta.href}" style="color:${E.attenue}">${cta.href}</a></p>`
     : "";
 
   // `color-scheme` : sans lui, certains clients en mode clair « corrigent »
   // un fond sombre en l'éclaircissant, et le texte clair devient illisible.
   // Les couleurs sont aussi posées en attributs `bgcolor`, que lisent les
   // clients qui ignorent le CSS.
-  return `<!doctype html><html lang="fr"><head><meta name="color-scheme" content="dark"><meta name="supported-color-schemes" content="dark"></head><body bgcolor="${E.fond}" style="margin:0;padding:24px;background:${E.fond};color:${E.encre};font-family:system-ui,-apple-system,'Segoe UI',sans-serif">
+  return `<!doctype html><html lang="${langue}"><head><meta name="color-scheme" content="dark"><meta name="supported-color-schemes" content="dark"></head><body bgcolor="${E.fond}" style="margin:0;padding:24px;background:${E.fond};color:${E.encre};font-family:system-ui,-apple-system,'Segoe UI',sans-serif">
   <table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="${E.carte}" style="max-width:520px;margin:0 auto;background:${E.carte};border:1px solid ${E.filet};border-radius:16px">
     <tr><td style="padding:28px 30px">
       <p style="margin:0 0 22px"><img src="${appUrl()}/icone-192.png" width="28" height="28" alt="" style="vertical-align:middle;border-radius:7px"> <span style="vertical-align:middle;font-size:18px;font-weight:600;color:${E.encre}">PinAI</span></p>
@@ -104,7 +124,7 @@ function render({
   </table>
   <p style="max-width:520px;margin:16px auto 0;font-size:12px;color:${E.discret};text-align:center">${pied ?? EMAIL_PIED}${
     desinscription
-      ? `<br><a href="${desinscription}" style="color:${E.discret}">Ne plus recevoir ces annonces</a>`
+      ? `<br><a href="${desinscription}" style="color:${E.discret}">${g.desinscription}</a>`
       : ""
   }</p>
 </body></html>`;
@@ -158,7 +178,8 @@ Ne plus recevoir ces annonces : ${mail.desinscription}`
 }
 
 export async function sendPasswordReset(to: string, token: string) {
-  const { motDePasse, pied } = await modelesEmail();
+  const langue = await langueDe(to);
+  const { motDePasse, pied } = await modeles(langue);
   return send({
     to,
     subject: motDePasse.sujet,
@@ -169,11 +190,13 @@ export async function sendPasswordReset(to: string, token: string) {
       href: `${appUrl()}/reinitialiser?token=${token}`,
     },
     pied,
+    langue,
   });
 }
 
 export async function sendEmailVerification(to: string, token: string) {
-  const { verification, pied } = await modelesEmail();
+  const langue = await langueDe(to);
+  const { verification, pied } = await modeles(langue);
   return send({
     to,
     subject: verification.sujet,
@@ -184,6 +207,7 @@ export async function sendEmailVerification(to: string, token: string) {
       href: `${appUrl()}/verifier?token=${token}`,
     },
     pied,
+    langue,
   });
 }
 
@@ -193,15 +217,15 @@ export async function sendOrganizationInvitation(
   to: string,
   invitation: { organizationName: string; acceptUrl: string },
 ) {
+  const langue = await langueDe(to);
+  const g = GABARIT[langue];
   return send({
     to,
-    subject: `Invitation à rejoindre ${invitation.organizationName} sur PinAI`,
-    heading: `Vous êtes invité·e dans ${invitation.organizationName}`,
-    body: [
-      "Vous avez reçu un accès à l'équipe et à ses connaissances partagées.",
-      "Connectez-vous avec cette adresse e-mail, ou créez votre compte PinAI, puis acceptez l'invitation.",
-    ],
-    cta: { label: "Rejoindre l'équipe", href: invitation.acceptUrl },
+    subject: g.invitationSujet(invitation.organizationName),
+    heading: g.invitationTitre(invitation.organizationName),
+    body: g.invitationCorps,
+    cta: { label: g.invitationBouton, href: invitation.acceptUrl },
+    langue,
   });
 }
 
@@ -218,12 +242,13 @@ export async function sendOrganizationInvitation(
  */
 export async function sendNouvelleConnexion(
   to: string,
-  appareil: { label: string; ip: string | null; quand: string },
+  appareil: { label: string; ip: string | null; quand: Date },
 ) {
-  const { connexion, pied } = await modelesEmail();
+  const langue = await langueDe(to);
+  const { connexion, pied } = await modeles(langue);
   const valeurs = {
     appareil: appareil.label,
-    date: appareil.quand,
+    date: horodatage(appareil.quand, langue),
     adresse: appareil.ip,
   };
 
@@ -234,6 +259,7 @@ export async function sendNouvelleConnexion(
     body: connexion.corps.map((p) => remplacer(p, valeurs)),
     cta: { label: connexion.bouton, href: `${appUrl()}/parametres` },
     pied,
+    langue,
   });
 }
 
@@ -247,10 +273,9 @@ export async function sendDecisionEtudiante(
   to: string,
   decision: { accepte: boolean; motif: string | null; fin: Date | null },
 ) {
-  const modeles = await modelesEmail();
-  const modele = decision.accepte
-    ? modeles.etudiantOui
-    : modeles.etudiantNon;
+  const langue = await langueDe(to);
+  const tous = await modeles(langue);
+  const modele = decision.accepte ? tous.etudiantOui : tous.etudiantNon;
 
   return send({
     to,
@@ -261,11 +286,12 @@ export async function sendDecisionEtudiante(
     body: modele.corps.map((p) =>
       remplacer(p, {
         motif: decision.motif,
-        fin: decision.fin ? dateLongue(decision.fin) : null,
+        fin: decision.fin ? dateLongue(decision.fin, langue) : null,
       }),
     ),
     cta: { label: modele.bouton, href: `${appUrl()}/tarifs` },
-    pied: modeles.pied,
+    pied: tous.pied,
+    langue,
   });
 }
 

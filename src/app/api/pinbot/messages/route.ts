@@ -3,6 +3,8 @@ import { prisma } from "@/lib/prisma";
 import { ajouterEvenement, ajouterMessage, tacheActive } from "@/lib/pinbot/journal";
 import { adresseNonConfirmee, gardePinBot } from "@/lib/pinbot/garde";
 import { quotaFor } from "@/lib/usage";
+import { textesServeur } from "@/lib/langue";
+import { T_API_PINBOT } from "@/lib/textes/api-pinbot";
 
 const corps = z.object({ texte: z.string().trim().min(1).max(8000) });
 
@@ -19,11 +21,11 @@ export async function POST(request: Request) {
   const nonConfirmee = await adresseNonConfirmee(g.userId);
   if (nonConfirmee) return nonConfirmee;
   const parsed = corps.safeParse(await request.json().catch(() => null));
-  if (!parsed.success) return Response.json({ error: "Message vide ou trop long." }, { status: 400 });
+  if (!parsed.success) return Response.json({ error: (await textesServeur(T_API_PINBOT)).messageInvalide }, { status: 400 });
 
   const quota = await quotaFor(g.userId);
   if (quota.exceeded) {
-    return Response.json({ error: "Votre budget de la semaine est atteint." }, { status: 402 });
+    return Response.json({ error: (await textesServeur(T_API_PINBOT)).budgetAtteint }, { status: 402 });
   }
 
   const active = await tacheActive(g.pinbot.id);

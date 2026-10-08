@@ -3,13 +3,15 @@ import { redirect } from "next/navigation";
 import { auth } from "@/lib/auth";
 import { ConsoleShell } from "@/components/console/ConsoleShell";
 import { DeveloperView } from "@/components/views/DeveloperView";
+import { textesServeur } from "@/lib/langue";
+import { T_CONSOLE } from "@/lib/textes/console";
 
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = {
-  title: "Clés API",
-  robots: { index: false, follow: false },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const t = (await textesServeur(T_CONSOLE)).cles;
+  return { title: t.meta, robots: { index: false, follow: false } };
+}
 
 /**
  * Les clés rejoignent la console.
@@ -21,11 +23,12 @@ export const metadata: Metadata = {
 export default async function ClesPage() {
   const session = await auth();
   if (!session?.user?.id) redirect("/connexion?next=/console/cles");
+  const t = (await textesServeur(T_CONSOLE)).cles;
   return (
     <ConsoleShell
       active="cles"
-      titre="Clés API"
-      sous="Une clé s'affiche une seule fois, à sa création. Elle porte les autorisations que vous lui donnez et rien de plus : une clé de génération ne lit pas votre profil."
+      titre={t.titre}
+      sous={t.sous}
     >
       <DeveloperView />
     </ConsoleShell>

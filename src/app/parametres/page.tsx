@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { auth } from "@/lib/auth";
 import { formatPrice } from "@/lib/format";
+import { periodeEnLangue } from "@/lib/textes-base-rules";
 import { listerAppareils } from "@/lib/appareils";
 import { listMemories } from "@/lib/memory";
 import { modelSettings } from "@/lib/cms/model";
@@ -10,76 +11,80 @@ import { quotaFor } from "@/lib/usage";
 import { resolveUserEntitlement } from "@/lib/entitlement";
 import { ParametresView } from "@/components/views/ParametresView";
 import { FUSEAU } from "@/lib/dates";
+import { langue, textesServeur } from "@/lib/langue";
+import { localeIntl } from "@/lib/langue-rules";
+import { T_PARAMETRES_PAGE } from "@/lib/textes/parametres";
 
-export const metadata: Metadata = { title: "Paramètres" };
+type TextesPage = (typeof T_PARAMETRES_PAGE)["fr"];
 
-const dayFormat = new Intl.DateTimeFormat("fr-CH", {
-  timeZone: FUSEAU,
-  day: "numeric",
-  month: "long",
-});
-const fullDate = new Intl.DateTimeFormat("fr-CH", {
-  timeZone: FUSEAU,
-  day: "numeric",
-  month: "long",
-  year: "numeric",
-});
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await textesServeur(T_PARAMETRES_PAGE)).titre };
+}
+
+/** Les deux formats de date de la page, dans la langue de la requête. */
+function formats(locale: string) {
+  return {
+    dayFormat: new Intl.DateTimeFormat(locale, { timeZone: FUSEAU, day: "numeric", month: "long" }),
+    fullDate: new Intl.DateTimeFormat(locale, { timeZone: FUSEAU, day: "numeric", month: "long", year: "numeric" }),
+  };
+}
 
 /**
  * « il y a deux heures ». Une date exacte ne dit rien pour reconnaître une
  * session : ce qu'on cherche, c'est si elle a servi tout à l'heure ou en mars.
  */
-function relatif(quand: Date): string {
+function relatif(quand: Date, t: TextesPage, dayFormat: Intl.DateTimeFormat): string {
   const minutes = Math.round((Date.now() - quand.getTime()) / 60000);
-  if (minutes < 2) return "à l'instant";
-  if (minutes < 60) return `il y a ${minutes} minutes`;
+  if (minutes < 2) return t.alInstant;
+  if (minutes < 60) return t.ilYaMinutes(minutes);
   const heures = Math.round(minutes / 60);
-  if (heures < 24) return `il y a ${heures} heure${heures > 1 ? "s" : ""}`;
+  if (heures < 24) return t.ilYaHeures(heures);
   const jours = Math.round(heures / 24);
-  if (jours < 31) return `il y a ${jours} jour${jours > 1 ? "s" : ""}`;
-  return `le ${dayFormat.format(quand)}`;
+  if (jours < 31) return t.ilYaJours(jours);
+  return t.le(dayFormat.format(quand));
 }
 
-/** Phrase d'état de l'abonnement, en français et sans jargon Stripe. */
+/** Phrase d'état de l'abonnement, sans jargon Stripe. */
 function statusLabel(
+  t: TextesPage["statut"],
+  fullDate: Intl.DateTimeFormat,
   status: string | undefined,
   periodEnd: Date | null,
   cancelAtPeriodEnd: boolean,
   hasPlan: boolean
 ) {
-  if (!status) {
-    return hasPlan
-      ? "Forfait attribué manuellement, sans abonnement payant."
-      : "Aucun forfait. Les limites par défaut s'appliquent.";
-  }
+  if (!status) return hasPlan ? t.manuel : t.aucun;
   const end = periodEnd ? fullDate.format(periodEnd) : null;
 
   switch (status) {
     case "active":
     case "trialing":
       return cancelAtPeriodEnd
-        ? `Résilié, actif jusqu'au ${end ?? "terme en cours"}.`
+        ? t.resilie(end)
         : end
-          ? `Prochain renouvellement le ${end}.`
-          : "Abonnement actif.";
+          ? t.renouvellement(end)
+          : t.actif;
     case "past_due":
-      return "Dernier paiement en échec. Mettez à jour votre moyen de paiement.";
+      return t.enRetard;
     case "canceled":
-      return "Abonnement résilié.";
+      return t.annule;
     case "incomplete":
     case "incomplete_expired":
-      return "Paiement inachevé.";
+      return t.inacheve;
     default:
-      return `État de l'abonnement : ${status}.`;
+      return t.autre(status);
   }
 }
 
-export default async function ParametresPage({ searchParams }: { searchParams: Promise<{ onglet?: string }> }) {
+export default async function ParametresPage({ searchParams }: { searchParams: Promise<{ onglet?: string; paiement?: string }> }) {
   // « securite » mène au bloc de double authentification, dans l'onglet Compte.
-  const { onglet } = await searchParams;
+  const { onglet, paiement } = await searchParams;
   const session = await auth();
   if (!session?.user?.id) redirect("/connexion?next=/parametres");
   const userId = session.user.id;
+  const t = await textesServeur(T_PARAMETRES_PAGE);
+  const lg = await langue();
+  const { dayFormat, fullDate } = formats(localeIntl(lg));
 
   const [memories, settings, quota, account, model, appareils, droits] =
     await Promise.all([
@@ -141,12 +146,13 @@ export default async function ParametresPage({ searchParams }: { searchParams: P
         source: m.source,
         meta:
           m.source === "AI"
-            ? `Ajouté par PinAI · ${dayFormat.format(m.createdAt)}`
-            : `Ajouté par vous · ${dayFormat.format(m.createdAt)}`,
+            ? t.ajouteParPinAI(dayFormat.format(m.createdAt))
+            : t.ajouteParVous(dayFormat.format(m.createdAt)),
       }))}
       isAdmin={session.user.role === "ADMIN"}
       aMotDePasse={Boolean(account?.passwordHash)}
-      ongletInitial={onglet === "securite" ? "account" : onglet === "abonnement" ? "billing" : undefined}
+      ongletInitial={onglet === "securite" ? "account" : onglet === "abonnement" || paiement === "ok" ? "billing" : undefined}
+      paiementReussi={paiement === "ok"}
       doubleAuth={{
         active: Boolean(account?.totpActif),
         possible: Boolean(account?.passwordHash),
@@ -164,8 +170,8 @@ export default async function ParametresPage({ searchParams }: { searchParams: P
         ip: a.ip,
         vu:
           a.id === session.user.deviceId
-            ? "Actif maintenant"
-            : `Vu ${relatif(a.lastSeenAt)}`,
+            ? t.actifMaintenant
+            : t.vu(relatif(a.lastSeenAt, t, dayFormat)),
         depuis: dayFormat.format(a.createdAt),
         courant: a.id === session.user.deviceId,
       }))}
@@ -185,13 +191,15 @@ export default async function ParametresPage({ searchParams }: { searchParams: P
           plan.priceMonthlyCents > 0 &&
           ["active", "trialing", "past_due"].includes(account?.subscription?.status ?? "") &&
           !account?.subscription?.cancelAtPeriodEnd
-            ? `${plan.name} · ${formatPrice(plan.priceMonthlyCents, plan.currency)} ${plan.perLabel}`
+            ? `${plan.name} · ${formatPrice(plan.priceMonthlyCents, plan.currency, lg)} ${periodeEnLangue(plan.perLabel, lg)}`
             : null,
         priceLabel:
           !parEquipe && plan && plan.priceMonthlyCents > 0
-            ? `${formatPrice(plan.priceMonthlyCents, plan.currency)} ${plan.perLabel}`
+            ? `${formatPrice(plan.priceMonthlyCents, plan.currency, lg)} ${periodeEnLangue(plan.perLabel, lg)}`
             : null,
         statusLabel: statusLabel(
+          t.statut,
+          fullDate,
           account?.subscription?.status,
           account?.subscription?.currentPeriodEnd ?? null,
           account?.subscription?.cancelAtPeriodEnd ?? false,

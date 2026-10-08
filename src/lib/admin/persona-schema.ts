@@ -11,6 +11,9 @@ export const personaSchema = z.object({
   name: z.string().trim().min(1).max(60),
   tagline: z.string().trim().max(160).nullable().optional(),
   description: z.string().trim().max(600).nullable().optional(),
+  /// Versions anglaises, montrées aux visiteurs qui lisent le site en anglais.
+  taglineEn: z.string().trim().max(160).nullable().optional(),
+  descriptionEn: z.string().trim().max(600).nullable().optional(),
   llmProvider: z.enum(["openrouter", "salad", "runpod"]).default("openrouter"),
   model: z.string().trim().min(3).max(120),
   provider: z.string().trim().max(40).nullable().optional(),

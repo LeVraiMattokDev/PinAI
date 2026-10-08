@@ -21,13 +21,16 @@ import { Apparait } from "@/components/ui/anim";
 import { HLink } from "@/components/ui/interactive";
 import { getDoc } from "@/lib/cms/content";
 import { auth } from "@/lib/auth";
+import { langue } from "@/lib/langue";
+import { T_SITE } from "@/lib/textes/site";
+import { Mascotte } from "@/components/ui/Mascotte";
 import { c, f } from "@/lib/theme";
 
 export const dynamic = "force-dynamic";
 
 /** L'accueil est la seule page qui se déclare à l'adresse racine. */
 export async function generateMetadata(): Promise<Metadata> {
-  const site = await getDoc<{ metaTitle: string; metaDescription: string }>("site");
+  const site = await getDoc<{ metaTitle: string; metaDescription: string }>("site", await langue());
   return {
     alternates: { canonical: "/", types: { "application/rss+xml": "/blog/rss.xml" } },
     openGraph: {
@@ -96,7 +99,9 @@ const section = {
 const largeur = { maxWidth: 1200, margin: "0 auto" } as const;
 
 export default async function LandingPage() {
-  const [d, session] = await Promise.all([getDoc<Landing>("landing"), auth()]);
+  const lg = await langue();
+  const t = T_SITE[lg].accueil;
+  const [d, session] = await Promise.all([getDoc<Landing>("landing", lg), auth()]);
 
   /**
    * Un visiteur déjà connecté se voyait proposer « Créer un compte » dans le
@@ -105,7 +110,7 @@ export default async function LandingPage() {
    */
   const connecte = Boolean(session?.user?.id);
   const cta = connecte
-    ? { href: "/chat", libelle: "Ouvrir l’app" }
+    ? { href: "/chat", libelle: t.ouvrirApp }
     : { href: "/connexion?mode=signup", libelle: d.closingCta };
 
   // Un sous-titre enregistré avant l'arrivée du mot tournant n'a pas de
@@ -256,11 +261,10 @@ export default async function LandingPage() {
           <Apparait decalage={28} style={{ ...largeur, display: "flex", flexDirection: "column", gap: 40 }}>
             <div style={{ display: "flex", alignItems: "flex-end", justifyContent: "space-between", gap: 24, flexWrap: "wrap" }}>
               <div style={{ display: "flex", flexDirection: "column", gap: 12, maxWidth: 620 }}>
-                <span style={surtitre}>PinBot, l&apos;agent toujours en ligne</span>
+                <span style={surtitre}>{t.pinbotSurtitre}</span>
                 <TitreDemo style={titreSection} />
                 <p style={{ margin: 0, color: c.muted, fontSize: 17.5, textWrap: "pretty" }}>
-                  Confiez-lui une tâche : il navigue sur son propre ordinateur, vous passe la main quand il faut
-                  se connecter, et vous demande votre accord avant d&apos;envoyer, de payer ou de supprimer quoi que ce soit.
+                  {t.pinbotTexte}
                 </p>
               </div>
               <HLink
@@ -268,7 +272,7 @@ export default async function LandingPage() {
                 style={{ padding: "11px 20px", border: `1px solid ${c.edge}`, borderRadius: 999, fontSize: 15, fontWeight: 600 }}
                 hover={{ background: c.blush }}
               >
-                Essayer PinBot →
+                {t.pinbotEssayer}
               </HLink>
             </div>
             <DemoPinBot />
@@ -396,7 +400,7 @@ export default async function LandingPage() {
                       letterSpacing: "0.08em",
                     }}
                   >
-                    corriger · retirer
+                    {t.noteActions}
                   </span>
                 </li>
               ))}
@@ -465,6 +469,9 @@ export default async function LandingPage() {
               textAlign: "center",
             }}
           >
+            {/* Le lapin du logo attend la première question : la seule
+                apparition de la mascotte sur l'accueil, là où on invite. */}
+            <Mascotte pose="attend" taille={112} />
             <h2 style={{ ...titreSection, maxWidth: "18ch" }}>
               <TexteAuDefilement texte={d.closingTitle} />
             </h2>

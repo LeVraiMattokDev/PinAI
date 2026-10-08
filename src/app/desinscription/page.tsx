@@ -5,8 +5,12 @@ import { AuthShell } from "@/components/views/AuthShell";
 import { verifierDesinscription } from "@/lib/desinscription";
 import { prisma } from "@/lib/prisma";
 import { c } from "@/lib/theme";
+import { textesServeur } from "@/lib/langue";
+import { T_ACCES } from "@/lib/textes/acces";
 
-export const metadata: Metadata = { title: "Désinscription" };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await textesServeur(T_ACCES)).desinscriptionMeta };
+}
 export const dynamic = "force-dynamic";
 
 /**
@@ -23,6 +27,7 @@ export default async function DesinscriptionPage({
   searchParams: Promise<{ u?: string; s?: string }>;
 }) {
   const { u, s } = await searchParams;
+  const t = await textesServeur(T_ACCES);
 
   const valide = Boolean(u && s && verifierDesinscription(u, s));
   if (valide && u) {
@@ -35,12 +40,8 @@ export default async function DesinscriptionPage({
 
   return (
     <AuthShell
-      title={valide ? "C'est noté" : "Lien non valable"}
-      intro={
-        valide
-          ? "Vous ne recevrez plus d'annonces. Les messages liés à votre compte, comme la réinitialisation du mot de passe, continuent de partir."
-          : "Ce lien est incomplet ou périmé. Vous pouvez couper les annonces depuis vos paramètres."
-      }
+      title={valide ? t.desinscritTitre : t.lienNonValableTitre}
+      intro={valide ? t.desinscritIntro : t.lienNonValableIntro}
     >
       <Link
         href="/parametres"
@@ -55,7 +56,7 @@ export default async function DesinscriptionPage({
           fontWeight: 600,
         }}
       >
-        Ouvrir mes paramètres
+        {t.ouvrirParametres}
       </Link>
     </AuthShell>
   );

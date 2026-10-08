@@ -6,6 +6,8 @@ import { aAccesPinBot } from "@/lib/pinbot/acces-rules";
 import { pinbotDe } from "@/lib/pinbot/journal";
 import { mailEnabled } from "@/lib/mail";
 import { prisma } from "@/lib/prisma";
+import { textesServeur } from "@/lib/langue";
+import { T_GARDE } from "@/lib/textes/garde";
 
 /**
  * Le point d'entrée des routes PinBot : un compte connecté dont le forfait
@@ -15,13 +17,13 @@ import { prisma } from "@/lib/prisma";
 export async function gardePinBot() {
   const userId = await currentUserId();
   if (!userId) {
-    return { erreur: Response.json({ error: "Non connecté." }, { status: 401 }) } as const;
+    return { erreur: Response.json({ error: (await textesServeur(T_GARDE)).nonConnecte }, { status: 401 }) } as const;
   }
   const droits = await resolveUserEntitlement(userId);
   if (!aAccesPinBot(droits.plan)) {
     return {
       erreur: Response.json(
-        { error: "PinBot n'est pas compris dans votre forfait." },
+        { error: (await textesServeur(T_GARDE)).horsForfait },
         { status: 403 }
       ),
     } as const;
@@ -45,8 +47,7 @@ export async function adresseNonConfirmee(userId: string): Promise<Response | nu
   if (reglages?.emailVerified) return null;
   return Response.json(
     {
-      error:
-        "Confirmez votre adresse e-mail pour confier une tâche à PinBot. Le lien est dans votre boîte, et se redemande depuis vos paramètres.",
+      error: (await textesServeur(T_GARDE)).adresseNonConfirmee,
       code: "EMAIL_NON_CONFIRME",
     },
     { status: 403 }

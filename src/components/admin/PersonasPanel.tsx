@@ -15,6 +15,8 @@ export type AdminPersona = {
   name: string;
   tagline: string | null;
   description: string | null;
+  taglineEn: string | null;
+  descriptionEn: string | null;
   llmProvider: "openrouter" | "salad" | "runpod";
   model: string;
   provider: string | null;
@@ -59,6 +61,8 @@ const blank: Draft = {
   name: "",
   tagline: "",
   description: "",
+  taglineEn: "",
+  descriptionEn: "",
   llmProvider: "openrouter",
   model: "",
   provider: null,
@@ -196,6 +200,27 @@ function PersonaForm({
           onChange={(e) => set("description", e.target.value)}
           rows={3}
           placeholder="Ce qu'il fait bien, et quand le préférer aux autres."
+          style={{ ...field, lineHeight: 1.6, resize: "vertical" }}
+        />
+      </Field>
+
+      {/* Les mêmes textes pour la version anglaise du site ; vides, le
+          français s'affiche. */}
+      <Field title="Ligne courte (anglais)" hint="Vide : la ligne française s'affiche aussi en anglais.">
+        <input
+          value={draft.taglineEn ?? ""}
+          onChange={(e) => set("taglineEn", e.target.value)}
+          placeholder="Fast and direct, for everyday questions"
+          style={field}
+        />
+      </Field>
+
+      <Field title="Présentation (anglais)" hint="Vide : la présentation française s'affiche aussi en anglais.">
+        <textarea
+          value={draft.descriptionEn ?? ""}
+          onChange={(e) => set("descriptionEn", e.target.value)}
+          rows={3}
+          placeholder="What it does well, and when to pick it over the others."
           style={{ ...field, lineHeight: 1.6, resize: "vertical" }}
         />
       </Field>
@@ -518,6 +543,8 @@ export function PersonasPanel({
           tagline: draft.tagline?.trim() || null,
           coefficient: draft.coefficient,
           description: draft.description?.trim() || null,
+          taglineEn: draft.taglineEn?.trim() || null,
+          descriptionEn: draft.descriptionEn?.trim() || null,
           systemPrompt: draft.systemPrompt?.trim() || null,
           memoryInstructions: draft.memoryInstructions?.trim() || null,
         }),

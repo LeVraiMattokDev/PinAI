@@ -1,9 +1,11 @@
 import Link from "next/link";
 import { c, f } from "@/lib/theme";
 import { LogoMark } from "@/components/ui/Logo";
+import { textesServeur } from "@/lib/langue";
+import { T_ACCES } from "@/lib/textes/acces";
 
 /** Cadre commun aux écrans d'authentification secondaires. */
-export function AuthShell({
+export async function AuthShell({
   title,
   intro,
   children,
@@ -12,6 +14,7 @@ export function AuthShell({
   intro?: string;
   children: React.ReactNode;
 }) {
+  const t = await textesServeur(T_ACCES);
   return (
     <div
       className="auth-shell"
@@ -77,7 +80,7 @@ export function AuthShell({
       </div>
 
       <Link href="/connexion" style={{ fontSize: 13.5, color: c.faint }}>
-        ← Retour à la connexion
+        {t.retourConnexion}
       </Link>
     </div>
   );

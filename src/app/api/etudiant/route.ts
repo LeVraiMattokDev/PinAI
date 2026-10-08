@@ -4,6 +4,8 @@ import { deposerDemande } from "@/lib/etudiant-demande";
 import { offreEtudiante } from "@/lib/etudiant";
 import { imageAcceptable } from "@/lib/data-url";
 import { clientIp, rateLimit, tooManyRequests } from "@/lib/ratelimit";
+import { textesServeur } from "@/lib/langue";
+import { T_ERREURS_COMPTE } from "@/lib/textes/erreurs-compte";
 
 /**
  * Dépôt d'une demande de tarif étudiant.
@@ -13,11 +15,15 @@ import { clientIp, rateLimit, tooManyRequests } from "@/lib/ratelimit";
  * fait, et c'est voulu : elle n'accorde rien.
  */
 
+// Le schéma vit hors de la requête : il porte les messages français, qui
+// servent de clés et sont rendus dans la langue de la requête plus bas.
+const FR = T_ERREURS_COMPTE.fr.etudiant;
+
 const schema = z.object({
   etablissement: z
     .string()
     .trim()
-    .min(2, "Indiquez votre école ou votre université.")
+    .min(2, FR.etablissement)
     .max(160),
   justification: z.string().trim().max(600).optional(),
   /// Photo de la carte d'étudiant, en data URL. C'est la pièce qui permet de
@@ -26,15 +32,22 @@ const schema = z.object({
   // un champ absent renvoyait « expected string, received undefined » à
   // quelqu'un qui a simplement oublié sa photo.
   carte: z
-    .string({ error: "Joignez une photo de votre carte d'étudiant." })
-    .min(1, "Joignez une photo de votre carte d'étudiant."),
+    .string({ error: FR.carte })
+    .min(1, FR.carte),
 });
 
+function messageDuChamp(message: string | undefined, t: (typeof T_ERREURS_COMPTE)["fr"]) {
+  if (message === FR.etablissement) return t.etudiant.etablissement;
+  if (message === FR.carte) return t.etudiant.carte;
+  return t.requeteInvalide;
+}
+
 export async function POST(request: Request) {
+  const t = await textesServeur(T_ERREURS_COMPTE);
   const userId = await currentUserId();
   if (!userId) {
     return Response.json(
-      { error: "Connectez-vous pour demander le tarif étudiant." },
+      { error: t.etudiant.connexion },
       { status: 401 },
     );
   }
@@ -42,11 +55,11 @@ export async function POST(request: Request) {
   // Redéposer une demande refusée est permis, en boucle ne l'est pas.
   const verdict = rateLimit(`etudiant:${userId}`, 5, 60 * 60 * 1000);
   if (!verdict.ok) {
-    return tooManyRequests(verdict, "Trop de demandes. Réessayez plus tard.");
+    return tooManyRequests(verdict, t.etudiant.tropDeDemandes);
   }
   const parIp = rateLimit(`etudiant-ip:${clientIp(request)}`, 20, 60 * 60 * 1000);
   if (!parIp.ok) {
-    return tooManyRequests(parIp, "Trop de demandes depuis cette connexion.");
+    return tooManyRequests(parIp, t.etudiant.tropDeDemandesIp);
   }
 
   // L'offre coupée depuis la console ferme aussi cette porte : sans cela, une
@@ -54,7 +67,7 @@ export async function POST(request: Request) {
   const offre = await offreEtudiante();
   if (!offre.actif) {
     return Response.json(
-      { error: "Le tarif étudiant n'est pas proposé en ce moment." },
+      { error: t.facturation.etudiantFerme },
       { status: 400 },
     );
   }
@@ -62,7 +75,7 @@ export async function POST(request: Request) {
   const parsed = schema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) {
     return Response.json(
-      { error: parsed.error.issues[0]?.message ?? "Requête invalide." },
+      { error: messageDuChamp(parsed.error.issues[0]?.message, t) },
       { status: 400 },
     );
   }

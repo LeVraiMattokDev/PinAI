@@ -5,13 +5,15 @@ import { ConsoleShell } from "@/components/console/ConsoleShell";
 import { assistantsDeLAPI } from "@/lib/console";
 import { eurosParMillion } from "@/lib/credits-rules";
 import { c, f, line } from "@/lib/theme";
+import { textesServeur } from "@/lib/langue";
+import { T_CONSOLE } from "@/lib/textes/console";
 
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = {
-  title: "Modèles",
-  robots: { index: false, follow: false },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const t = (await textesServeur(T_CONSOLE)).modeles;
+  return { title: t.meta, robots: { index: false, follow: false } };
+}
 
 /** « 0,75 € » sans zéro inutile, pour une colonne de tarifs. */
 function tarif(micros: number) {
@@ -22,12 +24,13 @@ export default async function ModelesPage() {
   const session = await auth();
   if (!session?.user?.id) redirect("/connexion?next=/console/modeles");
   const assistants = await assistantsDeLAPI();
+  const t = (await textesServeur(T_CONSOLE)).modeles;
 
   return (
     <ConsoleShell
       active="modeles"
-      titre="Modèles"
-      sous="Les assistants ouverts à l'API, et ce qu'ils coûtent. Les prix s'entendent par million de jetons, hors taxes. Le modèle qui tourne derrière chacun reste chez nous — c'est l'assistant que vous appelez, pas un fournisseur."
+      titre={t.titre}
+      sous={t.sous}
     >
       {assistants.length === 0 ? (
         <p
@@ -40,7 +43,7 @@ export default async function ModelesPage() {
             color: c.muted,
           }}
         >
-          Aucun assistant n&apos;est encore ouvert à l&apos;API.
+          {t.aucun}
         </p>
       ) : (
         <div style={{ display: "grid", gap: 10 }}>
@@ -59,9 +62,9 @@ export default async function ModelesPage() {
               color: c.faint,
             }}
           >
-            <span>Assistant</span>
-            <span>Entrée / M</span>
-            <span>Sortie / M</span>
+            <span>{t.assistant}</span>
+            <span>{t.entree}</span>
+            <span>{t.sortie}</span>
           </div>
 
           {assistants.map((a) => (
@@ -123,9 +126,9 @@ export default async function ModelesPage() {
           textWrap: "pretty",
         }}
       >
-        Le nom en gris sous chaque assistant est celui à passer dans{" "}
-        <code style={{ fontFamily: f.mono }}>assistant_id</code>. Un appel qui n&apos;en indique
-        aucun part sur l&apos;assistant par défaut de votre compte.
+        {t.noteAvant}{" "}
+        <code style={{ fontFamily: f.mono }}>assistant_id</code>
+        {t.noteApres}
       </p>
     </ConsoleShell>
   );

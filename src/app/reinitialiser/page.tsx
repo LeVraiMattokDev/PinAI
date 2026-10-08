@@ -1,8 +1,12 @@
 import type { Metadata } from "next";
 import { AuthShell } from "@/components/views/AuthShell";
 import { ResetForm } from "@/components/views/ResetForm";
+import { textesServeur } from "@/lib/langue";
+import { T_ACCES } from "@/lib/textes/acces";
 
-export const metadata: Metadata = { title: "Nouveau mot de passe" };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await textesServeur(T_ACCES)).resetTitre };
+}
 
 export default async function ResetPage({
   searchParams,
@@ -10,12 +14,10 @@ export default async function ResetPage({
   searchParams: Promise<{ token?: string }>;
 }) {
   const { token } = await searchParams;
+  const t = await textesServeur(T_ACCES);
 
   return (
-    <AuthShell
-      title="Nouveau mot de passe"
-      intro="Choisissez un mot de passe. Ce lien ne fonctionne qu'une fois."
-    >
+    <AuthShell title={t.resetTitre} intro={t.resetIntro}>
       <ResetForm token={token ?? ""} />
     </AuthShell>
   );

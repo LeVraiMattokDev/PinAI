@@ -12,6 +12,8 @@ import { SiteShell } from "@/components/site/SiteShell";
 import { documentationBySlug, formatDate, readBody, toDate } from "@/lib/blog";
 import { IMAGE_APERCU, OG_COMMUN, titreComplet, titreDePage } from "@/lib/metadonnees";
 import { c, f, line } from "@/lib/theme";
+import { textesServeur } from "@/lib/langue";
+import { T_DOCUMENTATION } from "@/lib/textes/documentation";
 
 export const dynamic = "force-dynamic";
 
@@ -19,7 +21,7 @@ type Params = { params: Promise<{ slug: string }> };
 
 export async function generateMetadata({ params }: Params): Promise<Metadata> {
   const article = await documentationBySlug((await params).slug);
-  if (!article) return { title: "Guide introuvable" };
+  if (!article) return { title: (await textesServeur(T_DOCUMENTATION)).introuvable };
   return {
     title: titreDePage(article.title),
     description: article.excerpt,
@@ -41,6 +43,7 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
 export default async function DocumentationArticlePage({ params }: Params) {
   const article = await documentationBySlug((await params).slug);
   if (!article) notFound();
+  const t = await textesServeur(T_DOCUMENTATION);
   const body = readBody(article.body);
   const anchor = (text: string) => text.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 60);
   const headings = body.filter((block) => block.kind === "h").map((block) => block.text);
@@ -64,15 +67,15 @@ export default async function DocumentationArticlePage({ params }: Params) {
       <DonneesStructurees>
         {jsonLd(
           filDAriane([
-            { nom: "Accueil", chemin: "/" },
-            { nom: "Documentation", chemin: "/documentation" },
+            { nom: t.accueil, chemin: "/" },
+            { nom: t.metaTitre, chemin: "/documentation" },
             { nom: article.title, chemin: `/documentation/${article.slug}` },
           ]),
         )}
       </DonneesStructurees>
       <article style={{ maxWidth: 1120, margin: "0 auto", padding: "48px 40px 76px", display: "grid", gridTemplateColumns: "minmax(0, 1fr) 200px", gap: 56, alignItems: "start" }}>
         <div style={{ minWidth: 0, display: "flex", flexDirection: "column", gap: 22 }}>
-          <Link href="/documentation" style={{ width: "fit-content", fontSize: 16, color: c.faint }}>← Toute la documentation</Link>
+          <Link href="/documentation" style={{ width: "fit-content", fontSize: 16, color: c.faint }}>{t.retour}</Link>
           <span style={{ fontFamily: f.mono, fontSize: 14, color: c.accentDeep }}>{article.tag}</span>
           <h1 style={{ margin: 0, maxWidth: "22ch", fontFamily: f.affiche, fontWeight: 500, fontSize: 51, lineHeight: 1.1, letterSpacing: "-0.02em", textWrap: "balance" }}>{article.title}</h1>
           <span style={{ paddingBottom: 20, borderBottom: `1px solid ${c.edge}`, fontSize: 14.5, color: c.faint }}>{formatDate(article.publishedAt)}{article.readingTime ? ` · ${article.readingTime}` : ""}</span>
@@ -89,7 +92,7 @@ export default async function DocumentationArticlePage({ params }: Params) {
           })}
         </div>
         <aside className="r-colle" style={{ position: "sticky", top: 100, display: "flex", flexDirection: "column", gap: 10 }}>
-          {headings.length ? <><span style={{ fontSize: 12.5, fontWeight: 600, letterSpacing: "0.12em", textTransform: "uppercase", color: c.faint }}>Dans ce guide</span>{headings.map((heading) => <a key={heading} href={`#${anchor(heading)}`} style={{ padding: "5px 0", borderTop: `1px solid ${line(0.18)}`, fontSize: 16, color: c.muted }}>{heading}</a>)}</> : null}
+          {headings.length ? <><span style={{ fontSize: 12.5, fontWeight: 600, letterSpacing: "0.12em", textTransform: "uppercase", color: c.faint }}>{t.dansCeGuide}</span>{headings.map((heading) => <a key={heading} href={`#${anchor(heading)}`} style={{ padding: "5px 0", borderTop: `1px solid ${line(0.18)}`, fontSize: 16, color: c.muted }}>{heading}</a>)}</> : null}
         </aside>
       </article>
     </SiteShell>

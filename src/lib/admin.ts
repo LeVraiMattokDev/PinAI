@@ -64,6 +64,10 @@ export const planInputSchema = z.object({
     .regex(/^[a-z0-9-]+$/, "Le slug n'accepte que minuscules, chiffres et tirets."),
   name: z.string().trim().min(1).max(60),
   tagline: z.string().trim().max(200).nullable().optional(),
+  /// Versions anglaises de l'accroche, des avantages et du badge.
+  taglineEn: z.string().trim().max(200).nullable().optional(),
+  featuresEn: z.array(z.string().trim().min(1).max(120)).max(20).default([]),
+  badgeEn: z.string().trim().max(30).nullable().optional(),
   priceMonthlyCents: z.number().int().min(0).max(10_000_000),
   priceYearlyCents: z.number().int().min(0).max(10_000_000).nullable().optional(),
   currency: z.string().trim().length(3).default("EUR"),

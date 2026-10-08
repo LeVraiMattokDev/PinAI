@@ -3,14 +3,15 @@ import { SiteShell } from "@/components/site/SiteShell";
 import { DocumentationView } from "@/components/views/DocumentationView";
 import { metaLine, publishedDocumentation, toDate } from "@/lib/blog";
 import { metaPage } from "@/lib/metadonnees";
+import { textesServeur } from "@/lib/langue";
+import { T_DOCUMENTATION } from "@/lib/textes/documentation";
 
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = metaPage(
-  "Documentation",
-  "Guides pratiques pour utiliser PinAI, ses assistants, ses conversations et sa mémoire persistante.",
-  "/documentation",
-);
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await textesServeur(T_DOCUMENTATION);
+  return metaPage(t.metaTitre, t.metaDescription, "/documentation");
+}
 
 export default async function DocumentationPage() {
   const articles = await publishedDocumentation();

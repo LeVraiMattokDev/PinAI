@@ -5,6 +5,8 @@ import { auth } from "@/lib/auth";
 import { requireOrganizationRole } from "@/lib/organizations";
 import { prisma } from "@/lib/prisma";
 import { TeamDashboard } from "@/components/views/TeamDashboard";
+import { textesServeur } from "@/lib/langue";
+import { T_TABLEAU_EQUIPE } from "@/lib/textes/equipes";
 
 export const dynamic = "force-dynamic";
 
@@ -25,19 +27,18 @@ const nomEquipe = cache(async (id: string) => {
  */
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
   const session = await auth();
-  if (!session?.user?.id) return { title: "Équipe" };
+  const t = (await textesServeur(T_TABLEAU_EQUIPE)).meta;
+  if (!session?.user?.id) return { title: t.titre };
   const { id } = await params;
   try {
     await requireOrganizationRole(id, session.user.id);
   } catch {
-    return { title: "Équipe" };
+    return { title: t.titre };
   }
   const nom = await nomEquipe(id);
   return {
-    title: nom ? `${nom} · Équipes` : "Équipes",
-    description: nom
-      ? `Membres, sièges et connaissances de l'équipe ${nom}.`
-      : "Votre espace d'équipe PinAI.",
+    title: nom ? t.titreNom(nom) : t.equipes,
+    description: nom ? t.description(nom) : t.descriptionDefaut,
   };
 }
 export default async function OrganizationPage({ params }: { params: Promise<{ id: string }> }) {

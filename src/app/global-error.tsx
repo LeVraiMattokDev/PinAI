@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
+import { COOKIE_LANGUE, langueDemandee } from "@/lib/langue-rules";
 
 /**
  * Dernier filet : une exception levée par la mise en page racine elle-même,
@@ -29,11 +30,18 @@ export default function GlobalError({
   useEffect(() => {
     console.error("rendu (racine):", error);
   }, [error]);
+  // Hors de la mise en page racine, donc hors du contexte de langue : on
+  // relit nous-mêmes le cookie et le navigateur.
+  const [en] = useState(() => {
+    if (typeof document === "undefined") return false;
+    const cookie = document.cookie.split("; ").find((c) => c.startsWith(`${COOKIE_LANGUE}=`))?.split("=")[1];
+    return langueDemandee(cookie, navigator.languages.join(",")) === "en";
+  });
 
   return (
-    <html lang="fr">
+    <html lang={en ? "en" : "fr"}>
       <body style={{ margin: 0, background: "#f5f4ed", color: "#3a281e" }}>
-        <title>Erreur · PinAI</title>
+        <title>{en ? "Error · PinAI" : "Erreur · PinAI"}</title>
         <main
           style={{
             minHeight: "100vh",
@@ -54,11 +62,10 @@ export default function GlobalError({
                 lineHeight: 1.15,
               }}
             >
-              Le site est momentanément indisponible
+              {en ? "The site is briefly unavailable" : "Le site est momentanément indisponible"}
             </h1>
             <p style={{ margin: "14px 0 0", color: "#6b5749" }}>
-              L&rsquo;incident a été enregistré de notre côté. Réessayez dans un
-              instant.
+              {en ? "We've logged the incident. Try again in a moment." : "L'incident est enregistré de notre côté. Réessayez dans un instant."}
             </p>
 
             <div style={{ display: "flex", flexWrap: "wrap", gap: 10, marginTop: 26 }}>
@@ -76,7 +83,7 @@ export default function GlobalError({
                   cursor: "pointer",
                 }}
               >
-                Réessayer
+                {en ? "Try again" : "Réessayer"}
               </button>
               {/* Volontairement une ancre native et non `next/link` : on
                   arrive ici parce que la mise en page racine elle-même a
@@ -96,7 +103,7 @@ export default function GlobalError({
                   textDecoration: "none",
                 }}
               >
-                Revenir à l&rsquo;accueil
+                {en ? "Back to the home page" : "Revenir à l'accueil"}
               </a>
             </div>
 
@@ -109,7 +116,7 @@ export default function GlobalError({
                   color: "#75655a",
                 }}
               >
-                Référence à nous transmettre&nbsp;: {error.digest}
+                {en ? "Reference to send us:" : "Référence à nous transmettre :"} {error.digest}
               </p>
             ) : null}
           </section>

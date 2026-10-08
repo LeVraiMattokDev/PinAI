@@ -11,6 +11,8 @@ import { CodeSlots, type CodeSlotsStatus } from "@/components/ui/CodeSlots";
 import apercu from "../../../public/apercu-chat.png";
 import { c, f, line } from "@/lib/theme";
 import { LogoMark } from "@/components/ui/Logo";
+import { useTextes } from "@/components/ui/Langue";
+import { T_CONNEXION } from "@/lib/textes/connexion";
 
 const fieldStyle = {
   padding: "12px 13px",
@@ -32,6 +34,7 @@ export function ConnexionView({
   googleEnabled?: boolean;
   next?: string;
 }) {
+  const t = useTextes(T_CONNEXION);
   const router = useRouter();
   const [signup, setSignup] = useState(startSignup);
   const [name, setName] = useState("");
@@ -54,18 +57,14 @@ export function ConnexionView({
       const result = await signIn("credentials", { email, password, otp, captcha: await captcha.prendre(), redirect: false });
       if (result?.error) {
         setStatutCode("error");
-        setError(
-          result.code === "2fa-faux"
-            ? "Ce code ne correspond pas. Vérifiez l'heure de votre téléphone, ou utilisez un code de secours."
-            : "La connexion a échoué. Réessayez.",
-        );
+        setError(result.code === "2fa-faux" ? t.codeFaux : t.connexionEchouee);
         return;
       }
       setStatutCode("success");
       router.push(next);
       router.refresh();
     } catch {
-      setError("Le serveur n'a pas répondu. Réessayez.");
+      setError(t.serveurMuet);
     } finally {
       setBusy(false);
     }
@@ -86,7 +85,7 @@ export function ConnexionView({
         });
         if (!res.ok) {
           const detail = await res.json().catch(() => null);
-          setError(detail?.error ?? "La création du compte a échoué.");
+          setError(detail?.error ?? t.creationEchouee);
           return;
         }
       }
@@ -104,18 +103,14 @@ export function ConnexionView({
         return;
       }
       if (result?.error) {
-        setError(
-          result.code === "captcha"
-            ? "La vérification anti-robot a échoué. Réessayez."
-            : "E-mail ou mot de passe incorrect.",
-        );
+        setError(result.code === "captcha" ? t.captchaEchoue : t.identifiantsFaux);
         return;
       }
       router.push(next);
       router.refresh();
     } catch {
       // Un défi irrésoluble passe aussi par ici : prendre() rejette.
-      setError("Le serveur n'a pas répondu. Réessayez.");
+      setError(t.serveurMuet);
     } finally {
       setBusy(false);
     }
@@ -152,14 +147,14 @@ export function ConnexionView({
         {etapeCode ? (
           <div style={{ flex: 1, display: "flex", flexDirection: "column", justifyContent: "center", maxWidth: 400, width: "100%", margin: "0 auto", gap: 20, padding: "40px 0" }}>
             <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-              <h1 style={{ margin: 0, fontFamily: f.affiche, fontWeight: 500, fontSize: 38, lineHeight: 1.15 }}>Code de vérification</h1>
-              <p style={{ margin: 0, fontSize: 15.5, color: c.muted }}>Tapez le code à 6 chiffres de votre application d&apos;authentification.</p>
+              <h1 style={{ margin: 0, fontFamily: f.affiche, fontWeight: 500, fontSize: 38, lineHeight: 1.15 }}>{t.codeTitre}</h1>
+              <p style={{ margin: 0, fontSize: 15.5, color: c.muted }}>{t.codeIntro}</p>
             </div>
             <CodeSlots
               autoFocus
               status={statutCode}
               disabled={busy}
-              ariaLabel="Code de votre application"
+              ariaLabel={t.codeAria}
               onChange={() => {
                 if (statutCode !== "idle") setStatutCode("idle");
                 setError(null);
@@ -173,12 +168,12 @@ export function ConnexionView({
               }}
               style={{ display: "flex", gap: 8, flexWrap: "wrap" }}
             >
-              <input value={secours} onChange={(e) => setSecours(e.target.value)} placeholder="Ou un code de secours" aria-label="Code de secours" style={{ ...fieldStyle, flex: "1 1 200px", fontFamily: f.mono }} />
-              <button type="submit" disabled={busy} style={{ padding: "10px 16px", background: "transparent", color: c.ink, border: `1px solid ${c.edge}`, borderRadius: 10, fontWeight: 600, cursor: "pointer" }}>Valider</button>
+              <input value={secours} onChange={(e) => setSecours(e.target.value)} placeholder={t.secoursPlaceholder} aria-label={t.secoursAria} style={{ ...fieldStyle, flex: "1 1 200px", fontFamily: f.mono }} />
+              <button type="submit" disabled={busy} style={{ padding: "10px 16px", background: "transparent", color: c.ink, border: `1px solid ${c.edge}`, borderRadius: 10, fontWeight: 600, cursor: "pointer" }}>{t.valider}</button>
             </form>
             {error ? <p role="alert" style={{ margin: 0, fontSize: 14, color: c.red }}>{error}</p> : null}
             <button type="button" onClick={() => { setEtapeCode(false); setError(null); }} style={{ alignSelf: "flex-start", background: "none", border: "none", padding: 0, color: c.faint, fontSize: 14, cursor: "pointer", textDecoration: "underline" }}>
-              ← Revenir au mot de passe
+              {t.revenirMotDePasse}
             </button>
           </div>
         ) : (
@@ -207,12 +202,10 @@ export function ConnexionView({
                 letterSpacing: "-0.015em",
               }}
             >
-              {signup ? "Créer un compte" : "Content de vous revoir"}
+              {signup ? t.titreInscription : t.titreConnexion}
             </h1>
             <p style={{ margin: 0, fontSize: 15.5, color: c.muted }}>
-              {signup
-                ? "Une adresse et un mot de passe. Le forfait se choisit ensuite."
-                : "Connectez-vous pour retrouver vos conversations."}
+              {signup ? t.introInscription : t.introConnexion}
             </p>
           </div>
 
@@ -236,7 +229,7 @@ export function ConnexionView({
                 }}
                 hover={{ background: c.blush }}
               >
-                Continuer avec Google
+                {t.google}
               </HButton>
 
               <div
@@ -256,7 +249,7 @@ export function ConnexionView({
                     display: "block",
                   }}
                 />
-                ou
+                {t.ou}
                 <span
                   style={{
                     flex: 1,
@@ -273,13 +266,13 @@ export function ConnexionView({
             {signup ? (
               <div style={{ display: "flex", flexDirection: "column", gap: 7 }}>
                 <label style={labelStyle} htmlFor="signup-nom">
-                  Nom
+                  {t.nom}
                 </label>
                 <input
                   id="signup-nom"
                   value={name}
                   onChange={(e) => setName(e.target.value)}
-                  placeholder="Camille Moreau"
+                  placeholder={t.nomPlaceholder}
                   autoComplete="name"
                   style={fieldStyle}
                 />
@@ -288,7 +281,7 @@ export function ConnexionView({
 
             <div style={{ display: "flex", flexDirection: "column", gap: 7 }}>
               <label style={labelStyle} htmlFor="auth-email">
-                E-mail
+                {t.email}
               </label>
               <input
                 id="auth-email"
@@ -296,7 +289,7 @@ export function ConnexionView({
                 required
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                placeholder="vous@exemple.ch"
+                placeholder={t.emailPlaceholder}
                 autoComplete="email"
                 style={fieldStyle}
               />
@@ -311,18 +304,18 @@ export function ConnexionView({
                 }}
               >
                 <label style={labelStyle} htmlFor="auth-password">
-                  Mot de passe
+                  {t.motDePasse}
                 </label>
                 {signup ? (
                   <span style={{ fontSize: 13, color: c.faint }}>
-                    8 caractères minimum
+                    {t.huitCaracteres}
                   </span>
                 ) : (
                   <Link
                     href="/mot-de-passe-oublie"
                     style={{ fontSize: 13, color: c.faint }}
                   >
-                    Oublié ?
+                    {t.oublie}
                   </Link>
                 )}
               </div>
@@ -373,17 +366,13 @@ export function ConnexionView({
                 cursor: busy ? "wait" : "pointer",
               }}
             >
-              {busy
-                ? "Un instant…"
-                : signup
-                  ? "Créer mon compte"
-                  : "Se connecter"}
+              {busy ? t.unInstant : signup ? t.creerMonCompte : t.seConnecter}
             </button>
           </div>
 
           <div style={{ display: "flex", gap: 6, fontSize: 14.5, color: c.muted }}>
             <span>
-              {signup ? "Vous avez déjà un compte ?" : "Pas encore de compte ?"}
+              {signup ? t.dejaUnCompte : t.pasDeCompte}
             </span>
             <button
               type="button"
@@ -402,7 +391,7 @@ export function ConnexionView({
                 textDecoration: "underline",
               }}
             >
-              {signup ? "Se connecter" : "En créer un"}
+              {signup ? t.seConnecter : t.enCreerUn}
             </button>
           </div>
 
@@ -415,30 +404,30 @@ export function ConnexionView({
                 textWrap: "pretty",
               }}
             >
-              En créant un compte, vous acceptez les{" "}
+              {t.accepterAvant}
               <Link
                 href="/legal?doc=terms"
                 style={{ color: c.faint, textDecoration: "underline" }}
               >
-                conditions d&apos;utilisation
-              </Link>{" "}
-              et la{" "}
+                {t.conditions}
+              </Link>
+              {t.accepterEntre}
               <Link
                 href="/legal?doc=privacy"
                 style={{ color: c.faint, textDecoration: "underline" }}
               >
-                politique de confidentialité
+                {t.confidentialite}
               </Link>
-              .
+              {t.accepterApres}
             </p>
           ) : null}
         </form>
         )}
 
         <div style={{ display: "flex", gap: 20, fontSize: 13.5, color: c.faint }}>
-          <Link href="/">← Retour au site</Link>
-          <Link href="/statut">Statut</Link>
-          <Link href="/contact">Contact</Link>
+          <Link href="/">{t.retourSite}</Link>
+          <Link href="/statut">{t.statut}</Link>
+          <Link href="/contact">{t.contact}</Link>
         </div>
       </div>
 
@@ -466,7 +455,7 @@ export function ConnexionView({
             textWrap: "pretty",
           }}
         >
-          L&apos;assistant qui se souvient de vous.
+          {t.accroche}
         </p>
         <div
           style={{
@@ -484,7 +473,7 @@ export function ConnexionView({
               que la personne retrouvera une fois connectée. */}
           <Image
             src={apercu}
-            alt="Une conversation dans PinAI, avec la mémoire et l'historique dans la barre latérale."
+            alt={t.apercuAlt}
             sizes="900px"
             style={{ position: "absolute", top: 0, left: 0, height: "100%", width: "auto", maxWidth: "none" }}
           />
@@ -500,7 +489,7 @@ export function ConnexionView({
           }}
           hover={{ color: c.accentDeep }}
         >
-          Découvrir le produit →
+          {t.decouvrir}
         </HLink>
       </div>
     </div>

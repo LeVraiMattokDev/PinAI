@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { c } from "@/lib/theme";
+import { useTextes } from "@/components/ui/Langue";
+import { T_CAPTCHA } from "@/lib/textes/captcha";
 
 /**
  * La vérification anti-robot, côté navigateur : retrouver le nombre dont le
@@ -71,6 +73,7 @@ export function useCaptcha() {
 }
 
 export function EtatVerification({ etat, onRelancer }: { etat: EtatCaptcha; onRelancer: () => void }) {
+  const t = useTextes(T_CAPTCHA);
   return (
     <div
       role="status"
@@ -89,18 +92,18 @@ export function EtatVerification({ etat, onRelancer }: { etat: EtatCaptcha; onRe
         />
       ) : null}
       {etat === "pret" ? (
-        "Vérification anti-robot réussie"
+        t.reussie
       ) : etat === "calcul" ? (
-        "Vérification anti-robot…"
+        t.calcul
       ) : (
         <>
-          Vérification anti-robot impossible.
+          {t.impossible}
           <button
             type="button"
             onClick={onRelancer}
             style={{ background: "none", border: "none", padding: 0, color: c.ink, textDecoration: "underline", cursor: "pointer", fontSize: 13.5 }}
           >
-            Réessayer
+            {t.reessayer}
           </button>
         </>
       )}

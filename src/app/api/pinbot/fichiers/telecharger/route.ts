@@ -1,6 +1,8 @@
 import { gardePinBot } from "@/lib/pinbot/garde";
 import { aUnOrdinateur } from "@/lib/pinbot/acces-rules";
 import { ErreurOrdinateur, lireFichier } from "@/lib/pinbot/ordinateur";
+import { textesServeur } from "@/lib/langue";
+import { T_API_PINBOT } from "@/lib/textes/api-pinbot";
 
 /**
  * Télécharge un fichier de l'ordinateur. Toujours en pièce jointe et en type
@@ -10,7 +12,7 @@ import { ErreurOrdinateur, lireFichier } from "@/lib/pinbot/ordinateur";
 export async function GET(request: Request) {
   const g = await gardePinBot();
   if ("erreur" in g) return g.erreur;
-  if (!aUnOrdinateur(g.droits.plan)) return Response.json({ error: "Pas d'ordinateur avec ce forfait." }, { status: 403 });
+  if (!aUnOrdinateur(g.droits.plan)) return Response.json({ error: (await textesServeur(T_API_PINBOT)).pasDOrdinateur }, { status: 403 });
   const chemin = new URL(request.url).searchParams.get("chemin") ?? "";
   const nom = chemin.split("/").pop() || "fichier";
   try {

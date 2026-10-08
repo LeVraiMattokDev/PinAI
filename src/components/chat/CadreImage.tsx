@@ -1,6 +1,8 @@
 "use client";
 
 import { useState } from "react";
+import { useTextes } from "@/components/ui/Langue";
+import { T_FIL } from "@/lib/textes/fil";
 import { c, line } from "@/lib/theme";
 
 /**
@@ -14,6 +16,7 @@ import { c, line } from "@/lib/theme";
  */
 export function CadreImage({ src, alt }: { src?: string; alt?: string }) {
   const [nette, setNette] = useState(false);
+  const t = useTextes(T_FIL);
 
   return (
     <div
@@ -36,7 +39,7 @@ export function CadreImage({ src, alt }: { src?: string; alt?: string }) {
         // eslint-disable-next-line @next/next/no-img-element
         <img
           src={src}
-          alt={alt ?? "Image générée par PinAI"}
+          alt={alt ?? t.imageGeneree}
           onLoad={() => setNette(true)}
           // Une image déjà chargée avant l'hydratation (historique, cache)
           // ne déclenche plus `load` : sans ceci, elle resterait floue.
@@ -64,7 +67,7 @@ export function CadreImage({ src, alt }: { src?: string; alt?: string }) {
               color: c.muted,
             }}
           >
-            Génération de l&apos;image…
+            {t.generationImage}
           </span>
         </>
       )}

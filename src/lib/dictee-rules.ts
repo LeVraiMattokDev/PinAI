@@ -35,11 +35,14 @@ export function nettoyerTranscription(texte: string): string {
   return FANTOMES.some((motif) => motif.test(sansPoint)) ? "" : t;
 }
 
-export function lireDictee(corps: unknown): Dictee | { erreur: string } {
+/** Ce qui cloche dans une dictée ; la route le dit dans la langue de la visite. */
+export type ErreurDictee = "vide" | "format" | "longue" | "illisible";
+
+export function lireDictee(corps: unknown): Dictee | { erreur: ErreurDictee } {
   const c = corps as { audio?: unknown; format?: unknown } | null;
-  if (!c || typeof c.audio !== "string" || c.audio.length === 0) return { erreur: "Aucun son reçu." };
-  if (c.format !== "wav") return { erreur: "Format audio non pris en charge." };
-  if (c.audio.length > BASE64_MAX) return { erreur: "Dictée trop longue : deux minutes au plus." };
-  if (!/^[A-Za-z0-9+/]+={0,2}$/.test(c.audio)) return { erreur: "Son illisible." };
+  if (!c || typeof c.audio !== "string" || c.audio.length === 0) return { erreur: "vide" };
+  if (c.format !== "wav") return { erreur: "format" };
+  if (c.audio.length > BASE64_MAX) return { erreur: "longue" };
+  if (!/^[A-Za-z0-9+/]+={0,2}$/.test(c.audio)) return { erreur: "illisible" };
   return { audio: c.audio, format: "wav" };
 }

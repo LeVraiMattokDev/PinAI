@@ -14,6 +14,8 @@ import { tarifePourLAPI } from "@/lib/credits-rules";
 import { autorise, choisirAssistant, identiteComposee } from "@/lib/personas-rules";
 import { REGLES_INVARIABLES } from "@/lib/prompt";
 import { prisma } from "@/lib/prisma";
+import type { Langue } from "@/lib/langue-rules";
+import { texteEnLangue } from "@/lib/textes-base-rules";
 
 /**
  * Catalogue d'assistants.
@@ -98,7 +100,7 @@ export type AssistantDuCatalogue = PublicPersona & {
  * Les forfaits sont nommés, jamais désignés par leur identifiant : c'est un
  * texte destiné à être lu.
  */
-export async function catalogueDesAssistants(): Promise<AssistantDuCatalogue[]> {
+export async function catalogueDesAssistants(langue: Langue = "fr"): Promise<AssistantDuCatalogue[]> {
   const [personas, plans] = await Promise.all([
     readPersonas(),
     prisma.plan.findMany({ select: { id: true, name: true } }),
@@ -109,8 +111,8 @@ export async function catalogueDesAssistants(): Promise<AssistantDuCatalogue[]> 
     id: p.id,
     slug: p.slug,
     name: p.name,
-    tagline: p.tagline,
-    description: p.description,
+    tagline: texteEnLangue(p.tagline, p.taglineEn, langue),
+    description: texteEnLangue(p.description, p.descriptionEn, langue),
     supportsWebSearch: normalizeLlmProvider(p.llmProvider) === "openrouter",
     // Un forfait supprimé depuis laisserait un identifiant sans nom : on
     // l'écarte plutôt que d'afficher une chaîne technique.
@@ -132,8 +134,9 @@ export async function catalogueDesAssistants(): Promise<AssistantDuCatalogue[]> 
  */
 export async function availablePersonas(
   planId: string | null,
-  options: { tarifesSeulement?: boolean } = {}
+  options: { tarifesSeulement?: boolean; langue?: Langue } = {}
 ): Promise<PublicPersona[]> {
+  const langue = options.langue ?? "fr";
   const personas = await readPersonas();
   const defaut = await defautDuForfait(planId);
   return personas
@@ -143,8 +146,8 @@ export async function availablePersonas(
       id: p.id,
       slug: p.slug,
       name: p.name,
-      tagline: p.tagline,
-      description: p.description,
+      tagline: texteEnLangue(p.tagline, p.taglineEn, langue),
+      description: texteEnLangue(p.description, p.descriptionEn, langue),
       supportsWebSearch: normalizeLlmProvider(p.llmProvider) === "openrouter",
     }));
 }

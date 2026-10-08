@@ -3,6 +3,8 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { HButton } from "@/components/ui/interactive";
+import { useTextes } from "@/components/ui/Langue";
+import { T_CONSOLE } from "@/lib/textes/console";
 import { c, f, line } from "@/lib/theme";
 
 /**
@@ -26,6 +28,7 @@ export function OffreBienvenue({
   bouton: string;
 }) {
   const router = useRouter();
+  const t = useTextes(T_CONSOLE).offre;
   const [ouverte, setOuverte] = useState(true);
   const [envoi, setEnvoi] = useState(false);
   const [erreur, setErreur] = useState<string | null>(null);
@@ -39,7 +42,7 @@ export function OffreBienvenue({
     try {
       const res = await fetch("/api/credits/offre", { method: "POST" });
       if (!res.ok) {
-        setErreur("Les crédits n'ont pas pu être accordés. Réessayez dans un instant.");
+        setErreur(t.echec);
         setEnvoi(false);
         return;
       }
@@ -49,7 +52,7 @@ export function OffreBienvenue({
       router.refresh();
     } catch (cause) {
       console.error("offre de crédits", cause);
-      setErreur("Les crédits n'ont pas pu être accordés. Vérifiez votre connexion.");
+      setErreur(t.echecReseau);
       setEnvoi(false);
     }
   }
@@ -116,7 +119,7 @@ export function OffreBienvenue({
             }}
             hover={{ background: c.accentHover, color: c.card }}
           >
-            {envoi ? "Un instant…" : bouton}
+            {envoi ? t.instant : bouton}
           </HButton>
           <HButton
             type="button"
@@ -130,7 +133,7 @@ export function OffreBienvenue({
             }}
             hover={{ background: c.sand }}
           >
-            Plus tard
+            {t.plusTard}
           </HButton>
         </div>
       </div>

@@ -4,6 +4,8 @@ import { useState } from "react";
 import ReactMarkdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { HButton } from "@/components/ui/interactive";
+import { useTextes } from "@/components/ui/Langue";
+import { T_FIL } from "@/lib/textes/fil";
 import { highlight } from "@/lib/highlight";
 import { c, f, line } from "@/lib/theme";
 
@@ -15,6 +17,7 @@ import { c, f, line } from "@/lib/theme";
 
 function CodeBlock({ language, source }: { language: string; source: string }) {
   const [copied, setCopied] = useState(false);
+  const t = useTextes(T_FIL);
 
   const copy = () => {
     if (navigator.clipboard) void navigator.clipboard.writeText(source);
@@ -61,7 +64,7 @@ function CodeBlock({ language, source }: { language: string; source: string }) {
           }}
           hover={{ background: c.blush }}
         >
-          {copied ? "Copié" : "Copier"}
+          {copied ? t.copie : t.copier}
         </HButton>
       </div>
       <div

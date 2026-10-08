@@ -8,26 +8,16 @@ import { mouvementsDeCredits, soldeDeCredits } from "@/lib/credits";
 import { c, f, line } from "@/lib/theme";
 import { euros } from "@/lib/format";
 import { FUSEAU } from "@/lib/dates";
+import { langue, textesServeur } from "@/lib/langue";
+import { localeIntl } from "@/lib/langue-rules";
+import { T_CONSOLE } from "@/lib/textes/console";
 
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = {
-  title: "Crédits",
-  robots: { index: false, follow: false },
-};
-
-const LIBELLES = {
-  ACHAT: "Recharge",
-  USAGE: "Consommation",
-  CADEAU: "Offert",
-  AJUSTEMENT: "Correction",
-} as const;
-
-const dateCourte = new Intl.DateTimeFormat("fr-CH", {
-  timeZone: FUSEAU,
-  dateStyle: "medium",
-  timeStyle: "short",
-});
+export async function generateMetadata(): Promise<Metadata> {
+  const t = (await textesServeur(T_CONSOLE)).credits;
+  return { title: t.meta, robots: { index: false, follow: false } };
+}
 
 export default async function CreditsPage({
   searchParams,
@@ -36,6 +26,13 @@ export default async function CreditsPage({
 }) {
   const session = await auth();
   if (!session?.user?.id) redirect("/connexion?next=/console/credits");
+
+  const t = (await textesServeur(T_CONSOLE)).credits;
+  const dateCourte = new Intl.DateTimeFormat(localeIntl(await langue()), {
+    timeZone: FUSEAU,
+    dateStyle: "medium",
+    timeStyle: "short",
+  });
 
   const [solde, mouvements, { paiement }] = await Promise.all([
     soldeDeCredits(session.user.id),
@@ -46,8 +43,8 @@ export default async function CreditsPage({
   return (
     <ConsoleShell
       active="credits"
-      titre="Crédits"
-      sous="L'API se paie d'avance, en euros. Vous rechargez quand vous voulez, et vous ne payez que ce que vous consommez."
+      titre={t.titre}
+      sous={t.sous}
     >
       {/* Le retour de Stripe ne prouve pas qu'un paiement a abouti : c'est le
           webhook qui crédite. D'où le « d'ici quelques secondes » plutôt
@@ -63,8 +60,7 @@ export default async function CreditsPage({
             borderRadius: 11,
           }}
         >
-          Paiement reçu. Vos crédits apparaissent d&apos;ici quelques secondes — rechargez la page
-          si le solde ci-dessous n&apos;a pas encore bougé.
+          {t.paiementOk}
         </p>
       ) : null}
       {paiement === "annule" ? (
@@ -79,7 +75,7 @@ export default async function CreditsPage({
             color: c.muted,
           }}
         >
-          Paiement abandonné. Rien n&apos;a été débité.
+          {t.paiementAnnule}
         </p>
       ) : null}
 
@@ -91,13 +87,13 @@ export default async function CreditsPage({
         }}
       >
         <Carte
-          label="Solde"
+          label={t.solde}
           valeur={euros(solde)}
           note={
             solde <= 0 ? (
-              <span style={{ color: c.red }}>L&apos;API ne répond plus sans crédits.</span>
+              <span style={{ color: c.red }}>{t.sansCredits}</span>
             ) : (
-              "sans date d'expiration"
+              t.sansExpiration
             )
           }
         />
@@ -105,14 +101,14 @@ export default async function CreditsPage({
 
       <section style={{ marginTop: 34 }}>
         <h2 style={{ margin: "0 0 14px", fontFamily: f.titre, fontWeight: 500, fontSize: 25 }}>
-          Recharger
+          {t.recharger}
         </h2>
         <Recharge montants={RECHARGES} />
       </section>
 
       <section style={{ marginTop: 38 }}>
         <h2 style={{ margin: "0 0 14px", fontFamily: f.titre, fontWeight: 500, fontSize: 25 }}>
-          Mouvements
+          {t.mouvements}
         </h2>
         {mouvements.length === 0 ? (
           <p
@@ -125,7 +121,7 @@ export default async function CreditsPage({
               color: c.muted,
             }}
           >
-            Aucun mouvement pour l&apos;instant.
+            {t.aucunMouvement}
           </p>
         ) : (
           <div style={{ display: "grid", gap: 6 }}>
@@ -144,7 +140,7 @@ export default async function CreditsPage({
                   fontSize: 14.5,
                 }}
               >
-                <span style={{ fontWeight: 600, minWidth: 110 }}>{LIBELLES[m.kind]}</span>
+                <span style={{ fontWeight: 600, minWidth: 110 }}>{t.libelles[m.kind]}</span>
                 <span style={{ color: c.muted, flex: 1, minWidth: 160 }}>{m.libelle}</span>
                 <span style={{ fontFamily: f.mono, fontSize: 13, color: c.faint }}>
                   {dateCourte.format(m.createdAt)}

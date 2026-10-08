@@ -13,6 +13,7 @@ import { Chevron, Menu, Volet } from "@/components/ui/Menu";
 import { BoutonDictee, ajouterDictee } from "@/components/ui/Dictee";
 import { Interrupteur } from "@/components/ui/Interrupteur";
 import { Treillis } from "@/components/ui/Treillis";
+import { Mascotte } from "@/components/ui/Mascotte";
 
 import { CadreImage } from "@/components/chat/CadreImage";
 import {
@@ -25,6 +26,8 @@ import {
   type EntreeJeton,
 } from "@/components/ui/BarreDeSaisie";
 import { signOut } from "next-auth/react";
+import { useLocale, useTextes } from "@/components/ui/Langue";
+import { T_CHAT } from "@/lib/textes/chat";
 import { c, f, line } from "@/lib/theme";
 
 /** Largeur du fil et du compositeur : au-delà, les lignes deviennent pénibles à lire. */
@@ -109,19 +112,6 @@ type Props = {
   personaParDefaut: string | null;
 };
 
-/**
- * Les commandes `/` du composeur : des débuts de consigne, pas une syntaxe.
- * Le modèle lit une phrase ordinaire ; la commande ne fait que l'écrire.
- */
-const COMMANDES_CHAT = [
-  { cle: "resume", nom: "/resume", description: "En quelques points", texte: "Résume en quelques points : " },
-  { cle: "traduis", nom: "/traduis", description: "Vers le français", texte: "Traduis en français : " },
-  { cle: "corrige", nom: "/corrige", description: "Orthographe et style", texte: "Corrige l'orthographe et le style de ce texte : " },
-  { cle: "reformule", nom: "/reformule", description: "Plus clair, même sens", texte: "Reformule plus clairement : " },
-  { cle: "explique", nom: "/explique", description: "Simplement, pas à pas", texte: "Explique-moi simplement : " },
-  { cle: "mail", nom: "/mail", description: "Un e-mail prêt à envoyer", texte: "Rédige un e-mail pour " },
-];
-
 const MAX_IMAGES = 2;
 
 /**
@@ -191,7 +181,8 @@ type StreamEvent =
 async function readStream(
   payload: unknown,
   onEvent: (event: StreamEvent) => void,
-  signal: AbortSignal
+  signal: AbortSignal,
+  erreurStatut: (statut: number) => string,
 ) {
   const res = await fetch("/api/chat", {
     method: "POST",
@@ -202,7 +193,7 @@ async function readStream(
 
   if (!res.ok || !res.body) {
     const detail = await res.json().catch(() => null);
-    throw new Error(detail?.error ?? `PinAI a renvoyé une erreur ${res.status}.`);
+    throw new Error(detail?.error ?? erreurStatut(res.status));
   }
 
   const reader = res.body.getReader();
@@ -236,12 +227,6 @@ type ConversationTrouvee = {
   extrait: string | null;
 };
 
-const jourCourt = new Intl.DateTimeFormat("fr-CH", {
-  day: "numeric",
-  month: "short",
-  year: "numeric",
-});
-
 /**
  * Date d'un résultat de recherche.
  *
@@ -249,9 +234,11 @@ const jourCourt = new Intl.DateTimeFormat("fr-CH", {
  * Un résultat de recherche remonte souvent loin : la date entière y est plus
  * utile qu'une distance au présent.
  */
-function dateCourte(iso: string) {
+function dateCourte(iso: string, locale: string) {
   const d = new Date(iso);
-  return Number.isNaN(d.getTime()) ? "" : jourCourt.format(d);
+  return Number.isNaN(d.getTime())
+    ? ""
+    : d.toLocaleDateString(locale, { day: "numeric", month: "short", year: "numeric" });
 }
 
 function initials(name: string | null, email: string) {
@@ -275,8 +262,18 @@ function dureeThinking(secondes: number) {
   return `${Math.floor(secondes / 60)} min ${secondes % 60}s`;
 }
 
+/** Ce que PinAI fait pendant l'attente : une clé, la phrase vient de la langue. */
+type Activite = keyof (typeof T_CHAT)["fr"]["activite"];
+
 export function ChatView(props: Props) {
   const router = useRouter();
+  const t = useTextes(T_CHAT);
+  const locale = useLocale();
+  // Le titre par défaut est écrit en base en français : on l'affiche dans la
+  // langue de l'interface, sans toucher à ce qui est rangé.
+  const titreAffiche = (titre: string) =>
+    titre === T_CHAT.fr.nouvelleConversation ? t.nouvelleConversation : titre;
+  const activeTitle = titreAffiche(props.activeTitle);
 
   const [convId, setConvId] = useState<string | null>(props.activeId);
   const [messages, setMessages] = useState<ChatMessage[]>(props.messages);
@@ -314,7 +311,7 @@ export function ChatView(props: Props) {
     text: string;
   } | null>(null);
   /** Ce que PinAI fait pendant l'attente, dit à la place d'un « réfléchit » générique. */
-  const [activite, setActivite] = useState("réfléchit");
+  const [activite, setActivite] = useState<Activite>("reflechit");
   /**
    * Le texte reçu, tenu hors de l'état. L'ajouter à la liste depuis la
    * fonction de mise à jour de `pending` le doublait : React rejoue ces
@@ -413,7 +410,7 @@ export function ChatView(props: Props) {
           (lu.conversations as ConversationTrouvee[]).map((conv) => ({
             id: conv.id,
             title: conv.title,
-            date: dateCourte(conv.updatedAt),
+            date: dateCourte(conv.updatedAt, locale),
             extrait: conv.extrait,
           }))
         );
@@ -428,7 +425,7 @@ export function ChatView(props: Props) {
       clearTimeout(minuteur);
       controleur.abort();
     };
-  }, [recherche]);
+  }, [recherche, locale]);
 
   const busy = pending !== null;
   const supportsWebSearch = props.personas.find((persona) => persona.id === personaId)?.supportsWebSearch ?? true;
@@ -446,23 +443,23 @@ export function ChatView(props: Props) {
   const { energie, frappe } = useEnergieFrappe();
   const effortMax = effort === "high";
   const mentions: EntreeJeton[] = [
-    ...(supportsWebSearch ? [{ cle: "web", nom: "@web", description: "Chercher sur le Web", icone: "◎" }] : []),
+    ...(supportsWebSearch ? [{ cle: "web", ...t.mentions.web, icone: "◎" }] : []),
     ...(!imageQuotaExceeded
-      ? [{ cle: "image", nom: "@image", description: "Générer une image", icone: "▣" }]
+      ? [{ cle: "image", ...t.mentions.image, icone: "▣" }]
       : []),
-    { cle: "fichier", nom: "@fichier", description: "Joindre une image ou un document", icone: "＋" },
+    { cle: "fichier", ...t.mentions.fichier, icone: "＋" },
     ...(props.personas.length > 1
-      ? props.personas.map((p) => ({ cle: `assistant:${p.id}`, nom: `@${p.name}`, description: "Changer d'assistant", icone: "◐" }))
+      ? props.personas.map((p) => ({ cle: `assistant:${p.id}`, nom: `@${p.name}`, description: t.mentions.assistant, icone: "◐" }))
       : []),
   ];
   const menuJeton = useMenuJeton({
     brouillon: draft,
-    commandes: COMMANDES_CHAT,
+    commandes: t.commandes,
     mentions,
     onChoisir: (type, entree, debut) => {
       const avant = draft.slice(0, debut);
       if (type === "/") {
-        setDraft(`${avant}${COMMANDES_CHAT.find((cmd) => cmd.cle === entree.cle)?.texte ?? ""}`);
+        setDraft(`${avant}${t.commandes.find((cmd) => cmd.cle === entree.cle)?.texte ?? ""}`);
       } else {
         // Une source ne s'écrit pas dans le message : elle règle le composeur.
         setDraft(avant);
@@ -498,10 +495,10 @@ export function ChatView(props: Props) {
       charge.imageGeneration
         ? "dessine"
         : charge.webSearch
-          ? "cherche sur le web"
+          ? "web"
           : Array.isArray(charge.documents) && charge.documents.length > 0
-            ? "lit vos documents"
-            : "réfléchit",
+            ? "documents"
+            : "reflechit",
     );
     recu.current = "";
     setPending({ text: "" });
@@ -571,12 +568,13 @@ export function ChatView(props: Props) {
               break;
           }
         },
-        controller.signal
+        controller.signal,
+        t.erreurs.statut,
       );
     } catch (err) {
       if ((err as Error).name !== "AbortError") {
         setError(
-          err instanceof Error ? err.message : "PinAI n'a pas pu répondre."
+          err instanceof Error ? err.message : t.erreurs.pasDeReponse
         );
       }
     } finally {
@@ -691,7 +689,7 @@ export function ChatView(props: Props) {
    */
   async function lireDocument(file: File) {
     if (documents.length >= MAX_DOCUMENTS) {
-      setError(`Trois documents au maximum par message.`);
+      setError(t.erreurs.troisDocuments);
       return;
     }
     setLecture((n) => n + 1);
@@ -701,7 +699,7 @@ export function ChatView(props: Props) {
       const res = await fetch("/api/files", { method: "POST", body: corps });
       const lu = await res.json().catch(() => null);
       if (!res.ok) {
-        setError(lu?.error ?? `« ${file.name} » n'a pas pu être lu.`);
+        setError(lu?.error ?? t.erreurs.nonLu(file.name));
         return;
       }
       setDocuments((prev) =>
@@ -718,7 +716,7 @@ export function ChatView(props: Props) {
             ]
       );
     } catch {
-      setError(`« ${file.name} » n'a pas pu être envoyé.`);
+      setError(t.erreurs.nonEnvoye(file.name));
     } finally {
       setLecture((n) => n - 1);
     }
@@ -740,7 +738,7 @@ export function ChatView(props: Props) {
 
     for (const file of accepted) {
       if (file.size > MAX_IMAGE_BYTES) {
-        setError(`« ${file.name} » dépasse 12 Mo.`);
+        setError(t.erreurs.tropLourd(file.name));
         continue;
       }
       void compresserImage(file)
@@ -754,8 +752,8 @@ export function ChatView(props: Props) {
         .catch(() =>
           setError(
             /\.(heic|heif)$/i.test(file.name)
-              ? `« ${file.name} » est au format HEIC, que le navigateur ne sait pas ouvrir. Exportez-la en JPEG depuis votre téléphone.`
-              : `« ${file.name} » n'a pas pu être lu.`
+              ? t.erreurs.heic(file.name)
+              : t.erreurs.nonLu(file.name)
           )
         );
     }
@@ -771,7 +769,7 @@ export function ChatView(props: Props) {
    */
   async function renameConversation() {
     if (!convId) return;
-    const title = window.prompt("Nouveau titre", props.activeTitle);
+    const title = window.prompt(t.nouveauTitre, activeTitle);
     if (!title?.trim()) return;
     try {
       const res = await fetch(`/api/conversations/${convId}`, {
@@ -783,15 +781,13 @@ export function ChatView(props: Props) {
       router.refresh();
     } catch (cause) {
       console.error("chat: renommage", cause);
-      setError(
-        "Cette conversation n'a pas pu être renommée. Réessayez dans un instant.",
-      );
+      setError(t.erreurs.renommage);
     }
   }
 
   async function deleteConversation() {
     if (!convId) return;
-    if (!window.confirm("Supprimer définitivement cette conversation ?")) return;
+    if (!window.confirm(t.confirmerSuppression)) return;
     try {
       const res = await fetch(`/api/conversations/${convId}`, {
         method: "DELETE",
@@ -800,9 +796,7 @@ export function ChatView(props: Props) {
       router.push("/chat");
     } catch (cause) {
       console.error("chat: suppression conversation", cause);
-      setError(
-        "Cette conversation n'a pas pu être supprimée. Réessayez dans un instant.",
-      );
+      setError(t.erreurs.suppression);
     }
   }
 
@@ -822,9 +816,7 @@ export function ChatView(props: Props) {
     } catch (cause) {
       console.error("chat: bascule mémoire", cause);
       setMemoryOn(precedent);
-      setError(
-        "La mémoire n'a pas pu être modifiée. Réessayez dans un instant.",
-      );
+      setError(t.erreurs.memoireBascule);
     }
   }
 
@@ -844,7 +836,7 @@ export function ChatView(props: Props) {
       console.error("chat: ajout mémoire", cause);
       // On rend sa saisie à l'utilisateur : le champ a déjà été vidé.
       setNewMemory(content);
-      setError("Cette note n'a pas pu être ajoutée. Réessayez dans un instant.");
+      setError(t.erreurs.noteAjout);
     }
   }
 
@@ -853,7 +845,7 @@ export function ChatView(props: Props) {
     setMemories((prev) =>
       prev.map((m) =>
         m.id === id
-          ? { ...m, content, source: "USER", meta: "Modifié par vous" }
+          ? { ...m, content, source: "USER", meta: t.modifieParVous }
           : m
       )
     );
@@ -867,9 +859,7 @@ export function ChatView(props: Props) {
     } catch (cause) {
       console.error("chat: modification mémoire", cause);
       setMemories(precedent);
-      setError(
-        "Cette note n'a pas pu être modifiée. Réessayez dans un instant.",
-      );
+      setError(t.erreurs.noteModification);
     }
   }
 
@@ -883,14 +873,12 @@ export function ChatView(props: Props) {
     } catch (cause) {
       console.error("chat: suppression mémoire", cause);
       setMemories(precedent);
-      setError(
-        "Cette note n'a pas pu être supprimée. Réessayez dans un instant.",
-      );
+      setError(t.erreurs.noteSuppression);
     }
   }
 
   async function clearMemory() {
-    if (!window.confirm("Effacer tout ce que PinAI retient de vous ?")) return;
+    if (!window.confirm(t.confirmerEffacement)) return;
     const precedent = memories;
     setMemories([]);
     try {
@@ -900,7 +888,7 @@ export function ChatView(props: Props) {
     } catch (cause) {
       console.error("chat: effacement mémoire", cause);
       setMemories(precedent);
-      setError("La mémoire n'a pas pu être effacée. Réessayez dans un instant.");
+      setError(t.erreurs.memoireEffacement);
     }
   }
 
@@ -985,7 +973,7 @@ export function ChatView(props: Props) {
             ailleurs, et ici elle ne menait nulle part. */}
         <Link
           href="/"
-          title="Retour au site"
+          title={t.retourSite}
           style={{
             display: "flex",
             alignItems: "center",
@@ -1020,7 +1008,7 @@ export function ChatView(props: Props) {
           hover={{ background: c.accentHover }}
         >
           <span style={{ fontSize: 17, lineHeight: 1 }}>+</span>
-          Nouvelle conversation
+          {t.nouvelleConversation}
         </HButton>
 
         {/* PinBot vit sur sa propre page : un agent qui travaille en fond n'a
@@ -1050,7 +1038,7 @@ export function ChatView(props: Props) {
               color: c.faint,
             }}
           >
-            Agent
+            {t.agent}
           </span>
         </Link>
 
@@ -1073,7 +1061,7 @@ export function ChatView(props: Props) {
           hover={{ background: c.blush }}
         >
           <span style={{ fontSize: 14 }}>✎</span>
-          Mémoire
+          {t.memoire}
           <span
             style={{
               marginLeft: "auto",
@@ -1109,7 +1097,7 @@ export function ChatView(props: Props) {
               padding: "0 2px",
             }}
           >
-            Conversations
+            {t.conversations}
           </div>
 
           <div style={{ position: "relative" }}>
@@ -1122,8 +1110,8 @@ export function ChatView(props: Props) {
                   setChercheEnCours(false);
                 }
               }}
-              placeholder="Rechercher…"
-              aria-label="Rechercher dans les conversations"
+              placeholder={t.rechercher}
+              aria-label={t.rechercherAria}
               style={{
                 width: "100%",
                 padding: "9px 26px 9px 12px",
@@ -1143,7 +1131,7 @@ export function ChatView(props: Props) {
                   setResultats(null);
                   setChercheEnCours(false);
                 }}
-                aria-label="Effacer la recherche"
+                aria-label={t.effacerRecherche}
                 style={{
                   position: "absolute",
                   right: 6,
@@ -1165,10 +1153,10 @@ export function ChatView(props: Props) {
           {listeConversations.length === 0 ? (
             <p style={{ margin: "4px 2px", fontSize: 13, color: c.faint }}>
               {resultats
-                ? "Aucune conversation ne contient ces mots."
+                ? t.aucunResultat
                 : chercheEnCours
-                  ? "Recherche…"
-                  : "Aucune conversation pour l'instant."}
+                  ? t.rechercheEnCours
+                  : t.aucuneConversation}
             </p>
           ) : null}
           {listeConversations.map((x, rang) => (
@@ -1204,7 +1192,7 @@ export function ChatView(props: Props) {
                   maxWidth: "100%",
                 }}
               >
-                {x.title}
+                {titreAffiche(x.title)}
               </span>
               {x.extrait ? (
                 <span
@@ -1230,8 +1218,8 @@ export function ChatView(props: Props) {
           style={{ display: "flex", flexDirection: "column", gap: 5 }}
           title={
             unlimited
-              ? "Sans limite"
-              : `Remise à zéro le ${props.quota.renewal}`
+              ? t.sansLimite
+              : t.remiseAZero(props.quota.renewal)
           }
         >
           <div
@@ -1251,10 +1239,10 @@ export function ChatView(props: Props) {
                 whiteSpace: "nowrap",
               }}
             >
-              {props.quota.planName ?? "Usage de la semaine"}
+              {props.quota.planName ?? t.usageSemaine}
             </span>
             <span style={{ fontFamily: f.mono, flex: "none" }}>
-              {unlimited ? "illimité" : `${quotaPct} %`}
+              {unlimited ? t.illimite : `${quotaPct} %`}
             </span>
           </div>
           {!unlimited ? (
@@ -1277,7 +1265,7 @@ export function ChatView(props: Props) {
           ) : null}
           {props.quota.exceeded ? (
             <span style={{ fontSize: 11, color: c.red }}>
-              Limite atteinte jusqu&apos;au {props.quota.renewal}
+              {t.limiteAtteinteJusquau(props.quota.renewal)}
             </span>
           ) : null}
         </div>
@@ -1290,7 +1278,7 @@ export function ChatView(props: Props) {
           <Menu
             sens="haut"
             largeur={236}
-            etiquette={`Compte ${props.user.email}`}
+            etiquette={t.compteAria(props.user.email)}
             styleBouton={{
               display: "flex",
               alignItems: "center",
@@ -1336,7 +1324,7 @@ export function ChatView(props: Props) {
                     {props.user.name ?? props.user.email}
                   </span>
                   <span style={{ fontSize: 12, color: c.faint }}>
-                    {props.quota.planName ?? "Compte"}
+                    {props.quota.planName ?? t.compte}
                   </span>
                 </span>
                 <Chevron ouvert={!ouvert} />
@@ -1344,16 +1332,16 @@ export function ChatView(props: Props) {
             )}
             entrees={[
               { titre: props.user.email },
-              { libelle: "Paramètres", href: "/parametres", icone: "⚙" },
-              { libelle: "Mes équipes", href: "/teams", icone: "◉" },
-              { libelle: "Console API", href: "/console", icone: "⌘" },
+              { libelle: t.parametres, href: "/parametres", icone: "⚙" },
+              { libelle: t.mesEquipes, href: "/teams", icone: "◉" },
+              { libelle: t.consoleApi, href: "/console", icone: "⌘" },
               ...(props.isAdmin
-                ? [{ libelle: "Administration", href: "/admin", icone: "▣" }]
+                ? [{ libelle: t.administration, href: "/admin", icone: "▣" }]
                 : []),
               { separateur: true },
-              { libelle: "Retour au site", href: "/", icone: "←" },
+              { libelle: t.retourSite, href: "/", icone: "←" },
               {
-                libelle: "Se déconnecter",
+                libelle: t.seDeconnecter,
                 icone: "⎋",
                 onSelect: () => void signOut({ callbackUrl: "/" }),
               },
@@ -1366,7 +1354,7 @@ export function ChatView(props: Props) {
         <button
           type="button"
           className="chat-voile"
-          aria-label="Fermer les conversations"
+          aria-label={t.fermerConversations}
           onClick={() => setTiroirOuvert(false)}
           style={{
             position: "fixed",
@@ -1403,7 +1391,7 @@ export function ChatView(props: Props) {
           <button
             type="button"
             className="chat-bouton-tiroir"
-            aria-label="Ouvrir les conversations"
+            aria-label={t.ouvrirConversations}
             onClick={() => setTiroirOuvert(true)}
             style={{
               display: "none",
@@ -1446,10 +1434,10 @@ export function ChatView(props: Props) {
                 textOverflow: "ellipsis",
               }}
             >
-              {props.activeTitle}
+              {activeTitle}
             </h1>
             <span style={{ fontSize: 12, color: c.faint }}>
-              {messages.length} message{messages.length > 1 ? "s" : ""}
+              {t.nombreMessages(messages.length)}
               {props.activeDate ? ` · ${props.activeDate}` : ""}
             </span>
           </div>
@@ -1463,7 +1451,7 @@ export function ChatView(props: Props) {
           >
             {convId ? (
               <Menu
-                etiquette="Actions sur la conversation"
+                etiquette={t.actionsConversation}
                 alignement="droite"
                 largeur={200}
                 styleBouton={{
@@ -1481,10 +1469,10 @@ export function ChatView(props: Props) {
                 styleBoutonOuvert={{ background: c.blush }}
                 declencheur="⋯"
                 entrees={[
-                  { libelle: "Renommer", icone: "✎", onSelect: () => void renameConversation() },
+                  { libelle: t.renommer, icone: "✎", onSelect: () => void renameConversation() },
                   { separateur: true },
                   {
-                    libelle: "Supprimer",
+                    libelle: t.supprimer,
                     icone: "🗑",
                     danger: true,
                     onSelect: () => void deleteConversation(),
@@ -1523,7 +1511,9 @@ export function ChatView(props: Props) {
                   textAlign: "center",
                 }}
               >
-                <LogoMark size={52} />
+                {/* Le lapin du logo, qui attend la première question : un
+                    écran vide accueille, il n'avertit pas. */}
+                <Mascotte pose="attend" taille={96} />
                 <h2
                   style={{
                     margin: 0,
@@ -1532,10 +1522,10 @@ export function ChatView(props: Props) {
                     fontWeight: 500,
                   }}
                 >
-                  Que puis-je faire pour vous ?
+                  {t.accueilTitre}
                 </h2>
                 <span style={{ fontSize: 14, color: c.faint }}>
-                  Posez une question, collez un texte, joignez une image.
+                  {t.accueilSousTitre}
                 </span>
               </div>
             ) : null}
@@ -1581,7 +1571,7 @@ export function ChatView(props: Props) {
                       <img
                         key={i}
                         src={src}
-                        alt="Image jointe"
+                        alt={t.imageJointe}
                         style={{
                           maxHeight: 260,
                           width: "100%",
@@ -1651,7 +1641,7 @@ export function ChatView(props: Props) {
                               color: c.muted,
                             }}
                           >
-                            Annuler
+                            {t.annuler}
                           </button>
                           <button
                             type="button"
@@ -1670,7 +1660,7 @@ export function ChatView(props: Props) {
                               fontWeight: 600,
                             }}
                           >
-                            Renvoyer
+                            {t.renvoyer}
                           </button>
                         </div>
                       </div>
@@ -1697,7 +1687,7 @@ export function ChatView(props: Props) {
                       onClick={() =>
                         setEdition({ id: m.id, texte: m.content })
                       }
-                      title="Modifier cette question. Ce qui suit sera refait."
+                      title={t.modifierTitre}
                       style={{
                         padding: 0,
                         border: "none",
@@ -1707,7 +1697,7 @@ export function ChatView(props: Props) {
                         color: c.faint,
                       }}
                     >
-                      Modifier
+                      {t.modifier}
                     </button>
                   ) : null}
                 </div>
@@ -1731,7 +1721,7 @@ export function ChatView(props: Props) {
                     {m.content ? <Answer text={m.content} /> : null}
                     {m.sources?.length ? (
                       <aside
-                        aria-label="Sources d'équipe"
+                        aria-label={t.sourcesEquipe}
                         style={{
                           padding: "10px 12px",
                           background: c.sand,
@@ -1741,11 +1731,11 @@ export function ChatView(props: Props) {
                           color: c.muted,
                         }}
                       >
-                        <strong style={{ color: c.ink }}>Sources</strong>
+                        <strong style={{ color: c.ink }}>{t.sources}</strong>
                         <ul style={{ margin: "5px 0 0", paddingLeft: 18 }}>
                           {m.sources.map((source, index) => (
                             <li key={`${source.name}-${source.page}-${index}`}>
-                              {source.name}{source.page ? `, page ${source.page}` : ""}
+                              {source.name}{source.page ? t.page(source.page) : ""}
                             </li>
                           ))}
                         </ul>
@@ -1766,7 +1756,7 @@ export function ChatView(props: Props) {
                         <button
                           type="button"
                           onClick={() => void regenerer()}
-                          title="Refaire cette réponse à partir de la même question"
+                          title={t.regenererTitre}
                           style={{
                             padding: 0,
                             border: "none",
@@ -1776,7 +1766,7 @@ export function ChatView(props: Props) {
                             color: c.faint,
                           }}
                         >
-                          ↻ Régénérer
+                          {t.regenerer}
                         </button>
                       ) : null}
                     </div>
@@ -1797,7 +1787,7 @@ export function ChatView(props: Props) {
                     style={{ display: "flex", alignItems: "center", gap: 12, fontSize: 14 }}
                   >
                     <Treillis />
-                    <TexteBrillant texte={`PinAI ${activite}…`} base={c.muted} />
+                    <TexteBrillant texte={`${t.activite[activite]}…`} base={c.muted} />
                     <span style={{ color: c.faint, fontVariantNumeric: "tabular-nums" }}>{dureeThinking(thinkingSeconds)}</span>
                   </div>
                 )}
@@ -1859,9 +1849,9 @@ export function ChatView(props: Props) {
                 fontSize: 14,
               }}
             >
+              <Mascotte pose="souffle" taille={44} />
               <span style={{ flex: 1, textWrap: "pretty" }}>
-                Vous avez atteint la limite incluse dans votre forfait pour ce
-                semaine. Elle se remet à zéro le {props.quota.renewal}.
+                {t.limiteForfait(props.quota.renewal)}
               </span>
               <Link
                 href="/tarifs"
@@ -1876,7 +1866,7 @@ export function ChatView(props: Props) {
                   fontWeight: 600,
                 }}
               >
-                Changer de forfait
+                {t.changerForfait}
               </Link>
             </div>
           ) : null}
@@ -1944,7 +1934,7 @@ export function ChatView(props: Props) {
                       borderRadius: 9,
                     }}
                   >
-                    Lecture du document…
+                    {t.lectureDocument}
                   </span>
                 ) : null}
               </div>
@@ -1978,7 +1968,7 @@ export function ChatView(props: Props) {
                     />
                     <button
                       type="button"
-                      aria-label={`Retirer ${a.name}`}
+                      aria-label={t.retirer(a.name)}
                       onClick={() =>
                         setAttachments((prev) => prev.filter((_, j) => j !== i))
                       }
@@ -2038,10 +2028,10 @@ export function ChatView(props: Props) {
               disabled={props.quota.exceeded}
               placeholder={
                 props.quota.exceeded
-                  ? "Limite du forfait atteinte pour cette semaine."
-                  : "Écrivez à PinAI…"
+                  ? t.placeholderLimite
+                  : t.placeholder
               }
-              aria-label="Message à PinAI"
+              aria-label={t.messageAria}
               style={{
                 width: "100%",
                 resize: "none",
@@ -2077,10 +2067,10 @@ export function ChatView(props: Props) {
                   className="chat-compose-attachment"
                   title={
                     attachments.length >= MAX_IMAGES && documents.length >= MAX_DOCUMENTS
-                      ? "Limite atteinte"
-                      : "Joindre une image ou un document"
+                      ? t.limiteAtteinte
+                      : t.joindreTitre
                   }
-                  aria-label="Joindre une image ou un document"
+                  aria-label={t.joindreTitre}
                   disabled={
                     attachments.length >= MAX_IMAGES &&
                     documents.length >= MAX_DOCUMENTS
@@ -2108,8 +2098,8 @@ export function ChatView(props: Props) {
                   <Trombone />
                   <span>
                     {attachments.length + documents.length > 0
-                      ? `${attachments.length + documents.length} joint${attachments.length + documents.length > 1 ? "s" : ""}`
-                      : "Joindre"}
+                      ? t.joints(attachments.length + documents.length)
+                      : t.joindre}
                   </span>
                 </HButton>
 
@@ -2133,12 +2123,12 @@ export function ChatView(props: Props) {
                   <div className="chat-select-effort">
                     <CurseurEffort
                       pas={[
-                        { valeur: "low", libelle: "Rapide" },
-                        { valeur: "medium", libelle: "Équilibrée" },
-                        { valeur: "high", libelle: "Approfondie" },
+                        { valeur: "low", libelle: t.effort.low },
+                        { valeur: "medium", libelle: t.effort.medium },
+                        { valeur: "high", libelle: t.effort.high },
                       ]}
                       valeur={effort}
-                      parDefaut="Par défaut"
+                      parDefaut={t.effort.defaut}
                       onChange={(v) => setEffort(v as typeof effort)}
                     />
                   </div>
@@ -2153,7 +2143,7 @@ export function ChatView(props: Props) {
                     style={{ height: 34, padding: "0 11px", background: webSearch ? c.blush : c.sand, border: `1px solid ${c.edge}`, borderRadius: 9, cursor: "pointer", fontSize: 13, color: c.ink }}
                     hover={{ background: c.blush }}
                   >
-                    Web
+                    {t.web}
                   </HButton> : null}
                   <HButton
                     className="chat-compose-image"
@@ -2163,13 +2153,13 @@ export function ChatView(props: Props) {
                       setWebSearch(false);
                     }}
                     aria-pressed={imageGeneration}
-                    aria-label="Générer une image"
-                    title={imageQuotaExceeded ? "Budget du forfait atteint pour ce cycle" : "Générer une image"}
+                    aria-label={t.genererImage}
+                    title={imageQuotaExceeded ? t.budgetAtteint : t.genererImage}
                     disabled={imageQuotaExceeded}
                     style={{ height: 34, padding: "0 11px", background: imageGeneration ? c.blush : c.sand, border: `1px solid ${c.edge}`, borderRadius: 9, cursor: imageQuotaExceeded ? "not-allowed" : "pointer", opacity: imageQuotaExceeded ? 0.5 : 1, fontSize: 13, color: c.ink }}
                     hover={imageQuotaExceeded ? {} : { background: c.blush }}
                   >
-                    Image
+                    {t.image}
                   </HButton>
                 </div>
 
@@ -2203,7 +2193,7 @@ export function ChatView(props: Props) {
                 className="chat-compose-hint"
                 style={{ fontSize: 11.5, color: c.faint, fontFamily: f.mono }}
               >
-                ⏎ envoyer
+                {t.envoyerIndice}
               </span>
               <div className="chat-compose-send" style={{ display: "flex", alignItems: "center", gap: 8 }}>
                 <BoutonDictee
@@ -2232,7 +2222,7 @@ export function ChatView(props: Props) {
               color: c.faint,
             }}
           >
-            PinAI peut se tromper. Vérifiez les informations importantes.
+            {t.avertissement}
           </div>
         </div>
       </main>
@@ -2287,6 +2277,7 @@ function MemoryDrawer({
   onRemove: (id: string) => void;
   onClear: () => void;
 }) {
+  const t = useTextes(T_CHAT);
   return (
     <div
       style={{
@@ -2325,15 +2316,15 @@ function MemoryDrawer({
               id="memoire-titre"
               style={{ margin: 0, fontFamily: f.titre, fontSize: 22, fontWeight: 500 }}
             >
-              Mémoire
+              {t.memoire}
             </h2>
             <span style={{ fontSize: 12.5, color: c.faint }}>
-              Ce que PinAI retient d&apos;une conversation à l&apos;autre
+              {t.memoireSousTitre}
             </span>
           </div>
           <HButton
             onClick={onClose}
-            aria-label="Fermer"
+            aria-label={t.fermer}
             style={{
               width: 30,
               height: 30,
@@ -2371,12 +2362,12 @@ function MemoryDrawer({
               lineHeight: 1.35,
             }}
           >
-            <span style={{ fontSize: 14, fontWeight: 500 }}>Mémoire active</span>
+            <span style={{ fontSize: 14, fontWeight: 500 }}>{t.memoireActive}</span>
             <span style={{ fontSize: 12.5, color: c.faint }}>
-              PinAI ne garde que les informations durables et utiles.
+              {t.memoireActiveDetail}
             </span>
           </div>
-          <Interrupteur actif={memoryOn} onChange={() => onToggle()} libelle="Mémoire active" />
+          <Interrupteur actif={memoryOn} onChange={() => onToggle()} libelle={t.memoireActive} />
         </div>
 
         <div
@@ -2409,7 +2400,7 @@ function MemoryDrawer({
                 defaultValue={note.content}
                 // Toutes les notes portaient le même nom : dans la liste de
                 // champs d'un lecteur d'écran, elles étaient indiscernables.
-                aria-label={`Note de mémoire ${rang + 1} sur ${memories.length}`}
+                aria-label={t.noteAria(rang + 1, memories.length)}
                 onBlur={(e) => {
                   const v = e.target.value.trim();
                   if (v && v !== note.content) onSave(note.id, v);
@@ -2454,7 +2445,7 @@ function MemoryDrawer({
                   }}
                   hover={{ borderColor: c.red, color: c.ink }}
                 >
-                  Supprimer
+                  {t.supprimer}
                 </HButton>
               </div>
             </div>
@@ -2468,8 +2459,7 @@ function MemoryDrawer({
                 textWrap: "pretty",
               }}
             >
-              Rien en mémoire pour l&apos;instant. PinAI ajoutera une note quand
-              vous lui direz quelque chose qui vaut la peine d&apos;être retenu.
+              {t.memoireVide}
             </p>
           ) : null}
         </div>
@@ -2493,8 +2483,8 @@ function MemoryDrawer({
                   onAdd();
                 }
               }}
-              placeholder="Ajouter une note vous-même…"
-              aria-label="Ajouter une note de mémoire"
+              placeholder={t.ajouterNotePlaceholder}
+              aria-label={t.ajouterNoteAria}
               style={{
                 flex: 1,
                 minWidth: 0,
@@ -2521,7 +2511,7 @@ function MemoryDrawer({
               }}
               hover={{ background: c.accentHover }}
             >
-              Ajouter
+              {t.ajouter}
             </HButton>
           </div>
           <button
@@ -2538,7 +2528,7 @@ function MemoryDrawer({
               textDecoration: "underline",
             }}
           >
-            Tout effacer
+            {t.toutEffacer}
           </button>
         </div>
       </div>
@@ -2580,14 +2570,15 @@ function OptionsComposeurMobile({
   onWeb: () => void;
   onImage: () => void;
 }) {
+  const t = useTextes(T_CHAT);
   const optionsEffort: {
     value: "low" | "medium" | "high" | "";
     label: string;
   }[] = [
-    { value: "", label: "Par défaut" },
-    { value: "low", label: "Rapide" },
-    { value: "medium", label: "Équilibrée" },
-    { value: "high", label: "Approfondie" },
+    { value: "", label: t.effort.defaut },
+    { value: "low", label: t.effort.low },
+    { value: "medium", label: t.effort.medium },
+    { value: "high", label: t.effort.high },
   ];
   const assistantActuel = assistants.find((assistant) => assistant.id === personaId);
   const actif = effort || webSearch || imageGeneration;
@@ -2614,7 +2605,7 @@ function OptionsComposeurMobile({
         }}
         hover={{ background: c.blush }}
       >
-        <span style={{ fontWeight: 500 }}>Options</span>
+        <span style={{ fontWeight: 500 }}>{t.options}</span>
         <svg
           viewBox="0 0 24 24"
           width={13}
@@ -2639,7 +2630,7 @@ function OptionsComposeurMobile({
         <>
           <button
             type="button"
-            aria-label="Fermer les options du message"
+            aria-label={t.fermerOptions}
             onClick={() => setOuvert(false)}
             style={{
               position: "fixed",
@@ -2657,7 +2648,7 @@ function OptionsComposeurMobile({
         sens="haut"
         className="chat-compose-mobile-menu"
         role="menu"
-        aria-label="Options du message"
+        aria-label={t.optionsMessage}
         style={{
           position: "absolute",
           right: 0,
@@ -2675,7 +2666,7 @@ function OptionsComposeurMobile({
       >
         {assistants.length > 1 ? (
           <div>
-            <p className="chat-compose-mobile-menu-label">Assistant</p>
+            <p className="chat-compose-mobile-menu-label">{t.assistant}</p>
             <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
               {assistants.map((assistant) => (
                 <HButton
@@ -2696,13 +2687,13 @@ function OptionsComposeurMobile({
           </div>
         ) : assistantActuel ? (
           <div>
-            <p className="chat-compose-mobile-menu-label">Assistant</p>
+            <p className="chat-compose-mobile-menu-label">{t.assistant}</p>
             <span style={{ fontSize: 13.5, fontWeight: 600 }}>{assistantActuel.name}</span>
           </div>
         ) : null}
 
         <div>
-          <p className="chat-compose-mobile-menu-label">Réponse</p>
+          <p className="chat-compose-mobile-menu-label">{t.reponse}</p>
           <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
             {optionsEffort.map((option) => (
               <HButton
@@ -2733,7 +2724,7 @@ function OptionsComposeurMobile({
             style={menuOptionStyle(webSearch)}
             hover={{ background: c.blush }}
           >
-            Web{webSearch ? " · activé" : ""}
+            {webSearch ? t.webActive : t.web}
           </HButton> : null}
           <HButton
             role="menuitemcheckbox"
@@ -2750,7 +2741,7 @@ function OptionsComposeurMobile({
             }}
             hover={imageQuotaExceeded ? {} : { background: c.blush }}
           >
-            Image
+            {t.image}
           </HButton>
         </div>
       </Volet>
@@ -2795,6 +2786,7 @@ function SelecteurAssistant({
   onChoisir: (id: string) => void;
 }) {
   const actuel = assistants.find((a) => a.id === choisi) ?? assistants[0];
+  const t = useTextes(T_CHAT);
 
   return (
     <div className="chat-select-assistant" style={{ position: "relative" }}>
@@ -2844,7 +2836,7 @@ function SelecteurAssistant({
           {/* Un clic n'importe où ailleurs referme la liste. */}
           <button
             type="button"
-            aria-label="Fermer la liste"
+            aria-label={t.fermerListe}
             onClick={() => setOuvert(false)}
             style={{
               position: "fixed",
@@ -2930,16 +2922,17 @@ function PastilleDocument({
   discret?: boolean;
   onRetirer?: () => void;
 }) {
+  const t = useTextes(T_CHAT);
   const poids =
     octets === undefined
       ? null
       : octets > 1024 * 1024
-        ? `${(octets / 1024 / 1024).toFixed(1)} Mo`
-        : `${Math.max(1, Math.round(octets / 1024))} Ko`;
+        ? t.mo((octets / 1024 / 1024).toFixed(1))
+        : t.ko(Math.max(1, Math.round(octets / 1024)));
 
   return (
     <span
-      title={tronque ? `${nom} — trop long, seul le début a été lu` : nom}
+      title={tronque ? t.tropLong(nom) : nom}
       style={{
         display: "flex",
         alignItems: "center",
@@ -2977,7 +2970,7 @@ function PastilleDocument({
         {nom}
       </span>
       {tronque ? (
-        <span style={{ color: c.muted, flex: "none" }}>coupé</span>
+        <span style={{ color: c.muted, flex: "none" }}>{t.coupe}</span>
       ) : null}
       {poids ? (
         <span style={{ color: c.faint, flex: "none", fontFamily: f.mono }}>
@@ -2987,7 +2980,7 @@ function PastilleDocument({
       {onRetirer ? (
         <button
           type="button"
-          aria-label={`Retirer ${nom}`}
+          aria-label={t.retirer(nom)}
           onClick={onRetirer}
           style={{
             background: "none",

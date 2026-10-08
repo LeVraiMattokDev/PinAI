@@ -2,6 +2,8 @@ import { z } from "zod";
 import { currentUserId } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { rateLimit, tooManyRequests } from "@/lib/ratelimit";
+import { textesServeur } from "@/lib/langue";
+import { T_API_CHAT } from "@/lib/textes/api-chat";
 
 /** Nombre de résultats rendus par une recherche. */
 const MAX_RESULTATS = 40;
@@ -41,7 +43,7 @@ function extrait(texte: string, cherche: string): string {
  */
 export async function GET(request: Request) {
   const userId = await currentUserId();
-  if (!userId) return Response.json({ error: "Non connecté." }, { status: 401 });
+  if (!userId) return Response.json({ error: (await textesServeur(T_API_CHAT)).nonConnecte }, { status: 401 });
 
   const parametres = new URL(request.url).searchParams;
   const cherche = (parametres.get("q") ?? "").trim();
@@ -60,7 +62,7 @@ export async function GET(request: Request) {
   if (cherche) {
     const verdict = rateLimit(`recherche:${userId}`, 30, 60 * 1000);
     if (!verdict.ok) {
-      return tooManyRequests(verdict, "Recherche trop fréquente.");
+      return tooManyRequests(verdict, (await textesServeur(T_API_CHAT)).rechercheTropFrequente);
     }
   }
 
@@ -129,7 +131,7 @@ const createSchema = z.object({
 
 export async function POST(request: Request) {
   const userId = await currentUserId();
-  if (!userId) return Response.json({ error: "Non connecté." }, { status: 401 });
+  if (!userId) return Response.json({ error: (await textesServeur(T_API_CHAT)).nonConnecte }, { status: 401 });
 
   const parsed = createSchema.safeParse(await request.json().catch(() => ({})));
   const conversation = await prisma.conversation.create({

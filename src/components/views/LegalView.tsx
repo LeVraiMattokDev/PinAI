@@ -2,6 +2,8 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { useTextes } from "@/components/ui/Langue";
+import { T_LEGAL } from "@/lib/textes/legal";
 import { c, f, line } from "@/lib/theme";
 
 
@@ -22,6 +24,7 @@ export function LegalView({
   docs: LegalContent["docs"];
   initialDoc?: string;
 }) {
+  const t = useTextes(T_LEGAL);
   const [doc, setDoc] = useState(
     docs.some((x) => x.key === initialDoc) ? initialDoc : (docs[0]?.key ?? "")
   );
@@ -30,7 +33,7 @@ export function LegalView({
   if (!d) {
     return (
       <section style={{ maxWidth: 1060, margin: "0 auto", padding: "56px 40px" }}>
-        <p style={{ margin: 0, color: c.faint }}>Aucun document publié.</p>
+        <p style={{ margin: 0, color: c.faint }}>{t.aucunDocument}</p>
       </section>
     );
   }
@@ -48,7 +51,7 @@ export function LegalView({
         }}
       >
         <span style={{ fontFamily: f.mono, fontSize: 14, color: c.faint }}>
-          Informations légales
+          {t.surtitre}
         </span>
         <h1
           style={{
@@ -63,7 +66,7 @@ export function LegalView({
           {d.title}
         </h1>
         <span style={{ fontSize: 16, color: c.faint }}>
-          Dernière mise à jour : {d.updated}
+          {t.miseAJour(d.updated)}
         </span>
         <div
           style={{ display: "flex", gap: 9, flexWrap: "wrap", marginTop: 6 }}
@@ -172,14 +175,14 @@ export function LegalView({
             }}
           >
             <p style={{ margin: 0, fontSize: 17, textWrap: "pretty" }}>
-              Une question sur ce document ? Écrivez à{" "}
+              {t.questionAvant}
               <Link
                 href="/contact"
                 style={{ color: c.ink, fontWeight: 600 }}
               >
                 contact@pinstudio.ch
               </Link>
-              . Nous répondons sous cinq jours ouvrés.
+              {t.questionApres}
             </p>
           </div>
         </div>
@@ -203,7 +206,7 @@ export function LegalView({
               color: c.faint,
             }}
           >
-            Sur cette page
+            {t.surCettePage}
           </span>
           {d.sections.map((s) => (
             <a

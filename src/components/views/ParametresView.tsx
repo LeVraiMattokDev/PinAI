@@ -13,7 +13,12 @@ import { DoubleAuthentification } from "@/components/parametres/DoubleAuthentifi
 import { ImportMemoire } from "@/components/parametres/ImportMemoire";
 import { HButton, HLink } from "@/components/ui/interactive";
 import { Interrupteur } from "@/components/ui/Interrupteur";
+import { useChangerLangue, useLangue, useTextes } from "@/components/ui/Langue";
 import { LogoMark } from "@/components/ui/Logo";
+import { Segment } from "@/components/ui/Segment";
+import { estLangue } from "@/lib/langue-rules";
+import { T_PARAMETRES } from "@/lib/textes/parametres";
+import { Mascotte } from "@/components/ui/Mascotte";
 import { c, f, line } from "@/lib/theme";
 
 /**
@@ -30,40 +35,10 @@ export type SettingsMemory = {
   meta: string;
 };
 
-const TABS = [
-  {
-    key: "account",
-    label: "Compte",
-    title: "Compte",
-    sub: "Identité, langue et sécurité",
-  },
-  {
-    key: "memory",
-    label: "Mémoire",
-    title: "Mémoire",
-    sub: "Ce que PinAI retient de vous d'une conversation à l'autre",
-  },
-  {
-    key: "billing",
-    label: "Abonnement",
-    title: "Abonnement",
-    sub: "Forfait, quota et factures",
-  },
-  {
-    key: "privacy",
-    label: "Confidentialité",
-    title: "Confidentialité",
-    sub: "Ce que PinAI conserve et pour combien de temps",
-  },
-  {
-    key: "notifs",
-    label: "Notifications",
-    title: "Notifications",
-    sub: "E-mails et alertes de quota",
-  },
-] as const;
+const TABS = ["account", "memory", "billing", "privacy", "notifs"] as const;
 
-type TabKey = (typeof TABS)[number]["key"];
+type TabKey = (typeof TABS)[number];
+type Textes = (typeof T_PARAMETRES)["fr"];
 
 type Row =
   | {
@@ -82,100 +57,65 @@ type Row =
       primary?: boolean;
     }
   | { kind: "signout"; label: string; hint?: string }
-  | { kind: "export"; label: string; hint?: string };
+  | { kind: "export"; label: string; hint?: string }
+  | { kind: "langue"; label: string; hint?: string };
 
 type Block = { title: string; note?: string; rows: Row[] };
 
-type FieldKey = "name" | "email" | "lang";
+type FieldKey = "name" | "email";
 type ToggleKey = "history" | "quota80" | "quota95" | "news";
 
-const BLOCKS: Record<TabKey, Block[]> = {
-  account: [
-    {
-      title: "Identité",
-      rows: [
-        { kind: "input", field: "name", label: "Nom affiché" },
-        {
-          kind: "input",
-          field: "email",
-          label: "Adresse e-mail",
-          hint: "Sert d'identifiant de connexion, non modifiable ici",
-          readOnly: true,
-        },
-        {
-          kind: "input",
-          field: "lang",
-          label: "Langue de l'interface",
-          // Le champ se saisissait et ne partait nulle part : un réglage qui
-          // ne fait rien vaut moins qu'un réglage absent. Il reste affiché,
-          // en lecture seule, parce que la question se pose.
-          hint: "PinAI n'existe qu'en français pour l'instant",
-          readOnly: true,
-        },
-      ],
-    },
-    {
-      title: "Session",
-      rows: [
-        {
-          kind: "signout",
-          label: "Se déconnecter",
-          hint: "Ferme la session sur cet appareil",
-        },
-      ],
-    },
-  ],
-  memory: [],
-  billing: [],
-  privacy: [
-    {
-      title: "Données",
-      rows: [
-        {
-          kind: "toggle",
-          toggle: "history",
-          label: "Conserver l'historique des conversations",
-          hint: "Désactivé, vos conversations sont supprimées après 30 jours",
-        },
-        {
-          kind: "export",
-          label: "Exporter mes données",
-          hint: "Télécharge un fichier JSON avec vos conversations et votre mémoire",
-        },
-      ],
-    },
-  ],
-  notifs: [
-    {
-      title: "Alertes de quota",
-      rows: [
-        {
-          kind: "toggle",
-          toggle: "quota80",
-          label: "Prévenir à 80 % du quota",
-          hint: "Un message dans le chat, une fois par semaine",
-        },
-        {
-          kind: "toggle",
-          toggle: "quota95",
-          label: "Prévenir à 95 % du quota",
-          hint: "Un message dans le chat, une fois par semaine",
-        },
-      ],
-    },
-    {
-      title: "E-mails",
-      rows: [
-        {
-          kind: "toggle",
-          toggle: "news",
-          label: "Annonces et nouveautés",
-          hint: "Les messages liés à votre compte partent de toute façon",
-        },
-      ],
-    },
-  ],
-};
+function blocs(t: Textes["blocs"]): Record<TabKey, Block[]> {
+  return {
+    account: [
+      {
+        title: t.identite,
+        rows: [
+          { kind: "input", field: "name", label: t.nom },
+          {
+            kind: "input",
+            field: "email",
+            label: t.email,
+            hint: t.emailAide,
+            readOnly: true,
+          },
+          // Appliquée tout de suite, sans passer par « Enregistrer » : la page
+          // se refait dans la langue choisie, et l'attendre laisserait lire un
+          // écran qu'on ne comprend peut-être pas.
+          { kind: "langue", label: t.langue, hint: t.langueAide },
+        ],
+      },
+      {
+        title: t.session,
+        rows: [{ kind: "signout", label: t.deconnexion, hint: t.deconnexionAide }],
+      },
+    ],
+    memory: [],
+    billing: [],
+    privacy: [
+      {
+        title: t.donnees,
+        rows: [
+          { kind: "toggle", toggle: "history", label: t.historique, hint: t.historiqueAide },
+          { kind: "export", label: t.export, hint: t.exportAide },
+        ],
+      },
+    ],
+    notifs: [
+      {
+        title: t.alertes,
+        rows: [
+          { kind: "toggle", toggle: "quota80", label: t.quota80, hint: t.quotaAide },
+          { kind: "toggle", toggle: "quota95", label: t.quota95, hint: t.quotaAide },
+        ],
+      },
+      {
+        title: t.emails,
+        rows: [{ kind: "toggle", toggle: "news", label: t.annonces, hint: t.annoncesAide }],
+      },
+    ],
+  };
+}
 
 export type BillingState = {
   /** Le forfait qui s'applique : le meilleur entre le personnel et l'équipe. */
@@ -197,6 +137,8 @@ type Props = {
   doubleAuth: { active: boolean; possible: boolean; exigeePourAdmin: boolean };
   /** Onglet ouvert d'emblée, d'après l'adresse (`?onglet=`). */
   ongletInitial?: TabKey;
+  /** Retour de Stripe après un paiement réussi. */
+  paiementReussi?: boolean;
   memories: SettingsMemory[];
   memoryEnabled: boolean;
   historyEnabled: boolean;
@@ -223,13 +165,17 @@ type Props = {
 
 export function ParametresView(props: Props) {
   const router = useRouter();
+  const t = useTextes(T_PARAMETRES);
+  const langue = useLangue();
+  const changerLangue = useChangerLangue();
+  const BLOCKS = blocs(t.blocs);
   const [tab, setTab] = useState<TabKey>(props.ongletInitial ?? "account");
+  const [bravo, setBravo] = useState(Boolean(props.paiementReussi));
   const sobre = useReducedMotion();
   const [saved, setSaved] = useState(false);
   const [fields, setFields] = useState<Record<FieldKey, string>>({
     name: props.user.name ?? "",
     email: props.user.email,
-    lang: "Français",
   });
   const [toggles, setToggles] = useState<Record<ToggleKey, boolean>>({
     history: props.historyEnabled,
@@ -264,18 +210,13 @@ export function ParametresView(props: Props) {
         // `window.alert` était le seul de l'écran : boîte bloquante, non
         // stylable et hors charte, alors que tout le reste passe par une
         // bannière.
-        setSaveError(
-          detail?.error ??
-            "Le portail de facturation n'a pas pu être ouvert. Réessayez dans un instant.",
-        );
+        setSaveError(detail?.error ?? t.erreurs.portailReessayer);
         return;
       }
       window.location.assign(detail.url);
     } catch (cause) {
       console.error("parametres: portail de facturation", cause);
-      setSaveError(
-        "Le portail de facturation n'a pas pu être ouvert. Vérifiez votre connexion et réessayez.",
-      );
+      setSaveError(t.erreurs.portailConnexion);
     } finally {
       setPortalBusy(false);
     }
@@ -298,20 +239,13 @@ export function ParametresView(props: Props) {
     setVerifySent(
       res.ok
         ? detail?.sent
-          ? {
-              ok: true,
-              texte:
-                "Lien envoyé. Regardez vos courriers indésirables si besoin.",
-            }
-          : {
-              ok: false,
-              texte: "L'envoi d'e-mails n'est pas configuré sur ce serveur.",
-            }
-        : { ok: false, texte: detail?.error ?? "L'envoi a échoué." },
+          ? { ok: true, texte: t.verification.envoye }
+          : { ok: false, texte: t.verification.nonConfigure }
+        : { ok: false, texte: detail?.error ?? t.verification.echec },
     );
   };
 
-  const current = TABS.find((t) => t.key === tab) ?? TABS[0];
+  const current = t.onglets[tab];
 
   /**
    * Le nom affiché, l'historique et les deux seuils d'alerte.
@@ -343,18 +277,14 @@ export function ParametresView(props: Props) {
         }),
       ]);
       if (!profil.ok || !reglages.ok) {
-        setSaveError(
-          "Vos réglages n'ont pas pu être enregistrés. Réessayez dans un instant.",
-        );
+        setSaveError(t.erreurs.reglagesReessayer);
         return;
       }
       setSaved(true);
       router.refresh();
       setTimeout(() => setSaved(false), 2000);
     } catch {
-      setSaveError(
-        "Vos réglages n'ont pas pu être enregistrés. Vérifiez votre connexion et réessayez.",
-      );
+      setSaveError(t.erreurs.reglagesConnexion);
     } finally {
       setSaveBusy(false);
     }
@@ -376,9 +306,7 @@ export function ParametresView(props: Props) {
     } catch (cause) {
       console.error("parametres: bascule mémoire", cause);
       setMemoryOn(precedent);
-      setSaveError(
-        "La mémoire n'a pas pu être modifiée. Réessayez dans un instant.",
-      );
+      setSaveError(t.erreurs.memoire);
     }
   };
 
@@ -398,14 +326,12 @@ export function ParametresView(props: Props) {
     } catch (cause) {
       console.error("parametres: suppression mémoire", cause);
       setMemories(precedent);
-      setSaveError(
-        "Cette note n'a pas pu être supprimée. Réessayez dans un instant.",
-      );
+      setSaveError(t.erreurs.note);
     }
   };
 
   const clearMemories = async () => {
-    if (!window.confirm("Effacer tout ce que PinAI retient de vous ?")) return;
+    if (!window.confirm(t.confirmerEffacement)) return;
     const precedent = memories;
     setMemories([]);
     setSaveError(null);
@@ -416,9 +342,7 @@ export function ParametresView(props: Props) {
     } catch (cause) {
       console.error("parametres: effacement mémoire", cause);
       setMemories(precedent);
-      setSaveError(
-        "La mémoire n'a pas pu être effacée. Réessayez dans un instant.",
-      );
+      setSaveError(t.erreurs.effacement);
     }
   };
 
@@ -435,15 +359,11 @@ export function ParametresView(props: Props) {
     setDeleteError(null);
 
     if (props.aMotDePasse && !motDePasse) {
-      setDeleteError(
-        "Saisissez votre mot de passe actuel pour confirmer la suppression.",
-      );
+      setDeleteError(t.erreurs.motDePasse);
       return;
     }
 
-    const typed = window.prompt(
-      `Cette action est irréversible : conversations, messages et mémoire seront effacés.\n\nTapez « ${props.user.email} » pour confirmer.`,
-    );
+    const typed = window.prompt(t.confirmerSuppression(props.user.email));
     if (!typed) return;
 
     setDeleteBusy(true);
@@ -461,10 +381,7 @@ export function ParametresView(props: Props) {
 
       if (!res.ok) {
         const detail = await res.json().catch(() => null);
-        setDeleteError(
-          detail?.error ??
-            "Votre compte n'a pas pu être supprimé. Réessayez dans un instant.",
-        );
+        setDeleteError(detail?.error ?? t.erreurs.suppressionReessayer);
         // Un mot de passe refusé ne doit pas rester en clair dans le champ.
         if (detail?.code === "MOT_DE_PASSE_REQUIS") setMotDePasse("");
         return;
@@ -472,9 +389,7 @@ export function ParametresView(props: Props) {
       await signOut({ callbackUrl: "/" });
     } catch (cause) {
       console.error("parametres: suppression du compte", cause);
-      setDeleteError(
-        "Votre compte n'a pas pu être supprimé. Vérifiez votre connexion et réessayez.",
-      );
+      setDeleteError(t.erreurs.suppressionConnexion);
     } finally {
       setDeleteBusy(false);
     }
@@ -494,6 +409,42 @@ export function ParametresView(props: Props) {
         overflow: "hidden",
       }}
     >
+      {/* Le seul moment de fête de l'app : on vient de payer, on le dit, et
+          le lapin du logo applaudit. Un clic et il s'en va. */}
+      {bravo ? (
+        <div
+          role="status"
+          style={{
+            position: "fixed",
+            right: 20,
+            bottom: 20,
+            zIndex: 50,
+            display: "flex",
+            alignItems: "center",
+            gap: 14,
+            maxWidth: 380,
+            padding: "14px 16px 14px 10px",
+            background: c.card,
+            border: `1px solid ${c.edge}`,
+            borderRadius: 16,
+            boxShadow: c.ombre,
+          }}
+        >
+          <Mascotte pose="bravo" taille={72} libelle={t.bravo.mascotte} />
+          <div style={{ display: "flex", flexDirection: "column", gap: 4, flex: 1 }}>
+            <strong style={{ fontFamily: f.titre, fontWeight: 500, fontSize: 18 }}>{t.bravo.titre}</strong>
+            <span style={{ fontSize: 14, color: c.muted }}>{t.bravo.texte}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setBravo(false)}
+            aria-label={t.bravo.fermer}
+            style={{ alignSelf: "flex-start", border: "none", background: "transparent", color: c.faint, fontSize: 18, cursor: "pointer", padding: 4 }}
+          >
+            ×
+          </button>
+        </div>
+      ) : null}
       <aside
         className="param-nav"
         style={{
@@ -524,7 +475,7 @@ export function ParametresView(props: Props) {
           // Assez haut pour un doigt : 21 px de texte seul ne l'étaient pas.
           style={{ display: "inline-block", fontSize: 13.5, color: c.faint, padding: "10px 4px", margin: "-10px 0" }}
         >
-          ← Retour aux conversations
+          {t.nav.retour}
         </Link>
 
         <HLink
@@ -543,7 +494,7 @@ export function ParametresView(props: Props) {
           }}
           hover={{ background: c.blush }}
         >
-          Gérer mes équipes
+          {t.nav.equipes}
         </HLink>
 
         <HLink
@@ -562,7 +513,7 @@ export function ParametresView(props: Props) {
           }}
           hover={{ background: c.blush }}
         >
-          Applications connectées
+          {t.nav.applications}
         </HLink>
 
         <HLink
@@ -581,7 +532,7 @@ export function ParametresView(props: Props) {
           }}
           hover={{ background: c.blush }}
         >
-          Console API
+          {t.nav.console}
         </HLink>
 
         {props.isAdmin ? (
@@ -601,7 +552,7 @@ export function ParametresView(props: Props) {
             }}
           >
             <span style={{ fontSize: 13 }}>⚙</span>
-            Console d&apos;administration
+            {t.nav.admin}
           </Link>
         ) : null}
 
@@ -619,16 +570,16 @@ export function ParametresView(props: Props) {
               padding: "0 6px 4px",
             }}
           >
-            Paramètres
+            {t.nav.parametres}
           </span>
-          {TABS.map((t) => (
+          {TABS.map((cle) => (
             <button
-              key={t.key}
+              key={cle}
               type="button"
-              onClick={() => setTab(t.key)}
+              onClick={() => setTab(cle)}
               // L'onglet actif ne se signalait que par la graisse, le fond et
               // la bordure : rien qu'un lecteur d'écran puisse annoncer.
-              aria-current={t.key === tab ? "page" : undefined}
+              aria-current={cle === tab ? "page" : undefined}
               style={{
                 position: "relative",
                 width: "100%",
@@ -637,13 +588,13 @@ export function ParametresView(props: Props) {
                 borderRadius: 9,
                 cursor: "pointer",
                 fontSize: 14.5,
-                fontWeight: t.key === tab ? 600 : 400,
+                fontWeight: cle === tab ? 600 : 400,
                 background: "transparent",
                 border: "1px solid transparent",
                 color: c.ink,
               }}
             >
-              {t.key === tab ? (
+              {cle === tab ? (
                 <motion.span
                   layoutId={sobre ? undefined : "param-actif"}
                   aria-hidden
@@ -651,7 +602,7 @@ export function ParametresView(props: Props) {
                   style={{ position: "absolute", inset: 0, borderRadius: 9, background: c.blush }}
                 />
               ) : null}
-              <span style={{ position: "relative" }}>{t.label}</span>
+              <span style={{ position: "relative" }}>{t.onglets[cle].label}</span>
             </button>
           ))}
         </div>
@@ -732,7 +683,7 @@ export function ParametresView(props: Props) {
         {/* La maquette n'affiche pas de titre d'écran : le nom de la section
             active tient lieu d'en-tête. Ce h1 rend quand même la page
             navigable au raccourci « H » d'un lecteur d'écran. */}
-        <h1 className="sr-only">Paramètres</h1>
+        <h1 className="sr-only">{t.nav.parametres}</h1>
         <header
           style={{
             display: "flex",
@@ -782,7 +733,7 @@ export function ParametresView(props: Props) {
             }}
             hover={{ background: c.accentHover }}
           >
-            {saveBusy ? "Enregistrement…" : saved ? "Enregistré ✓" : "Enregistrer"}
+            {saveBusy ? t.enregistrement : saved ? t.enregistre : t.enregistrer}
           </HButton>
         </header>
         {/* Une seule bannière pour tous les échecs d'enregistrement de l'écran :
@@ -843,7 +794,7 @@ export function ParametresView(props: Props) {
                     }}
                   >
                     <span style={{ fontSize: 15, fontWeight: 600 }}>
-                      Mémoire active
+                      {t.memoire.active}
                     </span>
                     <span
                       style={{
@@ -852,15 +803,10 @@ export function ParametresView(props: Props) {
                         textWrap: "pretty",
                       }}
                     >
-                      Quand elle est activée, PinAI retient ce que vous lui
-                      dites de durable et s&apos;en sert pour mieux vous
-                      répondre. Les demandes ponctuelles et le contenu d&apos;un
-                      échange ne sont pas conservés. Désactivée, il
-                      n&apos;ajoute plus rien et n&apos;utilise plus les notes
-                      existantes.
+                      {t.memoire.explication}
                     </span>
                   </div>
-                  <Interrupteur actif={memoryOn} onChange={() => toggleMemory()} libelle="Mémoire active" />
+                  <Interrupteur actif={memoryOn} onChange={() => toggleMemory()} libelle={t.memoire.active} />
                 </div>
 
                 {memoryOn ? (
@@ -892,7 +838,7 @@ export function ParametresView(props: Props) {
                     }}
                   >
                     <span style={{ fontFamily: f.titre, fontSize: 19 }}>
-                      Notes mémorisées
+                      {t.memoire.notes}
                     </span>
                     <span
                       style={{
@@ -915,9 +861,7 @@ export function ParametresView(props: Props) {
                         textWrap: "pretty",
                       }}
                     >
-                      Rien en mémoire pour l&apos;instant. PinAI ajoutera une
-                      note quand vous lui direz quelque chose qui vaut la peine
-                      d&apos;être retenu.
+                      {t.memoire.vide}
                     </p>
                   ) : null}
 
@@ -962,7 +906,7 @@ export function ParametresView(props: Props) {
                         }}
                         hover={{ borderColor: c.red, color: c.ink }}
                       >
-                        Supprimer
+                        {t.memoire.supprimer}
                       </HButton>
                     </div>
                   ))}
@@ -988,7 +932,7 @@ export function ParametresView(props: Props) {
                       }}
                     >
                       <span style={{ fontSize: 15, fontWeight: 600 }}>
-                        Tout effacer
+                        {t.memoire.toutEffacer}
                       </span>
                       <span
                         style={{
@@ -997,8 +941,7 @@ export function ParametresView(props: Props) {
                           textWrap: "pretty",
                         }}
                       >
-                        Supprime définitivement toutes les notes. PinAI
-                        repartira de zéro à votre sujet.
+                        {t.memoire.toutEffacerTexte}
                       </span>
                     </div>
                     <HButton
@@ -1016,7 +959,7 @@ export function ParametresView(props: Props) {
                       }}
                       hover={{ background: c.redBg, borderColor: c.red }}
                     >
-                      Effacer
+                      {t.memoire.effacer}
                     </HButton>
                   </div>
                 ) : null}
@@ -1046,7 +989,7 @@ export function ParametresView(props: Props) {
                     }}
                   >
                     <span style={{ fontSize: 14.5, fontWeight: 600 }}>
-                      Adresse non confirmée
+                      {t.verification.titre}
                     </span>
                     <span
                       style={{
@@ -1055,8 +998,7 @@ export function ParametresView(props: Props) {
                         textWrap: "pretty",
                       }}
                     >
-                      Sans adresse confirmée, vous ne pourrez pas récupérer
-                      votre mot de passe en cas d&apos;oubli.
+                      {t.verification.texte}
                     </span>
                   </div>
                   <HButton
@@ -1076,7 +1018,7 @@ export function ParametresView(props: Props) {
                     }}
                     hover={{ background: c.blush }}
                   >
-                    {verifyBusy ? "Envoi…" : "Renvoyer le lien"}
+                    {verifyBusy ? t.verification.envoi : t.verification.renvoyer}
                   </HButton>
                 </div>
 
@@ -1158,7 +1100,7 @@ export function ParametresView(props: Props) {
                       }}
                     >
                       <span style={{ fontSize: 12.5, color: c.muted }}>
-                        Forfait actuel
+                        {t.abonnement.actuel}
                       </span>
                       <span
                         style={{
@@ -1167,20 +1109,19 @@ export function ParametresView(props: Props) {
                           lineHeight: 1.1,
                         }}
                       >
-                        {props.billing.planName ?? "Aucun forfait"}
+                        {props.billing.planName ?? t.abonnement.aucun}
                         {props.billing.priceLabel
                           ? ` · ${props.billing.priceLabel}`
                           : ""}
                       </span>
                       {props.billing.viaEquipe ? (
                         <span style={{ fontSize: 13.5, color: c.muted }}>
-                          Fourni par l&apos;équipe {props.billing.viaEquipe}
+                          {t.abonnement.viaEquipe(props.billing.viaEquipe)}
                         </span>
                       ) : null}
                       {props.billing.personnel ? (
                         <span style={{ fontSize: 13.5, color: c.muted, maxWidth: "52ch" }}>
-                          Votre abonnement personnel ({props.billing.personnel}) reste facturé : il ne
-                          s&apos;applique pas tant que l&apos;équipe vous donne mieux. {props.billing.statusLabel}
+                          {t.abonnement.personnel(props.billing.personnel)} {props.billing.statusLabel}
                         </span>
                       ) : props.billing.viaEquipe ? null : (
                         <span style={{ fontSize: 13.5, color: c.muted }}>
@@ -1201,7 +1142,7 @@ export function ParametresView(props: Props) {
                         }}
                         hover={{ background: c.paper }}
                       >
-                        Changer de forfait
+                        {t.abonnement.changer}
                       </HLink>
                       {props.billing.hasCustomer ? (
                         <HButton
@@ -1219,7 +1160,7 @@ export function ParametresView(props: Props) {
                           }}
                           hover={{ background: c.accentHover }}
                         >
-                          {portalBusy ? "Redirection…" : "Gérer l'abonnement"}
+                          {portalBusy ? t.abonnement.redirection : t.abonnement.gerer}
                         </HButton>
                       ) : null}
                     </div>
@@ -1241,11 +1182,11 @@ export function ParametresView(props: Props) {
                         fontSize: 13.5,
                       }}
                     >
-                      <span>Consommation de la semaine</span>
+                      <span>{t.abonnement.consommation}</span>
                       <span style={{ fontFamily: f.mono }}>
                         {props.billing.unlimited
-                          ? "sans limite"
-                          : `${props.billing.quotaPercent} % utilisés`}
+                          ? t.abonnement.sansLimite
+                          : t.abonnement.utilises(props.billing.quotaPercent)}
                       </span>
                     </div>
                     {!props.billing.unlimited ? (
@@ -1271,7 +1212,7 @@ export function ParametresView(props: Props) {
                       </div>
                     ) : null}
                     <span style={{ fontSize: 12.5, color: c.muted }}>
-                      Remise à zéro le {props.billing.renewal}.
+                      {t.abonnement.remise(props.billing.renewal)}
                     </span>
                   </div>
                 </div>
@@ -1285,8 +1226,8 @@ export function ParametresView(props: Props) {
                   }}
                 >
                   {props.billing.hasCustomer
-                    ? "Vos factures, votre moyen de paiement et la résiliation se trouvent dans le portail Stripe."
-                    : "Aucun paiement n'a encore été effectué depuis ce compte."}
+                    ? t.abonnement.portail
+                    : t.abonnement.aucunPaiement}
                 </p>
               </>
             ) : null}
@@ -1403,7 +1344,7 @@ export function ParametresView(props: Props) {
                         }}
                         hover={{ background: c.blush }}
                       >
-                        Télécharger
+                        {t.telecharger}
                       </HLink>
                     ) : null}
 
@@ -1423,8 +1364,23 @@ export function ParametresView(props: Props) {
                         }}
                         hover={{ background: c.blush }}
                       >
-                        Se déconnecter
+                        {t.blocs.deconnexion}
                       </HButton>
+                    ) : null}
+
+                    {r.kind === "langue" ? (
+                      <Segment
+                        size="sm"
+                        aria-label={r.label}
+                        value={langue}
+                        items={[
+                          { value: "fr", label: "Français" },
+                          { value: "en", label: "English" },
+                        ]}
+                        onChange={(v) => {
+                          if (estLangue(v)) changerLangue(v);
+                        }}
+                      />
                     ) : null}
 
                     {r.kind === "toggle" ? (
@@ -1482,7 +1438,7 @@ export function ParametresView(props: Props) {
                     }}
                   >
                     <span style={{ fontSize: 15, fontWeight: 600 }}>
-                      Supprimer le compte
+                      {t.suppression.titre}
                     </span>
                     <span
                       style={{
@@ -1491,8 +1447,7 @@ export function ParametresView(props: Props) {
                         textWrap: "pretty",
                       }}
                     >
-                      Conversations, messages et mémoire sont effacés
-                      immédiatement. Action irréversible.
+                      {t.suppression.texte}
                     </span>
                   </div>
                   <HButton
@@ -1512,7 +1467,7 @@ export function ParametresView(props: Props) {
                     }}
                     hover={{ background: c.redBg, borderColor: c.red }}
                   >
-                    {deleteBusy ? "Suppression…" : "Supprimer"}
+                    {deleteBusy ? t.suppression.enCours : t.suppression.bouton}
                   </HButton>
                 </div>
 
@@ -1527,7 +1482,7 @@ export function ParametresView(props: Props) {
                       htmlFor="suppression-mot-de-passe"
                       style={{ fontSize: 13, fontWeight: 600 }}
                     >
-                      Votre mot de passe actuel
+                      {t.suppression.motDePasse}
                     </label>
                     <input
                       id="suppression-mot-de-passe"

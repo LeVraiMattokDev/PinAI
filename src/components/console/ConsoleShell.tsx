@@ -1,5 +1,7 @@
 import Link from "next/link";
 import { LogoMark } from "@/components/ui/Logo";
+import { textesServeur } from "@/lib/langue";
+import { T_CONSOLE } from "@/lib/textes/console";
 import { c, f, line } from "@/lib/theme";
 
 /**
@@ -13,16 +15,16 @@ import { c, f, line } from "@/lib/theme";
 
 export type OngletConsole = "apercu" | "credits" | "utilisation" | "modeles" | "cles" | "documentation";
 
-const ONGLETS: { cle: OngletConsole; libelle: string; href: string }[] = [
-  { cle: "apercu", libelle: "Vue d'ensemble", href: "/console" },
-  { cle: "credits", libelle: "Crédits", href: "/console/credits" },
-  { cle: "utilisation", libelle: "Utilisation", href: "/console/utilisation" },
-  { cle: "modeles", libelle: "Modèles", href: "/console/modeles" },
-  { cle: "cles", libelle: "Clés API", href: "/console/cles" },
-  { cle: "documentation", libelle: "Documentation", href: "/console/documentation" },
+const ONGLETS: { cle: OngletConsole; href: string }[] = [
+  { cle: "apercu", href: "/console" },
+  { cle: "credits", href: "/console/credits" },
+  { cle: "utilisation", href: "/console/utilisation" },
+  { cle: "modeles", href: "/console/modeles" },
+  { cle: "cles", href: "/console/cles" },
+  { cle: "documentation", href: "/console/documentation" },
 ];
 
-export function ConsoleShell({
+export async function ConsoleShell({
   active,
   titre,
   sous,
@@ -33,6 +35,7 @@ export function ConsoleShell({
   sous?: string;
   children: React.ReactNode;
 }) {
+  const t = (await textesServeur(T_CONSOLE)).shell;
   return (
     <div style={{ minHeight: "100dvh", background: c.paper, color: c.ink, fontFamily: f.sans }}>
       <header style={{ borderBottom: `1px solid ${c.edge}`, background: c.card }}>
@@ -62,7 +65,7 @@ export function ConsoleShell({
                 color: c.faint,
               }}
             >
-              Console
+              {t.console}
             </span>
           </Link>
           <nav style={{ marginLeft: "auto", display: "flex", gap: 4, flexWrap: "wrap" }}>
@@ -81,7 +84,7 @@ export function ConsoleShell({
                   border: "1px solid transparent",
                 }}
               >
-                {o.libelle}
+                {t.onglets[o.cle]}
               </Link>
             ))}
           </nav>
@@ -98,7 +101,7 @@ export function ConsoleShell({
               color: c.muted,
             }}
           >
-            ← L&apos;application
+            {t.application}
           </Link>
         </div>
       </header>

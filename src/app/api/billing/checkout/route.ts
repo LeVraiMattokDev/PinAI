@@ -5,6 +5,8 @@ import { abonnementDonneDroit, appUrl, customerFor, stripe, stripeEnabled } from
 import { offreEtudiante } from "@/lib/etudiant";
 import { tarifEtudiantAccorde } from "@/lib/etudiant-demande";
 import { couponEtudiant } from "@/lib/stripe-etudiant";
+import { langue, textesServeur } from "@/lib/langue";
+import { T_ERREURS_COMPTE } from "@/lib/textes/erreurs-compte";
 
 const schema = z.object({
   planId: z.string().min(1),
@@ -15,19 +17,20 @@ const schema = z.object({
 
 /** Ouvre une session Stripe Checkout pour le forfait demandé. */
 export async function POST(request: Request) {
+  const t = await textesServeur(T_ERREURS_COMPTE);
   const userId = await currentUserId();
-  if (!userId) return Response.json({ error: "Non connecté." }, { status: 401 });
+  if (!userId) return Response.json({ error: t.nonConnecte }, { status: 401 });
 
   const parsed = schema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) {
-    return Response.json({ error: "Requête invalide." }, { status: 400 });
+    return Response.json({ error: t.requeteInvalide }, { status: 400 });
   }
 
   const plan = await prisma.plan.findFirst({
     where: { id: parsed.data.planId, isPublic: true },
   });
   if (!plan) {
-    return Response.json({ error: "Forfait introuvable." }, { status: 404 });
+    return Response.json({ error: t.facturation.forfaitIntrouvable }, { status: 404 });
   }
 
   // Une offre gratuite ne passe pas par Stripe : on l'attribue directement.
@@ -48,7 +51,7 @@ export async function POST(request: Request) {
     const offre = await offreEtudiante();
     if (!offre.actif) {
       return Response.json(
-        { error: "Le tarif étudiant n'est pas proposé en ce moment." },
+        { error: t.facturation.etudiantFerme },
         { status: 400 },
       );
     }
@@ -57,7 +60,7 @@ export async function POST(request: Request) {
     if (!plan.etudiantEligible) {
       return Response.json(
         {
-          error: `Le tarif étudiant ne s'applique pas au forfait ${plan.name}. Il vaut sur les forfaits d'entrée de gamme.`,
+          error: t.facturation.etudiantForfait(plan.name),
         },
         { status: 400 },
       );
@@ -66,7 +69,7 @@ export async function POST(request: Request) {
       return Response.json(
         {
           error:
-            "La remise étudiante s'applique au tarif mensuel. Le paiement à l'année a déjà sa propre réduction : c'est l'une ou l'autre.",
+            t.facturation.etudiantAnnuel,
         },
         { status: 400 },
       );
@@ -78,7 +81,7 @@ export async function POST(request: Request) {
       return Response.json(
         {
           error:
-            "Le tarif étudiant demande une demande acceptée et en cours de validité. La vôtre est peut-être encore en examen, ou arrivée à échéance.",
+            t.facturation.etudiantNonAccorde,
         },
         { status: 403 },
       );
@@ -89,7 +92,7 @@ export async function POST(request: Request) {
     return Response.json(
       {
         error:
-          "Le paiement n'est pas encore configuré. Écrivez-nous pour souscrire.",
+          t.facturation.nonConfigureEcrire,
       },
       { status: 503 }
     );
@@ -106,7 +109,7 @@ export async function POST(request: Request) {
     return Response.json(
       {
         error:
-          "Vous avez déjà un abonnement en cours. Changez de forfait depuis le portail de facturation.",
+          t.facturation.dejaAbonne,
       },
       { status: 409 },
     );
@@ -116,7 +119,7 @@ export async function POST(request: Request) {
 
   if (!priceId) {
     return Response.json(
-      { error: "Ce forfait n'est pas disponible dans cette périodicité." },
+      { error: t.facturation.periodicite },
       { status: 400 }
     );
   }
@@ -133,7 +136,7 @@ export async function POST(request: Request) {
       return Response.json(
         {
           error:
-            "La remise étudiante n'a pas pu être appliquée. Réessayez dans un moment.",
+            t.facturation.remiseEchec,
         },
         { status: 502 },
       );
@@ -154,7 +157,8 @@ export async function POST(request: Request) {
       ? { discounts: [{ coupon }] }
       : { allow_promotion_codes: true }),
     billing_address_collection: "auto",
-    locale: "fr",
+    // Stripe parle la langue de l'écran qui y envoie.
+    locale: (await langue()) === "en" ? "en" : "fr",
     subscription_data: {
       metadata: {
         userId,
@@ -172,7 +176,7 @@ export async function POST(request: Request) {
 
   if (!session.url) {
     return Response.json(
-      { error: "Stripe n'a pas renvoyé d'URL de paiement." },
+      { error: t.facturation.sansUrl },
       { status: 502 }
     );
   }

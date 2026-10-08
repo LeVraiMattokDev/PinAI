@@ -3,16 +3,19 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { c } from "@/lib/theme";
+import { useTextes } from "@/components/ui/Langue";
+import { T_ACCES } from "@/lib/textes/acces";
 
 /** Confirme l'adresse dès l'ouverture du lien reçu par e-mail. */
 export function VerifyPanel({ token }: { token: string }) {
+  const t = useTextes(T_ACCES);
   // Un lien sans jeton est en échec dès le premier rendu : inutile de passer
   // par un effet pour le constater.
   const [state, setState] = useState<"pending" | "ok" | "failed">(
     token ? "pending" : "failed"
   );
   const [error, setError] = useState<string | null>(
-    token ? null : "Ce lien est incomplet."
+    token ? null : t.lienIncomplet
   );
 
   useEffect(() => {
@@ -29,26 +32,26 @@ export function VerifyPanel({ token }: { token: string }) {
         if (cancelled) return;
         if (!res.ok) {
           setState("failed");
-          setError(detail?.error ?? "Ce lien est invalide ou a expiré.");
+          setError(detail?.error ?? t.lienInvalide);
           return;
         }
         setState("ok");
       } catch {
         if (!cancelled) {
           setState("failed");
-          setError("Le serveur n'a pas répondu.");
+          setError(t.serveurMuet);
         }
       }
     })();
     return () => {
       cancelled = true;
     };
-  }, [token]);
+  }, [token, t]);
 
   if (state === "pending") {
     return (
       <p style={{ margin: 0, fontSize: 15, color: c.muted }}>
-        Vérification en cours…
+        {t.verifEnCours}
       </p>
     );
   }
@@ -57,8 +60,7 @@ export function VerifyPanel({ token }: { token: string }) {
     return (
       <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
         <p style={{ margin: 0, fontSize: 15, textWrap: "pretty" }}>
-          Votre adresse est confirmée. Vous pourrez récupérer votre mot de passe
-          en cas d&apos;oubli.
+          {t.adresseConfirmee}
         </p>
         <Link
           href="/chat"
@@ -73,7 +75,7 @@ export function VerifyPanel({ token }: { token: string }) {
             fontWeight: 600,
           }}
         >
-          Ouvrir PinAI
+          {t.ouvrirPinAI}
         </Link>
       </div>
     );
@@ -94,7 +96,7 @@ export function VerifyPanel({ token }: { token: string }) {
         {error}
       </p>
       <p style={{ margin: 0, fontSize: 14, color: c.muted }}>
-        Connectez-vous et demandez un nouveau lien depuis vos paramètres.
+        {t.nouveauLienParametres}
       </p>
     </div>
   );

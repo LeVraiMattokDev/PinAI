@@ -4,6 +4,8 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { CodeSlots, type CodeSlotsStatus } from "@/components/ui/CodeSlots";
 import { HButton } from "@/components/ui/interactive";
+import { useTextes } from "@/components/ui/Langue";
+import { T_DOUBLE_AUTH } from "@/lib/textes/parametres";
 import { c, f, line } from "@/lib/theme";
 
 type Etape =
@@ -32,6 +34,7 @@ export function DoubleAuthentification({
   exigeePourAdmin: boolean;
 }) {
   const router = useRouter();
+  const t = useTextes(T_DOUBLE_AUTH);
   const [etape, setEtape] = useState<Etape>({ quoi: "repos" });
   const [statut, setStatut] = useState<CodeSlotsStatus>("idle");
   const [erreur, setErreur] = useState<string | null>(null);
@@ -44,7 +47,7 @@ export function DoubleAuthentification({
     try {
       const r = await fetch("/api/account/2fa", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corps) });
       const d = await r.json().catch(() => null);
-      if (!r.ok) throw new Error(d?.error ?? "La demande a échoué.");
+      if (!r.ok) throw new Error(d?.error ?? t.echec);
       return d;
     } finally {
       setOccupe(false);
@@ -57,7 +60,7 @@ export function DoubleAuthentification({
       setStatut("idle");
       setEtape({ quoi: "preparation", qr: d.qr, secret: d.secret, uri: d.uri });
     } catch (e) {
-      setErreur(e instanceof Error ? e.message : "La demande a échoué.");
+      setErreur(e instanceof Error ? e.message : t.echec);
     }
   }
 
@@ -68,7 +71,7 @@ export function DoubleAuthentification({
       setTimeout(() => setEtape({ quoi: "codes", codes: d.codes }), 700);
     } catch (e) {
       setStatut("error");
-      setErreur(e instanceof Error ? e.message : "Ce code ne correspond pas.");
+      setErreur(e instanceof Error ? e.message : t.codeFaux);
     }
   }
 
@@ -82,7 +85,7 @@ export function DoubleAuthentification({
       }, 700);
     } catch (e) {
       setStatut("error");
-      setErreur(e instanceof Error ? e.message : "Ce code ne correspond pas.");
+      setErreur(e instanceof Error ? e.message : t.codeFaux);
     }
   }
 
@@ -104,19 +107,18 @@ export function DoubleAuthentification({
       style={{ display: "flex", flexDirection: "column", gap: 14, padding: "20px 22px", background: c.card, border: `1px solid ${exigeePourAdmin && !active ? c.signature : c.edge}`, borderRadius: 14 }}
     >
       <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
-        <h2 style={{ margin: 0, fontSize: 16, fontWeight: 600 }}>Double authentification</h2>
-        <span style={{ fontSize: 13, color: active ? c.greenText : c.faint }}>{active ? "Active" : "Désactivée"}</span>
+        <h2 style={{ margin: 0, fontSize: 16, fontWeight: 600 }}>{t.titre}</h2>
+        <span style={{ fontSize: 13, color: active ? c.greenText : c.faint }}>{active ? t.active : t.desactivee}</span>
       </div>
 
       {!possible ? (
         <p style={{ margin: 0, fontSize: 14, color: c.muted }}>
-          Vous vous connectez avec Google : c&apos;est la double authentification de votre compte Google qui protège votre accès.
+          {t.google}
         </p>
       ) : etape.quoi === "codes" ? (
         <>
           <p style={{ margin: 0, fontSize: 14, color: c.muted }}>
-            C&apos;est activé. Notez ces codes de secours et gardez-les en lieu sûr : chacun remplace une fois votre application si
-            vous perdez votre téléphone. Ils ne seront plus affichés.
+            {t.codesNotes}
           </p>
           <ol style={{ margin: 0, padding: "14px 18px", display: "grid", gridTemplateColumns: "repeat(2, auto)", justifyContent: "start", gap: "6px 28px", background: c.sand, borderRadius: 10, fontFamily: f.mono, fontSize: 14, listStylePosition: "inside" }}>
             {etape.codes.map((code) => (
@@ -124,23 +126,22 @@ export function DoubleAuthentification({
             ))}
           </ol>
           <HButton onClick={() => { setEtape({ quoi: "repos" }); router.refresh(); }} style={bouton} hover={{ background: c.blush }}>
-            J&apos;ai noté mes codes
+            {t.jaiNote}
           </HButton>
         </>
       ) : etape.quoi === "preparation" ? (
         <>
           <p style={{ margin: 0, fontSize: 14, color: c.muted }}>
-            Scannez ce QR code avec votre application d&apos;authentification (Google Authenticator, 1Password, Aegis…), puis tapez
-            le code à 6 chiffres qu&apos;elle affiche.
+            {t.scanner}
           </p>
           <div style={{ display: "flex", gap: 20, alignItems: "center", flexWrap: "wrap" }}>
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={etape.qr} alt="QR code de configuration" width={168} height={168} style={{ borderRadius: 10, border: `1px solid ${line(0.12)}` }} />
+            <img src={etape.qr} alt={t.qrAlt} width={168} height={168} style={{ borderRadius: 10, border: `1px solid ${line(0.12)}` }} />
             <div style={{ display: "flex", flexDirection: "column", gap: 8, minWidth: 0 }}>
-              <span style={{ fontSize: 13, color: c.faint }}>Pas d&apos;appareil photo ? Saisissez cette clé :</span>
+              <span style={{ fontSize: 13, color: c.faint }}>{t.sansCamera}</span>
               <code style={{ fontFamily: f.mono, fontSize: 13.5, wordBreak: "break-all" }}>{etape.secret}</code>
               <a href={etape.uri} style={{ fontSize: 13, color: c.muted, textDecoration: "underline" }}>
-                Ouvrir dans l&apos;application de ce téléphone
+                {t.ouvrir}
               </a>
             </div>
           </div>
@@ -148,7 +149,7 @@ export function DoubleAuthentification({
             autoFocus
             status={statut}
             disabled={occupe}
-            ariaLabel="Code de votre application"
+            ariaLabel={t.codeApplication}
             onChange={() => {
               if (statut !== "idle") setStatut("idle");
               setErreur(null);
@@ -158,12 +159,12 @@ export function DoubleAuthentification({
         </>
       ) : etape.quoi === "retrait" ? (
         <>
-          <p style={{ margin: 0, fontSize: 14, color: c.muted }}>Tapez un code de votre application pour retirer la double authentification.</p>
+          <p style={{ margin: 0, fontSize: 14, color: c.muted }}>{t.retraitTexte}</p>
           <CodeSlots
             autoFocus
             status={statut}
             disabled={occupe}
-            ariaLabel="Code de votre application"
+            ariaLabel={t.codeApplication}
             onChange={() => {
               if (statut !== "idle") setStatut("idle");
               setErreur(null);
@@ -180,21 +181,21 @@ export function DoubleAuthentification({
             <input
               value={secours}
               onChange={(e) => setSecours(e.target.value)}
-              placeholder="Ou un code de secours : XXXXX-XXXXX"
-              aria-label="Code de secours"
+              placeholder={t.secoursPlaceholder}
+              aria-label={t.secoursLabel}
               style={{ flex: "1 1 220px", padding: "9px 12px", background: c.sand, border: `1px solid ${c.edge}`, borderRadius: 10, color: c.ink, fontFamily: f.mono, fontSize: 13.5 }}
             />
-            <button type="submit" style={bouton}>Valider</button>
+            <button type="submit" style={bouton}>{t.valider}</button>
           </form>
         </>
       ) : (
         <>
           <p style={{ margin: 0, fontSize: 14, color: c.muted }}>
             {active
-              ? "À chaque connexion par mot de passe, un code de votre application est demandé en plus."
+              ? t.activeTexte
               : exigeePourAdmin
-                ? "Obligatoire pour accéder à la console d'administration : votre mot de passe seul ouvre tout le service."
-                : "Ajoutez un code de votre téléphone au mot de passe : un mot de passe volé ne suffira plus à entrer."}
+                ? t.exigeeTexte
+                : t.inactiveTexte}
           </p>
           <HButton
             onClick={() => (active ? (setStatut("idle"), setEtape({ quoi: "retrait" })) : void preparer())}
@@ -202,7 +203,7 @@ export function DoubleAuthentification({
             style={active ? bouton : { ...bouton, background: c.signature, color: c.card, border: "none" }}
             hover={active ? { background: c.blush } : { background: c.accentHover }}
           >
-            {active ? "Retirer la double authentification" : "Activer la double authentification"}
+            {active ? t.retirer : t.activer}
           </HButton>
         </>
       )}

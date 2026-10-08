@@ -4,25 +4,26 @@ import { fermerLesAutres } from "@/lib/appareils";
 import { prisma } from "@/lib/prisma";
 import { clientIp, rateLimit, tooManyRequests } from "@/lib/ratelimit";
 import { consumeToken } from "@/lib/tokens";
+import { textesServeur } from "@/lib/langue";
+import { T_AUTH_API } from "@/lib/textes/auth-api";
 
 const schema = z.object({
   token: z.string().min(10).max(200),
-  password: z
-    .string()
-    .min(8, "Le mot de passe doit faire au moins 8 caractères.")
-    .max(200),
+  password: z.string().min(8).max(200),
 });
 
 export async function POST(request: Request) {
+  const t = await textesServeur(T_AUTH_API);
   const verdict = rateLimit(`reset:${clientIp(request)}`, 10, 60 * 60 * 1000);
   if (!verdict.ok) {
-    return tooManyRequests(verdict, "Trop de tentatives. Réessayez plus tard.");
+    return tooManyRequests(verdict, t.tropDeTentatives);
   }
 
   const parsed = schema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) {
+    const champ = parsed.error.issues[0]?.path[0];
     return Response.json(
-      { error: parsed.error.issues[0]?.message ?? "Requête invalide." },
+      { error: champ === "password" ? t.motDePasseCourt : t.requeteInvalide },
       { status: 400 }
     );
   }
@@ -30,7 +31,7 @@ export async function POST(request: Request) {
   const userId = await consumeToken(parsed.data.token, "PASSWORD_RESET");
   if (!userId) {
     return Response.json(
-      { error: "Ce lien est invalide ou a expiré. Demandez-en un nouveau." },
+      { error: t.lienExpireRedemander },
       { status: 400 }
     );
   }

@@ -6,12 +6,13 @@ import {
 } from "@/components/views/LegalView";
 import { getDoc } from "@/lib/cms/content";
 import { metaPage } from "@/lib/metadonnees";
+import { langue } from "@/lib/langue";
+import { T_LEGAL } from "@/lib/textes/legal";
 
-export const metadata: Metadata = metaPage(
-  "Informations légales",
-  "Mentions légales, conditions d'utilisation et politique de confidentialité de PinAI, édité par l'association PinStudio.",
-  "/legal",
-);
+export async function generateMetadata(): Promise<Metadata> {
+  const t = T_LEGAL[await langue()];
+  return metaPage(t.metaTitre, t.metaDescription, "/legal");
+}
 
 export const dynamic = "force-dynamic";
 
@@ -21,7 +22,7 @@ export default async function LegalPage({
   searchParams: Promise<{ doc?: string }>;
 }) {
   const { doc } = await searchParams;
-  const content = await getDoc<LegalContent>("legal");
+  const content = await getDoc<LegalContent>("legal", await langue());
 
   return (
     <SiteShell>

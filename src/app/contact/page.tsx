@@ -6,17 +6,18 @@ import {
 } from "@/components/views/ContactView";
 import { getDoc } from "@/lib/cms/content";
 import { metaPage } from "@/lib/metadonnees";
+import { langue } from "@/lib/langue";
+import { T_CONTACT } from "@/lib/textes/contact";
 
-export const metadata: Metadata = metaPage(
-  "Contact",
-  "Écrire à PinStudio : une question sur PinAI, un souci technique, une facture, ou l'exercice de vos droits sur vos données.",
-  "/contact",
-);
+export async function generateMetadata(): Promise<Metadata> {
+  const t = T_CONTACT[await langue()];
+  return metaPage(t.metaTitre, t.metaDescription, "/contact");
+}
 
 export const dynamic = "force-dynamic";
 
 export default async function ContactPage() {
-  const content = await getDoc<ContactContent>("contact");
+  const content = await getDoc<ContactContent>("contact", await langue());
 
   return (
     <SiteShell>

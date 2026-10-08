@@ -8,6 +8,9 @@ import { assistantParDefaut, availablePersonas } from "@/lib/personas";
 import { resolveUserEntitlement } from "@/lib/entitlement";
 import { ChatView } from "@/components/views/ChatView";
 import { FUSEAU } from "@/lib/dates";
+import { langue } from "@/lib/langue";
+import { localeIntl } from "@/lib/langue-rules";
+import { T_CHAT } from "@/lib/textes/chat";
 
 // `absolute` court-circuite le gabarit « %s · PinAI » du layout : l'onglet
 // de l'application porte le nom du produit, rien d'autre.
@@ -30,16 +33,13 @@ const CONVERSATIONS_AFFICHEES = 50;
 /** Même borne que l'historique envoyé au modèle (`HISTORY_LIMIT`), en plus large. */
 const MESSAGES_AFFICHES = 100;
 
-const dayFormat = new Intl.DateTimeFormat("fr-CH", {
-  timeZone: FUSEAU,
-  day: "numeric",
-  month: "long",
-});
-const timeFormat = new Intl.DateTimeFormat("fr-CH", {
-  timeZone: FUSEAU,
-  hour: "2-digit",
-  minute: "2-digit",
-});
+/** Les formats de date de la page, dans la locale de la requête. */
+function formats(locale: string) {
+  return {
+    jour: new Intl.DateTimeFormat(locale, { timeZone: FUSEAU, day: "numeric", month: "long" }),
+    heure: new Intl.DateTimeFormat(locale, { timeZone: FUSEAU, hour: "2-digit", minute: "2-digit" }),
+  };
+}
 
 /** Le jour civil dans le fuseau affiché, sous la forme « 2026-09-02 ». */
 const jourCivil = new Intl.DateTimeFormat("en-CA", {
@@ -49,20 +49,24 @@ const jourCivil = new Intl.DateTimeFormat("en-CA", {
   day: "2-digit",
 });
 
-function relativeDate(date: Date): string {
+function relativeDate(
+  date: Date,
+  t: (typeof T_CHAT)["fr"],
+  fmt: ReturnType<typeof formats>,
+): string {
   // La comparaison se fait dans le fuseau affiché, pas dans celui de la
   // machine : sur un serveur en UTC, un message de 23 h passait pour être
   // arrivé « hier ».
   const jour = jourCivil.format(date);
   const maintenant = new Date();
   if (jour === jourCivil.format(maintenant)) {
-    return `Aujourd'hui · ${timeFormat.format(date)}`;
+    return t.aujourdhui(fmt.heure.format(date));
   }
 
   const veille = new Date(maintenant.getTime() - 24 * 60 * 60 * 1000);
-  if (jour === jourCivil.format(veille)) return "Hier";
+  if (jour === jourCivil.format(veille)) return t.hier;
 
-  return dayFormat.format(date);
+  return fmt.jour.format(date);
 }
 
 export default async function ChatPage({
@@ -83,6 +87,10 @@ export default async function ChatPage({
     );
   }
   const userId = session.user.id;
+  const lang = await langue();
+  const t = T_CHAT[lang];
+  const fmt = formats(localeIntl(lang));
+  const dayFormat = fmt.jour;
 
   const [conversations, active, memories, settings, quota, entitlement] =
     await Promise.all([
@@ -122,7 +130,7 @@ export default async function ChatPage({
   active?.messages.reverse();
 
   const [personas, personaParDefaut] = await Promise.all([
-    availablePersonas(entitlement.planId),
+    availablePersonas(entitlement.planId, { langue: lang }),
     assistantParDefaut(entitlement.planId),
   ]);
 
@@ -149,11 +157,11 @@ export default async function ChatPage({
       conversations={conversations.map((conv) => ({
         id: conv.id,
         title: conv.title,
-        date: relativeDate(conv.updatedAt),
+        date: relativeDate(conv.updatedAt, t, fmt),
       }))}
       activeId={active?.id ?? null}
-      activeTitle={active?.title ?? "Nouvelle conversation"}
-      activeDate={active ? relativeDate(active.updatedAt) : ""}
+      activeTitle={active?.title ?? t.nouvelleConversation}
+      activeDate={active ? relativeDate(active.updatedAt, t, fmt) : ""}
       brouillon={active ? undefined : brouillon}
       messages={
         active?.messages.map((m) => ({
@@ -188,8 +196,8 @@ export default async function ChatPage({
         source: m.source,
         meta:
           m.source === "AI"
-            ? `Ajouté par PinAI · ${dayFormat.format(m.createdAt)}`
-            : `Ajouté par vous · ${dayFormat.format(m.createdAt)}`,
+            ? t.ajouteParPinAI(dayFormat.format(m.createdAt))
+            : t.ajouteParVous(dayFormat.format(m.createdAt)),
       }))}
       isAdmin={session.user.role === "ADMIN"}
       personas={personas}
