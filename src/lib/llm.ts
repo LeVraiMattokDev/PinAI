@@ -1,5 +1,18 @@
 import "server-only";
 
+import Anthropic from "@anthropic-ai/sdk";
+
+import {
+  accepteRepli,
+  appelsDepuisClaude,
+  choixOutilPourClaude,
+  conversationPourClaude,
+  effortPourClaude,
+  outilsPourClaude,
+  raisonDArret,
+  texteDepuisClaude,
+  usageDepuisClaude,
+} from "@/lib/anthropic-rules";
 import { appUrl } from "@/lib/app-url";
 import { microsDepuisDollars } from "@/lib/budget-rules";
 import { preferencesFournisseur } from "@/lib/openrouter-rules";
@@ -18,7 +31,7 @@ import {
 } from "@/lib/tool-calls-rules";
 
 /** Couche de transport : Piney garde prompts, mémoire et balises au-dessus. */
-export type LlmProvider = "openrouter" | "salad" | "runpod";
+export type LlmProvider = "openrouter" | "salad" | "runpod" | "anthropic";
 
 export type ContentPart =
   | { type: "text"; text: string }
@@ -111,13 +124,16 @@ function providerFrom(value = texteEnv("LLM_PROVIDER")): LlmProvider {
   if (!value || value.toLowerCase() === "openrouter") return "openrouter";
   if (value.toLowerCase() === "salad") return "salad";
   if (value.toLowerCase() === "runpod") return "runpod";
-  throw new Error(`LLM_PROVIDER doit être "openrouter", "salad" ou "runpod", pas "${value}".`);
+  if (value.toLowerCase() === "anthropic") return "anthropic";
+  throw new Error(`LLM_PROVIDER doit être "openrouter", "salad", "runpod" ou "anthropic", pas "${value}".`);
 }
 
 /** Valeur persistée d'un assistant ; OpenRouter garde le défaut historique. */
 export function normalizeLlmProvider(value: string | null | undefined): LlmProvider {
   const normalized = value?.trim().toLowerCase();
-  return normalized === "salad" || normalized === "runpod" ? normalized : "openrouter";
+  return normalized === "salad" || normalized === "runpod" || normalized === "anthropic"
+    ? normalized
+    : "openrouter";
 }
 
 /** Fournisseur configuré à l'exécution. OpenRouter reste le défaut historique. */
@@ -218,9 +234,30 @@ function runPodConfig(): ProviderConfig {
   };
 }
 
+function anthropicConfig(): ProviderConfig {
+  const model = texteEnv("ANTHROPIC_MODEL") ?? "claude-opus-5-5";
+  return {
+    id: "anthropic",
+    // Le SDK officiel porte l'URL et l'en-tête lui-même : ces deux champs ne
+    // servent qu'à garder une configuration de la même forme que les autres.
+    endpoint: `${(texteEnv("ANTHROPIC_BASE_URL") ?? "https://api.anthropic.com").replace(/\/+$/, "")}/v1/messages`,
+    model,
+    utilityModel: texteEnv("ANTHROPIC_UTILITY_MODEL") ?? model,
+    // L'API exige `max_tokens` à chaque appel. Le raisonnement adaptatif s'y
+    // décompte aussi : un budget serré couperait la réponse après le brouillon.
+    defaultMaxTokens: Math.max(1_024, Math.floor(nombreEnv("ANTHROPIC_MAX_TOKENS", 16_000))),
+    headers: () => ({ "x-api-key": cleAnthropic(), "Content-Type": "application/json" }),
+  };
+}
+
+function cleAnthropic() {
+  return requireEnv("ANTHROPIC_API_KEY", "Renseignez votre clé de l'API Anthropic (console.anthropic.com).");
+}
+
 function config(provider = llmProvider()): ProviderConfig {
   if (provider === "salad") return saladConfig();
   if (provider === "runpod") return runPodConfig();
+  if (provider === "anthropic") return anthropicConfig();
   return openRouterConfig();
 }
 
@@ -233,9 +270,10 @@ export function effectiveModel(
   const current = config(provider);
   // Salad sert un vLLM précis derrière le Gateway. SALAD_MODEL est le nom
   // OpenAI-compatible qu'il attend, sans faux catalogue multi-modèle.
-  // La mémoire d'un assistant RunPod reste sur son endpoint : ne lui envoyer
-  // aucun identifiant de modèle utilitaire hérité du document OpenRouter.
-  return current.id === "salad" || (current.id === "runpod" && utility)
+  // La mémoire d'un assistant RunPod ou Claude reste chez son fournisseur : ne
+  // lui envoyer aucun identifiant de modèle utilitaire hérité du document
+  // OpenRouter, qu'il refuserait d'un 404.
+  return current.id === "salad" || ((current.id === "runpod" || current.id === "anthropic") && utility)
     ? utility ? current.utilityModel : current.model
     : requested?.trim() || (utility ? current.utilityModel : current.model);
 }
@@ -611,6 +649,7 @@ function identifiantDAppel(position: number) {
 
 export async function complete(opts: ChatOptions): Promise<{ text: string; usage: Usage; finish: string | null; toolCalls: AppelOutil[] }> {
   const current = config(opts.llmProvider);
+  if (current.id === "anthropic") return completeClaude(current, opts);
   const res = await fetchProvider(current, opts, false);
   await assertOk(res);
   const json = await res.json();
@@ -626,6 +665,10 @@ export async function complete(opts: ChatOptions): Promise<{ text: string; usage
 
 export async function* streamChat(opts: ChatOptions): AsyncGenerator<StreamChunk> {
   const current = config(opts.llmProvider);
+  if (current.id === "anthropic") {
+    yield* streamClaude(current, opts);
+    return;
+  }
   const res = await fetchProvider(current, opts, true);
   await assertOk(res);
   if (!res.body) throw new Error("Le fournisseur n'a renvoyé aucun flux.");
@@ -775,6 +818,134 @@ export async function* streamChat(opts: ChatOptions): AsyncGenerator<StreamChunk
   const assembles = appelsAssembles(appels, identifiantDAppel);
   if (assembles.length > 0) yield { type: "tool_calls", value: assembles };
   yield { type: "usage", usage: usage ?? estimatedUsage(opts.messages, produced), ...(finish ? { finish } : {}) };
+}
+
+// ─── Anthropic ─────────────────────────────────────────────────────────────
+// L'API Messages ne parle pas le contrat OpenAI : elle passe par le SDK
+// officiel, et `anthropic-rules` traduit à l'aller comme au retour.
+
+/** Un client par appel : le SDK fige `fetch` à sa construction. */
+function clientClaude() {
+  return new Anthropic({ apiKey: cleAnthropic(), baseURL: texteEnv("ANTHROPIC_BASE_URL") });
+}
+
+function parametresClaude(current: ProviderConfig, opts: ChatOptions) {
+  const model = effectiveModel(opts.model, false, current.id);
+  const { system, messages } = conversationPourClaude(opts.messages);
+  const tools = outilsPourClaude(opts.tools);
+  const toolChoice = tools.length ? choixOutilPourClaude(opts.toolChoice, opts.parallelToolCalls) : undefined;
+  const effort = effortPourClaude(effortDemande(opts.effort));
+  return {
+    model,
+    max_tokens: opts.maxTokens ?? current.defaultMaxTokens ?? 16_000,
+    messages,
+    ...(system ? { system } : {}),
+    // Le prompt système et l'historique se répètent d'un message à l'autre :
+    // relus depuis le cache, ils coûtent un dixième du prix.
+    cache_control: { type: "ephemeral" as const },
+    ...(tools.length ? { tools } : {}),
+    ...(toolChoice ? { tool_choice: toolChoice } : {}),
+    // Pas de `temperature` : les modèles Claude récents la refusent d'un 400,
+    // et la valeur globale du document vaut pour tous les assistants. Pas de
+    // `thinking` non plus : chaque modèle applique son propre défaut, et un
+    // réglage explicite est refusé par l'un ou l'autre.
+    ...(effort ? { output_config: { effort } } : {}),
+    ...(accepteRepli(model)
+      ? { betas: ["server-side-fallback-2026-07-01"], fallbacks: "default" as const }
+      : {}),
+  };
+}
+
+/** Les erreurs du SDK dans la forme que `messagePourUtilisateur` sait lire. */
+function erreurClaude(error: unknown): unknown {
+  if (error instanceof Anthropic.APIUserAbortError) return error;
+  if (error instanceof Anthropic.APIConnectionTimeoutError) {
+    return new ErreurModele(504, "Timeout", "Le délai du fournisseur est dépassé.");
+  }
+  if (error instanceof Anthropic.APIError) {
+    return new ErreurModele(error.status ?? 502, error.name, error.message);
+  }
+  return error;
+}
+
+async function completeClaude(current: ProviderConfig, opts: ChatOptions) {
+  const params = parametresClaude(current, opts);
+  try {
+    // Toujours par le flux, même sans rien afficher : un gros `max_tokens`
+    // non streamé fait échouer le SDK avant même l'envoi.
+    const message = await clientClaude().beta.messages
+      .stream(params, { signal: opts.signal })
+      .finalMessage();
+    const text = texteDepuisClaude(message.content);
+    return {
+      text,
+      usage: usageDepuisClaude(params.model, message.usage),
+      finish: raisonDArret(message.stop_reason),
+      toolCalls: appelsDepuisClaude(message.content),
+    };
+  } catch (error) {
+    throw erreurClaude(error);
+  }
+}
+
+async function* streamClaude(current: ProviderConfig, opts: ChatOptions): AsyncGenerator<StreamChunk> {
+  const params = parametresClaude(current, opts);
+  const stream = clientClaude().beta.messages.stream(params, { signal: opts.signal });
+  let produced = "";
+  let receivedOutput = false;
+  let failed = false;
+  let usage: Usage | null = null;
+  // Jetons d'entrée annoncés dès l'ouverture : si le flux s'arrête avant sa
+  // fin, l'entrée a bel et bien été facturée par Anthropic.
+  let ouverture: Anthropic.Beta.Messages.BetaUsage | null = null;
+  let usageRapporte = false;
+  const rapporterUsage = () => {
+    if (usageRapporte || (failed && !usage && !ouverture && !receivedOutput)) return;
+    usageRapporte = true;
+    if (usage) return opts.onUsage?.(usage);
+    // Flux coupé : la sortie n'est connue qu'à la fin, on l'estime d'après
+    // le texte déjà envoyé, et la ligne le dit.
+    if (ouverture) {
+      const partiel = usageDepuisClaude(params.model, {
+        ...ouverture,
+        output_tokens: Math.max(ouverture.output_tokens, estimateTokens(produced)),
+      });
+      return opts.onUsage?.({ ...partiel, estimated: true });
+    }
+    opts.onUsage?.(estimatedUsage(opts.messages, produced));
+  };
+
+  let final: Anthropic.Beta.Messages.BetaMessage;
+  try {
+    for await (const event of stream) {
+      if (event.type === "message_start") ouverture = event.message.usage;
+      if (event.type !== "content_block_delta") continue;
+      if (event.delta.type === "text_delta" && event.delta.text) {
+        receivedOutput = true;
+        produced += event.delta.text;
+        yield { type: "text", value: event.delta.text };
+      } else if (event.delta.type === "thinking_delta" && event.delta.thinking) {
+        receivedOutput = true;
+        yield { type: "reasoning", value: event.delta.thinking };
+      } else if (event.delta.type === "input_json_delta") {
+        receivedOutput = true;
+      }
+    }
+    final = await stream.finalMessage();
+    usage = usageDepuisClaude(params.model, final.usage);
+  } catch (error) {
+    failed = true;
+    throw erreurClaude(error);
+  } finally {
+    // Le client qui ferme le flux ne doit pas laisser tourner la génération.
+    if (!stream.ended) stream.abort();
+    rapporterUsage();
+  }
+  // Les appels ne partent qu'entiers, comme pour les autres fournisseurs.
+  const appels = appelsDepuisClaude(final.content);
+  if (appels.length > 0) yield { type: "tool_calls", value: appels };
+  const finish = raisonDArret(final.stop_reason);
+  yield { type: "usage", usage, ...(finish ? { finish } : {}) };
 }
 
 export function parseJsonObject<T>(raw: string): T | null {

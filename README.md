@@ -41,6 +41,10 @@ L'application écoute sur http://localhost:3000.
 | `RUNPOD_API_KEY`           | si RunPod | Clé RunPod (Serverless), ou clé Bearer du serveur du Pod. |
 | `RUNPOD_MODEL`             | si RunPod | Modèle par défaut servi par l'endpoint. |
 | `RUNPOD_TIMEOUT_MS` / `RUNPOD_MAX_TOKENS` | non | Défauts : 120 000 ms et 1 024 jetons de sortie. |
+| `ANTHROPIC_API_KEY`        | si Claude | Clé de l'API Anthropic (console.anthropic.com). |
+| `ANTHROPIC_MODEL`          | non       | Modèle sans précision de l'assistant. Défaut : `claude-opus-5-5`. |
+| `ANTHROPIC_UTILITY_MODEL`  | non       | Tâches de mémoire d'un assistant Claude. Défaut : `ANTHROPIC_MODEL`. |
+| `ANTHROPIC_MAX_TOKENS`     | non       | Sortie maximale par réponse, raisonnement compris. Défaut : 16 000. |
 | `AUTH_GOOGLE_ID` / `_SECRET` | non       | Active le bouton « Continuer avec Google ».               |
 | `PINCODE_RELEASE_REPOSITORY` | si PinCode | Dépôt privé qui contient les Releases PinCode.            |
 | `PINCODE_RELEASE_GITHUB_TOKEN` | si PinCode privé | Jeton finement limité au dépôt, permission Contents: Read. |
@@ -109,7 +113,7 @@ antérieur n’est pas reconstruit. Générer ensuite le client Prisma avant le 
 `node scripts/check-pincode-migration.mjs` vérifie cette migration sur le
 PostgreSQL éphémère en mémoire fourni avec Prisma, sans utiliser `DATABASE_URL`.
 
-### Choisir OpenRouter, SaladCloud ou RunPod par assistant
+### Choisir OpenRouter, SaladCloud, RunPod ou Anthropic par assistant
 
 Le provider se choisit dans **Administration → Assistants**, assistant par
 assistant. Les assistants existants migrent sur `OpenRouter`, ce qui conserve
@@ -193,6 +197,32 @@ imposé. Les clés restent exclusivement côté serveur.
    au moins une replica active si les cold starts sont inacceptables. Le
    filesystem local est éphémère : ne comptez pas sur un volume persistant de
    type RunPod pour les poids.
+
+#### Connecter Anthropic (Claude)
+
+Renseignez `ANTHROPIC_API_KEY` côté serveur, puis choisissez **Anthropic
+(Claude)** dans le champ « Provider LLM » de l'assistant et un identifiant de
+modèle de l'API (`claude-opus-5-5`, `claude-sonnet-5-5`, `claude-haiku-5-5`…).
+La console propose ceux dont le tarif est connu.
+
+L'appel passe par le SDK officiel `@anthropic-ai/sdk` ; `anthropic-rules.ts`
+traduit à la frontière les messages, images et outils, qui restent au format
+OpenAI partout ailleurs. Ce qui diffère des autres fournisseurs :
+
+- **Le coût est calculé**, pas renvoyé : Anthropic donne les jetons, et le
+  barème public de `anthropic-rules.ts` les convertit. Un modèle absent du
+  barème retombe sur le coût modélisé. Ce barème se met à jour à la main quand
+  Anthropic change ses prix.
+- **La température n'est pas transmise** : les modèles récents la refusent.
+  L'effort l'est (« Minimal » devient « low ») ; « auto » ne transmet rien.
+- Le prompt système et l'historique sont mis en cache chez Anthropic, ce qui
+  divise leur prix par dix d'un message au suivant.
+- Sur Opus 5.5, Opus 5, Sonnet 5.5 et Fable 5.1, une requête refusée par les
+  classifieurs de sécurité est rejouée sur un autre modèle dans le même appel
+  (`fallbacks: "default"`) ; le coût suit le modèle qui a servi.
+- `tool_choice: "required"` est ramené à `auto` : forcer un outil vaut un 400
+  sur les modèles récents.
+- Pas de bouton Web pour ces assistants, comme pour SaladCloud et RunPod.
 
 ### Base de données
 

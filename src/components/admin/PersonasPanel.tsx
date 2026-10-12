@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { HButton } from "@/components/ui/interactive";
 import { Interrupteur } from "@/components/ui/Interrupteur";
 import { ChampDecimal, ChampNombre } from "@/components/admin/champs";
+import { MODELES_CLAUDE } from "@/lib/anthropic-rules";
 import { EFFORTS, LIBELLES_EFFORT, type Effort } from "@/lib/effort";
 import { c, f, line } from "@/lib/theme";
 import type { AdminPlan } from "@/components/admin/types";
@@ -17,7 +18,7 @@ export type AdminPersona = {
   description: string | null;
   taglineEn: string | null;
   descriptionEn: string | null;
-  llmProvider: "openrouter" | "salad" | "runpod";
+  llmProvider: "openrouter" | "salad" | "runpod" | "anthropic";
   model: string;
   provider: string | null;
   temperature: number | null;
@@ -240,24 +241,33 @@ function PersonaForm({
             <option value="openrouter">OpenRouter</option>
             <option value="salad">SaladCloud</option>
             <option value="runpod">RunPod</option>
+            <option value="anthropic">Anthropic (Claude)</option>
           </select>
         </Field>
         <Field
-          title={draft.llmProvider === "salad" ? "Modèle SaladCloud" : draft.llmProvider === "runpod" ? "Modèle RunPod" : "Modèle OpenRouter"}
+          title={draft.llmProvider === "salad" ? "Modèle SaladCloud" : draft.llmProvider === "runpod" ? "Modèle RunPod" : draft.llmProvider === "anthropic" ? "Modèle Claude" : "Modèle OpenRouter"}
           hint={
             draft.llmProvider === "salad"
               ? "Le modèle doit correspondre à SALAD_MODEL et au serveur vLLM derrière le Gateway."
               : draft.llmProvider === "runpod"
                 ? "Identifiant exact servi par l'endpoint RunPod (nom du modèle ou alias vLLM). Jamais montré à l'utilisateur."
-                : "Jamais montré à l'utilisateur. Exemple : z-ai/glm-5.3-flash"
+                : draft.llmProvider === "anthropic"
+                  ? "Identifiant de l'API Anthropic, sans préfixe « anthropic/ ». Ceux de la liste ont leur tarif connu : leur coût est mesuré, pas modélisé. Jamais montré à l'utilisateur."
+                  : "Jamais montré à l'utilisateur. Exemple : z-ai/glm-5.3-flash"
           }
         >
           <input
             value={draft.model}
             onChange={(e) => set("model", e.target.value.trim())}
-            placeholder="z-ai/glm-5.3-flash"
+            placeholder={draft.llmProvider === "anthropic" ? "claude-opus-5-5" : "z-ai/glm-5.3-flash"}
+            list={draft.llmProvider === "anthropic" ? "modeles-claude" : undefined}
             style={{ ...field, fontFamily: f.mono }}
           />
+          <datalist id="modeles-claude">
+            {MODELES_CLAUDE.map((m) => (
+              <option key={m} value={m} />
+            ))}
+          </datalist>
         </Field>
         <Field
           title="Fournisseur OpenRouter"
@@ -277,7 +287,14 @@ function PersonaForm({
             style={{ ...field, fontFamily: f.mono }}
           />
         </Field>
-        <Field title="Température" hint="Vide = celle du document global.">
+        <Field
+          title="Température"
+          hint={
+            draft.llmProvider === "anthropic"
+              ? "Non transmise : les modèles Claude récents la refusent."
+              : "Vide = celle du document global."
+          }
+        >
           <ChampDecimal
             value={draft.temperature}
             onChange={(n) => set("temperature", n)}
@@ -294,7 +311,9 @@ function PersonaForm({
               ? "Avec Qwen/vLLM : Minimal ou Faible désactive le thinking ; Moyen ou Élevé l'active. Auto conserve le réglage du serveur."
               : draft.llmProvider === "runpod"
                 ? "Le raisonnement se configure sur le serveur RunPod selon le modèle ; ce réglage n'est pas envoyé."
-                : "Le brouillon que le modèle écrit avant de répondre se facture et ne se lit pas. Baisser l'effort rend cet assistant plus rapide et moins cher."
+                : draft.llmProvider === "anthropic"
+                  ? "Minimal vaut Faible chez Claude. Laisser au fournisseur pour Haiku 4.5, qui refuse ce réglage."
+                  : "Le brouillon que le modèle écrit avant de répondre se facture et ne se lit pas. Baisser l'effort rend cet assistant plus rapide et moins cher."
           }
         >
           <select
@@ -705,7 +724,7 @@ export function PersonasPanel({
               <span
                 style={{ fontFamily: f.mono, fontSize: 12, color: c.muted }}
               >
-                {persona.llmProvider === "salad" ? "SaladCloud" : persona.llmProvider === "runpod" ? "RunPod" : "OpenRouter"}
+                {persona.llmProvider === "salad" ? "SaladCloud" : persona.llmProvider === "runpod" ? "RunPod" : persona.llmProvider === "anthropic" ? "Anthropic" : "OpenRouter"}
                 {` · ${persona.model}`}
                 {persona.llmProvider === "openrouter" && persona.provider
                   ? ` via ${persona.provider}`
